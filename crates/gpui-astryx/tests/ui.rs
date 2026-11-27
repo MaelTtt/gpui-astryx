@@ -9,12 +9,14 @@ use std::{
 };
 
 use gpui_astryx::{
-    ActiveTheme as _, AnyElement, AstryxStyled as _, Badge, BadgeVariant, Button, ButtonVariant,
-    Card, CardVariant, Checkbox, ColorExt as _, Context, ControlSize, Divider, DividerVariant,
-    Elevation, Heading, InputStatus, InteractiveElement as _, IntoElement, KeyDownEvent,
-    KeyUpEvent, Keystroke, Modifiers, ParentElement as _, ProgressBar, ProgressBarVariant,
-    RadioList, RadioListItem, Render, SharedString, Styled as _, Switch, TestAppContext, Text,
-    TextInput, TextRole, Theme, VisualTestContext, Window, div, point, px,
+    ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Badge, BadgeVariant, Button,
+    ButtonVariant, Card, CardVariant, Checkbox, ColorExt as _, Context, ControlSize, Divider,
+    DividerVariant, Elevation, Heading, InputStatus, InteractiveElement as _, IntoElement,
+    KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ParentElement as _, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, Render, SharedString, Styled as _, Switch,
+    TestAppContext, Text, TextArea, TextInput, TextRole, Theme, VisualTestContext, Window,
+    base::Root,
+    div, point, px,
     tokens::{Mode, themes},
 };
 /// One control at the window's top-left corner.
@@ -342,6 +344,146 @@ fn text_input_reports_enter_unless_disabled(cx: &mut TestAppContext) {
     }
 }
 
+/// A text area whose value lives in `value`; `accept` decides whether an
+/// edit is stored. Reports every edit to `reported`.
+fn text_area(
+    value: &Rc<RefCell<SharedString>>,
+    reported: &Rc<RefCell<Vec<SharedString>>>,
+    accept: bool,
+    configure: impl Fn(TextArea) -> TextArea + 'static,
+) -> impl Fn() -> AnyElement + 'static {
+    let (value, reported) = (value.clone(), reported.clone());
+    move || {
+        let (store, reported) = (value.clone(), reported.clone());
+        configure(
+            TextArea::new("bio", "Bio")
+                .value(value.borrow().clone())
+                .on_change(move |next, _, _| {
+                    reported.borrow_mut().push(next.clone());
+                    if accept {
+                        *store.borrow_mut() = next.clone();
+                    }
+                }),
+        )
+        .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn text_area_reports_typed_lines(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("Ad")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, text_area(&value, &reported, true, |area| area));
+
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "end");
+    cx.simulate_input("a");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // Enter starts a new line rather than submitting.
+    press(cx, "enter");
+    cx.simulate_input("b");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*value.borrow(), "Ada\nb");
+    press(cx, "backspace");
+    assert_eq!(*reported.borrow(), ["Ada", "Ada\n", "Ada\nb", "Ada\n"]);
+}
+
+#[gpui::test]
+fn text_area_is_controlled(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("Ad")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, text_area(&value, &reported, false, |area| area));
+
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "end");
+    cx.simulate_input("a");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "end");
+    cx.simulate_input("m");
+    assert_eq!(*reported.borrow(), ["Ada", "Adm"]);
+
+    *value.borrow_mut() = "Grace\nHopper".into();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "ctrl-end");
+    cx.simulate_input("s");
+    assert_eq!(*reported.borrow(), ["Ada", "Adm", "Grace\nHoppers"]);
+}
+
+#[gpui::test]
+fn disabled_and_read_only_text_areas_do_not_change(cx: &mut TestAppContext) {
+    for read_only in [false, true] {
+        let value = Rc::new(RefCell::new(SharedString::from("Ada")));
+        let reported = Rc::new(RefCell::new(Vec::new()));
+        let cx = mount(
+            cx,
+            text_area(&value, &reported, true, move |area| {
+                area.disabled(!read_only).read_only(read_only)
+            }),
+        );
+
+        click(cx, FIELD.0, FIELD.1);
+        press(cx, "end");
+        cx.simulate_input("x");
+        press(cx, "enter");
+        press(cx, "backspace");
+        assert_eq!(&*value.borrow(), "Ada", "read only: {read_only}");
+        assert!(reported.borrow().is_empty(), "read only: {read_only}");
+    }
+}
+
+#[gpui::test]
+fn tab_moves_focus_out_of_a_text_area(cx: &mut TestAppContext) {
+    // As a <textarea>: Tab moves focus on instead of indenting, through the
+    // window root that `open_window` adds, or on its own without one.
+    for in_root in [false, true] {
+        let value = Rc::new(RefCell::new(SharedString::from("Ada")));
+        let reported = Rc::new(RefCell::new(Vec::new()));
+        let clicks = Rc::new(Cell::new(0));
+        let area = text_area(&value, &reported, true, |area| area);
+        let build = {
+            let clicks = clicks.clone();
+            move || {
+                let clicks = clicks.clone();
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(area())
+                    .child(
+                        Button::new("save", "Save")
+                            .on_click(move |_, _, _| clicks.set(clicks.get() + 1)),
+                    )
+                    .into_any_element()
+            }
+        };
+        let cx = if in_root {
+            cx.update(gpui_astryx::init);
+            let (_, cx) = cx.add_window_view(move |window, cx| {
+                let harness = cx.new(|_| Harness {
+                    build: Box::new(build),
+                });
+                Root::new(harness, window, cx)
+            });
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+            cx
+        } else {
+            mount(cx, build)
+        };
+
+        click(cx, FIELD.0, FIELD.1);
+        press(cx, "tab");
+        press(cx, "space");
+        assert_eq!(clicks.get(), 1, "in root: {in_root}");
+        // Without a root nothing in the window handles Shift-Tab on the
+        // button, so only the root brings focus back.
+        if in_root {
+            press(cx, "shift-tab");
+            press(cx, "ctrl-end");
+            cx.simulate_input("!");
+            assert_eq!(*reported.borrow(), ["Ada!"]);
+        }
+    }
+}
+
 #[gpui::test]
 fn indeterminate_progress_bar_animates_and_respects_reduced_motion(cx: &mut TestAppContext) {
     let cx = mount(cx, || {
@@ -457,6 +599,13 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .disabled(true)
                     .status(InputStatus::error("Wrong")),
             )
+            .child(
+                TextArea::new("w", "Bio")
+                    .value("Ada")
+                    .max_length(2)
+                    .status(InputStatus::warning("Too long")),
+            )
+            .child(TextArea::new("x", "Notes").disabled(true).rows(1))
             .into_any_element()
     });
 

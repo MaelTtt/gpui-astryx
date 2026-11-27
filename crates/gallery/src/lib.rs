@@ -18,6 +18,8 @@ pub struct Gallery {
     name: SharedString,
     email: SharedString,
     password: SharedString,
+    bio: SharedString,
+    note: SharedString,
 }
 
 impl Default for Gallery {
@@ -40,6 +42,8 @@ impl Gallery {
             name: "Ada Lovelace".into(),
             email: "ada@example".into(),
             password: "hunter2".into(),
+            bio: "Mathematician and writer.\nFirst to publish an algorithm for a machine.".into(),
+            note: "The engine weaves algebraic patterns as the loom weaves flowers.".into(),
         }
     }
 
@@ -368,6 +372,46 @@ impl Render for Gallery {
                     .value("Can't touch this"),
             );
 
+        let areas = div()
+            .flex()
+            .flex_col()
+            .gap_5()
+            .w(px(320.0))
+            .child(
+                TextArea::new("bio", "Bio")
+                    .description("A few lines about you.")
+                    .max_length(120)
+                    .value(self.bio.clone())
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.bio = value.clone();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                TextArea::new("note", "Note (small, over its limit)")
+                    .size(TextAreaSize::Sm)
+                    .rows(2)
+                    .max_length(40)
+                    .status(InputStatus::warning("Keep it under 40 characters."))
+                    .value(self.note.clone())
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.note = value.clone();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                TextArea::new("feedback", "Feedback")
+                    .optional(true)
+                    .size(TextAreaSize::Lg)
+                    .placeholder("Tell us anything (large)"),
+            )
+            .child(
+                TextArea::new("locked-area", "Disabled")
+                    .disabled(true)
+                    .rows(1)
+                    .value("Read me, don't edit me"),
+            );
+
         let progress = div()
             .flex()
             .flex_col()
@@ -487,6 +531,11 @@ impl Render for Gallery {
                                         "TextInput",
                                         "Controlled; labels, statuses, sizes and masking.",
                                         inputs,
+                                    ))
+                                    .child(section(
+                                        "TextArea",
+                                        "Controlled; rows, counter, statuses and sizes.",
+                                        areas,
                                     ))
                                     .child(section(
                                         "ProgressBar",

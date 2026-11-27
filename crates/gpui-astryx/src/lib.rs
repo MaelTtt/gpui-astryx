@@ -55,7 +55,7 @@ pub use components::{
     AstryxValue, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, CardVariant,
     Checkbox, ControlSize, Divider, DividerVariant, Elevation, Heading, InputStatus,
     InputStatusType, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Switch, Text,
-    TextColor, TextInput, TextInputSize, TextRole,
+    TextArea, TextAreaSize, TextColor, TextInput, TextInputSize, TextRole,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

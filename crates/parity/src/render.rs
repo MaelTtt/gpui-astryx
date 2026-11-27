@@ -203,10 +203,14 @@ pub(crate) fn render(
                 .borrow()
                 .get(k)
                 .ok_or("the page did not lay out every case")?;
-            cx.update_window(handle, |_, window, cx| {
-                apply_state(window, case.state, case_bounds, cx)
-            })
-            .map_err(|e| e.to_string())??;
+            if case.state == Some(State::Focus) {
+                tab_to(&mut cx, handle, case_bounds)?;
+            } else {
+                cx.update_window(handle, |_, window, cx| {
+                    apply_state(window, case.state, case_bounds, cx)
+                })
+                .map_err(|e| e.to_string())?;
+            }
             let mut paint = cx
                 .update_window(handle, |_, window, _| extract(window, case_bounds))
                 .map_err(|e| e.to_string())?;
@@ -255,37 +259,48 @@ fn apply_state(
     state: Option<State>,
     case: Bounds<Pixels>,
     cx: &mut gpui_astryx::App,
-) -> Result<(), String> {
+) {
     match state {
-        None => {}
+        None | Some(State::Focus) => {}
         Some(State::Hover) => window.pointer_move(center(case), None, cx),
         Some(State::Pressed) => {
             window.pointer_move(center(case), None, cx);
             window.pointer_down(center(case), MouseButton::Left, cx);
         }
-        Some(State::Focus) => {
-            // Keyboard focus, as a user tabbing in: focus rings show only then.
-            let mut found = false;
-            for _ in 0..64 {
-                window.key_down("tab", false, cx);
-                window.key_up("tab", cx);
+    }
+    window.render_frame(cx);
+}
+
+/// Keyboard focus, as a user tabbing in: focus rings show only then. Each
+/// press is its own update, as real key events are, so that effects a press
+/// defers (a control handing Tab to the window root) run before the next.
+fn tab_to(
+    cx: &mut HeadlessAppContext,
+    handle: gpui_astryx::AnyWindowHandle,
+    case: Bounds<Pixels>,
+) -> Result<(), String> {
+    for _ in 0..64 {
+        cx.update_window(handle, |_, window, cx| {
+            window.key_down("tab", false, cx);
+            window.key_up("tab", cx);
+        })
+        .map_err(|e| e.to_string())?;
+        let reached = cx
+            .update_window(handle, |_, window, cx| {
                 window.render_frame(cx);
-                if window
+                window
                     .elements()
                     .iter()
                     .any(|e| e.focused() == Some(true) && case.contains(&e.bounds().center()))
-                {
-                    found = true;
-                    break;
-                }
-            }
-            if !found {
-                return Err("focus state: Tab never reached the case".into());
-            }
+            })
+            .map_err(|e| e.to_string())?;
+        if reached {
+            cx.update_window(handle, |_, window, cx| window.render_frame(cx))
+                .map_err(|e| e.to_string())?;
+            return Ok(());
         }
     }
-    window.render_frame(cx);
-    Ok(())
+    Err("focus state: Tab never reached the case".into())
 }
 
 fn reset_state(window: &mut Window, state: Option<State>, cx: &mut gpui_astryx::App) {

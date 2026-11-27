@@ -115,9 +115,8 @@ async function applyState(page, i, state) {
     await page.keyboard.press('Shift');
     await page.evaluate(sel => {
       const el = document.querySelector(sel);
-      const focusable = el.matches('button,input,a,[tabindex]')
-        ? el
-        : el.querySelector('button,input,a,[tabindex]');
+      const selector = 'button,input,textarea,a,[tabindex]';
+      const focusable = el.matches(selector) ? el : el.querySelector(selector);
       (focusable ?? el).focus();
     }, target);
   } else {

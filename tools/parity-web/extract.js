@@ -229,6 +229,62 @@ export function extractCase(root) {
     }
   }
 
+  // A <textarea>'s text is no rendered DOM text either. A mirror with the
+  // same font, width and wrapping, placed at its content box, gives Chrome's
+  // glyph positions for it.
+  function visitTextArea(el, cs, opacity, clip) {
+    const value = el.value;
+    if (!value && !el.placeholder) return;
+    const tcs = value ? cs : getComputedStyle(el, '::placeholder');
+    const r = el.getBoundingClientRect();
+    const paddingLeft = r.left + px(cs.borderLeftWidth);
+    const paddingTop = r.top + px(cs.borderTopWidth);
+    const left = paddingLeft + px(cs.paddingLeft);
+    const top = paddingTop + px(cs.paddingTop) - el.scrollTop;
+    const mirror = document.createElement('div');
+    Object.assign(mirror.style, {
+      position: 'fixed',
+      left: `${left}px`,
+      top: `${top}px`,
+      width: `${el.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight)}px`,
+      margin: '0',
+      padding: '0',
+      border: '0',
+      whiteSpace: cs.whiteSpace,
+      overflowWrap: cs.overflowWrap,
+      wordBreak: cs.wordBreak,
+      tabSize: cs.tabSize,
+      font: cs.font,
+      letterSpacing: cs.letterSpacing,
+      lineHeight: cs.lineHeight,
+      textTransform: cs.textTransform,
+      visibility: 'hidden',
+    });
+    mirror.textContent = value || el.placeholder;
+    document.body.appendChild(mirror);
+    try {
+      const style = {
+        color: tcs.color,
+        webkitTextFillColor: tcs.webkitTextFillColor,
+        fontStyle: cs.fontStyle,
+        fontWeight: cs.fontWeight,
+        fontFamily: cs.fontFamily,
+        fontSize: cs.fontSize,
+        lineHeight: cs.lineHeight,
+        textTransform: cs.textTransform,
+      };
+      // The text scrolls inside the padding box, which clips it.
+      const box = {
+        left: paddingLeft,
+        top: paddingTop,
+        right: paddingLeft + el.clientWidth,
+        bottom: paddingTop + el.clientHeight,
+      };
+      visitText(mirror.firstChild, style, opacity, intersect(box, clip));
+    } finally {
+      mirror.remove();
+    }
+  }
   // An <input>'s text is no DOM text node. A mirror with the same font and
   // line box, placed where Chrome centers the input's line, gives Chrome's
   // own glyph positions for it.
@@ -377,6 +433,11 @@ export function extractCase(root) {
     }
 
     if (el instanceof HTMLInputElement && visible) visitInput(el, cs, opacity, clip);
+    if (el instanceof HTMLTextAreaElement) {
+      // Its DOM children are only its initial value, never painted.
+      if (visible) visitTextArea(el, cs, opacity, clip);
+      return;
+    }
 
     let childClip = clip;
     if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {

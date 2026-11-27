@@ -2218,6 +2218,7 @@ dependencies = [
  "fontconfig",
  "gpui-kit",
  "gpui-pre",
+ "unicode-segmentation",
 ]
 
 [[package]]

@@ -7,8 +7,8 @@ use std::collections::BTreeSet;
 use gpui_astryx::{
     AnyElement, AstryxValue, Axis, Badge, Button, Card, Checkbox, Divider, DividerVariant,
     ElementId, Heading, InputStatus, InputStatusType, IntoElement as _, ParentElement as _,
-    ProgressBar, RadioList, RadioListItem, Styled as _, Switch, Text, TextColor, TextInput,
-    TextRole, px,
+    ProgressBar, RadioList, RadioListItem, Styled as _, Switch, Text, TextArea, TextColor,
+    TextInput, TextRole, px,
 };
 use serde_json::{Map, Value};
 
@@ -43,6 +43,7 @@ fn node(
         "RadioList" => radio_list(&mut props, &mut children, id)?,
         "ProgressBar" => progress_bar(&mut props, id)?,
         "TextInput" => text_input(&mut props, id)?,
+        "TextArea" => text_area(&mut props, id)?,
         _ => {
             return Err(format!(
                 "no GPUI mapping for component `{component}` in crates/parity/src/cases.rs"
@@ -177,8 +178,46 @@ fn text_input(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String
     if let Some(width) = props.number("width")? {
         input = input.width(px(width));
     }
+    if let Some(status) = input_status(props, "TextInput")? {
+        input = input.status(status);
+    }
+    Ok(input.into_any_element())
+}
+
+fn text_area(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
+    let mut area = TextArea::new(id, props.required_str("label")?.to_owned())
+        .value(props.required_str("value")?.to_owned())
+        .size(props.choice("size")?.unwrap_or_default())
+        .disabled(props.bool("isDisabled")?.unwrap_or(false))
+        .read_only(props.bool("isReadOnly")?.unwrap_or(false))
+        .optional(props.bool("isOptional")?.unwrap_or(false))
+        .required(props.bool("isRequired")?.unwrap_or(false))
+        .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false));
+    if let Some(rows) = props.count("rows")? {
+        area = area.rows(rows);
+    }
+    if let Some(max_length) = props.count("maxLength")? {
+        area = area.max_length(max_length);
+    }
+    if let Some(placeholder) = props.str("placeholder")? {
+        area = area.placeholder(placeholder.to_owned());
+    }
+    if let Some(description) = props.str("description")? {
+        area = area.description(description.to_owned());
+    }
+    if let Some(width) = props.number("width")? {
+        area = area.width(px(width));
+    }
+    if let Some(status) = input_status(props, "TextArea")? {
+        area = area.status(status);
+    }
+    Ok(area.into_any_element())
+}
+
+/// An Astryx `status` object, `{type, message?}`.
+fn input_status(props: &mut Props<'_>, component: &str) -> Result<Option<InputStatus>, String> {
     match props.get("status") {
-        None => {}
+        None => Ok(None),
         Some(Value::Object(status)) => {
             let mut status = Props::new(status);
             let kind = status
@@ -188,12 +227,11 @@ fn text_input(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String
             if let Some(message) = status.str("message")? {
                 value = value.message(message.to_owned());
             }
-            status.finish("TextInput status")?;
-            input = input.status(value);
+            status.finish(&format!("{component} status"))?;
+            Ok(Some(value))
         }
-        Some(other) => return Err(format!("prop `status` must be an object, got {other}")),
+        Some(other) => Err(format!("prop `status` must be an object, got {other}")),
     }
-    Ok(input.into_any_element())
 }
 
 fn radio_list(
@@ -412,6 +450,19 @@ impl<'a> Props<'a> {
         }
     }
 
+    /// A non-negative whole number prop.
+    fn count(&mut self, key: &'a str) -> Result<Option<usize>, String> {
+        match self.get(key) {
+            None => Ok(None),
+            Some(Value::Number(n)) => n
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok())
+                .map(Some)
+                .ok_or_else(|| format!("prop `{key}` must be a whole number, got {n}")),
+            Some(other) => Err(format!("prop `{key}` must be a number, got {other}")),
+        }
+    }
+
     fn finish(self, component: &str) -> Result<(), String> {
         let unused: Vec<_> = self
             .map
@@ -436,8 +487,8 @@ mod tests {
 
     use gpui_astryx::{
         AstryxValue, Axis, BadgeVariant, ButtonSize, ButtonVariant, CardVariant, ControlSize,
-        DividerVariant, Elevation, InputStatusType, ProgressBarVariant, TextColor, TextInputSize,
-        TextRole,
+        DividerVariant, Elevation, InputStatusType, ProgressBarVariant, TextAreaSize, TextColor,
+        TextInputSize, TextRole,
     };
     use serde_json::Value;
 
@@ -475,6 +526,7 @@ mod tests {
             ("RadioList", "orientation", names::<Axis>()),
             ("ProgressBar", "variant", names::<ProgressBarVariant>()),
             ("TextInput", "size", names::<TextInputSize>()),
+            ("TextArea", "size", names::<TextAreaSize>()),
         ];
         let mut problems = Vec::new();
         for (component, prop, ours) in checks {

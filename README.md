@@ -67,6 +67,7 @@ cargo run -- --theme matcha --mode dark
 | `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label |
 | `ProgressBar` | value, max; accent, success, warning, error, neutral; value label with custom format; indeterminate (reduced motion pulses); disabled; hidden label |
 | `TextInput` | controlled; placeholder; description; sm, md, lg; disabled, read-only; password (masked); optional, required marker; error, warning, success status with message; width; hidden label; on Enter |
+| `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message; width; hidden label; Tab moves focus |
 
 Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
 from `gpui-base`, GPUI Kit's unstyled layer. Astryx's focus outline is drawn
@@ -149,7 +150,13 @@ the pinned packages.
   does not join an `InputGroup`. Touch-keyboard and autofill hints
   (`inputMode`, `enterKeyHint`, `autoCapitalize`, `autoComplete`,
   autocorrect, spellcheck) have no GPUI counterpart.
-- Eleven components so far; Astryx has many more.
+- `TextArea` has the same gaps as `TextInput`, and no resize grip
+  (Astryx web lets users drag its height). A word that fills a line exactly,
+  followed by a space, wraps to the next line in GPUI, where CSS lets the
+  space hang past the edge. The counter groups digits English-style
+  (`2,000`) in every locale. `htmlMaxLength`, paste, focus and blur
+  callbacks, autofocus and spellcheck are not ported.
+- Twelve components so far; Astryx has many more.
 
 ## License
 

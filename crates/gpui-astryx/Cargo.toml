@@ -25,6 +25,7 @@ inspector = ["gpui-kit/inspector"]
 [dependencies]
 astryx-tokens.workspace = true
 gpui-kit.workspace = true
+unicode-segmentation.workspace = true
 
 # Chrome resolves the `monospace` generic through fontconfig on Linux.
 [target.'cfg(target_os = "linux")'.dependencies]

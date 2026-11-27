@@ -14,6 +14,8 @@ mod progress_bar;
 mod radio;
 mod switch;
 mod text;
+mod text_area;
+mod text_field;
 mod text_input;
 
 pub use badge::{Badge, BadgeVariant};
@@ -25,6 +27,7 @@ pub use progress_bar::{ProgressBar, ProgressBarVariant};
 pub use radio::{RadioList, RadioListItem};
 pub use switch::Switch;
 pub use text::{Heading, Text, TextColor, TextRole};
+pub use text_area::{TextArea, TextAreaSize};
 pub use text_input::{InputStatus, InputStatusType, TextInput, TextInputSize};
 
 use astryx_tokens::{Color, ComponentStyle, ShadowLayer, Tokens};

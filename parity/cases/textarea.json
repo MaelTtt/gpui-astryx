@@ -1,0 +1,33 @@
+{
+  "component": "TextArea",
+  "cases": [
+    {"name": "default", "props": {"label": "Bio", "value": "Mathematician and writer.", "width": 320}},
+    {"name": "multi-line", "props": {"label": "Address", "value": "12 St James's Square\nLondon\nSW1Y 4JH", "width": 320}},
+    {"name": "wrapping", "props": {"label": "Notes", "value": "a loom weaves flowers and leaves; the engine weaves algebraic patterns, wrote ada in her notes.", "width": 320}},
+    {"name": "placeholder", "props": {"label": "Bio", "value": "", "placeholder": "Tell us about yourself", "width": 320}},
+    {"name": "description", "props": {"label": "Bio", "value": "Mathematician.", "description": "Shown on your profile.", "width": 320}},
+    {"name": "optional", "props": {"label": "Notes", "value": "", "isOptional": true, "width": 320}},
+    {"name": "required", "props": {"label": "Notes", "value": "Ada", "isRequired": true, "width": 320}},
+    {"name": "label-hidden", "props": {"label": "Message", "value": "", "placeholder": "Write a message", "isLabelHidden": true, "width": 320}},
+    {"name": "rows-1", "props": {"label": "Bio", "value": "Ada", "rows": 1, "width": 320}},
+    {"name": "rows-6", "props": {"label": "Bio", "value": "Ada", "rows": 6, "width": 320}},
+    {"name": "sm", "props": {"label": "Bio", "value": "Ada", "size": "sm", "width": 320}},
+    {"name": "lg", "props": {"label": "Bio", "value": "Ada", "size": "lg", "width": 320}},
+    {"name": "disabled", "props": {"label": "Bio", "value": "Mathematician and writer.", "isDisabled": true, "width": 320}},
+    {"name": "read-only", "props": {"label": "Bio", "value": "Mathematician and writer.", "isReadOnly": true, "width": 320}},
+    {"name": "error", "props": {"label": "Bio", "value": "Ada", "status": {"type": "error", "message": "Write at least two sentences."}, "width": 320}},
+    {"name": "warning", "props": {"label": "Bio", "value": "Ada", "status": {"type": "warning", "message": "Short bios get fewer replies."}, "width": 320}},
+    {"name": "success", "props": {"label": "Bio", "value": "Mathematician and writer.", "status": {"type": "success", "message": "Looks good."}, "width": 320}},
+    {"name": "error-no-message", "props": {"label": "Bio", "value": "Ada", "status": {"type": "error"}, "width": 320}},
+    {"name": "lg-error", "props": {"label": "Bio", "value": "Ada", "size": "lg", "status": {"type": "error", "message": "Too short."}, "width": 320}},
+    {"name": "counter", "props": {"label": "Bio", "value": "Mathematician and writer.", "maxLength": 100, "width": 320}},
+    {"name": "counter-over", "props": {"label": "Bio", "value": "Mathematician and writer.", "maxLength": 10, "width": 320}},
+    {"name": "counter-grouped", "props": {"label": "Essay", "value": "", "maxLength": 2000, "width": 320}},
+    {"name": "counter-error", "props": {"label": "Bio", "value": "Ada", "maxLength": 100, "status": {"type": "error", "message": "Too short."}, "width": 320}},
+    {"name": "counter-disabled", "props": {"label": "Bio", "value": "Ada", "maxLength": 100, "isDisabled": true, "width": 320}},
+    {"name": "hover", "state": "hover", "props": {"label": "Bio", "value": "Ada", "isLabelHidden": true, "width": 320}},
+    {"name": "hover-error", "state": "hover", "props": {"label": "Bio", "value": "Ada", "isLabelHidden": true, "status": {"type": "error"}, "width": 320}},
+    {"name": "focus", "state": "focus", "props": {"label": "Bio", "value": "", "placeholder": "Tell us about yourself", "width": 320}},
+    {"name": "focus-error", "state": "focus", "props": {"label": "Bio", "value": "", "placeholder": "Tell us about yourself", "status": {"type": "error", "message": "Required."}, "width": 320}}
+  ]
+}
