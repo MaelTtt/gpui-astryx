@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use super::{
-    ControlSize,
+    AstryxValue as _, ControlSize,
     field::field_label,
     focus::{focus_handle, focus_ring, is_focus_visible},
 };
@@ -97,11 +97,7 @@ impl RenderOnce for Switch {
         let padding = (height - thumb) / 2.0;
         // Themes restyle the track (Astryx's `switch` theme target), such as
         // its `--color-background-gray`.
-        let size = match self.size {
-            ControlSize::Sm => "sm",
-            ControlSize::Md => "md",
-        };
-        let mut props = vec![("size", size)];
+        let mut props = vec![("size", self.size.astryx_name())];
         if self.checked {
             props.push(("checked", "checked"));
         }

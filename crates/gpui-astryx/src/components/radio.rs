@@ -1,6 +1,5 @@
 use std::rc::Rc;
 
-use astryx_tokens::Tokens;
 use gpui::{
     App, Axis, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, RenderOnce, SharedString, Styled as _, Window, div,
@@ -8,9 +7,10 @@ use gpui::{
 };
 
 use super::{
-    ControlSize,
-    field::field_label,
+    AstryxValue as _, ControlSize,
+    field::{field, supporting_text},
     focus::{focus_handle, focus_ring, is_focus_visible},
+    indicator::IndicatorColors,
 };
 use crate::{
     AstryxStyled as _,
@@ -177,11 +177,11 @@ impl RenderOnce for RadioList {
                 // Astryx's row is an `Item` carrying the radio's theme
                 // props, so a theme's item rules (a selected row's
                 // secondary text) reach it.
-                let size = match self.size {
-                    ControlSize::Sm => "sm",
-                    ControlSize::Md => "md",
-                };
-                let mut props = vec![("density", "balanced"), ("align", "center"), ("size", size)];
+                let mut props = vec![
+                    ("density", "balanced"),
+                    ("align", "center"),
+                    ("size", self.size.astryx_name()),
+                ];
                 if checked {
                     props.push(("selected", "selected"));
                 }
@@ -226,7 +226,7 @@ impl RenderOnce for RadioList {
                                     .child(item.label),
                             )
                             .when_some(item.description, |this, description| {
-                                this.child(supporting(description, row_t, cx))
+                                this.child(supporting_text(description, row_t, cx))
                             }),
                     )
                     // Astryx rings the row too, square, around the circle's
@@ -237,43 +237,23 @@ impl RenderOnce for RadioList {
             })
             .collect();
 
-        // Astryx's `Field` around a `radiogroup`.
-        div()
+        let group = gpui::base::RadioGroup::new(self.id)
+            .axis(self.orientation)
             .flex()
-            .flex_col()
-            .min_w_0()
-            .when(!self.label_hidden, |this| {
-                this.gap(px(t.space.s1)).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .child(field_label(self.label.clone(), self.disabled, cx))
-                        .when_some(self.description, |this, description| {
-                            this.child(supporting(description, t, cx))
-                        }),
-                )
+            .map(|this| match self.orientation {
+                Axis::Vertical => this.flex_col().gap(px(t.space.s2)),
+                Axis::Horizontal => this.flex_row().gap(px(t.space.s5)),
             })
-            .child(
-                gpui::base::RadioGroup::new(self.id)
-                    .axis(self.orientation)
-                    .flex()
-                    .map(|this| match self.orientation {
-                        Axis::Vertical => this.flex_col().gap(px(t.space.s2)),
-                        Axis::Horizontal => this.flex_row().gap(px(t.space.s5)),
-                    })
-                    .children(rows),
-            )
+            .children(rows);
+        field(
+            self.label,
+            self.description,
+            self.label_hidden,
+            self.disabled,
+            group,
+            cx,
+        )
     }
-}
-
-/// Supporting text in the secondary color, as Astryx draws descriptions.
-fn supporting(text: SharedString, t: &Tokens, cx: &App) -> Div {
-    div()
-        .font_stack(cx.theme().body_font())
-        .type_style(&t.text.supporting)
-        .font_weight(FontWeight(t.font.weight.normal))
-        .text_color(t.color.text_secondary.hsla())
-        .child(text)
 }
 
 /// Astryx's `RadioIndicator`: a circle, filled with the accent and holding a
@@ -295,22 +275,7 @@ fn indicator(
         ControlSize::Sm => (20.0, 8.0),
         ControlSize::Md => (24.0, 10.0),
     };
-    let (fill, border, fill_hover, border_hover) = if checked {
-        let hover = c.accent.mix(c.tint_hover, 0.15);
-        (c.accent, c.accent, hover, hover)
-    } else {
-        (
-            c.background_surface,
-            c.border_emphasized,
-            c.background_surface.mix(c.tint_hover, 0.05),
-            c.border_emphasized.mix(c.tint_hover, 0.2),
-        )
-    };
-    let (fill, border) = match (disabled, checked) {
-        (true, true) => (fill, c.border),
-        (true, false) => (c.background_muted, c.border),
-        (false, _) => (fill, border),
-    };
+    let colors = IndicatorColors::new(checked, disabled, c);
     let border_width = t.size.border_width;
     let radius = side / 2.0;
 
@@ -323,31 +288,7 @@ fn indicator(
         .size(px(side))
         .rounded(px(radius))
         .border(px(border_width))
-        .map(|this| {
-            if disabled {
-                // As for the checkbox: Astryx fades the whole circle, GPUI
-                // fades each quad, so the border is painted already blended
-                // over the fill, and the fill inside it.
-                this.border_color(border.over(fill).hsla())
-                    .opacity(0.5)
-                    .child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .right_0()
-                            .bottom_0()
-                            .rounded(px(radius - border_width))
-                            .bg(fill.hsla()),
-                    )
-            } else {
-                this.border_color(border.hsla())
-                    .bg(fill.hsla())
-                    .group_hover(group, move |s| {
-                        s.bg(fill_hover.hsla()).border_color(border_hover.hsla())
-                    })
-            }
-        })
+        .map(|this| colors.paint(this, disabled, radius, border_width, group))
         .when(checked, |this| {
             this.child(
                 div()

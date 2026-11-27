@@ -7,6 +7,13 @@
        {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}},
        {"component": "RadioListItem", "props": {"label": "Push", "value": "push"}}
      ]},
+    {"name": "horizontal", "props": {"label": "Size", "value": "medium", "orientation": "horizontal"},
+     "fuzzy": {"pixels": 150, "reason": "Chrome antialiases a circle's edge softer than GPUI; the checked circle follows a text label, so in Chrome it sits at a fractional pixel and its whole rim shows it"},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Small", "value": "small"}},
+       {"component": "RadioListItem", "props": {"label": "Medium", "value": "medium"}},
+       {"component": "RadioListItem", "props": {"label": "Large", "value": "large"}}
+     ]},
     {"name": "no-selection", "props": {"label": "Plan", "value": ""},
      "children": [
        {"component": "RadioListItem", "props": {"label": "Free", "value": "free"}},

@@ -12,6 +12,6 @@
     {"name": "neutral", "width": 240, "props": {"label": "Indexing", "value": 50, "variant": "neutral"}},
     {"name": "disabled", "width": 240, "props": {"label": "Canceled", "value": 30, "hasValueLabel": true, "isDisabled": true}},
     {"name": "label-hidden", "width": 240, "props": {"label": "Hidden", "value": 55, "isLabelHidden": true}},
-    {"name": "label-hidden-value", "width": 240, "props": {"label": "Hidden", "value": 55, "isLabelHidden": true, "hasValueLabel": true}, "texts": ["55%"]}
+    {"name": "label-hidden-value", "width": 240, "props": {"label": "Hidden", "value": 55, "isLabelHidden": true, "hasValueLabel": true}}
   ]
 }

@@ -8,6 +8,7 @@ mod checkbox;
 mod divider;
 mod field;
 mod focus;
+mod indicator;
 mod progress_bar;
 mod radio;
 mod switch;
@@ -28,6 +29,43 @@ use gpui::{Styled, px};
 
 use crate::theme::ColorExt as _;
 
+/// A component option Astryx names in props and theme keys, such as
+/// [`ButtonVariant::Primary`] for `variant="primary"`. Useful to read
+/// options from configuration with Astryx's own names.
+pub trait AstryxValue: Copy + Sized + 'static {
+    /// Every value, in Astryx's documented order.
+    const ALL: &'static [Self];
+
+    /// The name Astryx gives this value.
+    fn astryx_name(self) -> &'static str;
+
+    /// The value Astryx calls `name`.
+    #[must_use]
+    fn from_astryx_name(name: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|v| v.astryx_name() == name)
+    }
+}
+
+/// Implements [`AstryxValue`]; the `match` keeps the list exhaustive.
+macro_rules! astryx_values {
+    ($ty:ty { $($variant:ident => $name:literal),+ $(,)? }) => {
+        impl $crate::components::AstryxValue for $ty {
+            const ALL: &'static [Self] = &[$(Self::$variant),+];
+
+            fn astryx_name(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $name),+
+                }
+            }
+        }
+    };
+}
+use astryx_values;
+
+astryx_values!(Elevation { None => "none", Low => "low", Med => "med", High => "high" });
+astryx_values!(ControlSize { Sm => "sm", Md => "md" });
+astryx_values!(gpui::Axis { Vertical => "vertical", Horizontal => "horizontal" });
+
 /// Resting shadow depth, from Astryx's shadow scale.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Elevation {
@@ -39,16 +77,6 @@ pub enum Elevation {
 }
 
 impl Elevation {
-    /// The Astryx `elevation` prop value.
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Self::None => "none",
-            Self::Low => "low",
-            Self::Med => "med",
-            Self::High => "high",
-        }
-    }
-
     pub(crate) fn layers(self, t: &Tokens) -> &'static [ShadowLayer] {
         match self {
             Self::None => &[],

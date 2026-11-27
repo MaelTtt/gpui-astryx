@@ -11,6 +11,7 @@
     {"name": "display-3", "props": {"type": "display-3"}, "children": "Revenue"},
     {"name": "secondary", "props": {"color": "secondary"}, "children": "Secondary color"},
     {"name": "accent", "props": {"color": "accent"}, "children": "Accent color"},
-    {"name": "disabled", "props": {"color": "disabled"}, "children": "Disabled color"}
+    {"name": "disabled", "props": {"color": "disabled"}, "children": "Disabled color"},
+    {"name": "placeholder", "props": {"color": "placeholder"}, "children": "Placeholder color"}
   ]
 }

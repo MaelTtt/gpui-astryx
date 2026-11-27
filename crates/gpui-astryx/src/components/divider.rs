@@ -5,6 +5,7 @@ use gpui::{
 
 use crate::{
     AstryxStyled as _,
+    components::astryx_values,
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -15,6 +16,8 @@ pub enum DividerVariant {
     Subtle,
     Strong,
 }
+
+astryx_values!(DividerVariant { Subtle => "subtle", Strong => "strong" });
 
 /// A rule that separates content, optionally labelled.
 #[derive(IntoElement)]

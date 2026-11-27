@@ -5,7 +5,7 @@
 //! cases with GPUI and compares.
 //!
 //! ```text
-//! astryx-parity <cases.json> <out-dir> <theme:mode,...>
+//! astryx-parity <cases.json> <out-dir> <theme:mode,...> [--case name,...]
 //! ```
 
 // A command-line tool reports on stdout.
@@ -23,8 +23,8 @@ use gpui_astryx::tokens::Mode;
 
 use crate::format::{Capture, CaseFile};
 
-/// Findings printed before the summary points to the report.
-const PRINTED_FINDINGS: usize = 40;
+/// Finding groups printed before the summary points to the report.
+const PRINTED_GROUPS: usize = 30;
 
 fn main() -> ExitCode {
     match run() {
@@ -39,8 +39,11 @@ fn main() -> ExitCode {
 
 fn run() -> Result<bool, String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [cases, out, combos] = args.as_slice() else {
-        return Err("usage: astryx-parity <cases.json> <out-dir> <theme:mode,...>".into());
+    let usage = "usage: astryx-parity <cases.json> <out-dir> <theme:mode,...> [--case name,...]";
+    let (cases, out, combos, only) = match args.as_slice() {
+        [cases, out, combos] => (cases, out, combos, None),
+        [cases, out, combos, flag, only] if flag == "--case" => (cases, out, combos, Some(only)),
+        _ => return Err(usage.into()),
     };
     let file: CaseFile =
         serde_json::from_str(&fs::read_to_string(cases).map_err(|e| format!("{cases}: {e}"))?)
@@ -58,8 +61,21 @@ fn run() -> Result<bool, String> {
         })
         .collect::<Result<Vec<_>, String>>()?;
     let out = Path::new(out);
+    let selected: Vec<usize> = match only {
+        None => (0..file.cases.len()).collect(),
+        Some(names) => names
+            .split(',')
+            .map(|name| {
+                file.cases
+                    .iter()
+                    .position(|c| c.name == name)
+                    .ok_or_else(|| format!("{cases} has no case `{name}`"))
+            })
+            .collect::<Result<_, _>>()?,
+    };
+    let chosen: Vec<_> = selected.iter().map(|&i| file.cases[i].clone()).collect();
 
-    render::render(&file, out, &combos)?;
+    render::render(&file, &selected, out, &combos)?;
 
     let mut results = Vec::new();
     for (theme, mode) in &combos {
@@ -71,27 +87,31 @@ fn run() -> Result<bool, String> {
             )
             .map_err(|e| format!("{}: {e}", path.display()))
         };
-        results.extend(compare::compare(
-            &file.cases,
-            &read("web.json")?,
-            &read("gpui.json")?,
-            &dir,
-        )?);
+        let mut web = read("web.json")?;
+        if web.cases.len() != file.cases.len() {
+            return Err(format!(
+                "{}: web captured {} cases, the case file has {}",
+                dir.display(),
+                web.cases.len(),
+                file.cases.len()
+            ));
+        }
+        let mut all: Vec<_> = web.cases.drain(..).map(Some).collect();
+        web.cases = selected.iter().filter_map(|&i| all[i].take()).collect();
+        results.extend(compare::compare(&chosen, &web, &read("gpui.json")?, &dir)?);
     }
     compare::write_summary(out, &file.component, &results)?;
 
     let failed: Vec<_> = results.iter().filter(|r| !r.pass).collect();
-    let mut printed = 0;
-    for r in &failed {
-        for finding in &r.findings {
-            if printed < PRINTED_FINDINGS {
-                println!("{} {}-{}: {finding}", r.case, r.theme, r.mode);
-            }
-            printed += 1;
-        }
+    let groups = compare::grouped(&results);
+    for g in groups.iter().take(PRINTED_GROUPS) {
+        println!("{g}");
     }
-    if printed > PRINTED_FINDINGS {
-        println!("... {} more findings", printed - PRINTED_FINDINGS);
+    if groups.len() > PRINTED_GROUPS {
+        println!(
+            "... {} more kinds of finding",
+            groups.len() - PRINTED_GROUPS
+        );
     }
     let pass = failed.is_empty();
     println!(

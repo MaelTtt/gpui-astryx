@@ -5,9 +5,8 @@
 use std::collections::BTreeSet;
 
 use gpui_astryx::{
-    AnyElement, Axis, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, CardVariant,
-    Checkbox, ControlSize, Divider, DividerVariant, ElementId, Elevation, Heading,
-    IntoElement as _, ParentElement as _, ProgressBar, ProgressBarVariant, RadioList,
+    AnyElement, AstryxValue, Axis, Badge, Button, Card, Checkbox, Divider, DividerVariant,
+    ElementId, Heading, IntoElement as _, ParentElement as _, ProgressBar, RadioList,
     RadioListItem, Styled as _, Switch, Text, TextColor, TextRole, px,
 };
 use serde_json::{Map, Value};
@@ -56,76 +55,23 @@ fn node(
 }
 
 fn button(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
-    let variant = match props.str("variant")?.unwrap_or("secondary") {
-        "primary" => ButtonVariant::Primary,
-        "secondary" => ButtonVariant::Secondary,
-        "ghost" => ButtonVariant::Ghost,
-        "destructive" => ButtonVariant::Destructive,
-        other => return Err(format!("Button variant `{other}` has no GPUI equivalent")),
-    };
-    let size = match props.str("size")?.unwrap_or("md") {
-        "sm" => ButtonSize::Sm,
-        "md" => ButtonSize::Md,
-        "lg" => ButtonSize::Lg,
-        other => return Err(format!("Button size `{other}` has no GPUI equivalent")),
-    };
     Ok(Button::new(id, props.required_str("label")?.to_owned())
-        .variant(variant)
-        .size(size)
+        .variant(props.choice("variant")?.unwrap_or_default())
+        .size(props.choice("size")?.unwrap_or_default())
         .disabled(props.bool("isDisabled")?.unwrap_or(false))
         .into_any_element())
 }
 
 fn badge(props: &mut Props<'_>) -> Result<AnyElement, String> {
-    let variant = match props.str("variant")?.unwrap_or("neutral") {
-        "neutral" => BadgeVariant::Neutral,
-        "info" => BadgeVariant::Info,
-        "success" => BadgeVariant::Success,
-        "warning" => BadgeVariant::Warning,
-        "error" => BadgeVariant::Error,
-        "blue" => BadgeVariant::Blue,
-        "cyan" => BadgeVariant::Cyan,
-        "green" => BadgeVariant::Green,
-        "orange" => BadgeVariant::Orange,
-        "pink" => BadgeVariant::Pink,
-        "purple" => BadgeVariant::Purple,
-        "red" => BadgeVariant::Red,
-        "teal" => BadgeVariant::Teal,
-        "yellow" => BadgeVariant::Yellow,
-        other => return Err(format!("Badge variant `{other}` has no GPUI equivalent")),
-    };
     Ok(Badge::new(props.required_str("label")?.to_owned())
-        .variant(variant)
+        .variant(props.choice("variant")?.unwrap_or_default())
         .into_any_element())
 }
 
 fn card(props: &mut Props<'_>, children: Vec<AnyElement>) -> Result<AnyElement, String> {
-    let variant = match props.str("variant")?.unwrap_or("default") {
-        "default" => CardVariant::Default,
-        "transparent" => CardVariant::Transparent,
-        "muted" => CardVariant::Muted,
-        "blue" => CardVariant::Blue,
-        "cyan" => CardVariant::Cyan,
-        "gray" => CardVariant::Gray,
-        "green" => CardVariant::Green,
-        "orange" => CardVariant::Orange,
-        "pink" => CardVariant::Pink,
-        "purple" => CardVariant::Purple,
-        "red" => CardVariant::Red,
-        "teal" => CardVariant::Teal,
-        "yellow" => CardVariant::Yellow,
-        other => return Err(format!("Card variant `{other}` has no GPUI equivalent")),
-    };
-    let elevation = match props.str("elevation")?.unwrap_or("none") {
-        "none" => Elevation::None,
-        "low" => Elevation::Low,
-        "med" => Elevation::Med,
-        "high" => Elevation::High,
-        other => return Err(format!("Card elevation `{other}` has no GPUI equivalent")),
-    };
     let mut card = Card::new()
-        .variant(variant)
-        .elevation(elevation)
+        .variant(props.choice("variant")?.unwrap_or_default())
+        .elevation(props.choice("elevation")?.unwrap_or_default())
         .children(children);
     if let Some(width) = props.number("width")? {
         card = card.w(px(width));
@@ -134,25 +80,14 @@ fn card(props: &mut Props<'_>, children: Vec<AnyElement>) -> Result<AnyElement, 
 }
 
 fn text(props: &mut Props<'_>, content: String) -> Result<AnyElement, String> {
-    let role = match props.str("type")?.unwrap_or("body") {
-        "body" => TextRole::Body,
-        "large" => TextRole::Large,
-        "label" => TextRole::Label,
-        "supporting" => TextRole::Supporting,
-        "code" => TextRole::Code,
-        "display-1" => TextRole::Display1,
-        "display-2" => TextRole::Display2,
-        "display-3" => TextRole::Display3,
-        other => return Err(format!("Text type `{other}` has no GPUI equivalent")),
-    };
     // GPUI text is always its own box; Astryx draws the same with `block`.
     match props.str("display")? {
         None | Some("block") => {}
         Some(other) => return Err(format!("Text display `{other}` has no GPUI equivalent")),
     }
-    let mut text = Text::new(content).role(role);
-    if let Some(color) = props.str("color")? {
-        text = text.color(text_color(color)?);
+    let mut text = Text::new(content).role(props.choice::<TextRole>("type")?.unwrap_or_default());
+    if let Some(color) = props.choice::<TextColor>("color")? {
+        text = text.color(color);
     }
     Ok(text.into_any_element())
 }
@@ -171,30 +106,16 @@ fn heading(props: &mut Props<'_>, content: String) -> Result<AnyElement, String>
 }
 
 fn switch(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
-    let size = match props.str("size")?.unwrap_or("md") {
-        "sm" => ControlSize::Sm,
-        "md" => ControlSize::Md,
-        other => return Err(format!("Switch size `{other}` has no GPUI equivalent")),
-    };
     let value = props.bool("value")?.ok_or("prop `value` is required")?;
     Ok(Switch::new(id, props.required_str("label")?.to_owned())
         .checked(value)
-        .size(size)
+        .size(props.choice("size")?.unwrap_or_default())
         .disabled(props.bool("isDisabled")?.unwrap_or(false))
         .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false))
         .into_any_element())
 }
 
 fn checkbox(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
-    let size = match props.str("size")?.unwrap_or("md") {
-        "sm" => ControlSize::Sm,
-        "md" => ControlSize::Md,
-        other => {
-            return Err(format!(
-                "CheckboxInput size `{other}` has no GPUI equivalent"
-            ));
-        }
-    };
     let (checked, indeterminate) = match props.get("value") {
         Some(Value::Bool(value)) => (*value, false),
         Some(Value::String(s)) if s == "indeterminate" => (false, true),
@@ -208,27 +129,15 @@ fn checkbox(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> 
     Ok(Checkbox::new(id, props.required_str("label")?.to_owned())
         .checked(checked)
         .indeterminate(indeterminate)
-        .size(size)
+        .size(props.choice("size")?.unwrap_or_default())
         .disabled(props.bool("isDisabled")?.unwrap_or(false))
         .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false))
         .into_any_element())
 }
 
 fn progress_bar(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
-    let variant = match props.str("variant")?.unwrap_or("accent") {
-        "accent" => ProgressBarVariant::Accent,
-        "success" => ProgressBarVariant::Success,
-        "warning" => ProgressBarVariant::Warning,
-        "error" => ProgressBarVariant::Error,
-        "neutral" => ProgressBarVariant::Neutral,
-        other => {
-            return Err(format!(
-                "ProgressBar variant `{other}` has no GPUI equivalent"
-            ));
-        }
-    };
     let mut bar = ProgressBar::new(id, props.required_str("label")?.to_owned())
-        .variant(variant)
+        .variant(props.choice("variant")?.unwrap_or_default())
         .value_label(props.bool("hasValueLabel")?.unwrap_or(false))
         .indeterminate(props.bool("isIndeterminate")?.unwrap_or(false))
         .disabled(props.bool("isDisabled")?.unwrap_or(false))
@@ -247,24 +156,10 @@ fn radio_list(
     children: &mut Children<'_>,
     id: ElementId,
 ) -> Result<AnyElement, String> {
-    let size = match props.str("size")?.unwrap_or("md") {
-        "sm" => ControlSize::Sm,
-        "md" => ControlSize::Md,
-        other => return Err(format!("RadioList size `{other}` has no GPUI equivalent")),
-    };
-    let orientation = match props.str("orientation")?.unwrap_or("vertical") {
-        "vertical" => Axis::Vertical,
-        "horizontal" => Axis::Horizontal,
-        other => {
-            return Err(format!(
-                "RadioList orientation `{other}` has no GPUI equivalent"
-            ));
-        }
-    };
     let mut list = RadioList::new(id, props.required_str("label")?.to_owned())
         .value(props.required_str("value")?.to_owned())
-        .orientation(orientation)
-        .size(size)
+        .orientation(props.choice("orientation")?.unwrap_or(Axis::Vertical))
+        .size(props.choice("size")?.unwrap_or_default())
         .disabled(props.bool("isDisabled")?.unwrap_or(false))
         .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false));
     if let Some(description) = props.str("description")? {
@@ -296,20 +191,15 @@ fn radio_list(
 }
 
 fn divider(props: &mut Props<'_>) -> Result<AnyElement, String> {
-    let mut divider = match props.str("orientation")?.unwrap_or("horizontal") {
-        "horizontal" => Divider::horizontal(),
-        "vertical" => Divider::vertical(),
-        other => {
-            return Err(format!(
-                "Divider orientation `{other}` has no GPUI equivalent"
-            ));
-        }
+    let mut divider = match props.choice("orientation")?.unwrap_or(Axis::Horizontal) {
+        Axis::Horizontal => Divider::horizontal(),
+        Axis::Vertical => Divider::vertical(),
     };
-    divider = divider.variant(match props.str("variant")?.unwrap_or("subtle") {
-        "subtle" => DividerVariant::Subtle,
-        "strong" => DividerVariant::Strong,
-        other => return Err(format!("Divider variant `{other}` has no GPUI equivalent")),
-    });
+    divider = divider.variant(
+        props
+            .choice::<DividerVariant>("variant")?
+            .unwrap_or_default(),
+    );
     if let Some(label) = props.str("label")? {
         divider = divider.label(label.to_owned());
     }
@@ -334,17 +224,6 @@ fn divider(props: &mut Props<'_>) -> Result<AnyElement, String> {
         Some(other) => return Err(format!("prop `style` must be an object, got {other}")),
     }
     Ok(divider.into_any_element())
-}
-
-fn text_color(color: &str) -> Result<TextColor, String> {
-    Ok(match color {
-        "primary" => TextColor::Primary,
-        "secondary" => TextColor::Secondary,
-        "disabled" => TextColor::Disabled,
-        "accent" => TextColor::Accent,
-        "inherit" => TextColor::Inherit,
-        other => return Err(format!("Text color `{other}` has no GPUI equivalent")),
-    })
 }
 
 /// A case's `children`: text, one child component, or a list of them.
@@ -465,6 +344,20 @@ impl<'a> Props<'a> {
         }
     }
 
+    /// An option prop, by its Astryx name.
+    fn choice<T: AstryxValue>(&mut self, key: &'a str) -> Result<Option<T>, String> {
+        let Some(name) = self.str(key)? else {
+            return Ok(None);
+        };
+        T::from_astryx_name(name).map(Some).ok_or_else(|| {
+            let known: Vec<_> = T::ALL.iter().map(|v| v.astryx_name()).collect();
+            format!(
+                "prop `{key}` value `{name}` has no GPUI equivalent (GPUI has {})",
+                known.join(", ")
+            )
+        })
+    }
+
     #[expect(clippy::cast_possible_truncation, reason = "CSS pixels fit an f32")]
     fn number(&mut self, key: &'a str) -> Result<Option<f32>, String> {
         match self.get(key) {
@@ -489,5 +382,68 @@ impl<'a> Props<'a> {
                 unused.join(", ")
             ))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use gpui_astryx::{
+        AstryxValue, Axis, BadgeVariant, ButtonSize, ButtonVariant, CardVariant, ControlSize,
+        DividerVariant, Elevation, ProgressBarVariant, TextColor, TextRole,
+    };
+    use serde_json::Value;
+
+    fn names<T: AstryxValue>() -> Vec<&'static str> {
+        T::ALL.iter().map(|v| v.astryx_name()).collect()
+    }
+
+    /// The string literals of a TypeScript union such as `'sm' | 'md'`.
+    fn literals(ty: &str) -> Vec<&str> {
+        ty.split('|')
+            .filter_map(|part| part.trim().strip_prefix('\'')?.strip_suffix('\''))
+            .collect()
+    }
+
+    /// Every option enum offers exactly the values Astryx documents for its
+    /// prop, so an Astryx release that adds one fails here.
+    #[test]
+    fn options_match_astryx_contracts() {
+        let contracts: Value =
+            serde_json::from_str(include_str!("../../../parity/contracts.json")).expect("json");
+        let checks = [
+            ("Button", "variant", names::<ButtonVariant>()),
+            ("Button", "size", names::<ButtonSize>()),
+            ("Button", "elevation", names::<Elevation>()),
+            ("Badge", "variant", names::<BadgeVariant>()),
+            ("Card", "variant", names::<CardVariant>()),
+            ("Card", "elevation", names::<Elevation>()),
+            ("Text", "type", names::<TextRole>()),
+            ("Text", "color", names::<TextColor>()),
+            ("Divider", "variant", names::<DividerVariant>()),
+            ("Divider", "orientation", names::<Axis>()),
+            ("Switch", "size", names::<ControlSize>()),
+            ("CheckboxInput", "size", names::<ControlSize>()),
+            ("RadioList", "size", names::<ControlSize>()),
+            ("RadioList", "orientation", names::<Axis>()),
+            ("ProgressBar", "variant", names::<ProgressBarVariant>()),
+        ];
+        let mut problems = Vec::new();
+        for (component, prop, ours) in checks {
+            let ty = contracts["components"][component]["props"]
+                .as_array()
+                .and_then(|props| props.iter().find(|p| p["name"] == prop))
+                .and_then(|p| p["type"].as_str())
+                .unwrap_or_else(|| panic!("Astryx documents no {component} `{prop}`"));
+            let astryx: BTreeSet<&str> = literals(ty).into_iter().collect();
+            let ours: BTreeSet<&str> = ours.into_iter().collect();
+            if astryx != ours {
+                problems.push(format!(
+                    "{component} `{prop}`: Astryx has {astryx:?}, gpui-astryx {ours:?}"
+                ));
+            }
+        }
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
     }
 }

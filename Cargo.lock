@@ -294,6 +294,7 @@ dependencies = [
 name = "astryx-parity"
 version = "0.0.0"
 dependencies = [
+ "gallery",
  "gpui-astryx",
  "gpui-kit",
  "gpui-pre",

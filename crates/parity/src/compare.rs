@@ -2,7 +2,7 @@
 //! tolerance is a finding, named with both values; a case passes only with
 //! no findings and no unmeasured paint.
 
-use std::{fmt::Write as _, fs, path::Path};
+use std::{cell::Cell, collections::BTreeMap, fmt::Write as _, fs, path::Path};
 
 use image::{Rgba, RgbaImage};
 use serde::Serialize;
@@ -71,21 +71,18 @@ pub(crate) fn compare(
     for (i, (w, g)) in web.cases.iter().zip(&gpui.cases).enumerate() {
         let mut findings = Vec::new();
         let mut notes = Vec::new();
-        compare_case(w, g, &mut findings, &mut notes);
-        let diff_image = format!("diff-{i}.png");
+        let runs = TextRuns::new(&w.ink);
+        compare_case(w, g, &runs, &mut findings, &mut notes);
+        let diff_image = w.shot.replacen("web-", "diff-", 1);
         let glyphs = glyph_areas(w, g)
             .into_iter()
             .map(|[x, y, width, height]| {
                 [x, y, x + width, y + height].map(|v| (v + web.margin) * SCALE)
             })
             .collect::<Vec<_>>();
-        // What the text-width note accepts moves edges sideways by up to a
-        // CSS pixel; the screenshots get the same allowance.
-        let shift_x = if notes.iter().any(|n| n.contains(TEXT_WIDTH_NOTE)) {
-            SCALE as i64
-        } else {
-            SHIFT
-        };
+        // Edges that text rounding moved get the same allowance in the
+        // screenshots.
+        let shift_x = SHIFT.max((runs.accepted.get() * SCALE).ceil() as i64);
         let diff = pixel_diff(
             &dir.join(&w.shot),
             &dir.join(&g.shot),
@@ -122,21 +119,27 @@ pub(crate) fn compare(
     Ok(results)
 }
 
-fn compare_case(w: &CasePaint, g: &CasePaint, findings: &mut Vec<String>, notes: &mut Vec<String>) {
+fn compare_case(
+    w: &CasePaint,
+    g: &CasePaint,
+    runs: &TextRuns,
+    findings: &mut Vec<String>,
+    notes: &mut Vec<String>,
+) {
     for warning in &w.warnings {
         findings.push(format!("web: {warning}"));
     }
     for warning in &g.warnings {
         findings.push(format!("gpui: {warning}"));
     }
-    let has_text = !w.ink.is_empty();
-    width(
+    runs.check(
         findings,
         notes,
         "size width",
         w.size[0],
         g.size[0],
-        has_text,
+        TOLERANCE.geometry,
+        runs.across([0.0, 0.0, w.size[0], w.size[1]]),
     );
     num(
         findings,
@@ -148,7 +151,7 @@ fn compare_case(w: &CasePaint, g: &CasePaint, findings: &mut Vec<String>, notes:
 
     let pairs = match_by(&w.boxes, &g.boxes, |b| b.rect);
     for (wi, gi) in &pairs.matched {
-        compare_box(findings, notes, &w.boxes[*wi], &g.boxes[*gi], has_text);
+        compare_box(findings, notes, runs, &w.boxes[*wi], &g.boxes[*gi]);
     }
     for wi in &pairs.web_only {
         findings.push(format!(
@@ -194,7 +197,7 @@ fn compare_case(w: &CasePaint, g: &CasePaint, findings: &mut Vec<String>, notes:
         [only] => Some(**only),
         _ => None,
     };
-    compare_ink(findings, notes, &w.ink, &g.ink, metrics);
+    compare_ink(findings, notes, runs, &w.ink, &g.ink, metrics);
 }
 
 fn num(findings: &mut Vec<String>, what: &str, web: f32, gpui: f32, tolerance: f32) {
@@ -206,29 +209,111 @@ fn num(findings: &mut Vec<String>, what: &str, web: f32, gpui: f32, tolerance: f
     }
 }
 
-const TEXT_WIDTH_NOTE: &str = "GPUI rounds text width up to a whole pixel";
+const TEXT_WIDTH_NOTE: &str = "GPUI rounds each text element's width up to a whole pixel";
 
-/// GPUI's text element rounds its width up to a whole pixel
-/// (`elements/text.rs` in gpui-pre), so anything sized by text can be up to
-/// a pixel wider than in a browser. Nothing in a port can change that.
-fn width(
-    findings: &mut Vec<String>,
-    notes: &mut Vec<String>,
-    what: &str,
-    web: f32,
-    gpui: f32,
-    has_text: bool,
-) {
-    let wider = gpui - web;
-    if has_text && wider > TOLERANCE.geometry && wider < 1.0 + 1e-3 {
-        notes.push(format!(
-            "{what}: web {web}, gpui {gpui} ({TEXT_WIDTH_NOTE})"
-        ));
-    } else {
-        num(findings, what, web, gpui, TOLERANCE.geometry);
-    }
+/// Where the web side's text elements are, for the allowance GPUI's text
+/// rounding needs. GPUI's text element rounds its width up to a whole pixel
+/// (`elements/text.rs` in gpui-pre), so each text element can be up to a
+/// pixel wider than in a browser, and what follows it on its row moves right
+/// by as much. Nothing in a port can change that.
+struct TextRuns {
+    /// Each text element's ink bounds, with its run id.
+    runs: Vec<(u32, [f32; 4])>,
+    /// The largest rightward move accepted so far, in CSS pixels.
+    accepted: Cell<f32>,
 }
 
+impl TextRuns {
+    fn new(ink: &[Ink]) -> Self {
+        let mut runs = BTreeMap::<u32, [f32; 4]>::new();
+        for ink in ink {
+            let Some(text) = ink.text else { continue };
+            let [x, y, w, h] = ink.rect;
+            runs.entry(text.run)
+                .and_modify(|r| {
+                    let (right, bottom) = ((r[0] + r[2]).max(x + w), (r[1] + r[3]).max(y + h));
+                    r[0] = r[0].min(x);
+                    r[1] = r[1].min(y);
+                    r[2] = right - r[0];
+                    r[3] = bottom - r[1];
+                })
+                .or_insert(ink.rect);
+        }
+        Self {
+            runs: runs.into_iter().collect(),
+            accepted: Cell::new(0.0),
+        }
+    }
+
+    fn overlaps_rows(run: [f32; 4], top: f32, bottom: f32) -> bool {
+        run[1] < bottom && top < run[1] + run[3]
+    }
+
+    /// Text elements wholly left of `x` on the rows from `top` to `bottom`,
+    /// other than `own`: each moves what starts at `x` by up to a pixel.
+    fn before(&self, x: f32, top: f32, bottom: f32, own: Option<u32>) -> f32 {
+        // Ink can overhang its element's advance a little.
+        const OVERHANG: f32 = 1.0;
+        self.runs
+            .iter()
+            .filter(|(id, r)| {
+                Some(*id) != own
+                    && r[0] + r[2] <= x + OVERHANG
+                    && Self::overlaps_rows(*r, top, bottom)
+            })
+            .count() as f32
+    }
+
+    /// The most text elements side by side within `rect`: each can widen it
+    /// by up to a pixel.
+    fn across(&self, rect: [f32; 4]) -> f32 {
+        const EDGE: f32 = 1.0;
+        let inside: Vec<[f32; 4]> = self
+            .runs
+            .iter()
+            .map(|(_, r)| *r)
+            .filter(|r| r[0] >= rect[0] - EDGE && r[0] + r[2] <= rect[0] + rect[2] + EDGE)
+            .filter(|r| Self::overlaps_rows(*r, rect[1], rect[1] + rect[3]))
+            .collect();
+        inside
+            .iter()
+            .map(|r| {
+                inside
+                    .iter()
+                    .filter(|o| Self::overlaps_rows(**o, r[1], r[1] + r[3]))
+                    .count()
+            })
+            .max()
+            .unwrap_or(0) as f32
+    }
+
+    /// Compares a left edge or width that GPUI's text rounding can push right
+    /// (or widen) by up to `allowance` pixels beyond `tolerance`.
+    #[allow(clippy::too_many_arguments)]
+    fn check(
+        &self,
+        findings: &mut Vec<String>,
+        notes: &mut Vec<String>,
+        what: &str,
+        web: f32,
+        gpui: f32,
+        tolerance: f32,
+        allowance: f32,
+    ) {
+        let moved = gpui - web;
+        if allowance > 0.0
+            && moved > tolerance + 1e-3
+            && moved <= tolerance.max(0.0) + allowance + 1e-3
+        {
+            self.accepted.set(self.accepted.get().max(moved));
+            notes.push(format!(
+                "{what}: web {web}, gpui {gpui} ({TEXT_WIDTH_NOTE}; {allowance} on its row)"
+            ));
+        } else {
+            num(findings, what, web, gpui, tolerance);
+        }
+    }
+}
 fn rect4(findings: &mut Vec<String>, what: &str, web: [f32; 4], gpui: [f32; 4], tolerance: f32) {
     for (k, name) in ["x", "y", "width", "height"].iter().enumerate() {
         num(
@@ -290,17 +375,20 @@ fn group_border(border: Option<&str>, background: Option<&str>, opacity: f32) ->
 fn compare_box(
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
+    runs: &TextRuns,
     w: &PaintBox,
     g: &PaintBox,
-    has_text: bool,
 ) {
     let what = format!("box {}", w.what);
-    num(
+    let [x, y, width, height] = w.rect;
+    runs.check(
         findings,
+        notes,
         &format!("{what} x"),
-        w.rect[0],
+        x,
         g.rect[0],
         TOLERANCE.geometry,
+        runs.before(x, y, y + height, None),
     );
     num(
         findings,
@@ -309,13 +397,14 @@ fn compare_box(
         g.rect[1],
         TOLERANCE.geometry,
     );
-    width(
+    runs.check(
         findings,
         notes,
         &format!("{what} width"),
-        w.rect[2],
+        width,
         g.rect[2],
-        has_text,
+        TOLERANCE.geometry,
+        runs.across(w.rect),
     );
     num(
         findings,
@@ -485,6 +574,7 @@ fn baseline_shift(web: &Ink, metrics: Option<[f32; 2]>) -> Option<f32> {
 fn compare_ink(
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
+    runs: &TextRuns,
     web: &[Ink],
     gpui: &[Ink],
     metrics: Option<[f32; 2]>,
@@ -514,14 +604,23 @@ fn compare_ink(
             edges(a.rect),
             edges([b.rect[0], b.rect[1] + shift, b.rect[2], b.rect[3]]),
         );
+        let [x, y, _, height] = a.rect;
+        let before = runs.before(x, y, y + height, a.text.map(|t| t.run));
         for (k, edge) in ["left", "top", "right", "bottom"].iter().enumerate() {
-            num(
-                findings,
-                &format!("{what} ink {edge}"),
-                ea[k],
-                eb[k],
-                TOLERANCE.glyph,
-            );
+            let what = format!("{what} ink {edge}");
+            if k % 2 == 0 {
+                runs.check(
+                    findings,
+                    notes,
+                    &what,
+                    ea[k],
+                    eb[k],
+                    TOLERANCE.glyph,
+                    before,
+                );
+            } else {
+                num(findings, &what, ea[k], eb[k], TOLERANCE.glyph);
+            }
         }
         color(
             findings,
@@ -726,6 +825,42 @@ fn pixel_diff(
     Ok(diff)
 }
 
+/// Failing findings grouped by case and kind (the text before the first
+/// `: `), most widespread first, each with one example and where it shows.
+pub(crate) fn grouped(results: &[CaseResult]) -> Vec<String> {
+    let mut groups: Vec<(&str, &str, &str, Vec<String>)> = Vec::new();
+    for r in results.iter().filter(|r| !r.pass) {
+        for f in &r.findings {
+            let (kind, example) = f.split_once(": ").unwrap_or((f, ""));
+            let at = format!("{}-{}", r.theme, r.mode);
+            match groups
+                .iter_mut()
+                .find(|(case, k, _, _)| *case == r.case && *k == kind)
+            {
+                Some((_, _, _, places)) => {
+                    if !places.contains(&at) {
+                        places.push(at);
+                    }
+                }
+                None => groups.push((&r.case, kind, example, vec![at])),
+            }
+        }
+    }
+    groups.sort_by_key(|g| std::cmp::Reverse(g.3.len()));
+    groups
+        .into_iter()
+        .map(|(case, kind, example, places)| {
+            let captures = results.iter().filter(|r| r.case == case).count();
+            let where_ = if places.len() == captures {
+                "in every capture".to_string()
+            } else {
+                format!("in {} of {captures}: {}", places.len(), places.join(", "))
+            };
+            format!("{case} · {kind}: {example} ({where_})")
+        })
+        .collect()
+}
+
 /// A markdown report of every result.
 pub(crate) fn report(component: &str, results: &[CaseResult]) -> String {
     let passed = results.iter().filter(|r| r.pass).count();
@@ -734,6 +869,14 @@ pub(crate) fn report(component: &str, results: &[CaseResult]) -> String {
         passed,
         results.len()
     );
+    let groups = grouped(results);
+    if !groups.is_empty() {
+        md.push_str("## Failing findings, grouped\n\n");
+        for g in &groups {
+            let _ = writeln!(md, "- {g}");
+        }
+        md.push('\n');
+    }
     for r in results {
         let _ = writeln!(
             md,

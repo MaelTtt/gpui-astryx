@@ -5,9 +5,13 @@
 //!   committed file differs.
 //! - `export-tokens [--check]`: re-run the Node exporter against the pinned
 //!   Astryx packages in `tools/token-export`, then regenerate the Rust.
-//! - `parity <Component|all> [--theme a,b] [--mode light,dark]`: check that
-//!   a component, or every component with cases, paints what Astryx web
-//!   paints (see `parity/README.md`).
+//! - `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b]
+//!   [--fresh]`: check that a component, or every component with cases,
+//!   paints what Astryx web paints (see `parity/README.md`).
+//! - `shot [--theme a,b] [--mode light,dark] [--size WxH]`: screenshots of
+//!   the gallery in each theme and mode, rendered headless.
+//! - `astryx [Component]`: what Astryx documents for a component (props,
+//!   theme targets) and which props its parity cases exercise.
 
 // A command-line tool reports on stdout.
 #![allow(clippy::print_stdout)]
@@ -29,7 +33,9 @@ fn main() -> ExitCode {
         Some("tokens") => tokens(check),
         Some("export-tokens") => export_tokens(check).and_then(|()| tokens(check)),
         Some("parity") => parity(&args[1..]),
-        _ => Err("usage: cargo xtask <tokens|export-tokens> [--check] | parity <Component>".into()),
+        Some("shot") => shot(&args[1..]),
+        Some("astryx") => astryx(&args[1..]),
+        _ => Err("usage: cargo xtask <tokens|export-tokens> [--check] | parity <Component|all> | shot | astryx [Component]".into()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -47,6 +53,104 @@ fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
+/// `cargo xtask astryx <Component>`
+///
+/// What Astryx documents for a component (props with type and default, theme
+/// targets, from `parity/contracts.json`) and which props its parity cases
+/// exercise. A starting point for porting or extending a component.
+fn astryx(args: &[String]) -> Result<()> {
+    let root = repo_root();
+    let contracts: Value = serde_json::from_str(
+        &std::fs::read_to_string(root.join("parity/contracts.json"))
+            .map_err(|e| format!("parity/contracts.json: {e}"))?,
+    )
+    .map_err(|e| format!("parity/contracts.json: {e}"))?;
+    let components = contracts["components"]
+        .as_object()
+        .ok_or("parity/contracts.json has no components")?;
+    let Some(query) = positional(args) else {
+        let names: Vec<&str> = components.keys().map(String::as_str).collect();
+        println!("{} Astryx components: {}", names.len(), names.join(", "));
+        return Ok(());
+    };
+    let (name, contract) = components
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(query))
+        .ok_or_else(|| format!("Astryx documents no component `{query}`"))?;
+
+    let cases_path = root
+        .join("parity/cases")
+        .join(format!("{}.json", name.to_lowercase()));
+    let mut exercised = BTreeMap::<String, usize>::new();
+    let mut case_count = 0;
+    if let Ok(text) = std::fs::read_to_string(&cases_path) {
+        let cases: Value = serde_json::from_str(&text).map_err(|e| format!("{e}"))?;
+        for case in cases["cases"].as_array().into_iter().flatten() {
+            case_count += 1;
+            for key in case["props"].as_object().into_iter().flat_map(|p| p.keys()) {
+                *exercised.entry(key.clone()).or_default() += 1;
+            }
+        }
+    }
+
+    println!(
+        "{name} (Astryx {}, packages/core/src/{})",
+        contracts["astryx"].as_str().unwrap_or("?"),
+        contract["source"].as_str().unwrap_or("?")
+    );
+    println!("\nprops:");
+    for prop in contract["props"].as_array().into_iter().flatten() {
+        let prop_name = prop["name"].as_str().unwrap_or("?");
+        let mut line = format!("  {prop_name}: {}", prop["type"].as_str().unwrap_or("?"));
+        if let Some(default) = prop["default"].as_str() {
+            let _ = write!(line, " = {default}");
+        }
+        if prop["required"] == true {
+            line.push_str(" (required)");
+        }
+        if let Some(cases) = exercised.get(prop_name) {
+            let _ = write!(line, "  [{cases} cases]");
+        }
+        println!("{line}");
+        if let Some(description) = prop["description"].as_str().filter(|d| !d.is_empty()) {
+            println!("      {description}");
+        }
+    }
+    let targets: Vec<String> = contract["themeTargets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|t| {
+            let props: Vec<&str> = t["props"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            let target = t["name"].as_str().unwrap_or("?");
+            if props.is_empty() {
+                target.to_owned()
+            } else {
+                format!("{target} ({})", props.join(", "))
+            }
+        })
+        .collect();
+    if !targets.is_empty() {
+        println!("\ntheme targets: {}", targets.join(", "));
+    }
+    if case_count == 0 {
+        println!("\nno parity cases yet ({})", cases_path.display());
+    } else {
+        println!(
+            "\nparity: {case_count} cases in {}",
+            cases_path
+                .strip_prefix(&root)
+                .unwrap_or(&cases_path)
+                .display()
+        );
+    }
+    Ok(())
+}
 fn export_tokens(check: bool) -> Result<()> {
     let dir = repo_root().join("tools/token-export");
     if !dir.join("node_modules").exists() {
@@ -62,19 +166,31 @@ fn export_tokens(check: bool) -> Result<()> {
     run(&mut node)
 }
 
-/// `cargo xtask parity <Component|all> [--theme a,b] [--mode light,dark]`
+/// `cargo xtask parity <Component|all> [--theme a,b] [--mode light,dark]
+/// [--case a,b] [--fresh]`
 ///
 /// Captures `parity/cases/<component>.json` with Astryx web in headless
 /// Chrome, renders the same cases with gpui-astryx headless, and compares.
-/// Exits non-zero unless every case matches.
+/// Exits non-zero unless every case matches. A web capture is reused while
+/// nothing it depends on changed (see `web_key`); `--fresh` recaptures.
+/// `--case` renders and compares only the named cases.
 fn parity(args: &[String]) -> Result<()> {
+    const USAGE: &str = "usage: cargo xtask parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--fresh]";
     let root = repo_root();
-    let component = args
-        .iter()
-        .find(|a| !a.starts_with("--") && !is_flag_value(args, a))
-        .ok_or("usage: cargo xtask parity <Component|all> [--theme a,b] [--mode light,dark]")?;
+    let component = positional(args).ok_or(USAGE)?;
+    // One build up front: the runs below call the binary directly, so that
+    // components can run side by side without contending for Cargo's lock.
+    run(Command::new(env!("CARGO"))
+        .args(["build", "--quiet", "--package", "astryx-parity"])
+        .current_dir(&root))?;
+    let web = root.join("tools/parity-web");
+    if !web.join("node_modules").exists() {
+        run(Command::new("pnpm")
+            .args(["install", "--frozen-lockfile", "--ignore-scripts"])
+            .current_dir(&web))?;
+    }
     if component != "all" {
-        return parity_one(&root, component, args);
+        return parity_one(&root, component, args, 4, &mut |line| println!("{line}"));
     }
     let dir = root.join("parity/cases");
     let mut names: Vec<String> = std::fs::read_dir(&dir)
@@ -85,15 +201,37 @@ fn parity(args: &[String]) -> Result<()> {
         })
         .collect();
     names.sort();
-    let failed: Vec<String> = names
-        .iter()
-        .filter_map(|name| {
-            parity_one(&root, name, args).err().map(|e| {
-                eprintln!("error: {e}");
-                name.clone()
-            })
-        })
-        .collect();
+    // Each component is one Chrome and one GPUI process at a time; a few
+    // side by side keep every core busy without starving any of them.
+    let workers = std::thread::available_parallelism()
+        .map_or(2, |n| (n.get() / 3).clamp(1, 4))
+        .min(names.len());
+    let queue = std::sync::Mutex::new(names.iter());
+    let failed = std::sync::Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| {
+                loop {
+                    let Some(name) = queue.lock().expect("queue").next() else {
+                        break;
+                    };
+                    let mut log = Vec::new();
+                    let result = parity_one(&root, name, args, 2, &mut |line| log.push(line));
+                    // A component's output stays together.
+                    let mut out = std::io::stdout().lock();
+                    for line in &log {
+                        let _ = writeln!(out, "{line}");
+                    }
+                    if let Err(e) = result {
+                        let _ = writeln!(out, "error: {e}");
+                        failed.lock().expect("failed").push(name.clone());
+                    }
+                }
+            });
+        }
+    });
+    let mut failed = failed.into_inner().expect("failed");
+    failed.sort();
     if failed.is_empty() {
         Ok(())
     } else {
@@ -101,7 +239,13 @@ fn parity(args: &[String]) -> Result<()> {
     }
 }
 
-fn parity_one(root: &Path, component: &str, args: &[String]) -> Result<()> {
+fn parity_one(
+    root: &Path,
+    component: &str,
+    args: &[String],
+    jobs: usize,
+    log: &mut dyn FnMut(String),
+) -> Result<()> {
     let name = component.to_lowercase();
     let cases = root.join("parity/cases").join(format!("{name}.json"));
     if !cases.exists() {
@@ -115,45 +259,161 @@ fn parity_one(root: &Path, component: &str, args: &[String]) -> Result<()> {
         Some(list) => list.split(',').collect(),
         None => vec!["light", "dark"],
     };
-    let combos = themes
+    let combos: Vec<String> = themes
         .iter()
         .flat_map(|t| modes.iter().map(move |m| format!("{t}:{m}")))
-        .collect::<Vec<_>>()
-        .join(",");
+        .collect();
     let out = root.join("target/parity").join(&name);
-    if out.exists() {
-        std::fs::remove_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let fresh = args.iter().any(|a| a == "--fresh");
+
+    let combo_dir = |combo: &str| out.join(combo.replace(':', "-"));
+    let mut stale = Vec::new();
+    let mut keys = Vec::new();
+    for combo in &combos {
+        let key = web_key(root, &cases, combo)?;
+        let dir = combo_dir(combo);
+        let cached = std::fs::read_to_string(dir.join("web.key")).is_ok_and(|k| k == key)
+            && dir.join("web.json").exists();
+        if fresh || !cached {
+            if dir.exists() {
+                std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            }
+            stale.push(combo.clone());
+            keys.push((dir, key));
+        }
+    }
+    if stale.is_empty() {
+        log(format!(
+            "parity {component}: web captures are current; reusing them"
+        ));
+    } else {
+        let output = Command::new("node")
+            .arg(root.join("tools/parity-web/run.mjs"))
+            .arg("--cases")
+            .arg(&cases)
+            .arg("--out")
+            .arg(&out)
+            .arg("--combos")
+            .arg(stale.join(","))
+            .arg("--jobs")
+            .arg(jobs.to_string())
+            .output()
+            .map_err(|e| format!("could not run node: {e}"))?;
+        log_output(&output, log);
+        if !output.status.success() {
+            return Err(format!("the web capture failed with {}", output.status));
+        }
+        for (dir, key) in keys {
+            std::fs::write(dir.join("web.key"), key)
+                .map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
     }
 
-    let web = root.join("tools/parity-web");
-    if !web.join("node_modules").exists() {
-        run(Command::new("pnpm")
-            .args(["install", "--frozen-lockfile", "--ignore-scripts"])
-            .current_dir(&web))?;
+    let mut gpui = Command::new(parity_binary(root));
+    gpui.arg(&cases)
+        .arg(&out)
+        .arg(combos.join(","))
+        .current_dir(root);
+    if let Some(list) = flag(args, "--case") {
+        gpui.args(["--case", list]);
     }
-    run(Command::new("node")
-        .arg(web.join("run.mjs"))
-        .arg("--cases")
-        .arg(&cases)
-        .arg("--out")
-        .arg(&out)
-        .arg("--combos")
-        .arg(&combos))?;
-    let status = Command::new(env!("CARGO"))
-        .args(["run", "--quiet", "--package", "astryx-parity", "--"])
-        .arg(&cases)
-        .arg(&out)
-        .arg(&combos)
-        .current_dir(root)
-        .status()
+    let output = gpui
+        .output()
         .map_err(|e| format!("could not run astryx-parity: {e}"))?;
-    match status.code() {
+    log_output(&output, log);
+    match output.status.code() {
         Some(0) => Ok(()),
         Some(1) => Err(format!("{component} does not match Astryx yet")),
-        _ => Err(format!("astryx-parity failed with {status}")),
+        _ => Err(format!("astryx-parity failed with {}", output.status)),
     }
 }
 
+fn log_output(output: &std::process::Output, log: &mut dyn FnMut(String)) {
+    for stream in [&output.stdout, &output.stderr] {
+        for line in String::from_utf8_lossy(stream).lines() {
+            log(line.to_owned());
+        }
+    }
+}
+
+fn parity_binary(root: &Path) -> PathBuf {
+    let target =
+        std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from);
+    target
+        .join("debug")
+        .join(format!("astryx-parity{}", std::env::consts::EXE_SUFFIX))
+}
+
+/// What one web capture depends on: the cases, the capture code and its
+/// pinned packages (which pin Astryx and Chrome), a `$CHROME` override and
+/// the theme and mode. Fonts installed on the machine are not covered;
+/// `--fresh` recaptures after a font change.
+fn web_key(root: &Path, cases: &Path, combo: &str) -> Result<String> {
+    // FNV-1a: stable across Rust versions, unlike `DefaultHasher`.
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut feed = |bytes: &[u8]| {
+        for b in bytes.iter().chain(&[0xff]) {
+            hash ^= u64::from(*b);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+    };
+    let web = root.join("tools/parity-web");
+    for path in [
+        cases.to_path_buf(),
+        web.join("run.mjs"),
+        web.join("extract.js"),
+        web.join("harness.jsx"),
+        web.join("package.json"),
+        web.join("pnpm-lock.yaml"),
+    ] {
+        feed(&std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?);
+    }
+    feed(std::env::var("CHROME").unwrap_or_default().as_bytes());
+    feed(combo.as_bytes());
+    Ok(format!("{hash:016x}\n"))
+}
+
+/// `cargo xtask shot [--theme a,b] [--mode light,dark] [--size WxH]`
+///
+/// Renders the gallery headless and saves `target/shots/gallery-<theme>-<mode>.png`
+/// for each theme and mode (every one by default): a way to look at the
+/// components without a display.
+fn shot(args: &[String]) -> Result<()> {
+    let root = repo_root();
+    let themes: Vec<String> = match flag(args, "--theme") {
+        Some(list) => list.split(',').map(str::to_owned).collect(),
+        None => theme_names(&root)?,
+    };
+    let modes: Vec<&str> = match flag(args, "--mode") {
+        Some(list) => list.split(',').collect(),
+        None => vec!["light", "dark"],
+    };
+    let combos: Vec<String> = themes
+        .iter()
+        .flat_map(|t| modes.iter().map(move |m| format!("{t}:{m}")))
+        .collect();
+    run(Command::new(env!("CARGO"))
+        .args([
+            "build",
+            "--quiet",
+            "--package",
+            "astryx-parity",
+            "--bin",
+            "gallery-shot",
+        ])
+        .current_dir(&root))?;
+    let binary = parity_binary(&root)
+        .with_file_name(format!("gallery-shot{}", std::env::consts::EXE_SUFFIX));
+    let mut command = Command::new(binary);
+    command
+        .arg(root.join("target/shots"))
+        .arg(combos.join(","))
+        .current_dir(&root);
+    if let Some(size) = flag(args, "--size") {
+        command.args(["--size", size]);
+    }
+    run(&mut command)
+}
 /// Every exported theme, read from the token data so that xtask builds even
 /// when the generated Rust is stale.
 fn theme_names(root: &Path) -> Result<Vec<String>> {
@@ -175,14 +435,25 @@ fn theme_names(root: &Path) -> Result<Vec<String>> {
         .collect()
 }
 
+/// Flags that take a value.
+const VALUE_FLAGS: &[&str] = &["--theme", "--mode", "--case", "--size"];
+
 fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
     let at = args.iter().position(|a| a == name)?;
     args.get(at + 1).map(String::as_str)
 }
 
-fn is_flag_value(args: &[String], value: &String) -> bool {
-    args.windows(2)
-        .any(|w| w[0].starts_with("--") && std::ptr::eq(&w[1], value))
+/// The first argument that is neither a flag nor a flag's value.
+fn positional(args: &[String]) -> Option<&str> {
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        if VALUE_FLAGS.contains(&arg.as_str()) {
+            iter.next();
+        } else if !arg.starts_with("--") {
+            return Some(arg);
+        }
+    }
+    None
 }
 fn run(command: &mut Command) -> Result<()> {
     let status = command

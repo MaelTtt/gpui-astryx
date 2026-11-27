@@ -182,6 +182,7 @@ export function extractCase(root) {
   const rr = root.getBoundingClientRect();
   const origin = {x: rr.left, y: rr.top};
   const out = {size: [round(rr.width), round(rr.height)], boxes: [], shadows: [], ink: [], warnings: []};
+  let runs = 0;
 
   function visitText(node, cs, opacity, clip) {
     const text = node.data;
@@ -195,6 +196,7 @@ export function extractCase(root) {
     const font = size => `${cs.fontStyle} ${cs.fontWeight} ${size}px ${cs.fontFamily}`;
     const fontSize = px(cs.fontSize);
     const range = document.createRange();
+    const run = runs++;
     let i = 0;
     for (const ch of text) {
       const at = i;
@@ -226,6 +228,7 @@ export function extractCase(root) {
           lineHeight: cs.lineHeight === 'normal' ? null : px(cs.lineHeight),
           ascent: line.fontBoundingBoxAscent,
           descent: line.fontBoundingBoxDescent,
+          run,
         },
       });
     }

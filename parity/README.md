@@ -8,7 +8,16 @@ It exits 0 only when every case matches.
 cargo xtask parity Button                          # all 8 themes, light and dark
 cargo xtask parity Badge --theme neutral --mode dark
 cargo xtask parity all                             # every file in parity/cases
+cargo xtask parity RadioList --case horizontal,sm  # only these cases
+cargo xtask parity Text --fresh                    # recapture the web side
 ```
+
+A web capture is reused while nothing it depends on changed: the case file,
+the `tools/parity-web` harness and lockfile, `$CHROME`, and the theme and
+mode (a hash of them is `web.key` next to each `web.json`). Components run
+in parallel, each with its own Chrome, so `all` mostly costs the GPUI side.
+The optimized dev profile for the rasterizer and PNG crates (root
+`Cargo.toml`) keeps that side fast in debug builds.
 
 Requirements: Node with pnpm (dependencies install on first run). The web side
 runs a pinned Chrome for Testing build (`CHROME_BUILD` in
@@ -52,7 +61,8 @@ top-left corner:
 
 Output goes to `target/parity/<component>/`:
 
-- `report.md`: every finding and note, per case.
+- `report.md`: failing findings grouped by case and kind (the console prints
+  the same groups), then every finding and note, per case.
 - `summary.json`: the same, machine-readable.
 - `<theme>-<mode>/web.json`, `gpui.json`: the captures.
 - `<theme>-<mode>/web-<n>.png`, `gpui-<n>.png`: each case's screenshots.
@@ -69,8 +79,11 @@ destructive neutral-light: box <button> background: web #FFC4BEFF, gpui #C9303AF
 Fix the component, not the tolerance. Notes record differences that are
 accepted because no port could remove them:
 
-- GPUI rounds text width up to a whole pixel, so text-sized boxes can be up
-  to 1px wider.
+- GPUI rounds each text element's width up to a whole pixel. A box can be
+  up to a pixel wider for each text element side by side inside it, and a
+  box or glyph can sit up to a pixel further right for each text element
+  before it on its row. The web side numbers its text elements (`run` in
+  each glyph's `text`) to count them.
 - GPUI does not grow a shadow's radii with its spread; a shadow matches when
   it uses the element's radii.
 - Chrome rounds a font's ascent and descent to whole pixels before it centers
@@ -94,8 +107,8 @@ each case's screenshots are compared too, at 2 device pixels per CSS pixel:
   glyph differently, so each glyph's area (from the web glyph ink and the
   GPUI ink paired with it, grown by a CSS pixel) is skipped. It shows gray in
   the diff image.
-- Where a note accepts GPUI's text width rounding, the sideways allowance is
-  a whole CSS pixel.
+- Where a note accepts GPUI's text width rounding, the screenshots get the
+  same sideways allowance: the largest move accepted, rounded up.
 - A case passes with up to 100 differing pixels: what Chrome and GPUI
   antialias differently along curved edges stays well under that.
 
@@ -115,14 +128,20 @@ whenever the case relies on it:
 Captures are only comparable with the same fonts on both sides. The web side
 uses whatever Chrome resolves on this machine; gpui-astryx resolves the same
 stack the same way (`font_stack` in `theme.rs`). The `fonts` field of each case
-records what each side used. Text a component draws that the case's props do
-not spell out (a formatted value, say) goes in the case's `texts` list so its
-font is recorded too:
-
-```json
-{"name": "label-hidden-value", "props": {"label": "Hidden", "value": 55,
- "isLabelHidden": true, "hasValueLabel": true}, "texts": ["55%"]}
-```
+records what each side used: on the web, Chrome's fonts for every node in
+the case; in GPUI, the fonts of every line shaped while the case is drawn
+alone in a frame after one that draws nothing (GPUI reshapes a line only when
+its layout cache misses).
 
 Both sides report a box cut down to what an ancestor's overflow clip lets
 show, so a fill slid partly out of its track compares by its visible part.
+
+## Astryx contracts
+
+`parity/contracts.json` is what Astryx documents for each of its components:
+props with their TypeScript type, default and first sentence, and theme
+targets, from the `.doc.mjs` files the pinned `@astryxdesign/core` ships.
+`cargo xtask export-tokens` writes it and CI checks it. `cargo xtask astryx
+<Component>` prints one, with how many cases exercise each prop. The
+`options_match_astryx_contracts` test in `cases.rs` checks that every option
+enum offers exactly the values Astryx documents.

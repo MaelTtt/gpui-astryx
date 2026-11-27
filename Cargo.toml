@@ -62,6 +62,21 @@ rustybuzz = { opt-level = 3 }
 ttf-parser = { opt-level = 3 }
 resvg = { opt-level = 3 }
 smol = { opt-level = 3 }
+# The parity check decodes, compares and encodes thousands of screenshots;
+# unoptimized, that is most of its run time.
+astryx-parity = { opt-level = 3 }
+image = { opt-level = 3 }
+png = { opt-level = 3 }
+fdeflate = { opt-level = 3 }
+flate2 = { opt-level = 3 }
+miniz_oxide = { opt-level = 3 }
+crc32fast = { opt-level = 3 }
+adler2 = { opt-level = 3 }
+simd-adler32 = { opt-level = 3 }
+wgpu = { opt-level = 3 }
+wgpu-core = { opt-level = 3 }
+wgpu-hal = { opt-level = 3 }
+tiny-skia = { opt-level = 3 }
 
 [profile.release]
 lto = "thin"

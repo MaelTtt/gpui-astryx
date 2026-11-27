@@ -8,6 +8,7 @@ use gpui::{
 
 use crate::{
     AstryxStyled as _,
+    components::{AstryxValue as _, astryx_values},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -36,18 +37,7 @@ pub enum ProgressBarVariant {
     Neutral,
 }
 
-impl ProgressBarVariant {
-    /// The Astryx `variant` prop value.
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Self::Accent => "accent",
-            Self::Success => "success",
-            Self::Warning => "warning",
-            Self::Error => "error",
-            Self::Neutral => "neutral",
-        }
-    }
-}
+astryx_values!(ProgressBarVariant { Accent => "accent", Success => "success", Warning => "warning", Error => "error", Neutral => "neutral" });
 
 /// An Astryx progress bar: a label, an optional value label, and a track
 /// filled to `value` out of `max`, or an animated fill when the amount is
@@ -171,7 +161,7 @@ impl Styled for ProgressBar {
 impl RenderOnce for ProgressBar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
-        let variant = self.variant.name();
+        let variant = self.variant.astryx_name();
         // A theme can scope tokens to the whole bar (neutral's track color).
         let t = scoped_tokens(base, "progress-bar", &[("variant", variant)], cx).unwrap_or(base);
         let c = &t.color;

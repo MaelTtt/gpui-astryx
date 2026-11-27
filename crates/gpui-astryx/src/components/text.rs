@@ -6,6 +6,7 @@ use gpui::{
 
 use crate::{
     AstryxStyled as _,
+    components::{AstryxValue as _, astryx_values},
     theme::{ActiveTheme as _, ColorExt as _, FontStack, Theme},
 };
 
@@ -21,25 +22,16 @@ pub enum TextRole {
     Display1,
     Display2,
     Display3,
+    /// Keep the parent's font, size, line height and weight.
+    Inherit,
 }
 
-impl TextRole {
-    /// The Astryx `type` prop value.
-    fn name(self) -> &'static str {
-        match self {
-            Self::Body => "body",
-            Self::Large => "large",
-            Self::Label => "label",
-            Self::Supporting => "supporting",
-            Self::Code => "code",
-            Self::Display1 => "display-1",
-            Self::Display2 => "display-2",
-            Self::Display3 => "display-3",
-        }
-    }
+astryx_values!(TextRole { Body => "body", Large => "large", Label => "label", Supporting => "supporting", Code => "code", Display1 => "display-1", Display2 => "display-2", Display3 => "display-3", Inherit => "inherit" });
 
-    fn style(self, t: &Tokens) -> TypeStyle {
-        match self {
+impl TextRole {
+    /// `None` for [`TextRole::Inherit`].
+    fn style(self, t: &Tokens) -> Option<TypeStyle> {
+        Some(match self {
             Self::Body => t.text.body,
             Self::Large => t.text.large,
             Self::Label => t.text.label,
@@ -48,7 +40,8 @@ impl TextRole {
             Self::Display1 => t.text.display_1,
             Self::Display2 => t.text.display_2,
             Self::Display3 => t.text.display_3,
-        }
+            Self::Inherit => return None,
+        })
     }
 }
 
@@ -60,22 +53,13 @@ pub enum TextColor {
     Secondary,
     Disabled,
     Accent,
+    /// Placeholder text; Astryx draws it in the secondary text color.
+    Placeholder,
     /// Keep the parent's color.
     Inherit,
 }
 
-impl TextColor {
-    /// The Astryx `color` prop value.
-    fn name(self) -> &'static str {
-        match self {
-            Self::Primary => "primary",
-            Self::Secondary => "secondary",
-            Self::Disabled => "disabled",
-            Self::Accent => "accent",
-            Self::Inherit => "inherit",
-        }
-    }
-}
+astryx_values!(TextColor { Primary => "primary", Secondary => "secondary", Disabled => "disabled", Accent => "accent", Placeholder => "placeholder", Inherit => "inherit" });
 
 /// A type style with a theme's `text` or `heading` rule applied: its font
 /// family, size, weight and line height.
@@ -125,8 +109,8 @@ impl Text {
         self
     }
 
-    /// The color role. Defaults to secondary for supporting text and
-    /// primary otherwise, as in Astryx.
+    /// The color role. Defaults to secondary for supporting text, inherit
+    /// for inherited text and primary otherwise, as in Astryx.
     #[must_use]
     pub fn color(mut self, color: TextColor) -> Self {
         self.color = Some(color);
@@ -158,22 +142,30 @@ impl RenderOnce for Text {
         };
         let color = self.color.unwrap_or(match self.role {
             TextRole::Supporting => TextColor::Secondary,
+            TextRole::Inherit => TextColor::Inherit,
             _ => TextColor::Primary,
         });
-        let props = [("type", self.role.name()), ("color", color.name())];
+        let props = [
+            ("type", self.role.astryx_name()),
+            ("color", color.astryx_name()),
+        ];
         let themed = t.component("text", &props);
-        let (font, type_style) = themed_type(&themed, theme, font, self.role.style(t));
+        let typed = self
+            .role
+            .style(t)
+            .map(|base| themed_type(&themed, theme, font, base));
         let color = match color {
             TextColor::Primary => Some(t.color.text_primary),
-            TextColor::Secondary => Some(t.color.text_secondary),
+            TextColor::Secondary | TextColor::Placeholder => Some(t.color.text_secondary),
             TextColor::Disabled => Some(t.color.text_disabled),
             TextColor::Accent => Some(t.color.text_accent),
             TextColor::Inherit => None,
         };
         let style = self.style;
         div()
-            .font_stack(&font)
-            .type_style(&type_style)
+            .when_some(typed, |this, (font, type_style)| {
+                this.font_stack(&font).type_style(&type_style)
+            })
             .when_some(self.weight, |this, weight| this.font_weight(weight))
             .when_some(color, |this, color| this.text_color(color.hsla()))
             .child(self.content)

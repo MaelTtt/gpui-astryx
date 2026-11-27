@@ -84,6 +84,19 @@ jobs:
         with:
           path: target/parity-chrome
           key: parity-chrome-${{ hashFiles('tools/parity-web/run.mjs') }}
+      # Web captures depend on the fonts too, which web.key does not cover.
+      - name: Hash the installed fonts
+        id: fonts
+        run: |
+          echo "hash=$(dpkg-query -W fonts-liberation fonts-jetbrains-mono fonts-noto-core fonts-noto-mono | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      # The xtask checks each restored capture's web.key and recaptures only
+      # what changed, so a partial match still helps.
+      - name: Cache web captures
+        uses: actions/cache@v4
+        with:
+          path: target/parity/*/*/web*
+          key: parity-web-${{ steps.fonts.outputs.hash }}-${{ hashFiles('parity/cases/**', 'tools/parity-web/**') }}
+          restore-keys: parity-web-${{ steps.fonts.outputs.hash }}-
       - run: cargo xtask parity all
       - name: Upload reports and diff images
         if: failure()

@@ -2,7 +2,13 @@
 //! exactly what GPUI painted: the scene's quads, shadows and sprites, plus a
 //! screenshot from GPUI's offscreen renderer.
 
-use std::{cell::RefCell, fs, path::Path, rc::Rc, sync::Arc};
+use std::{
+    cell::{Cell, RefCell},
+    fs,
+    path::Path,
+    rc::Rc,
+    sync::Arc,
+};
 
 use gpui_astryx::{
     AppContext as _, AstryxStyled as _, Bounds, ContentMask, Context, Corners, Edges,
@@ -17,7 +23,7 @@ use image::{RgbaImage, imageops};
 
 use crate::{
     cases,
-    fonts::{RecordingTextSystem, case_texts},
+    fonts::RecordingTextSystem,
     format::{
         Capture, Case, CaseFile, CasePaint, Ink, PaintBox, PaintShadow, State, hex,
         normalize_radii, round2,
@@ -37,11 +43,22 @@ struct Page {
     /// Each case's slot height, rounded up to a whole pixel after a first
     /// layout, as the web harness rounds it.
     slots: Rc<RefCell<Vec<f32>>>,
+    show: Rc<Cell<Show>>,
+}
+
+/// Which cases the page draws.
+#[derive(Clone, Copy, PartialEq)]
+enum Show {
+    All,
+    Nothing,
+    /// One case alone, by its position on the page.
+    One(usize),
 }
 
 impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let slots = self.slots.borrow();
+        let show = self.show.get();
         div()
             .size_full()
             .astryx_page(cx)
@@ -50,33 +67,49 @@ impl Render for Page {
             .flex_col()
             .items_start()
             .gap(px(24.0))
-            .children(self.cases.iter().enumerate().map(|(i, case)| {
-                let element = cases::build(&self.component, case, ("parity", i).into())
-                    .expect("cases are validated before the window opens");
-                let store = self.bounds.clone();
-                div()
-                    .flex_none()
-                    .when_some(slots.get(i).copied(), |this, h| this.h(px(h)))
-                    .on_children_prepainted(move |bounds, _, _| {
-                        let mut store = store.borrow_mut();
-                        if store.len() <= i {
-                            store.resize(i + 1, Bounds::default());
-                        }
-                        store[i] = bounds[0];
+            .children(
+                self.cases
+                    .iter()
+                    .enumerate()
+                    .filter(move |(i, _)| match show {
+                        Show::All => true,
+                        Show::Nothing => false,
+                        Show::One(one) => one == *i,
                     })
-                    .child(
+                    .map(|(i, case)| {
+                        let element = cases::build(&self.component, case, ("parity", i).into())
+                            .expect("cases are validated before the window opens");
+                        let store = self.bounds.clone();
                         div()
-                            .flex()
                             .flex_none()
-                            .items_start()
-                            .when_some(case.width, |this, w| this.w(px(w)))
-                            .child(element),
-                    )
-            }))
+                            .when_some(slots.get(i).copied(), |this, h| this.h(px(h)))
+                            .on_children_prepainted(move |bounds, _, _| {
+                                let mut store = store.borrow_mut();
+                                if store.len() <= i {
+                                    store.resize(i + 1, Bounds::default());
+                                }
+                                store[i] = bounds[0];
+                            })
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_none()
+                                    .items_start()
+                                    .when_some(case.width, |this, w| this.w(px(w)))
+                                    .child(element),
+                            )
+                    }),
+            )
     }
 }
 
-pub(crate) fn render(file: &CaseFile, out: &Path, combos: &[(String, Mode)]) -> Result<(), String> {
+/// Renders the cases at the `selected` indices of `file`.
+pub(crate) fn render(
+    file: &CaseFile,
+    selected: &[usize],
+    out: &Path,
+    combos: &[(String, Mode)],
+) -> Result<(), String> {
     for (i, case) in file.cases.iter().enumerate() {
         cases::build(&file.component, case, ("parity", i).into())
             .map_err(|e| format!("case `{}`: {e}", case.name))?;
@@ -93,12 +126,14 @@ pub(crate) fn render(file: &CaseFile, out: &Path, combos: &[(String, Mode)]) -> 
     cx.update(gpui_astryx::init);
     let bounds = Rc::new(RefCell::new(Vec::new()));
     let slots = Rc::new(RefCell::new(Vec::new()));
-    let height = (file.cases.len() as f32 * 160.0 + 100.0).min(8000.0);
+    let show = Rc::new(Cell::new(Show::All));
+    let height = (selected.len() as f32 * 160.0 + 100.0).min(8000.0);
     let page = Page {
         component: file.component.clone(),
-        cases: file.cases.clone(),
+        cases: selected.iter().map(|&i| file.cases[i].clone()).collect(),
         bounds: bounds.clone(),
         slots: slots.clone(),
+        show: show.clone(),
     };
     let (handle, _) = cx
         .update(|cx| {
@@ -129,6 +164,19 @@ pub(crate) fn render(file: &CaseFile, out: &Path, combos: &[(String, Mode)]) -> 
             Theme::set_theme(theme, cx);
             Theme::set_mode(*mode, cx);
         });
+        // Each case alone, after a frame without it, so that every line it
+        // draws is shaped anew and its fonts recorded.
+        let mut fonts = Vec::new();
+        for k in 0..selected.len() {
+            show.set(Show::Nothing);
+            frame(&mut cx)?;
+            text_system.start_recording();
+            show.set(Show::One(k));
+            frame(&mut cx)?;
+            fonts.push(text_system.recorded_fonts());
+        }
+        show.set(Show::All);
+
         slots.borrow_mut().clear();
         frame(&mut cx)?;
         *slots.borrow_mut() = bounds
@@ -143,10 +191,11 @@ pub(crate) fn render(file: &CaseFile, out: &Path, combos: &[(String, Mode)]) -> 
         fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
 
         let mut paints = Vec::new();
-        for (i, case) in file.cases.iter().enumerate() {
+        for (k, &i) in selected.iter().enumerate() {
+            let case = &file.cases[i];
             let case_bounds = *bounds
                 .borrow()
-                .get(i)
+                .get(k)
                 .ok_or("the page did not lay out every case")?;
             cx.update_window(handle, |_, window, cx| {
                 apply_state(window, case.state, case_bounds, cx)
@@ -162,10 +211,7 @@ pub(crate) fn render(file: &CaseFile, out: &Path, combos: &[(String, Mode)]) -> 
                 .capture_screenshot(handle)
                 .map_err(|e| format!("GPUI's offscreen renderer is unavailable: {e}"))?;
             paint.name = case.name.clone();
-            let mut texts = case_texts(&case.props, case.children.as_ref());
-            texts.extend(case.texts.iter().cloned());
-            (paint.fonts, paint.font_metrics) =
-                text_system.fonts_of(texts.iter().map(String::as_str));
+            (paint.fonts, paint.font_metrics) = fonts[k].clone();
             paint.shot = format!("gpui-{i}.png");
             crop(&screenshot, case_bounds, scale)
                 .save(dir.join(&paint.shot))

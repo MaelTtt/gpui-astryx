@@ -12,14 +12,16 @@ use gpui_astryx::{
     MissingGlyphSink, Pixels, PlatformTextSystem, RenderGlyphParams, Result, Size,
     TextRenderingMode,
 };
-use serde_json::{Map, Value};
+
+/// A shaped line: its text and the fonts of its runs, each with its share of
+/// the text in bytes.
+type Shaped = (String, Vec<(FontId, usize)>);
 
 pub(crate) struct RecordingTextSystem {
     inner: Arc<dyn PlatformTextSystem>,
     families: Mutex<HashMap<FontId, String>>,
-    /// The fonts of the last shaping of each text, with their share of it
-    /// in bytes.
-    lines: Mutex<HashMap<String, Vec<(FontId, usize)>>>,
+    /// The lines shaped since `start_recording`.
+    recorded: Mutex<Vec<Shaped>>,
 }
 
 impl RecordingTextSystem {
@@ -27,29 +29,34 @@ impl RecordingTextSystem {
         Self {
             inner,
             families: Mutex::default(),
-            lines: Mutex::default(),
+            recorded: Mutex::default(),
         }
     }
 
-    /// The fonts drawing `texts`, each with its count of visible
-    /// characters, and each font's ascent and descent per em.
-    pub(crate) fn fonts_of<'a>(
-        &self,
-        texts: impl IntoIterator<Item = &'a str>,
-    ) -> (BTreeMap<String, u32>, BTreeMap<String, [f32; 2]>) {
-        let lines = self.lines.lock().expect("lines");
+    /// Forgets the lines shaped so far. GPUI shapes a line only when its
+    /// window's layout cache misses, so a caller records a case by drawing
+    /// a frame without it first.
+    pub(crate) fn start_recording(&self) {
+        self.recorded.lock().expect("recorded").clear();
+    }
+
+    /// The fonts of the lines shaped since `start_recording`, each with its
+    /// count of visible characters, and each font's ascent and descent per
+    /// em.
+    pub(crate) fn recorded_fonts(&self) -> (BTreeMap<String, u32>, BTreeMap<String, [f32; 2]>) {
+        let recorded = self.recorded.lock().expect("recorded");
         let families = self.families.lock().expect("families");
         let mut counts = BTreeMap::new();
         let mut metrics = BTreeMap::new();
-        for text in texts {
-            let Some(runs) = lines.get(text) else {
-                continue;
-            };
+        for (text, runs) in recorded.iter() {
             let mut start = 0;
             for &(id, len) in runs {
                 let run = text.get(start..start + len).unwrap_or_default();
                 start += len;
                 let visible = run.chars().filter(|c| !c.is_whitespace()).count();
+                if visible == 0 {
+                    continue;
+                }
                 let family = families
                     .get(&id)
                     .cloned()
@@ -65,7 +72,6 @@ impl RecordingTextSystem {
         (counts, metrics)
     }
 }
-
 impl PlatformTextSystem for RecordingTextSystem {
     fn add_fonts(&self, fonts: Vec<Cow<'static, [u8]>>) -> Result<()> {
         self.inner.add_fonts(fonts)
@@ -122,10 +128,10 @@ impl PlatformTextSystem for RecordingTextSystem {
     }
 
     fn layout_line(&self, text: &str, font_size: Pixels, runs: &[FontRun]) -> LineLayout {
-        self.lines.lock().expect("lines").insert(
+        self.recorded.lock().expect("recorded").push((
             text.to_owned(),
             runs.iter().map(|r| (r.font_id, r.len)).collect(),
-        );
+        ));
         self.inner.layout_line(text, font_size, runs)
     }
 
@@ -136,30 +142,4 @@ impl PlatformTextSystem for RecordingTextSystem {
     fn glyph_dilation_for_color(&self, color: Hsla) -> u8 {
         self.inner.glyph_dilation_for_color(color)
     }
-}
-
-/// The text a case draws: its `label` props and text children, nested ones
-/// included.
-pub(crate) fn case_texts(props: &Map<String, Value>, children: Option<&Value>) -> Vec<String> {
-    let mut texts = Vec::new();
-    if let Some(Value::String(label)) = props.get("label") {
-        texts.push(label.clone());
-    }
-    let mut stack: Vec<&Value> = children.into_iter().collect();
-    while let Some(value) = stack.pop() {
-        match value {
-            Value::String(text) => texts.push(text.clone()),
-            Value::Array(list) => stack.extend(list),
-            Value::Object(child) => {
-                if let Some(Value::Object(props)) = child.get("props")
-                    && let Some(Value::String(label)) = props.get("label")
-                {
-                    texts.push(label.clone());
-                }
-                stack.extend(child.get("children"));
-            }
-            _ => {}
-        }
-    }
-    texts
 }

@@ -6,7 +6,8 @@
  * (`theme.components`) resolves against those same tokens. CSS values convert
  * through `vendor/css-values.mjs`, the converter Astryx's native Swift
  * generator uses. The Rust side (`cargo xtask tokens`) turns the JSON into
- * typed, `const`-built Rust.
+ * typed, `const`-built Rust. Component contracts (`contracts.mjs`) go to
+ * `parity/contracts.json`.
  *
  * Usage: node export.mjs [--out <file>] [--check]
  */
@@ -24,10 +25,12 @@ import {
   toWeight,
   valueForMode,
 } from './vendor/css-values.mjs';
+import {contracts} from './contracts.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
 const DEFAULT_OUT = path.join(REPO, 'crates', 'astryx-tokens', 'data', 'tokens.json');
+const CONTRACTS_OUT = path.join(REPO, 'parity', 'contracts.json');
 
 // Core's defaults first, then every published theme package, sorted.
 const THEME_PACKAGES = [
@@ -153,24 +156,14 @@ function convert(token, value, typedSoFar, notes) {
   };
 }
 
-// Theme restyling of single components (`theme.components`), for the
-// components this port has. Each becomes rules in the order Astryx's
-// `generateThemeRules` writes them: a style key's own declarations, then its
-// pseudo-class blocks, with a color mode's `@light`/`@dark` block folded into
-// that mode. A property this table lacks fails the export, so a theme never
-// restyles something the Rust side silently ignores.
-const COMPONENTS = [
-  'badge',
-  'button',
-  'card',
-  'heading',
-  'item',
-  'progress-bar',
-  'progress-bar-fill',
-  'progress-bar-track',
-  'switch',
-  'text',
-];
+// Theme restyling of single components (`theme.components`), for every
+// target a theme restyles, so that porting a component needs no export
+// change. Each becomes rules in the order Astryx's `generateThemeRules`
+// writes them: a style key's own declarations, then its pseudo-class blocks,
+// with a color mode's `@light`/`@dark` block folded into that mode. A
+// declaration with no Rust form (see PROPERTY_KINDS) is left out with a
+// warning; the parity check, which runs in every theme, shows when a ported
+// component misses one.
 const PROPERTY_KINDS = {
   backgroundColor: 'color',
   color: 'color',
@@ -254,8 +247,9 @@ function parseKey(key, where) {
 
 function componentRules(theme, mode, tokens, warnings) {
   const rules = [];
-  for (const component of COMPONENTS) {
-    for (const [key, styles] of Object.entries(theme?.components?.[component] ?? {})) {
+  const components = Object.keys(theme?.components ?? {}).sort();
+  for (const component of components) {
+    for (const [key, styles] of Object.entries(theme.components[component])) {
       const where = `${theme.name} ${mode}: components.${component}[${JSON.stringify(key)}]`;
       const when = parseKey(key, where);
       const modeBlock = styles[`@${mode}`] ?? {};
@@ -270,7 +264,7 @@ function componentRules(theme, mode, tokens, warnings) {
               // card): components here do not see their ancestors.
               warnings.push(`${where}: rule under an ancestor selector not exported: ${prop.slice(0, 80)}…`);
             } else {
-              throw new Error(`${where}: state ${prop} is not supported`);
+              warnings.push(`${where}: state ${prop} not exported`);
             }
           }
         }
@@ -279,6 +273,10 @@ function componentRules(theme, mode, tokens, warnings) {
         const declarations = [];
         for (const [prop, raw] of Object.entries(block)) {
           if (raw === undefined || raw === null || typeof raw === 'object') continue;
+          if (!prop.startsWith('--color-') && !(prop in PROPERTY_KINDS)) {
+            warnings.push(`${where} ${state ?? ''} ${prop}: no Rust form; not exported`);
+            continue;
+          }
           const notes = [];
           declarations.push({property: kebab(prop), ...convertDeclaration(prop, raw, block, tokens, mode, notes, `${where} ${state ?? ''} ${prop}`)});
           for (const note of new Set(notes)) warnings.push(`${where} ${prop}: ${note}`);
@@ -362,21 +360,28 @@ async function main(argv) {
   }
 
   const json = `${JSON.stringify({astryx: coreVersion, themes, warnings}, null, 2)}\n`;
-  if (check) {
-    const current = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '';
-    if (current !== json) {
-      console.error(`${path.relative(REPO, out)} is out of date; run \`cargo xtask export-tokens\``);
-      process.exitCode = 1;
+  const components = await contracts(path.join(HERE, 'node_modules', '@astryxdesign', 'core'));
+  const contractsJson = `${JSON.stringify({astryx: coreVersion, components}, null, 1)}\n`;
+  const outputs = [
+    [out, json, `${themes.length} themes, ${Object.keys(themes[0].light).length} tokens each, ${warnings.length} warnings`],
+    [CONTRACTS_OUT, contractsJson, `${Object.keys(components).length} component contracts`],
+  ];
+  for (const [file, content, summary] of outputs) {
+    const name = path.relative(REPO, file);
+    if (check) {
+      const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+      if (current !== content) {
+        console.error(`${name} is out of date; run \`cargo xtask export-tokens\``);
+        process.exitCode = 1;
+      } else {
+        console.log(`${name} is up to date`);
+      }
     } else {
-      console.log(`${path.relative(REPO, out)} is up to date`);
+      fs.mkdirSync(path.dirname(file), {recursive: true});
+      fs.writeFileSync(file, content);
+      console.log(`wrote ${name}: ${summary}`);
     }
-    return;
   }
-  fs.mkdirSync(path.dirname(out), {recursive: true});
-  fs.writeFileSync(out, json);
-  console.log(
-    `wrote ${path.relative(REPO, out)}: ${themes.length} themes, ${Object.keys(themes[0].light).length} tokens each, ${warnings.length} warnings`,
-  );
 }
 
 try {

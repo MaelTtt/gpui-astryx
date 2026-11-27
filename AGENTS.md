@@ -18,7 +18,10 @@ cargo clippy --workspace --all-targets -- --deny warnings
 cargo test --workspace                     # unit, headless UI (tests/ui.rs), doc
 cargo xtask tokens [--check]               # tokens.json -> generated.rs
 cargo xtask export-tokens [--check]        # Astryx packages -> tokens.json -> generated.rs
-cargo xtask parity <Component>             # compare against Astryx web (parity/README.md)
+cargo xtask parity <Component|all>         # compare against Astryx web (parity/README.md)
+cargo xtask parity <Component> --case a,b  # only these cases; --fresh recaptures the web side
+cargo xtask shot [--theme a,b --mode dark] # headless gallery screenshots in target/shots
+cargo xtask astryx <Component>             # Astryx's props and theme targets, parity coverage
 cargo deny check
 ```
 
@@ -46,7 +49,8 @@ cargo deny check
 - Add a builder test for each component, and a headless test in
   `crates/gpui-astryx/tests/ui.rs` for behavior (clicks, keys, theme changes).
 - For a visual change, run the gallery and look at it in light and dark and in
-  more than one theme.
+  more than one theme (`cargo xtask shot` renders every theme and mode to
+  `target/shots` without a display).
 
 ## Matching Astryx: the parity loop
 
@@ -56,10 +60,15 @@ Chrome and with gpui-astryx headless, then compares painted boxes, shadows,
 glyphs and colors across all themes and modes (details in
 `parity/README.md`). To port or fix a component:
 
-1. Add or extend `parity/cases/<component>.json` with Astryx props covering
+1. Run `cargo xtask astryx <Component>` for Astryx's documented props (type,
+   default) and theme targets, and which props existing cases exercise.
+   Add or extend `parity/cases/<component>.json` with Astryx props covering
    each variant, size and state (`hover`, `pressed`, `focus`).
-2. Map any new props in `crates/parity/src/cases.rs`.
-3. Run `cargo xtask parity <Component>` (narrow with `--theme`/`--mode` while
+2. Map any new props in `crates/parity/src/cases.rs`. Option enums implement
+   `AstryxValue` (`astryx_values!`) with Astryx's names, so `props.choice`
+   maps them; add each one to the contract test there, which fails when
+   Astryx documents a value the enum lacks.
+3. Run `cargo xtask parity <Component>` (narrow with `--theme`/`--mode`/`--case` while
    iterating).
 4. Fix the component until it exits 0. Read `target/parity/<component>/report.md`
    and the side-by-side PNGs for the details. Never widen a tolerance to get

@@ -3,6 +3,7 @@
 // (web.json) and a screenshot of it (web-<case>.png).
 //
 // Usage: node run.mjs --cases <cases.json> --out <dir> --combos <theme:mode,...>
+//        [--jobs <browsers>]
 // Chrome is the pinned CHROME_BUILD, downloaded on first use; $CHROME
 // overrides it.
 
@@ -132,69 +133,82 @@ async function resetState(page, state) {
   await page.evaluate(() => document.activeElement?.blur());
 }
 
+async function capture(browser, url, spec, out, combos) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.setViewport({width: 1000, height: 800, deviceScaleFactor: SCALE});
+  await page.goto(url, {waitUntil: 'load'});
+  if (errors.length) throw new Error(errors.join('\n'));
+  const client = await page.createCDPSession();
+  await client.send('DOM.enable');
+  await client.send('CSS.enable');
+
+  for (const [theme, mode] of combos) {
+    await page.evaluate(
+      config => window.__parityRender(config),
+      {component: spec.component, cases: spec.cases, theme, mode},
+    );
+    if (errors.length) throw new Error(errors.join('\n'));
+    const dir = path.join(out, `${theme}-${mode}`);
+    fs.mkdirSync(dir, {recursive: true});
+    const cases = [];
+    for (const [i, c] of spec.cases.entries()) {
+      await applyState(page, i, c.state);
+      const paint = await page.evaluate(i => window.__parityExtract(i), i);
+      const box = await page.evaluate(i => {
+        const r = document.querySelector(`[data-parity-case="${i}"]`).getBoundingClientRect();
+        // The clip is in page coordinates; hovering a case can scroll it.
+        return {x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height};
+      }, i);
+      const shot = `web-${i}.png`;
+      await page.screenshot({
+        path: path.join(dir, shot),
+        clip: {
+          x: box.x - MARGIN,
+          y: box.y - MARGIN,
+          width: Math.ceil(box.width) + 2 * MARGIN,
+          height: Math.ceil(box.height) + 2 * MARGIN,
+        },
+        captureBeyondViewport: true,
+      });
+      const fonts = await platformFonts(client, i);
+      await resetState(page, c.state);
+      cases.push({name: c.name, ...paint, fonts, shot});
+    }
+    fs.writeFileSync(
+      path.join(dir, 'web.json'),
+      `${JSON.stringify({component: spec.component, theme, mode, margin: MARGIN, scale: SCALE, cases}, null, 1)}\n`,
+    );
+  }
+}
+
 async function main(argv) {
   const spec = JSON.parse(fs.readFileSync(arg(argv, '--cases'), 'utf8'));
   const out = path.resolve(arg(argv, '--out'));
   const combos = arg(argv, '--combos').split(',').map(c => c.split(':'));
+  const jobs = argv.includes('--jobs') ? Number(arg(argv, '--jobs')) : 1;
 
   const url = await bundle(path.join(out, '.web'));
-  const browser = await puppeteer.launch({
+  const options = {
     ...(await chrome()),
     args: ['--force-color-profile=srgb', '--hide-scrollbars'],
-  });
-  try {
-    const page = await browser.newPage();
-    const errors = [];
-    page.on('pageerror', e => errors.push(String(e)));
-    await page.setViewport({width: 1000, height: 800, deviceScaleFactor: SCALE});
-    await page.goto(url, {waitUntil: 'load'});
-    if (errors.length) throw new Error(errors.join('\n'));
-    const client = await page.createCDPSession();
-    await client.send('DOM.enable');
-    await client.send('CSS.enable');
-
-    for (const [theme, mode] of combos) {
-      await page.evaluate(
-        config => window.__parityRender(config),
-        {component: spec.component, cases: spec.cases, theme, mode},
-      );
-      if (errors.length) throw new Error(errors.join('\n'));
-      const dir = path.join(out, `${theme}-${mode}`);
-      fs.mkdirSync(dir, {recursive: true});
-      const cases = [];
-      for (const [i, c] of spec.cases.entries()) {
-        await applyState(page, i, c.state);
-        const paint = await page.evaluate(i => window.__parityExtract(i), i);
-        const box = await page.evaluate(i => {
-          const r = document.querySelector(`[data-parity-case="${i}"]`).getBoundingClientRect();
-          // The clip is in page coordinates; hovering a case can scroll it.
-          return {x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height};
-        }, i);
-        const shot = `web-${i}.png`;
-        await page.screenshot({
-          path: path.join(dir, shot),
-          clip: {
-            x: box.x - MARGIN,
-            y: box.y - MARGIN,
-            width: Math.ceil(box.width) + 2 * MARGIN,
-            height: Math.ceil(box.height) + 2 * MARGIN,
-          },
-          captureBeyondViewport: true,
-        });
-        const fonts = await platformFonts(client, i);
-        await resetState(page, c.state);
-        cases.push({name: c.name, ...paint, fonts, shot});
+  };
+  // One browser per worker, not one page each in a shared browser: only a
+  // browser's front page has focus, and focus rings need it.
+  const workers = Math.max(1, Math.min(jobs, combos.length));
+  const share = Array.from({length: workers}, (_, w) => combos.filter((_, k) => k % workers === w));
+  await Promise.all(
+    share.map(async mine => {
+      const browser = await puppeteer.launch(options);
+      try {
+        await capture(browser, url, spec, out, mine);
+      } finally {
+        await browser.close();
       }
-      fs.writeFileSync(
-        path.join(dir, 'web.json'),
-        `${JSON.stringify({component: spec.component, theme, mode, margin: MARGIN, scale: SCALE, cases}, null, 1)}\n`,
-      );
-    }
-  } finally {
-    await browser.close();
-  }
+    }),
+  );
 }
-
 try {
   await main(process.argv.slice(2));
 } catch (error) {

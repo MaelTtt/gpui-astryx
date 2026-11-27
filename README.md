@@ -110,18 +110,23 @@ Chrome does. After adding fonts with
 | `crates/gpui-astryx` | the theme global and components |
 | `crates/gallery` | the showcase app (`cargo run`) |
 | `tools/token-export` | Node exporter: pinned `@astryxdesign/*` packages, Astryx core's resolver |
-| `xtask` | `cargo xtask tokens` (Rust codegen), `cargo xtask export-tokens` (Node + codegen) |
+| `crates/parity` | the parity check against Astryx web, and `gallery-shot` (headless gallery screenshots) |
+| `parity` | parity cases and `contracts.json`, Astryx's documented props per component |
+| `tools/parity-web` | the web side of the parity check: headless Chrome and the DOM walker |
+| `xtask` | `cargo xtask tokens` (Rust codegen), `export-tokens` (Node + codegen), `parity`, `shot`, `astryx` |
 
 ### Updating Astryx
 
 1. Bump the `@astryxdesign/*` versions in `tools/token-export/package.json`
    and run `pnpm install` there.
 2. Run `cargo xtask export-tokens`, review the diff of
-   `crates/astryx-tokens/data/tokens.json`, and commit it with the generated
-   Rust.
+   `crates/astryx-tokens/data/tokens.json` and `parity/contracts.json`, and
+   commit them with the generated Rust.
+3. Run `cargo test --workspace` (the contract test lists option values
+   Astryx added) and `cargo xtask parity all`.
 
-CI fails when the committed tokens or generated Rust drift from the pinned
-packages.
+CI fails when the committed tokens, contracts or generated Rust drift from
+the pinned packages.
 
 ## Known gaps
 
@@ -134,9 +139,6 @@ packages.
 - `RadioList` makes every enabled option a Tab stop. Astryx web gives the
   group one Tab stop and moves between options with the arrow keys;
   `gpui-base` has no arrow-key navigation for radio groups yet.
-- The parity check has no horizontal `RadioList` case: each label is a
-  GPUI text element rounded up to a whole pixel, and in a row those pixels
-  add up past the comparison's allowance.
 - `ProgressBar` has no marks (goal ticks with tooltips), and a determinate
   fill jumps to a new value instead of easing to it as on the web.
 - Ten components so far; Astryx has many more.

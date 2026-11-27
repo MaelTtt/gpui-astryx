@@ -32,11 +32,6 @@ pub(crate) struct Case {
     pub width: Option<f32>,
     #[serde(default)]
     pub state: Option<State>,
-    /// Text the component draws that its props and children do not spell
-    /// out, such as a formatted value, so its font is known when the label
-    /// is hidden.
-    #[serde(default)]
-    pub texts: Vec<String>,
     /// More differing screenshot pixels than the default allows, and why.
     #[serde(default)]
     pub fuzzy: Option<Fuzzy>,
@@ -154,6 +149,9 @@ pub(crate) struct TextLine {
     /// The font's ascent and descent as the browser rounded them.
     pub ascent: f32,
     pub descent: f32,
+    /// Which text element the glyph belongs to, numbered within its case.
+    #[serde(default)]
+    pub run: u32,
 }
 
 /// CSS shrinks all radii by one factor when adjacent radii overlap; GPUI's

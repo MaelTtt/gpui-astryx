@@ -1741,6 +1741,120 @@ pub static BUTTER: Theme = Theme {
     light: Tokens {
         components: &[
             ComponentRule {
+                component: "app-shell",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell",
+                when: &[("variant", "section")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell-header",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell-sidenav",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "avatar",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "avatar-group-overflow",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "badge",
                 when: &[],
                 state: None,
@@ -1831,6 +1945,104 @@ pub static BUTTER: Theme = Theme {
                     Declaration {
                         property: "color",
                         value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-info-muted",
+                        value: StyleValue::Color(Color::rgba(0x4D82FFFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-info-muted",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-success-muted",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-success-muted",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-error-muted",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-error-muted",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner-content",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "bottom-sheet",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
                     },
                 ],
             },
@@ -2207,6 +2419,419 @@ pub static BUTTER: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "chat-composer-drawer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "citation",
+                when: &[("variant", "number")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x725538FF)),
+                }],
+            },
+            ComponentRule {
+                component: "clickable-card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "clickable-card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "code",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "complex-selector",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.5),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "context-menu",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-range-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-time-input-date-segment",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-time-input-time-segment",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dialog",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "drawer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dropdown-menu",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dropdown-menu-radio",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field-status",
+                when: &[("type", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field-status",
+                when: &[("type", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field-status",
+                when: &[("type", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "file-input",
+                when: &[("mode", "dropzone")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x725538FF)),
+                }],
+            },
+            ComponentRule {
+                component: "file-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "heading",
                 when: &[("level", "1")],
                 state: None,
@@ -2483,6 +3108,44 @@ pub static BUTTER: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "hover-card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "input-group-text",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "item",
                 when: &[("selected", "selected")],
                 state: None,
@@ -2490,6 +3153,241 @@ pub static BUTTER: Theme = Theme {
                     property: "--color-text-secondary",
                     value: StyleValue::Color(Color::rgba(0x725538FF)),
                 }],
+            },
+            ComponentRule {
+                component: "layout-content",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "layout-panel",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("variant", "input")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector-popup",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "popover",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
             },
             ComponentRule {
                 component: "progress-bar-fill",
@@ -2537,6 +3435,33 @@ pub static BUTTER: Theme = Theme {
                 }],
             },
             ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "success")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xB6E3B4FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "warning")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xFFF7C0FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "error")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xFFECE7FF)),
+                }],
+            },
+            ComponentRule {
                 component: "progress-bar-track",
                 when: &[],
                 state: None,
@@ -2544,6 +3469,231 @@ pub static BUTTER: Theme = Theme {
                     property: "background-color",
                     value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
                 }],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[16.0]),
+                }],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[("variant", "section")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selectable-card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selectable-card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("variant", "input")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector-popup",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "step-indicator",
+                when: &[("progress", "not-started")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
             },
             ComponentRule {
                 component: "text",
@@ -2751,6 +3901,452 @@ pub static BUTTER: Theme = Theme {
                     Declaration {
                         property: "line-height",
                         value: StyleValue::Number(1.2941),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "top-nav-heading",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "color",
+                    value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                }],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[("selected", "selected")],
+                state: Some(":hover"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x1D1C110D)),
+                }],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[("selected", "selected")],
+                state: Some(":active"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x1D1C111A)),
+                }],
+            },
+            ComponentRule {
+                component: "tree-list-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x725538FF)),
+                }],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0x958500FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
                     },
                 ],
             },
@@ -3230,6 +4826,120 @@ pub static BUTTER: Theme = Theme {
     dark: Tokens {
         components: &[
             ComponentRule {
+                component: "app-shell",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell",
+                when: &[("variant", "section")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell-header",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell-sidenav",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "avatar",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "avatar-group-overflow",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "badge",
                 when: &[],
                 state: None,
@@ -3320,6 +5030,104 @@ pub static BUTTER: Theme = Theme {
                     Declaration {
                         property: "color",
                         value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-info-muted",
+                        value: StyleValue::Color(Color::rgba(0x4D82FFFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-info-muted",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-success-muted",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-success-muted",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-error-muted",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-error-muted",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner-content",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "bottom-sheet",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
                     },
                 ],
             },
@@ -3696,6 +5504,419 @@ pub static BUTTER: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "chat-composer-drawer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "citation",
+                when: &[("variant", "number")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xF0EDD4FF)),
+                }],
+            },
+            ComponentRule {
+                component: "clickable-card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "clickable-card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "code",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "complex-selector",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.5),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "context-menu",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-range-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-time-input-date-segment",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-time-input-time-segment",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dialog",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "drawer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dropdown-menu",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dropdown-menu-radio",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field-status",
+                when: &[("type", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field-status",
+                when: &[("type", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field-status",
+                when: &[("type", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "file-input",
+                when: &[("mode", "dropzone")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xF0EDD4FF)),
+                }],
+            },
+            ComponentRule {
+                component: "file-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "heading",
                 when: &[("level", "1")],
                 state: None,
@@ -3972,6 +6193,44 @@ pub static BUTTER: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "hover-card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "input-group-text",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "item",
                 when: &[("selected", "selected")],
                 state: None,
@@ -3979,6 +6238,241 @@ pub static BUTTER: Theme = Theme {
                     property: "--color-text-secondary",
                     value: StyleValue::Color(Color::rgba(0xF0EDD4FF)),
                 }],
+            },
+            ComponentRule {
+                component: "layout-content",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "layout-panel",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("variant", "input")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector-popup",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "popover",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
             },
             ComponentRule {
                 component: "progress-bar-fill",
@@ -4026,6 +6520,33 @@ pub static BUTTER: Theme = Theme {
                 }],
             },
             ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "success")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x013004FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "warning")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x2C2600FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "error")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x4C0700FF)),
+                }],
+            },
+            ComponentRule {
                 component: "progress-bar-track",
                 when: &[],
                 state: None,
@@ -4033,6 +6554,231 @@ pub static BUTTER: Theme = Theme {
                     property: "background-color",
                     value: StyleValue::Color(Color::rgba(0x725538FF)),
                 }],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[16.0]),
+                }],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[("variant", "section")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selectable-card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selectable-card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("variant", "input")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector-popup",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "step-indicator",
+                when: &[("progress", "not-started")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
             },
             ComponentRule {
                 component: "text",
@@ -4240,6 +6986,452 @@ pub static BUTTER: Theme = Theme {
                     Declaration {
                         property: "line-height",
                         value: StyleValue::Number(1.2941),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "top-nav-heading",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "color",
+                    value: StyleValue::Color(Color::rgba(0xFDEE8CCC)),
+                }],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[("selected", "selected")],
+                state: Some(":hover"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xF3F2E20D)),
+                }],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[("selected", "selected")],
+                state: Some(":active"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
+                }],
+            },
+            ComponentRule {
+                component: "tree-list-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xF0EDD4FF)),
+                }],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
                     },
                 ],
             },
@@ -4859,6 +8051,25 @@ pub static CHOCOLATE: Theme = Theme {
                 }],
             },
             ComponentRule {
+                component: "complex-selector",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.0),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xB88859FF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "heading",
                 when: &[("level", "1")],
                 state: None,
@@ -5106,6 +8317,15 @@ pub static CHOCOLATE: Theme = Theme {
                         value: StyleValue::Number(1.3793),
                     },
                 ],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
             },
             ComponentRule {
                 component: "text",
@@ -5919,6 +9139,25 @@ pub static CHOCOLATE: Theme = Theme {
                 }],
             },
             ComponentRule {
+                component: "complex-selector",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.0),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x6B5540FF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "heading",
                 when: &[("level", "1")],
                 state: None,
@@ -6166,6 +9405,15 @@ pub static CHOCOLATE: Theme = Theme {
                         value: StyleValue::Number(1.3793),
                     },
                 ],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
             },
             ComponentRule {
                 component: "text",
@@ -6853,6 +10101,120 @@ pub static GOTHIC: Theme = Theme {
     light: Tokens {
         components: &[
             ComponentRule {
+                component: "app-shell",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell",
+                when: &[("variant", "section")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell-header",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell-sidenav",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "avatar",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "avatar-group-overflow",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "badge",
                 when: &[],
                 state: None,
@@ -6939,6 +10301,113 @@ pub static GOTHIC: Theme = Theme {
                     Declaration {
                         property: "color",
                         value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[8.0]),
+                }],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-info-muted",
+                        value: StyleValue::Color(Color::rgba(0xA3B5D6FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-info-muted",
+                        value: StyleValue::Color(Color::rgba(0x1F2C54FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-success-muted",
+                        value: StyleValue::Color(Color::rgba(0xB3C79AFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-success-muted",
+                        value: StyleValue::Color(Color::rgba(0x244023FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0xD3C490FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0x573F0BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-error-muted",
+                        value: StyleValue::Color(Color::rgba(0xC6A6A2FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-error-muted",
+                        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner-content",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "bottom-sheet",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
                     },
                 ],
             },
@@ -7233,6 +10702,304 @@ pub static GOTHIC: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "chat-composer-drawer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "clickable-card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "clickable-card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "code",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "complex-selector",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x3E454BFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(0.0),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "context-menu",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-range-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-time-input-date-segment",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-time-input-time-segment",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dialog",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "drawer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dropdown-menu",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dropdown-menu-radio",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[8.0]),
+                }],
+            },
+            ComponentRule {
+                component: "file-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "heading",
                 when: &[("level", "1")],
                 state: None,
@@ -7509,6 +11276,319 @@ pub static GOTHIC: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "hover-card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "input-group-text",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "layout-content",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "layout-panel",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("variant", "input")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector-popup",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "popover",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[("variant", "section")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selectable-card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selectable-card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("variant", "input")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector-popup",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "step-indicator",
+                when: &[("progress", "not-started")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "text",
                 when: &[("type", "body")],
                 state: None,
@@ -7714,6 +11794,101 @@ pub static GOTHIC: Theme = Theme {
                     Declaration {
                         property: "line-height",
                         value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
                     },
                 ],
             },
@@ -8193,6 +12368,120 @@ pub static GOTHIC: Theme = Theme {
     dark: Tokens {
         components: &[
             ComponentRule {
+                component: "app-shell",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell",
+                when: &[("variant", "section")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell-header",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell-sidenav",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "avatar",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "avatar-group-overflow",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "badge",
                 when: &[],
                 state: None,
@@ -8279,6 +12568,113 @@ pub static GOTHIC: Theme = Theme {
                     Declaration {
                         property: "color",
                         value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[8.0]),
+                }],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-info-muted",
+                        value: StyleValue::Color(Color::rgba(0xA3B5D6FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-info-muted",
+                        value: StyleValue::Color(Color::rgba(0x1F2C54FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-success-muted",
+                        value: StyleValue::Color(Color::rgba(0xB3C79AFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-success-muted",
+                        value: StyleValue::Color(Color::rgba(0x244023FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0xD3C490FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0x573F0BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-error-muted",
+                        value: StyleValue::Color(Color::rgba(0xC6A6A2FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-error-muted",
+                        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner-content",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "bottom-sheet",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
                     },
                 ],
             },
@@ -8573,6 +12969,304 @@ pub static GOTHIC: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "chat-composer-drawer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "clickable-card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "clickable-card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "code",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "complex-selector",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x3E454BFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(0.0),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "context-menu",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-range-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-time-input-date-segment",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-time-input-time-segment",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dialog",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "drawer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dropdown-menu",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dropdown-menu-radio",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[8.0]),
+                }],
+            },
+            ComponentRule {
+                component: "file-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "heading",
                 when: &[("level", "1")],
                 state: None,
@@ -8849,6 +13543,319 @@ pub static GOTHIC: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "hover-card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "input-group-text",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "layout-content",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "layout-panel",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("variant", "input")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector-popup",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "popover",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[("variant", "section")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selectable-card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selectable-card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("variant", "input")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector-popup",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "step-indicator",
+                when: &[("progress", "not-started")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "text",
                 when: &[("type", "body")],
                 state: None,
@@ -9054,6 +14061,101 @@ pub static GOTHIC: Theme = Theme {
                     Declaration {
                         property: "line-height",
                         value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
                     },
                 ],
             },
@@ -9916,6 +15018,15 @@ pub static MATCHA: Theme = Theme {
                         value: StyleValue::Number(1.2308),
                     },
                 ],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[18.0]),
+                }],
             },
             ComponentRule {
                 component: "text",
@@ -10980,6 +16091,15 @@ pub static MATCHA: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[18.0]),
+                }],
+            },
+            ComponentRule {
                 component: "text",
                 when: &[("type", "body")],
                 state: None,
@@ -11941,6 +17061,24 @@ pub static NEUTRAL: Theme = Theme {
                 }],
             },
             ComponentRule {
+                component: "citation",
+                when: &[("variant", "number")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
+                component: "file-input",
+                when: &[("mode", "dropzone")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
                 component: "heading",
                 when: &[("level", "1")],
                 state: None,
@@ -12253,6 +17391,60 @@ pub static NEUTRAL: Theme = Theme {
                 }],
             },
             ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
+            },
+            ComponentRule {
+                component: "segmented-control",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[4.0]),
+                }],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[("size", "sm")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "height",
+                    value: StyleValue::Length(20.0),
+                }],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[("size", "md")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "height",
+                    value: StyleValue::Length(24.0),
+                }],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[("size", "lg")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "height",
+                    value: StyleValue::Length(28.0),
+                }],
+            },
+            ComponentRule {
                 component: "switch",
                 when: &[],
                 state: None,
@@ -12483,6 +17675,15 @@ pub static NEUTRAL: Theme = Theme {
                         value: StyleValue::Number(1.3793),
                     },
                 ],
+            },
+            ComponentRule {
+                component: "tree-list-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
             },
         ],
         color: ColorTokens {
@@ -13256,6 +18457,24 @@ pub static NEUTRAL: Theme = Theme {
                 }],
             },
             ComponentRule {
+                component: "citation",
+                when: &[("variant", "number")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xC6C6C6FF)),
+                }],
+            },
+            ComponentRule {
+                component: "file-input",
+                when: &[("mode", "dropzone")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xC6C6C6FF)),
+                }],
+            },
+            ComponentRule {
                 component: "heading",
                 when: &[("level", "1")],
                 state: None,
@@ -13568,6 +18787,60 @@ pub static NEUTRAL: Theme = Theme {
                 }],
             },
             ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
+            },
+            ComponentRule {
+                component: "segmented-control",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[4.0]),
+                }],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xC6C6C6FF)),
+                }],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[("size", "sm")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "height",
+                    value: StyleValue::Length(20.0),
+                }],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[("size", "md")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "height",
+                    value: StyleValue::Length(24.0),
+                }],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[("size", "lg")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "height",
+                    value: StyleValue::Length(28.0),
+                }],
+            },
+            ComponentRule {
                 component: "switch",
                 when: &[],
                 state: None,
@@ -13798,6 +19071,15 @@ pub static NEUTRAL: Theme = Theme {
                         value: StyleValue::Number(1.3793),
                     },
                 ],
+            },
+            ComponentRule {
+                component: "tree-list-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xC6C6C6FF)),
+                }],
             },
         ],
         color: ColorTokens {
@@ -14383,6 +19665,66 @@ pub static STONE: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "banner",
+                when: &[("status", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-info-muted",
+                        value: StyleValue::Color(Color::rgba(0xD3E4FCFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-info-muted",
+                        value: StyleValue::Color(Color::rgba(0x344861FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-success-muted",
+                        value: StyleValue::Color(Color::rgba(0xD2ECCFFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-success-muted",
+                        value: StyleValue::Color(Color::rgba(0x354F31FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0xF4E1B7FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0x524818FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-error-muted",
+                        value: StyleValue::Color(Color::rgba(0xFBDAD4FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-error-muted",
+                        value: StyleValue::Color(Color::rgba(0x603C37FF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "button",
                 when: &[],
                 state: None,
@@ -14545,6 +19887,119 @@ pub static STONE: Theme = Theme {
                     property: "--color-text-secondary",
                     value: StyleValue::Color(Color::rgba(0x525259FF)),
                 }],
+            },
+            ComponentRule {
+                component: "complex-selector",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.5),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x848489FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field-status",
+                when: &[("type", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xD2ECCFFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x354F31FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field-status",
+                when: &[("type", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xF4E1B7FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x524818FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field-status",
+                when: &[("type", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFBDAD4FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x603C37FF)),
+                    },
+                ],
             },
             ComponentRule {
                 component: "heading",
@@ -14832,6 +20287,96 @@ pub static STONE: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "multi-selector",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "progress-bar-fill",
                 when: &[("variant", "accent")],
                 state: None,
@@ -14886,6 +20431,42 @@ pub static STONE: Theme = Theme {
                 }],
             },
             ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "accent")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xFFFFFFFF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "success")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xFFFFFFFF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "warning")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xFFFFFFFF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "error")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xFFFFFFFF)),
+                }],
+            },
+            ComponentRule {
                 component: "progress-bar-track",
                 when: &[],
                 state: None,
@@ -14893,6 +20474,60 @@ pub static STONE: Theme = Theme {
                     property: "background-color",
                     value: StyleValue::Color(Color::rgba(0xD4D3DDFF)),
                 }],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                ],
             },
             ComponentRule {
                 component: "switch",
@@ -15124,6 +20759,231 @@ pub static STONE: Theme = Theme {
                     Declaration {
                         property: "line-height",
                         value: StyleValue::Number(1.2941),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x609757FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xA98984FF)),
                     },
                 ],
             },
@@ -15679,6 +21539,66 @@ pub static STONE: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "banner",
+                when: &[("status", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-info-muted",
+                        value: StyleValue::Color(Color::rgba(0x445469FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-info-muted",
+                        value: StyleValue::Color(Color::rgba(0xD5E4F8FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-success-muted",
+                        value: StyleValue::Color(Color::rgba(0x3E5D38FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-success-muted",
+                        value: StyleValue::Color(Color::rgba(0xD5E9D2FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0x615620FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0xF1E1B9FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-error-muted",
+                        value: StyleValue::Color(Color::rgba(0x684A45FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-error-muted",
+                        value: StyleValue::Color(Color::rgba(0xF7DBD7FF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "button",
                 when: &[],
                 state: None,
@@ -15841,6 +21761,119 @@ pub static STONE: Theme = Theme {
                     property: "--color-text-secondary",
                     value: StyleValue::Color(Color::rgba(0xF0F0F9FF)),
                 }],
+            },
+            ComponentRule {
+                component: "complex-selector",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.5),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x5E5E64FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field-status",
+                when: &[("type", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x3E5D38FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xD5E9D2FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field-status",
+                when: &[("type", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x615620FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xF1E1B9FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field-status",
+                when: &[("type", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x684A45FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xF7DBD7FF)),
+                    },
+                ],
             },
             ComponentRule {
                 component: "heading",
@@ -16128,6 +22161,96 @@ pub static STONE: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "multi-selector",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "progress-bar-fill",
                 when: &[("variant", "accent")],
                 state: None,
@@ -16182,6 +22305,42 @@ pub static STONE: Theme = Theme {
                 }],
             },
             ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "accent")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x25252AFF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "success")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x1B1B21FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "warning")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x1B1B21FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-mark",
+                when: &[("placement", "fill"), ("variant", "error")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x1B1B21FF)),
+                }],
+            },
+            ComponentRule {
                 component: "progress-bar-track",
                 when: &[],
                 state: None,
@@ -16189,6 +22348,60 @@ pub static STONE: Theme = Theme {
                     property: "background-color",
                     value: StyleValue::Color(Color::rgba(0x5E5E64FF)),
                 }],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                ],
             },
             ComponentRule {
                 component: "switch",
@@ -16420,6 +22633,231 @@ pub static STONE: Theme = Theme {
                     Declaration {
                         property: "line-height",
                         value: StyleValue::Number(1.2941),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-success",
+                        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-warning",
+                        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-border-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+                    },
+                    Declaration {
+                        property: "--color-icon-error",
+                        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
                     },
                 ],
             },
@@ -16907,6 +23345,120 @@ pub static Y2K: Theme = Theme {
     light: Tokens {
         components: &[
             ComponentRule {
+                component: "app-shell",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell",
+                when: &[("variant", "section")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell-header",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell-sidenav",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "avatar",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "avatar-group-overflow",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "badge",
                 when: &[],
                 state: None,
@@ -17001,6 +23553,113 @@ pub static Y2K: Theme = Theme {
                     Declaration {
                         property: "color",
                         value: StyleValue::Color(Color::rgba(0x880023FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[0.0]),
+                }],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-info-muted",
+                        value: StyleValue::Color(Color::rgba(0xADDBFFFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-info-muted",
+                        value: StyleValue::Color(Color::rgba(0x003454FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-success-muted",
+                        value: StyleValue::Color(Color::rgba(0xC5E17AFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-success-muted",
+                        value: StyleValue::Color(Color::rgba(0x3F4E00FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0xFFE08AFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0x584400FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-error-muted",
+                        value: StyleValue::Color(Color::rgba(0xFFC3C3FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-error-muted",
+                        value: StyleValue::Color(Color::rgba(0x880023FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner-content",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "bottom-sheet",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
                     },
                 ],
             },
@@ -17362,6 +24021,326 @@ pub static Y2K: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "chat-composer-drawer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "citation",
+                when: &[("variant", "number")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x4F453BFF)),
+                }],
+            },
+            ComponentRule {
+                component: "clickable-card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "clickable-card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "code",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "complex-selector",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xC5E17AFF)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.0),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x3F4E00FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x3F4E00FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "context-menu",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-range-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-time-input-date-segment",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-time-input-time-segment",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dialog",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "drawer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dropdown-menu",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dropdown-menu-radio",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[0.0]),
+                }],
+            },
+            ComponentRule {
+                component: "file-input",
+                when: &[("mode", "dropzone")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x4F453BFF)),
+                }],
+            },
+            ComponentRule {
+                component: "file-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "heading",
                 when: &[("level", "1")],
                 state: None,
@@ -17638,6 +24617,44 @@ pub static Y2K: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "hover-card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "input-group-text",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "item",
                 when: &[("selected", "selected")],
                 state: None,
@@ -17645,6 +24662,281 @@ pub static Y2K: Theme = Theme {
                     property: "--color-text-secondary",
                     value: StyleValue::Color(Color::rgba(0x4F453BFF)),
                 }],
+            },
+            ComponentRule {
+                component: "layout-content",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "layout-panel",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("variant", "input")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector-popup",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "popover",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[18.0]),
+                }],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[("variant", "section")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selectable-card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selectable-card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("variant", "input")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector-popup",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "step-indicator",
+                when: &[("progress", "not-started")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
             },
             ComponentRule {
                 component: "text",
@@ -17855,6 +25147,137 @@ pub static Y2K: Theme = Theme {
                     Declaration {
                         property: "line-height",
                         value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x00000000)),
+                }],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[("selected", "selected")],
+                state: Some(":hover"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x2D241B0D)),
+                }],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[("selected", "selected")],
+                state: Some(":active"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x2D241B1A)),
+                }],
+            },
+            ComponentRule {
+                component: "tree-list-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x4F453BFF)),
+                }],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
                     },
                 ],
             },
@@ -18334,6 +25757,120 @@ pub static Y2K: Theme = Theme {
     dark: Tokens {
         components: &[
             ComponentRule {
+                component: "app-shell",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell",
+                when: &[("variant", "section")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell-header",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "app-shell-sidenav",
+                when: &[("variant", "surface")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "avatar",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "avatar-group-overflow",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "badge",
                 when: &[],
                 state: None,
@@ -18428,6 +25965,113 @@ pub static Y2K: Theme = Theme {
                     Declaration {
                         property: "color",
                         value: StyleValue::Color(Color::rgba(0x610016FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[0.0]),
+                }],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-info-muted",
+                        value: StyleValue::Color(Color::rgba(0xADDBFFFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-info-muted",
+                        value: StyleValue::Color(Color::rgba(0x003454FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-success-muted",
+                        value: StyleValue::Color(Color::rgba(0xC5E17AFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-success-muted",
+                        value: StyleValue::Color(Color::rgba(0x2A3600FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0xFDE08FFF)),
+                    },
+                    Declaration {
+                        property: "--color-on-warning-muted",
+                        value: StyleValue::Color(Color::rgba(0x3D2E00FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner",
+                when: &[("status", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-error-muted",
+                        value: StyleValue::Color(Color::rgba(0xFFC3C3FF)),
+                    },
+                    Declaration {
+                        property: "--color-on-error-muted",
+                        value: StyleValue::Color(Color::rgba(0x610016FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "banner-content",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "bottom-sheet",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
                     },
                 ],
             },
@@ -18789,6 +26433,326 @@ pub static Y2K: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "chat-composer-drawer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "citation",
+                when: &[("variant", "number")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                }],
+            },
+            ComponentRule {
+                component: "clickable-card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "clickable-card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "code",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "complex-selector",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xC5E17AFF)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.0),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x2A3600FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x2A3600FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "context-menu",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-range-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-time-input-date-segment",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "date-time-input-time-segment",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dialog",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "drawer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dropdown-menu",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "dropdown-menu-radio",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "field",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[0.0]),
+                }],
+            },
+            ComponentRule {
+                component: "file-input",
+                when: &[("mode", "dropzone")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                }],
+            },
+            ComponentRule {
+                component: "file-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "heading",
                 when: &[("level", "1")],
                 state: None,
@@ -19065,6 +27029,44 @@ pub static Y2K: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "hover-card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "input-group-text",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
                 component: "item",
                 when: &[("selected", "selected")],
                 state: None,
@@ -19072,6 +27074,281 @@ pub static Y2K: Theme = Theme {
                     property: "--color-text-secondary",
                     value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
                 }],
+            },
+            ComponentRule {
+                component: "layout-content",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "layout-panel",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector",
+                when: &[("variant", "input")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "multi-selector-popup",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "number-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "popover",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[18.0]),
+                }],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[("variant", "section")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "section",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "segmented-control-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selectable-card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selectable-card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector",
+                when: &[("variant", "input")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "selector-popup",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "step-indicator",
+                when: &[("progress", "not-started")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
             },
             ComponentRule {
                 component: "text",
@@ -19282,6 +27559,137 @@ pub static Y2K: Theme = Theme {
                     Declaration {
                         property: "line-height",
                         value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-area",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "time-input",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "tokenizer",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x00000000)),
+                }],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[("selected", "selected")],
+                state: Some(":hover"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xEDEFFC0D)),
+                }],
+            },
+            ComponentRule {
+                component: "top-nav-item",
+                when: &[("selected", "selected")],
+                state: Some(":active"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xEDEFFC1A)),
+                }],
+            },
+            ComponentRule {
+                component: "tree-list-item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                }],
+            },
+            ComponentRule {
+                component: "typeahead",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
                     },
                 ],
             },

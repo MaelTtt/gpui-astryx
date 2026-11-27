@@ -5,6 +5,7 @@ use gpui::{
 
 use super::{Elevation, snap_border_width};
 use crate::{
+    components::{AstryxValue as _, astryx_values},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
@@ -88,34 +89,15 @@ impl ParentElement for Card {
     }
 }
 
-impl CardVariant {
-    /// The Astryx `variant` prop value.
-    fn name(self) -> &'static str {
-        match self {
-            Self::Default => "default",
-            Self::Transparent => "transparent",
-            Self::Muted => "muted",
-            Self::Blue => "blue",
-            Self::Cyan => "cyan",
-            Self::Gray => "gray",
-            Self::Green => "green",
-            Self::Orange => "orange",
-            Self::Pink => "pink",
-            Self::Purple => "purple",
-            Self::Red => "red",
-            Self::Teal => "teal",
-            Self::Yellow => "yellow",
-        }
-    }
-}
+astryx_values!(CardVariant { Default => "default", Transparent => "transparent", Muted => "muted", Blue => "blue", Cyan => "cyan", Gray => "gray", Green => "green", Orange => "orange", Pink => "pink", Purple => "purple", Red => "red", Teal => "teal", Yellow => "yellow" });
 
 impl RenderOnce for Card {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let c = &t.color;
         let props = [
-            ("variant", self.variant.name()),
-            ("elevation", self.elevation.name()),
+            ("variant", self.variant.astryx_name()),
+            ("elevation", self.elevation.astryx_name()),
         ];
         let themed = t.component("card", &props);
         let bg = match self.variant {

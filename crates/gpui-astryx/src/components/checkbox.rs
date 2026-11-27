@@ -10,6 +10,7 @@ use super::{
     ControlSize,
     field::field_label,
     focus::{focus_handle, focus_ring, is_focus_visible},
+    indicator::IndicatorColors,
 };
 use crate::theme::{ActiveTheme as _, ColorExt as _};
 
@@ -108,22 +109,7 @@ impl RenderOnce for Checkbox {
         };
         let filled = state != CheckboxState::Unchecked;
         let disabled = self.disabled;
-        let (fill, border, fill_hover, border_hover) = if filled {
-            let hover = c.accent.mix(c.tint_hover, 0.15);
-            (c.accent, c.accent, hover, hover)
-        } else {
-            (
-                c.background_surface,
-                c.border_emphasized,
-                c.background_surface.mix(c.tint_hover, 0.05),
-                c.border_emphasized.mix(c.tint_hover, 0.2),
-            )
-        };
-        let (fill, border) = match (disabled, filled) {
-            (true, true) => (fill, c.border),
-            (true, false) => (c.background_muted, c.border),
-            (false, _) => (fill, border),
-        };
+        let colors = IndicatorColors::new(filled, disabled, c);
         let border_width = t.size.border_width;
         let group = SharedString::from(format!("astryx-checkbox-{}", self.id));
 
@@ -150,34 +136,7 @@ impl RenderOnce for Checkbox {
                     .size(px(side))
                     .rounded(px(t.radius.inner))
                     .border(px(border_width))
-                    .map(|this| {
-                        if disabled {
-                            // Astryx fades the whole box with `opacity: 0.5`,
-                            // but GPUI fades each quad on its own, which
-                            // would let the fill show through the faded
-                            // border. Painting the fill inside the border,
-                            // and the border already blended over the fill,
-                            // gives what the browser composites.
-                            this.border_color(border.over(fill).hsla())
-                                .opacity(0.5)
-                                .child(
-                                    div()
-                                        .absolute()
-                                        .top_0()
-                                        .left_0()
-                                        .right_0()
-                                        .bottom_0()
-                                        .rounded(px((t.radius.inner - border_width).max(0.0)))
-                                        .bg(fill.hsla()),
-                                )
-                        } else {
-                            this.border_color(border.hsla())
-                                .bg(fill.hsla())
-                                .group_hover(group, move |s| {
-                                    s.bg(fill_hover.hsla()).border_color(border_hover.hsla())
-                                })
-                        }
-                    })
+                    .map(|this| colors.paint(this, disabled, t.radius.inner, border_width, group))
                     .map(|this| match state {
                         CheckboxState::Checked => this.child(checkmark(check, c.on_accent.hsla())),
                         CheckboxState::Indeterminate => this.child(

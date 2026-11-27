@@ -14,6 +14,7 @@ use super::{
 };
 use crate::{
     AstryxStyled as _,
+    components::{AstryxValue as _, astryx_values},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -40,28 +41,9 @@ pub enum ButtonSize {
     Lg,
 }
 
-impl ButtonVariant {
-    /// The Astryx `variant` prop value.
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Self::Primary => "primary",
-            Self::Secondary => "secondary",
-            Self::Ghost => "ghost",
-            Self::Destructive => "destructive",
-        }
-    }
-}
+astryx_values!(ButtonVariant { Primary => "primary", Secondary => "secondary", Ghost => "ghost", Destructive => "destructive" });
 
-impl ButtonSize {
-    /// The Astryx `size` prop value.
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Self::Sm => "sm",
-            Self::Md => "md",
-            Self::Lg => "lg",
-        }
-    }
-}
+astryx_values!(ButtonSize { Sm => "sm", Md => "md", Lg => "lg" });
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
@@ -184,7 +166,10 @@ impl RenderOnce for Button {
             ButtonVariant::Ghost => (Color::rgba(0), c.text_primary),
             ButtonVariant::Destructive => (c.error, c.on_error),
         };
-        let props = [("variant", self.variant.name()), ("size", self.size.name())];
+        let props = [
+            ("variant", self.variant.astryx_name()),
+            ("size", self.size.astryx_name()),
+        ];
         let themed = t.component("button", &props);
         let on_fill = themed.color("color", on_fill).unwrap_or(on_fill);
         let fill_in = |state: Option<&str>| {

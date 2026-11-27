@@ -7,6 +7,7 @@ use gpui::{
 use super::{ThemedBox, themed_padding_inline};
 use crate::{
     AstryxStyled as _,
+    components::{AstryxValue as _, astryx_values},
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -30,27 +31,7 @@ pub enum BadgeVariant {
     Yellow,
 }
 
-impl BadgeVariant {
-    /// The Astryx `variant` prop value.
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Self::Neutral => "neutral",
-            Self::Info => "info",
-            Self::Success => "success",
-            Self::Warning => "warning",
-            Self::Error => "error",
-            Self::Blue => "blue",
-            Self::Cyan => "cyan",
-            Self::Green => "green",
-            Self::Orange => "orange",
-            Self::Pink => "pink",
-            Self::Purple => "purple",
-            Self::Red => "red",
-            Self::Teal => "teal",
-            Self::Yellow => "yellow",
-        }
-    }
-}
+astryx_values!(BadgeVariant { Neutral => "neutral", Info => "info", Success => "success", Warning => "warning", Error => "error", Blue => "blue", Cyan => "cyan", Green => "green", Orange => "orange", Pink => "pink", Purple => "purple", Red => "red", Teal => "teal", Yellow => "yellow" });
 
 /// A small pill that labels status or a count.
 #[derive(IntoElement)]
@@ -103,7 +84,7 @@ impl RenderOnce for Badge {
             BadgeVariant::Teal => (c.background_teal, c.text_teal),
             BadgeVariant::Yellow => (c.background_yellow, c.text_yellow),
         };
-        let props = [("variant", self.variant.name())];
+        let props = [("variant", self.variant.astryx_name())];
         let themed = t.component("badge", &props);
         let fg = themed.color("color", fg).unwrap_or(fg);
         let bg = themed.color("background-color", fg).unwrap_or(bg);
