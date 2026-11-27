@@ -5,9 +5,10 @@
 use std::collections::BTreeSet;
 
 use gpui_astryx::{
-    AnyElement, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, CardVariant,
+    AnyElement, Axis, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, CardVariant,
     Checkbox, ControlSize, Divider, DividerVariant, ElementId, Elevation, Heading,
-    IntoElement as _, ParentElement as _, Styled as _, Switch, Text, TextColor, TextRole, px,
+    IntoElement as _, ParentElement as _, RadioList, RadioListItem, Styled as _, Switch, Text,
+    TextColor, TextRole, px,
 };
 use serde_json::{Map, Value};
 
@@ -39,6 +40,7 @@ fn node(
         "Switch" => switch(&mut props, id)?,
         "CheckboxInput" => checkbox(&mut props, id)?,
         "Divider" => divider(&mut props)?,
+        "RadioList" => radio_list(&mut props, &mut children, id)?,
         _ => {
             return Err(format!(
                 "no GPUI mapping for component `{component}` in crates/parity/src/cases.rs"
@@ -211,6 +213,59 @@ fn checkbox(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> 
         .into_any_element())
 }
 
+fn radio_list(
+    props: &mut Props<'_>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let size = match props.str("size")?.unwrap_or("md") {
+        "sm" => ControlSize::Sm,
+        "md" => ControlSize::Md,
+        other => return Err(format!("RadioList size `{other}` has no GPUI equivalent")),
+    };
+    let orientation = match props.str("orientation")?.unwrap_or("vertical") {
+        "vertical" => Axis::Vertical,
+        "horizontal" => Axis::Horizontal,
+        other => {
+            return Err(format!(
+                "RadioList orientation `{other}` has no GPUI equivalent"
+            ));
+        }
+    };
+    let mut list = RadioList::new(id, props.required_str("label")?.to_owned())
+        .value(props.required_str("value")?.to_owned())
+        .orientation(orientation)
+        .size(size)
+        .disabled(props.bool("isDisabled")?.unwrap_or(false))
+        .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false));
+    if let Some(description) = props.str("description")? {
+        list = list.description(description.to_owned());
+    }
+    for child in children.components()? {
+        if child.component != "RadioListItem" {
+            return Err(format!(
+                "a RadioList child must be a RadioListItem, got {}",
+                child.component
+            ));
+        }
+        if child.children.is_some() {
+            return Err("RadioListItem does not take children".into());
+        }
+        let mut props = Props::new(child.props);
+        let mut item = RadioListItem::new(
+            props.required_str("value")?.to_owned(),
+            props.required_str("label")?.to_owned(),
+        )
+        .disabled(props.bool("isDisabled")?.unwrap_or(false));
+        if let Some(description) = props.str("description")? {
+            item = item.description(description.to_owned());
+        }
+        props.finish("RadioListItem")?;
+        list = list.item(item);
+    }
+    Ok(list.into_any_element())
+}
+
 fn divider(props: &mut Props<'_>) -> Result<AnyElement, String> {
     let mut divider = match props.str("orientation")?.unwrap_or("horizontal") {
         "horizontal" => Divider::horizontal(),
@@ -269,7 +324,7 @@ struct Children<'a> {
     used: bool,
 }
 
-impl Children<'_> {
+impl<'a> Children<'a> {
     fn text(&mut self) -> Result<String, String> {
         self.used = true;
         match self.value {
@@ -280,6 +335,20 @@ impl Children<'_> {
     }
 
     fn elements(&mut self, parent: &ElementId) -> Result<Vec<AnyElement>, String> {
+        self.components()?
+            .into_iter()
+            .enumerate()
+            .map(|(i, child)| {
+                let id = ElementId::Name(format!("{parent}-{i}").into());
+                node(child.component, child.props, child.children, id)
+            })
+            .collect()
+    }
+
+    /// Child components, for a parent that reads them as data rather than
+    /// drawing them as they are.
+    fn components(&mut self) -> Result<Vec<Child<'a>>, String> {
+        static EMPTY: std::sync::LazyLock<Map<String, Value>> = std::sync::LazyLock::new(Map::new);
         self.used = true;
         let list = match self.value {
             None => return Ok(Vec::new()),
@@ -287,8 +356,7 @@ impl Children<'_> {
             Some(one) => vec![one],
         };
         list.into_iter()
-            .enumerate()
-            .map(|(i, child)| {
+            .map(|child| {
                 let Value::Object(child) = child else {
                     return Err(format!(
                         "a child must be {{\"component\", \"props\", \"children\"}}, got {child}"
@@ -298,9 +366,8 @@ impl Children<'_> {
                     .get("component")
                     .and_then(Value::as_str)
                     .ok_or("a child needs a `component`")?;
-                let empty = Map::new();
                 let props = match child.get("props") {
-                    None => &empty,
+                    None => &*EMPTY,
                     Some(Value::Object(props)) => props,
                     Some(other) => {
                         return Err(format!("child props must be an object, got {other}"));
@@ -312,11 +379,21 @@ impl Children<'_> {
                 {
                     return Err(format!("unknown child field `{key}`"));
                 }
-                let id = ElementId::Name(format!("{parent}-{i}").into());
-                node(component, props, child.get("children"), id)
+                Ok(Child {
+                    component,
+                    props,
+                    children: child.get("children"),
+                })
             })
             .collect()
     }
+}
+
+/// A child component as a case writes it.
+struct Child<'a> {
+    component: &'a str,
+    props: &'a Map<String, Value>,
+    children: Option<&'a Value>,
 }
 
 /// Web props, tracking which ones a mapping read.

@@ -2483,6 +2483,15 @@ pub static BUTTER: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x725538FF)),
+                }],
+            },
+            ComponentRule {
                 component: "text",
                 when: &[("type", "body")],
                 state: None,
@@ -3907,6 +3916,15 @@ pub static BUTTER: Theme = Theme {
                         value: StyleValue::Number(1.2941),
                     },
                 ],
+            },
+            ComponentRule {
+                component: "item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xF0EDD4FF)),
+                }],
             },
             ComponentRule {
                 component: "text",
@@ -12091,6 +12109,15 @@ pub static NEUTRAL: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
                 component: "switch",
                 when: &[],
                 state: None,
@@ -13368,6 +13395,15 @@ pub static NEUTRAL: Theme = Theme {
                         value: StyleValue::Number(1.3793),
                     },
                 ],
+            },
+            ComponentRule {
+                component: "item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xC6C6C6FF)),
+                }],
             },
             ComponentRule {
                 component: "switch",
@@ -17314,6 +17350,15 @@ pub static Y2K: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x4F453BFF)),
+                }],
+            },
+            ComponentRule {
                 component: "text",
                 when: &[("type", "body")],
                 state: None,
@@ -18730,6 +18775,15 @@ pub static Y2K: Theme = Theme {
                         value: StyleValue::Number(1.2308),
                     },
                 ],
+            },
+            ComponentRule {
+                component: "item",
+                when: &[("selected", "selected")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                }],
             },
             ComponentRule {
                 component: "text",

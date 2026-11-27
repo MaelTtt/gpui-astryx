@@ -8,6 +8,7 @@ mod checkbox;
 mod divider;
 mod field;
 mod focus;
+mod radio;
 mod switch;
 mod text;
 
@@ -16,6 +17,7 @@ pub use button::{Button, ButtonSize, ButtonVariant};
 pub use card::{Card, CardVariant};
 pub use checkbox::Checkbox;
 pub use divider::{Divider, DividerVariant};
+pub use radio::{RadioList, RadioListItem};
 pub use switch::Switch;
 pub use text::{Heading, Text, TextColor, TextRole};
 

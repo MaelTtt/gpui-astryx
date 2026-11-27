@@ -64,6 +64,7 @@ cargo run -- --theme matcha --mode dark
 | `Divider` | horizontal, vertical; subtle, strong; label |
 | `Switch` | controlled; sm, md; disabled; hidden label |
 | `Checkbox` | controlled; checked, indeterminate; sm, md; disabled; hidden label |
+| `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label |
 
 Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
 from `gpui-base`, GPUI Kit's unstyled layer. Astryx's focus outline is drawn
@@ -126,10 +127,16 @@ packages.
 - GPUI's Linux text system does not apply a variable font's weight axis, so
   stacks prefer families that ship static faces. With only a variable family
   installed, every weight draws as regular.
-- GPUI has no group opacity. A disabled Switch's thumb and a disabled
-  checkbox's checkmark blend with the faded fill under them, so their tone
-  differs a little from Astryx web.
-- Eight components so far; Astryx has many more.
+- GPUI has no group opacity. A disabled Switch's thumb, a disabled
+  checkbox's checkmark and a disabled radio's dot blend with the faded fill
+  under them, so their tone differs a little from Astryx web.
+- `RadioList` makes every enabled option a Tab stop. Astryx web gives the
+  group one Tab stop and moves between options with the arrow keys;
+  `gpui-base` has no arrow-key navigation for radio groups yet.
+- The parity check has no horizontal `RadioList` case: each label is a
+  GPUI text element rounded up to a whole pixel, and in a row those pixels
+  add up past the comparison's allowance.
+- Nine components so far; Astryx has many more.
 
 ## License
 

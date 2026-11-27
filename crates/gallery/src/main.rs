@@ -14,6 +14,8 @@ struct Gallery {
     compact: bool,
     terms: bool,
     newsletter: bool,
+    contact: SharedString,
+    density: SharedString,
 }
 
 impl Gallery {
@@ -24,6 +26,8 @@ impl Gallery {
             compact: false,
             terms: true,
             newsletter: false,
+            contact: "email".into(),
+            density: "comfortable".into(),
         }
     }
 
@@ -267,6 +271,42 @@ impl Render for Gallery {
                     .disabled(true),
             );
 
+        let radios = div()
+            .flex()
+            .flex_col()
+            .gap_5()
+            .child(
+                RadioList::new("contact", "Contact me by")
+                    .description("We only use it for your orders.")
+                    .value(self.contact.clone())
+                    .item(RadioListItem::new("email", "Email").description("A daily digest"))
+                    .item(RadioListItem::new("sms", "SMS"))
+                    .item(RadioListItem::new("post", "Post").disabled(true))
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.contact = value.clone();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                RadioList::new("density", "Density (small, horizontal)")
+                    .size(ControlSize::Sm)
+                    .orientation(Axis::Horizontal)
+                    .value(self.density.clone())
+                    .item(RadioListItem::new("compact", "Compact"))
+                    .item(RadioListItem::new("comfortable", "Comfortable"))
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.density = value.clone();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                RadioList::new("locked-radio", "Disabled")
+                    .disabled(true)
+                    .value("on")
+                    .item(RadioListItem::new("on", "Chosen"))
+                    .item(RadioListItem::new("off", "Other")),
+            );
+
         let cards = row().items_start().children(
             [
                 ("Default", CardVariant::Default, Elevation::None),
@@ -346,6 +386,11 @@ impl Render for Gallery {
                                         "Typography",
                                         "Text roles, headings and color roles.",
                                         typography,
+                                    ))
+                                    .child(section(
+                                        "RadioList",
+                                        "Controlled; one option of several.",
+                                        radios,
                                     ))
                                     .child(section("Card", "Variants and elevation.", cards))
                                     .child(section(

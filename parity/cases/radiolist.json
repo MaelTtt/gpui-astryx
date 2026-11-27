@@ -1,0 +1,51 @@
+{
+  "component": "RadioList",
+  "cases": [
+    {"name": "default", "props": {"label": "Notify me by", "value": "email"},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}},
+       {"component": "RadioListItem", "props": {"label": "Push", "value": "push"}}
+     ]},
+    {"name": "no-selection", "props": {"label": "Plan", "value": ""},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Free", "value": "free"}},
+       {"component": "RadioListItem", "props": {"label": "Pro", "value": "pro"}}
+     ]},
+    {"name": "descriptions", "props": {"label": "Delivery", "value": "standard", "description": "Choose how fast it ships."},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Standard", "value": "standard", "description": "Five to seven days"}},
+       {"component": "RadioListItem", "props": {"label": "Express", "value": "express", "description": "Next day"}}
+     ]},
+    {"name": "sm", "props": {"label": "Density", "value": "compact", "size": "sm"},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Compact", "value": "compact"}},
+       {"component": "RadioListItem", "props": {"label": "Comfortable", "value": "comfortable"}}
+     ]},
+    {"name": "item-disabled", "props": {"label": "Region", "value": "eu"},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Europe", "value": "eu"}},
+       {"component": "RadioListItem", "props": {"label": "Asia", "value": "asia", "isDisabled": true}}
+     ]},
+    {"name": "disabled", "props": {"label": "Locked", "value": "a", "isDisabled": true},
+     "fuzzy": {"pixels": 340, "reason": "GPUI has no group opacity: Astryx fades the whole control by 0.5, GPUI fades each layer, so the dot blends with the faded fill under it"},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Chosen", "value": "a"}},
+       {"component": "RadioListItem", "props": {"label": "Other", "value": "b"}}
+     ]},
+    {"name": "label-hidden", "props": {"label": "Hidden label", "value": "on", "isLabelHidden": true, "description": "Not drawn"},
+     "fuzzy": {"pixels": 150, "reason": "Chrome antialiases a circle's edge softer than GPUI, and an accent circle alone on the page shows it all around its rim"},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "On", "value": "on"}},
+       {"component": "RadioListItem", "props": {"label": "Off", "value": "off"}}
+     ]},
+    {"name": "hover-unchecked", "props": {"label": "Hover", "value": "", "isLabelHidden": true}, "state": "hover",
+     "children": [{"component": "RadioListItem", "props": {"label": "Hover me", "value": "x"}}]},
+    {"name": "hover-checked", "props": {"label": "Hover", "value": "x", "isLabelHidden": true}, "state": "hover",
+     "fuzzy": {"pixels": 150, "reason": "Chrome antialiases a circle's edge softer than GPUI, and an accent circle alone on the page shows it all around its rim"},
+     "children": [{"component": "RadioListItem", "props": {"label": "Hover me", "value": "x"}}]},
+    {"name": "focus-checked", "props": {"label": "Focus", "value": "x", "isLabelHidden": true}, "state": "focus",
+     "fuzzy": {"pixels": 150, "reason": "Chrome antialiases a circle's edge softer than GPUI, and an accent circle alone on the page shows it all around its rim"},
+     "children": [{"component": "RadioListItem", "props": {"label": "Focused", "value": "x"}}]}
+  ]
+}

@@ -159,7 +159,7 @@ function convert(token, value, typedSoFar, notes) {
 // pseudo-class blocks, with a color mode's `@light`/`@dark` block folded into
 // that mode. A property this table lacks fails the export, so a theme never
 // restyles something the Rust side silently ignores.
-const COMPONENTS = ['badge', 'button', 'card', 'heading', 'switch', 'text'];
+const COMPONENTS = ['badge', 'button', 'card', 'heading', 'item', 'switch', 'text'];
 const PROPERTY_KINDS = {
   backgroundColor: 'color',
   color: 'color',
@@ -232,9 +232,11 @@ function convertDeclaration(prop, raw, block, tokens, mode, notes, where) {
 
 function parseKey(key, where) {
   if (key === 'base') return [];
+  // As Astryx's parseStyleKey: a part without a value, such as `selected`,
+  // matches the prop set to its own name.
   return key.split('+').map(part => {
     const at = part.indexOf(':');
-    if (at === -1) throw new Error(`${where}: style key part "${part}" has no value`);
+    if (at === -1) return [part, part];
     return [part.slice(0, at), part.slice(at + 1)];
   });
 }
@@ -250,8 +252,15 @@ function componentRules(theme, mode, tokens, warnings) {
       for (const source of [styles, modeBlock]) {
         for (const [prop, value] of Object.entries(source)) {
           if (prop.startsWith(':')) {
-            if (!STATES.has(prop)) throw new Error(`${where}: state ${prop} is not supported`);
-            blocks.push([prop, value]);
+            if (STATES.has(prop)) {
+              blocks.push([prop, value]);
+            } else if (/\s/.test(prop)) {
+              // A rule for the component inside some ancestor (a colored
+              // card): components here do not see their ancestors.
+              warnings.push(`${where}: rule under an ancestor selector not exported: ${prop.slice(0, 80)}…`);
+            } else {
+              throw new Error(`${where}: state ${prop} is not supported`);
+            }
           }
         }
       }

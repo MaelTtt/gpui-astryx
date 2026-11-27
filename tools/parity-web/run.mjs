@@ -167,7 +167,8 @@ async function main(argv) {
         const paint = await page.evaluate(i => window.__parityExtract(i), i);
         const box = await page.evaluate(i => {
           const r = document.querySelector(`[data-parity-case="${i}"]`).getBoundingClientRect();
-          return {x: r.left, y: r.top, width: r.width, height: r.height};
+          // The clip is in page coordinates; hovering a case can scroll it.
+          return {x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height};
         }, i);
         const shot = `web-${i}.png`;
         await page.screenshot({

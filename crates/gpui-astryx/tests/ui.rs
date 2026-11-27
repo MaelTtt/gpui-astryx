@@ -3,14 +3,17 @@
 // GPUI's test macro expands to `gpui::` paths.
 extern crate gpui_kit as gpui;
 
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use gpui_astryx::{
     ActiveTheme as _, AnyElement, AstryxStyled as _, Badge, BadgeVariant, Button, ButtonVariant,
     Card, CardVariant, Checkbox, ColorExt as _, Context, ControlSize, Divider, DividerVariant,
     Elevation, Heading, InteractiveElement as _, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke,
-    Modifiers, ParentElement as _, Render, Styled as _, Switch, TestAppContext, Text, TextRole,
-    Theme, VisualTestContext, Window, div, point, px,
+    Modifiers, ParentElement as _, RadioList, RadioListItem, Render, SharedString, Styled as _,
+    Switch, TestAppContext, Text, TextRole, Theme, VisualTestContext, Window, div, point, px,
     tokens::{Mode, themes},
 };
 /// One control at the window's top-left corner.
@@ -180,6 +183,45 @@ fn indeterminate_checkbox_reports_checked(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn radio_list_reports_the_picked_value(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("email")));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let (value, changes) = (value.clone(), changes.clone());
+        move || {
+            let (store, changes) = (value.clone(), changes.clone());
+            RadioList::new("contact", "Contact")
+                .label_hidden(true)
+                .value(value.borrow().clone())
+                .item(RadioListItem::new("email", "Email"))
+                .item(RadioListItem::new("sms", "SMS"))
+                .item(RadioListItem::new("push", "Push").disabled(true))
+                .on_change(move |picked, _, _| {
+                    *store.borrow_mut() = picked.clone();
+                    changes.set(changes.get() + 1);
+                })
+                .into_any_element()
+        }
+    });
+
+    // Rows are 24px tall with an 8px gap.
+    click(cx, 8.0, 44.0);
+    assert_eq!(&*value.borrow(), "sms");
+    // Picking the selected option, or a disabled one, reports nothing.
+    click(cx, 8.0, 44.0);
+    click(cx, 8.0, 76.0);
+    assert_eq!(changes.get(), 1);
+
+    // The first radio is the first tab stop; Space picks it.
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.focus_next(cx);
+    });
+    press(cx, "space");
+    assert_eq!(&*value.borrow(), "email");
+    assert_eq!(changes.get(), 2);
+}
+#[gpui::test]
 fn theme_and_mode_switch_at_runtime(cx: &mut TestAppContext) {
     let cx = mount(cx, || Text::new("Hello").into_any_element());
 
@@ -227,6 +269,13 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
             .child(Switch::new("s", "On").checked(true).size(ControlSize::Sm))
             .child(Checkbox::new("c", "On").checked(true))
             .child(Checkbox::new("m", "Some").indeterminate(true))
+            .child(
+                RadioList::new("r", "Pick")
+                    .value("a")
+                    .description("One of these")
+                    .item(RadioListItem::new("a", "A").description("First"))
+                    .item(RadioListItem::new("b", "B").disabled(true)),
+            )
             .into_any_element()
     });
 
