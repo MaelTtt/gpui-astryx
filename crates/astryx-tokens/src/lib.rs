@@ -15,6 +15,9 @@
 //! assert!(tokens.color.background_body.a > 0);
 //! ```
 //!
+//! Themes also restyle single components (a pill-shaped button, a bordered
+//! badge). [`Tokens::component`] looks those rules up for a component's props.
+//!
 //! The generated part lives in `generated.rs`; regenerate it with
 //! `cargo xtask export-tokens`.
 //!
@@ -188,6 +191,219 @@ const fn coefficients(p1: f32, p2: f32) -> (f32, f32, f32) {
     (c, b, a)
 }
 
+/// One rule a theme adds to a component (Astryx `theme.components`), with
+/// its values resolved for one mode. Look rules up through
+/// [`Tokens::component`] rather than reading them directly.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ComponentRule {
+    /// The Astryx component, such as `"button"`.
+    pub component: &'static str,
+    /// Props the component must have, such as `("variant", "secondary")`.
+    /// Empty for the component's `base` style.
+    pub when: &'static [(&'static str, &'static str)],
+    /// The interaction state the rule needs, such as `":hover"`.
+    pub state: Option<&'static str>,
+    pub declarations: &'static [Declaration],
+}
+
+/// A CSS property and its resolved value.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Declaration {
+    /// The CSS property name, such as `"background-color"`, or a token
+    /// scoped to the component, such as `"--color-text-primary"`.
+    pub property: &'static str,
+    pub value: StyleValue,
+}
+
+/// A resolved CSS value.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum StyleValue {
+    Color(Color),
+    /// The element's own text color with its alpha multiplied by the factor
+    /// (`currentColor`, or `color-mix(in srgb, currentColor N%, transparent)`).
+    CurrentColor(f32),
+    /// A length in CSS pixels.
+    Length(f32),
+    /// A shorthand's lengths in CSS pixels, as written (one to four).
+    Lengths(&'static [f32]),
+    /// A unitless number: a font weight, or a line height as a multiple of
+    /// the font size.
+    Number(f32),
+    Keyword(&'static str),
+    Families(&'static [&'static str]),
+}
+
+impl Tokens {
+    /// A component's theme styles for the given props, such as
+    /// `&[("variant", "secondary"), ("size", "md")]`.
+    ///
+    /// Rules are matched as the browser matches Astryx's generated
+    /// selectors: every condition must hold, more conditions win, and the
+    /// later rule wins a tie.
+    #[must_use]
+    pub fn component<'a>(
+        &self,
+        component: &'a str,
+        props: &'a [(&'a str, &'a str)],
+    ) -> ComponentStyle<'a> {
+        ComponentStyle {
+            rules: self.components,
+            component,
+            props,
+            state: None,
+        }
+    }
+}
+
+/// A component's theme styles; see [`Tokens::component`].
+#[derive(Clone, Copy, Debug)]
+pub struct ComponentStyle<'a> {
+    rules: &'static [ComponentRule],
+    component: &'a str,
+    props: &'a [(&'a str, &'a str)],
+    state: Option<&'a str>,
+}
+
+impl<'a> ComponentStyle<'a> {
+    /// The same styles in an interaction state, such as `":hover"`: rules
+    /// for that state apply on top of the resting ones.
+    #[must_use]
+    pub fn state(self, state: &'a str) -> Self {
+        Self {
+            state: Some(state),
+            ..self
+        }
+    }
+
+    /// The winning value of a property, if the theme sets it.
+    #[must_use]
+    pub fn get(&self, property: &str) -> Option<StyleValue> {
+        let mut best: Option<(usize, StyleValue)> = None;
+        for rule in self.rules {
+            if !self.applies(rule) {
+                continue;
+            }
+            let specificity = rule.when.len() + usize::from(rule.state.is_some());
+            for declaration in rule.declarations {
+                if declaration.property == property && best.is_none_or(|(b, _)| specificity >= b) {
+                    best = Some((specificity, declaration.value));
+                }
+            }
+        }
+        best.map(|(_, value)| value)
+    }
+
+    /// The tokens inside the component: `base` with the token overrides the
+    /// theme scopes to it (such as a card variant's `--color-text-primary`),
+    /// or `None` when the theme scopes none.
+    ///
+    /// # Panics
+    ///
+    /// If a scoped token is not a color token, which the token exporter
+    /// rules out.
+    #[must_use]
+    pub fn scoped_tokens(&self, base: &Tokens) -> Option<Tokens> {
+        let mut scoped: Option<Tokens> = None;
+        for rule in self.rules {
+            if !self.applies(rule) {
+                continue;
+            }
+            for declaration in rule.declarations {
+                if !declaration.property.starts_with("--") {
+                    continue;
+                }
+                let tokens = scoped.get_or_insert(*base);
+                let color = self
+                    .color(declaration.property, Color::rgba(0))
+                    .expect("scoped tokens are plain colors");
+                *tokens
+                    .color_mut(declaration.property)
+                    .expect("scoped tokens name color tokens") = color;
+            }
+        }
+        scoped
+    }
+
+    fn applies(&self, rule: &ComponentRule) -> bool {
+        rule.component == self.component
+            && rule.when.iter().all(|c| self.props.contains(c))
+            && rule.state.is_none_or(|s| self.state == Some(s))
+    }
+    /// A color property. `current` is the element's text color, for
+    /// `currentColor` values.
+    #[must_use]
+    pub fn color(&self, property: &str, current: Color) -> Option<Color> {
+        match self.get(property)? {
+            StyleValue::Color(color) => Some(color),
+            StyleValue::CurrentColor(factor) => Some(current.with_alpha_factor(factor)),
+            _ => None,
+        }
+    }
+
+    /// A single length in CSS pixels.
+    #[must_use]
+    pub fn length(&self, property: &str) -> Option<f32> {
+        match self.get(property)? {
+            StyleValue::Length(px) => Some(px),
+            StyleValue::Lengths([px]) => Some(*px),
+            _ => None,
+        }
+    }
+
+    /// A box shorthand (`padding`, `border-radius`) expanded to its four
+    /// sides or corners in CSS order: top, right, bottom, left (or top-left,
+    /// top-right, bottom-right, bottom-left).
+    #[must_use]
+    pub fn edges(&self, property: &str) -> Option<[f32; 4]> {
+        match self.get(property)? {
+            StyleValue::Length(a) => Some([a; 4]),
+            StyleValue::Lengths([a]) => Some([*a; 4]),
+            StyleValue::Lengths([a, b]) => Some([*a, *b, *a, *b]),
+            StyleValue::Lengths([a, b, c]) => Some([*a, *b, *c, *b]),
+            StyleValue::Lengths([a, b, c, d]) => Some([*a, *b, *c, *d]),
+            _ => None,
+        }
+    }
+
+    /// A logical pair (`padding-inline`, `padding-block`): start and end.
+    #[must_use]
+    pub fn pair(&self, property: &str) -> Option<[f32; 2]> {
+        match self.get(property)? {
+            StyleValue::Length(a) => Some([a; 2]),
+            StyleValue::Lengths([a]) => Some([*a; 2]),
+            StyleValue::Lengths([a, b]) => Some([*a, *b]),
+            _ => None,
+        }
+    }
+
+    /// A unitless number.
+    #[must_use]
+    pub fn number(&self, property: &str) -> Option<f32> {
+        match self.get(property)? {
+            StyleValue::Number(n) => Some(n),
+            _ => None,
+        }
+    }
+
+    /// A keyword, such as a `border-style`.
+    #[must_use]
+    pub fn keyword(&self, property: &str) -> Option<&'static str> {
+        match self.get(property)? {
+            StyleValue::Keyword(k) => Some(k),
+            _ => None,
+        }
+    }
+
+    /// A font family list.
+    #[must_use]
+    pub fn families(&self, property: &str) -> Option<&'static [&'static str]> {
+        match self.get(property)? {
+            StyleValue::Families(f) => Some(f),
+            _ => None,
+        }
+    }
+}
+
 /// A type style: font size in pixels, numeric weight, and line height as a
 /// multiple of the size.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -254,6 +470,75 @@ mod tests {
         assert_eq!((c.r, c.g, c.b, c.a), (0x12, 0x34, 0x56, 0x78));
         assert_eq!(c.to_rgba(), 0x1234_5678);
         assert_eq!(c.with_alpha_factor(0.5).a, 0x3C);
+    }
+
+    #[test]
+    fn component_rules_cascade() {
+        let neutral = themes::NEUTRAL.tokens(Mode::Light);
+        let destructive =
+            neutral.component("button", &[("variant", "destructive"), ("size", "md")]);
+        assert_eq!(
+            destructive.color("background-color", Color::rgba(0)),
+            Some(neutral.color.error_muted)
+        );
+        assert_eq!(
+            neutral
+                .component("button", &[("variant", "primary")])
+                .get("background-color"),
+            None
+        );
+        assert_eq!(themes::DEFAULT.light.components.len(), 0);
+
+        // Y2K: a variant rule beats the base rule; currentColor follows the text.
+        let y2k = themes::Y2K.tokens(Mode::Light);
+        let ghost = y2k.component("button", &[("variant", "ghost")]);
+        assert_eq!(
+            ghost.color("border-color", Color::rgba(0x1111_11FF)),
+            Some(Color::rgba(0))
+        );
+        assert_eq!(ghost.length("border-width"), Some(1.0));
+        assert_eq!(ghost.edges("border-radius"), Some([0.0; 4]));
+        let badge = y2k.component("badge", &[]);
+        let text = Color::rgba(0x1020_30FF);
+        assert_eq!(
+            badge.color("border-color", text),
+            Some(text.with_alpha_factor(0.3))
+        );
+
+        // Gothic: ghost hover only applies in the hover state.
+        let gothic = themes::GOTHIC.tokens(Mode::Dark);
+        let ghost = gothic.component("button", &[("variant", "ghost")]);
+        assert_eq!(ghost.get("background-color"), None);
+        assert_eq!(
+            ghost
+                .state(":hover")
+                .color("background-color", Color::rgba(0)),
+            Some(gothic.color.overlay_hover)
+        );
+    }
+
+    #[test]
+    fn scoped_tokens_override_colors_only_inside() {
+        let y2k = themes::Y2K.tokens(Mode::Light);
+        let blue = y2k
+            .component("card", &[("variant", "blue")])
+            .scoped_tokens(y2k)
+            .expect("y2k scopes text colors to blue cards");
+        assert_eq!(blue.color.text_primary, Color::rgba(0x2D24_1BFF));
+        assert_eq!(blue.color.text_secondary, Color::rgba(0x5A51_46FF));
+        assert_eq!(blue.color.background_card, y2k.color.background_card);
+        assert_eq!(
+            y2k.component("card", &[("variant", "transparent")])
+                .scoped_tokens(y2k),
+            None
+        );
+        let astryx = themes::DEFAULT.tokens(Mode::Dark);
+        assert_eq!(
+            astryx
+                .component("card", &[("variant", "blue")])
+                .scoped_tokens(astryx),
+            None
+        );
     }
 
     #[test]

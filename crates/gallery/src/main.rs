@@ -234,6 +234,16 @@ impl Render for Gallery {
             )
             .child(Divider::horizontal())
             .child(
+                Checkbox::new("both", "Both of these")
+                    .checked(self.terms && self.newsletter)
+                    .indeterminate(self.terms != self.newsletter)
+                    .on_change(cx.listener(|this, checked, _, cx| {
+                        this.terms = *checked;
+                        this.newsletter = *checked;
+                        cx.notify();
+                    })),
+            )
+            .child(
                 Checkbox::new("terms", "I accept the terms")
                     .checked(self.terms)
                     .on_change(cx.listener(|this, checked, _, cx| {

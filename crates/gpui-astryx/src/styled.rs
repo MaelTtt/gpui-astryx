@@ -27,7 +27,7 @@ pub trait AstryxStyled: Styled + Sized {
     /// styles.
     fn astryx_page(self, cx: &App) -> Self {
         let theme = cx.theme();
-        let t = theme.tokens();
+        let t = cx.tokens();
         self.bg(t.color.background_body.hsla())
             .text_color(t.color.text_primary.hsla())
             .font_stack(theme.body_font())

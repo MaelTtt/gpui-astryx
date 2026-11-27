@@ -1,18 +1,17 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ElementId, IntoElement, ParentElement as _, RenderOnce, SharedString, Styled as _, Window,
-    base::CheckboxState, div, prelude::FluentBuilder as _, px,
+    App, ElementId, Hsla, InteractiveElement as _, IntoElement, LineCap, LineJoin,
+    ParentElement as _, PathBuilder, PathStyle, RenderOnce, SharedString, StrokeOptions,
+    Styled as _, Window, base::CheckboxState, canvas, div, point, prelude::FluentBuilder as _, px,
 };
 
 use super::{
     ControlSize,
+    field::field_label,
     focus::{focus_handle, focus_ring, is_focus_visible},
 };
-use crate::{
-    AstryxStyled as _,
-    theme::{ActiveTheme as _, ColorExt as _},
-};
+use crate::theme::{ActiveTheme as _, ColorExt as _};
 
 type ChangeHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
@@ -26,6 +25,7 @@ pub struct Checkbox {
     label: SharedString,
     label_hidden: bool,
     checked: bool,
+    indeterminate: bool,
     disabled: bool,
     size: ControlSize,
     on_change: Option<ChangeHandler>,
@@ -39,6 +39,7 @@ impl Checkbox {
             label: label.into(),
             label_hidden: false,
             checked: false,
+            indeterminate: false,
             disabled: false,
             size: ControlSize::default(),
             on_change: None,
@@ -48,6 +49,15 @@ impl Checkbox {
     #[must_use]
     pub fn checked(mut self, checked: bool) -> Self {
         self.checked = checked;
+        self
+    }
+
+    /// Show the mixed state (a dash), as for a parent of partly selected
+    /// items. It wins over [`Checkbox::checked`]; activating it reports
+    /// `true`.
+    #[must_use]
+    pub fn indeterminate(mut self, indeterminate: bool) -> Self {
+        self.indeterminate = indeterminate;
         self
     }
 
@@ -82,33 +92,50 @@ impl RenderOnce for Checkbox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let focus = focus_handle(&self.id, window, cx);
         let show_focus = !self.disabled && is_focus_visible(&focus, window);
-        let theme = cx.theme();
-        let t = theme.tokens();
+        let t = cx.tokens();
         let c = &t.color;
-        let side = match self.size {
-            ControlSize::Sm => 16.0,
-            ControlSize::Md => 18.0,
+        // Box and mark sizes from Astryx's `CheckboxIndicator.tsx`.
+        let (side, check) = match self.size {
+            ControlSize::Sm => (20.0, 12.0),
+            ControlSize::Md => (24.0, 14.0),
         };
-        let checked = self.checked;
-        let border_width = t.size.border_width.max(1.5);
-        let (fill, border) = if checked {
-            (c.accent, c.accent)
+        let state = if self.indeterminate {
+            CheckboxState::Indeterminate
+        } else if self.checked {
+            CheckboxState::Checked
         } else {
-            (c.background_surface, c.border_emphasized)
+            CheckboxState::Unchecked
         };
+        let filled = state != CheckboxState::Unchecked;
+        let disabled = self.disabled;
+        let (fill, border, fill_hover, border_hover) = if filled {
+            let hover = c.accent.mix(c.tint_hover, 0.15);
+            (c.accent, c.accent, hover, hover)
+        } else {
+            (
+                c.background_surface,
+                c.border_emphasized,
+                c.background_surface.mix(c.tint_hover, 0.05),
+                c.border_emphasized.mix(c.tint_hover, 0.2),
+            )
+        };
+        let (fill, border) = match (disabled, filled) {
+            (true, true) => (fill, c.border),
+            (true, false) => (c.background_muted, c.border),
+            (false, _) => (fill, border),
+        };
+        let border_width = t.size.border_width;
+        let group = SharedString::from(format!("astryx-checkbox-{}", self.id));
 
         gpui::base::Checkbox::new(self.id)
-            .checked(checked)
-            .disabled(self.disabled)
+            .group(group.clone())
+            .state(state)
+            .disabled(disabled)
             .track_focus(&focus)
             .accessibility_label(self.label.clone())
             .flex()
             .items_center()
             .gap(px(t.space.s2))
-            .font_stack(theme.body_font())
-            .type_style(&t.text.body)
-            .text_color(c.text_primary.hsla())
-            .when(self.disabled, |this| this.opacity(0.5))
             .when_some(self.on_change, |this, on_change| {
                 this.on_change(move |state, _, window, cx| {
                     on_change(&(state == CheckboxState::Checked), window, cx);
@@ -125,10 +152,23 @@ impl RenderOnce for Checkbox {
                     .border(px(border_width))
                     .border_color(border.hsla())
                     .bg(fill.hsla())
-                    .text_color(c.on_accent.hsla())
-                    .text_size(px(side - 4.0))
-                    .line_height(px(side))
-                    .when(checked, |this| this.child("✓"))
+                    .when(disabled, |this| this.opacity(0.5))
+                    .when(!disabled, |this| {
+                        this.group_hover(group, move |s| {
+                            s.bg(fill_hover.hsla()).border_color(border_hover.hsla())
+                        })
+                    })
+                    .map(|this| match state {
+                        CheckboxState::Checked => this.child(checkmark(check, c.on_accent.hsla())),
+                        CheckboxState::Indeterminate => this.child(
+                            div()
+                                .w(px(side / 2.0))
+                                .h(px(2.0))
+                                .rounded(px(t.radius.full))
+                                .bg(c.on_accent.hsla()),
+                        ),
+                        CheckboxState::Unchecked => this,
+                    })
                     .when(show_focus, |this| {
                         this.child(focus_ring(
                             t,
@@ -138,8 +178,42 @@ impl RenderOnce for Checkbox {
                         ))
                     }),
             )
-            .when(!self.label_hidden, |this| this.child(self.label))
+            .when(!self.label_hidden, |this| {
+                this.child(field_label(self.label, disabled, cx))
+            })
     }
+}
+
+/// Astryx's check: `M8.5 2.5L4 7.5L1.5 5` stroked 1.5 wide with round caps
+/// and joins on a 10 × 10 view box, drawn `side` pixels square.
+fn checkmark(side: f32, color: Hsla) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds, (), window, _| {
+            let scale = side / 10.0;
+            let at = |x: f32, y: f32| {
+                point(
+                    bounds.origin.x + px(x * scale),
+                    bounds.origin.y + px(y * scale),
+                )
+            };
+            let mut path =
+                PathBuilder::stroke(px(1.5 * scale)).with_style(PathStyle::Stroke(StrokeOptions {
+                    line_width: 1.5 * scale,
+                    line_cap: LineCap::Round,
+                    line_join: LineJoin::Round,
+                    ..StrokeOptions::default()
+                }));
+            path.move_to(at(8.5, 2.5));
+            path.line_to(at(4.0, 7.5));
+            path.line_to(at(1.5, 5.0));
+            if let Ok(path) = path.build() {
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .flex_none()
+    .size(px(side))
 }
 
 #[cfg(test)]
@@ -150,11 +224,13 @@ mod tests {
     fn checkbox_builder() {
         let checkbox = Checkbox::new("terms", "Accept")
             .checked(true)
+            .indeterminate(true)
             .disabled(true)
             .size(ControlSize::Sm)
             .label_hidden(true)
             .on_change(|_, _, _| {});
-        assert!(checkbox.checked && checkbox.disabled && checkbox.label_hidden);
+        assert!(checkbox.checked && checkbox.indeterminate);
+        assert!(checkbox.disabled && checkbox.label_hidden);
         assert_eq!(checkbox.size, ControlSize::Sm);
         assert!(checkbox.on_change.is_some());
     }

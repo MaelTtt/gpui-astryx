@@ -3,8 +3,11 @@ use gpui::{
     Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
-use super::Elevation;
-use crate::theme::{ActiveTheme as _, ColorExt as _, shadows};
+use super::{Elevation, snap_border_width};
+use crate::{
+    scope::{scope, scoped_tokens},
+    theme::{ActiveTheme as _, ColorExt as _, shadows},
+};
 
 /// The background of a [`Card`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -85,10 +88,36 @@ impl ParentElement for Card {
     }
 }
 
+impl CardVariant {
+    /// The Astryx `variant` prop value.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Default => "default",
+            Self::Transparent => "transparent",
+            Self::Muted => "muted",
+            Self::Blue => "blue",
+            Self::Cyan => "cyan",
+            Self::Gray => "gray",
+            Self::Green => "green",
+            Self::Orange => "orange",
+            Self::Pink => "pink",
+            Self::Purple => "purple",
+            Self::Red => "red",
+            Self::Teal => "teal",
+            Self::Yellow => "yellow",
+        }
+    }
+}
+
 impl RenderOnce for Card {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let c = &t.color;
+        let props = [
+            ("variant", self.variant.name()),
+            ("elevation", self.elevation.name()),
+        ];
+        let themed = t.component("card", &props);
         let bg = match self.variant {
             CardVariant::Default => Some(c.background_card),
             CardVariant::Transparent => None,
@@ -104,26 +133,51 @@ impl RenderOnce for Card {
             CardVariant::Teal => Some(c.background_teal),
             CardVariant::Yellow => Some(c.background_yellow),
         };
+        let bg = themed.color("background-color", c.text_primary).or(bg);
+        // Only the default variant draws a border, inside the padding: the
+        // border and padding together inset the content by the padding.
+        let border = (self.variant == CardVariant::Default).then(|| {
+            (
+                snap_border_width(themed.length("border-width").unwrap_or(t.size.border_width)),
+                themed
+                    .color("border-color", c.text_primary)
+                    .unwrap_or(c.border),
+            )
+        });
+        let border_width = border.map_or(0.0, |(width, _)| width);
+        let [top, right, bottom, left] = match self.padding {
+            Some(padding) => [padding; 4],
+            None => themed.edges("padding").unwrap_or([t.space.s4; 4]),
+        }
+        .map(|p| (p - border_width).max(0.0));
+        let [tl, tr, br, bl] = themed
+            .edges("border-radius")
+            .unwrap_or([t.radius.container; 4]);
         let style = self.style;
-        div()
+        let card = div()
             .flex()
             .flex_col()
-            .p(px(self.padding.unwrap_or(t.space.s4)))
-            .rounded(px(t.radius.container))
+            .pt(px(top))
+            .pr(px(right))
+            .pb(px(bottom))
+            .pl(px(left))
+            .rounded_tl(px(tl))
+            .rounded_tr(px(tr))
+            .rounded_br(px(br))
+            .rounded_bl(px(bl))
             .when_some(bg, |this, bg| this.bg(bg.hsla()))
-            .when(self.variant == CardVariant::Default, |this| {
-                this.border(px(t.size.border_width))
-                    .border_color(c.border.hsla())
+            .when_some(border, |this, (width, color)| {
+                this.border(px(width)).border_color(color.hsla())
             })
             .shadow(shadows(self.elevation.layers(t)))
             .children(self.children)
             .map(|mut this| {
                 this.style().refine(&style);
                 this
-            })
+            });
+        scope(scoped_tokens(t, "card", &props, cx), card)
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

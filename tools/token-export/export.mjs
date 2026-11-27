@@ -2,7 +2,8 @@
  * Exports every published Astryx theme as static, typed token values.
  *
  * Values come only from Astryx core's own `resolveThemeTokens`, once per
- * mode, so this script never re-implements theme logic. CSS values convert
+ * mode, so this script never re-implements theme logic. Component restyling
+ * (`theme.components`) resolves against those same tokens. CSS values convert
  * through `vendor/css-values.mjs`, the converter Astryx's native Swift
  * generator uses. The Rust side (`cargo xtask tokens`) turns the JSON into
  * typed, `const`-built Rust.
@@ -152,6 +153,122 @@ function convert(token, value, typedSoFar, notes) {
   };
 }
 
+// Theme restyling of single components (`theme.components`), for the
+// components this port has. Each becomes rules in the order Astryx's
+// `generateThemeRules` writes them: a style key's own declarations, then its
+// pseudo-class blocks, with a color mode's `@light`/`@dark` block folded into
+// that mode. A property this table lacks fails the export, so a theme never
+// restyles something the Rust side silently ignores.
+const COMPONENTS = ['badge', 'button', 'card', 'heading', 'switch', 'text'];
+const PROPERTY_KINDS = {
+  backgroundColor: 'color',
+  color: 'color',
+  borderColor: 'color',
+  borderWidth: 'borderWidth',
+  borderStyle: 'keyword',
+  borderRadius: 'lengths',
+  padding: 'lengths',
+  paddingBlock: 'lengths',
+  paddingInline: 'lengths',
+  height: 'length',
+  fontFamily: 'families',
+  fontSize: 'length',
+  fontWeight: 'weight',
+  lineHeight: 'leading',
+};
+const STATES = new Set([':hover', ':active', ':focus-visible']);
+
+const kebab = s => (s.startsWith('--') ? s : s.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`));
+
+function resolveVars(value, tokens, where) {
+  let out = value;
+  for (let i = 0; /var\(/.test(out); i++) {
+    if (i > 16) throw new Error(`${where}: var() references nest too deep`);
+    out = out.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)/g, (_, name, fallback) => {
+      if (name in tokens) return tokens[name];
+      if (fallback !== undefined) return fallback;
+      throw new Error(`${where}: ${name} is not a theme token`);
+    });
+  }
+  return out;
+}
+
+function toComponentColor(value, notes) {
+  const v = value.trim();
+  if (/^currentcolor$/i.test(v)) return {kind: 'currentColor', value: 1};
+  const mix = /^color-mix\(\s*in srgb\s*,\s*currentcolor\s+([\d.]+)%\s*,\s*transparent\s*\)$/i.exec(v);
+  if (mix) return {kind: 'currentColor', value: Number(mix[1]) / 100};
+  return {kind: 'color', value: srgbHex(toColor(v, notes), notes)};
+}
+
+function convertDeclaration(prop, raw, block, tokens, mode, notes, where) {
+  const value = valueForMode(resolveVars(String(raw), tokens, where), mode);
+  const kind = prop.startsWith('--color-') ? 'color' : PROPERTY_KINDS[prop];
+  switch (kind) {
+    case 'color':
+      return toComponentColor(value, notes);
+    case 'length':
+      return {kind: 'length', value: toPoints(value, notes)};
+    case 'borderWidth':
+      return {kind: 'length', value: toPoints(value, notes, {borderWidth: true})};
+    case 'lengths':
+      return {kind: 'lengths', value: value.trim().split(/\s+/).map(v => toPoints(v, notes))};
+    case 'keyword':
+      return {kind: 'keyword', value: value.trim()};
+    case 'families':
+      return {kind: 'families', value: toFamilies(value)};
+    case 'weight':
+      return {kind: 'number', value: toWeight(value, notes)};
+    case 'leading': {
+      const size = block.fontSize === undefined
+        ? undefined
+        : toPoints(valueForMode(resolveVars(String(block.fontSize), tokens, where), mode), notes);
+      return {kind: 'number', value: toLeading(value, size, notes)};
+    }
+    default:
+      throw new Error(`${where}: ${prop} has no Rust form; add it to PROPERTY_KINDS`);
+  }
+}
+
+function parseKey(key, where) {
+  if (key === 'base') return [];
+  return key.split('+').map(part => {
+    const at = part.indexOf(':');
+    if (at === -1) throw new Error(`${where}: style key part "${part}" has no value`);
+    return [part.slice(0, at), part.slice(at + 1)];
+  });
+}
+
+function componentRules(theme, mode, tokens, warnings) {
+  const rules = [];
+  for (const component of COMPONENTS) {
+    for (const [key, styles] of Object.entries(theme?.components?.[component] ?? {})) {
+      const where = `${theme.name} ${mode}: components.${component}[${JSON.stringify(key)}]`;
+      const when = parseKey(key, where);
+      const modeBlock = styles[`@${mode}`] ?? {};
+      const blocks = [[null, {...styles, ...modeBlock}]];
+      for (const source of [styles, modeBlock]) {
+        for (const [prop, value] of Object.entries(source)) {
+          if (prop.startsWith(':')) {
+            if (!STATES.has(prop)) throw new Error(`${where}: state ${prop} is not supported`);
+            blocks.push([prop, value]);
+          }
+        }
+      }
+      for (const [state, block] of blocks) {
+        const declarations = [];
+        for (const [prop, raw] of Object.entries(block)) {
+          if (raw === undefined || raw === null || typeof raw === 'object') continue;
+          const notes = [];
+          declarations.push({property: kebab(prop), ...convertDeclaration(prop, raw, block, tokens, mode, notes, `${where} ${state ?? ''} ${prop}`)});
+          for (const note of new Set(notes)) warnings.push(`${where} ${prop}: ${note}`);
+        }
+        if (declarations.length) rules.push({component, when, state, declarations});
+      }
+    }
+  }
+  return rules;
+}
 function resolveMode(resolveThemeTokens, theme, mode, warnings) {
   const resolved = resolveThemeTokens(theme, {mode});
   const defaults = theme ? resolveThemeTokens(null, {mode}) : {};
@@ -205,7 +322,16 @@ async function main(argv) {
         throw new Error(`${name}: ${token} is missing in ${token in light ? 'dark' : 'light'}`);
       }
     }
-    return {name, package: pkg, version: packageVersion(pkg), light, dark};
+    const components = {};
+    for (const mode of ['light', 'dark']) {
+      const raw = Object.fromEntries(
+        Object.entries(resolveThemeTokens(theme, {mode}))
+          .filter(([, v]) => typeof v === 'string')
+          .map(([k, v]) => [k, valueForMode(v, mode)]),
+      );
+      components[mode] = componentRules(theme, mode, raw, warnings);
+    }
+    return {name, package: pkg, version: packageVersion(pkg), light, dark, components};
   });
 
   const reference = Object.keys(themes[0].light).join();

@@ -1,6 +1,8 @@
 //! The active Astryx theme, light and dark mode, and conversion of Astryx
 //! token values into GPUI values.
 
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
+
 use astryx_tokens::{Color, Mode, ShadowLayer, Tokens, TypeStyle};
 use gpui::{
     App, BoxShadow, FontFallbacks, FontWeight, Global, Hsla, Rgba, SharedString, WindowAppearance,
@@ -29,6 +31,11 @@ struct Fonts {
     body: FontStack,
     heading: FontStack,
     code: FontStack,
+    /// Installed family names, sorted, for families a component rule names.
+    installed: Rc<[SharedString]>,
+    /// Stacks resolved for component rules, by the address of their family
+    /// list (static theme data).
+    resolved: Rc<RefCell<HashMap<usize, FontStack>>>,
 }
 
 /// A primary family and its fallbacks, as GPUI wants them.
@@ -40,15 +47,38 @@ pub struct FontStack {
 
 impl Fonts {
     fn resolve(theme: &astryx_tokens::Theme, cx: &App) -> Self {
-        let installed = cx.text_system().all_font_names();
-        let installed = |name: &str| installed.binary_search_by(|n| n.as_str().cmp(name)).is_ok();
+        let mut names: Vec<SharedString> = cx
+            .text_system()
+            .all_font_names()
+            .into_iter()
+            .map(SharedString::from)
+            .collect();
+        names.sort();
+        let installed: Rc<[SharedString]> = names.into();
+        let is_installed =
+            |name: &str| installed.binary_search_by(|n| n.as_ref().cmp(name)).is_ok();
         // Families are the same in both modes.
         let family = &theme.light.font.family;
         Self {
-            body: font_stack(family.body, &installed),
-            heading: font_stack(family.heading, &installed),
-            code: font_stack(family.code, &installed),
+            body: font_stack(family.body, &is_installed),
+            heading: font_stack(family.heading, &is_installed),
+            code: font_stack(family.code, &is_installed),
+            installed,
+            resolved: Rc::default(),
         }
+    }
+
+    fn stack(&self, families: &'static [&'static str]) -> FontStack {
+        self.resolved
+            .borrow_mut()
+            .entry(families.as_ptr() as usize)
+            .or_insert_with(|| {
+                let installed = &self.installed;
+                font_stack(families, &|name: &str| {
+                    installed.binary_search_by(|n| n.as_ref().cmp(name)).is_ok()
+                })
+            })
+            .clone()
     }
 }
 
@@ -91,7 +121,9 @@ impl Theme {
         self.theme
     }
 
-    /// The tokens of the active theme in the active mode.
+    /// The tokens of the active theme in the active mode, ignoring any
+    /// component's scoped overrides; components read
+    /// [`ActiveTheme::tokens`] instead.
     #[must_use]
     pub fn tokens(&self) -> &'static Tokens {
         self.theme.tokens(self.mode)
@@ -125,6 +157,13 @@ impl Theme {
     #[must_use]
     pub fn code_font(&self) -> &FontStack {
         &self.fonts.code
+    }
+
+    /// The font stack for a CSS family list, such as a theme rule's
+    /// `font-family`, resolved against the installed fonts as a browser would.
+    #[must_use]
+    pub fn font_stack(&self, families: &'static [&'static str]) -> FontStack {
+        self.fonts.stack(families)
     }
 
     /// Switch to another bundled theme, keeping the mode.
@@ -271,9 +310,14 @@ fn typography_token() -> gpui::base::theme_tokens::TextStyleToken {
 ///
 /// GPUI resolves only exact, installed family names, and when the primary
 /// family is missing it falls back to its own stack at the default weight.
-/// So each CSS family is kept only if it is installed, and CSS generics
-/// (`system-ui`, `sans-serif`, `monospace`, ...) expand to the platform's
-/// usual families. `installed` answers whether GPUI can load a family.
+/// So each CSS family is kept only if it is installed, or replaced by an
+/// installed metric-compatible family as Chrome does on Linux (Arial by
+/// Liberation Sans). Apple's system font names and the `ui-*` generics
+/// count only on macOS, as in Chrome elsewhere. The other CSS generics
+/// expand to Chrome's default family for them (`serif` is Times New Roman,
+/// `sans-serif` is Arial) and then the platform's usual families; with no
+/// family left, Chrome draws its default serif font. `installed` answers
+/// whether GPUI can load a family.
 fn font_stack<'a>(families: &[&'a str], installed: &dyn Fn(&str) -> bool) -> FontStack {
     // GPUI's own name for the platform UI font. It always resolves on macOS
     // and Windows; on Linux GPUI maps it to IBM Plex Sans.
@@ -294,25 +338,44 @@ fn font_stack<'a>(families: &[&'a str], installed: &dyn Fn(&str) -> bool) -> Fon
         "Helvetica",
         "Arial",
     ];
+    // Chrome's fixed-width default is Courier on macOS, Consolas on Windows
+    // and fontconfig's `monospace` on Linux, whose usual order this follows
+    // (fontconfig's 60-latin.conf).
     const MONO: &[&str] = &[
-        "SF Mono",
+        "Courier",
         "Menlo",
-        "Cascadia Mono",
         "Consolas",
-        "Adwaita Mono",
-        "Ubuntu Mono",
+        "Cascadia Mono",
         "Noto Sans Mono",
         "DejaVu Sans Mono",
+        "Inconsolata",
         "Liberation Mono",
         "Courier New",
+        "Adwaita Mono",
+        "Ubuntu Mono",
     ];
     const SERIF: &[&str] = &[
-        "New York",
-        "Georgia",
+        "Times New Roman",
+        "Times",
+        "Liberation Serif",
         "Noto Serif",
         "DejaVu Serif",
-        "Liberation Serif",
-        "Times New Roman",
+        "Georgia",
+    ];
+    const SANS_DEFAULT: &str = "Arial";
+    // Chrome's defaults for the decorative generics, drawn only if present.
+    const CURSIVE: &[&str] = &["Comic Sans MS"];
+    const FANTASY: &[&str] = &["Impact"];
+
+    // Chrome accepts a fontconfig substitute only within these classes of
+    // metric-compatible families (Skia's `SkFontConfigInterface_direct`).
+    const METRIC_EQUIVALENTS: &[&[&str]] = &[
+        &["Arial", "Arimo", "Liberation Sans"],
+        &["Times New Roman", "Tinos", "Liberation Serif"],
+        &["Courier New", "Cousine", "Liberation Mono"],
+        &["Arial Narrow", "Liberation Sans Narrow"],
+        &["Calibri", "Carlito"],
+        &["Cambria", "Caladea"],
     ];
 
     let is_installed = |name: &str| {
@@ -323,19 +386,48 @@ fn font_stack<'a>(families: &[&'a str], installed: &dyn Fn(&str) -> bool) -> Fon
         }
     };
     let mut names: Vec<&'a str> = Vec::with_capacity(families.len() + 4);
-    let mut push = |name: &'a str| {
-        if !names.contains(&name) && is_installed(name) {
+    // An installed family, or its installed metric-compatible substitute.
+    let resolve = |name: &'a str| -> Option<&'a str> {
+        if is_installed(name) {
+            return Some(name);
+        }
+        METRIC_EQUIVALENTS
+            .iter()
+            .find(|class| class.contains(&name))
+            .and_then(|class| class.iter().copied().find(|&n| is_installed(n)))
+    };
+    let push = |names: &mut Vec<&'a str>, name: &'a str| {
+        if let Some(name) = resolve(name)
+            && !names.contains(&name)
+        {
             names.push(name);
         }
     };
+    let apple = cfg!(target_os = "macos");
     for family in families {
         match *family {
-            "-apple-system" | "BlinkMacSystemFont" | "system-ui" | "ui-sans-serif"
-            | "sans-serif" => SANS.iter().for_each(|&name| push(name)),
-            "ui-monospace" | "monospace" => MONO.iter().for_each(|&name| push(name)),
-            "ui-serif" | "serif" => SERIF.iter().for_each(|&name| push(name)),
-            other => push(other),
+            "-apple-system" | "BlinkMacSystemFont" | "ui-sans-serif" => {
+                if apple {
+                    push(&mut names, SYSTEM_UI);
+                }
+            }
+            "ui-monospace" if apple => MONO.iter().for_each(|&name| push(&mut names, name)),
+            "ui-serif" if apple => SERIF.iter().for_each(|&name| push(&mut names, name)),
+            "ui-monospace" | "ui-serif" | "ui-rounded" => {}
+            "system-ui" => SANS.iter().for_each(|&name| push(&mut names, name)),
+            "sans-serif" => {
+                push(&mut names, SANS_DEFAULT);
+                SANS.iter().for_each(|&name| push(&mut names, name));
+            }
+            "monospace" => MONO.iter().for_each(|&name| push(&mut names, name)),
+            "serif" => SERIF.iter().for_each(|&name| push(&mut names, name)),
+            "cursive" => CURSIVE.iter().for_each(|&name| push(&mut names, name)),
+            "fantasy" => FANTASY.iter().for_each(|&name| push(&mut names, name)),
+            other => push(&mut names, other),
         }
+    }
+    if names.is_empty() {
+        SERIF.iter().for_each(|&name| push(&mut names, name));
     }
     let mut names = names.into_iter();
     FontStack {
@@ -415,7 +507,9 @@ pub fn shadows(layers: &[ShadowLayer]) -> Vec<BoxShadow> {
         .map(|layer| BoxShadow {
             color: layer.color.hsla(),
             offset: point(px(layer.x), px(layer.y)),
-            blur_radius: px(layer.blur),
+            // GPUI blurs with this standard deviation; a CSS blur radius is
+            // twice the standard deviation.
+            blur_radius: px(layer.blur / 2.0),
             spread_radius: px(layer.spread),
             inset: layer.inset,
         })
@@ -427,16 +521,20 @@ pub trait ActiveTheme {
     /// The active [`Theme`].
     fn theme(&self) -> &Theme;
 
-    /// The active tokens: the theme's values in the active mode.
-    fn tokens(&self) -> &'static Tokens {
-        self.theme().tokens()
-    }
+    /// The active tokens: the theme's values in the active mode, with the
+    /// overrides an enclosing component scopes to its children (such as the
+    /// text colors of a themed card variant).
+    fn tokens(&self) -> &'static Tokens;
 }
 
 impl ActiveTheme for App {
     #[inline]
     fn theme(&self) -> &Theme {
         Theme::global(self)
+    }
+
+    fn tokens(&self) -> &'static Tokens {
+        crate::scope::current(self).unwrap_or_else(|| self.theme().tokens())
     }
 }
 
@@ -463,13 +561,21 @@ mod tests {
             &["Figtree", "-apple-system", "Arial", "sans-serif"],
             &installed,
         );
-        if cfg!(any(target_os = "macos", target_os = "windows")) {
+        if cfg!(target_os = "macos") {
             assert_eq!(stack.family.as_ref(), ".SystemUIFont");
         } else {
-            assert_eq!(stack.family.as_ref(), "Noto Sans");
-            assert_eq!(stack.fallbacks.fallback_list(), ["Arial"]);
+            assert_eq!(stack.family.as_ref(), "Arial");
         }
 
+        // Linux Chrome takes a metric-compatible family for a missing one.
+        let installed = |name: &str| ["Noto Sans", "Liberation Sans"].contains(&name);
+        let stack = font_stack(&["Helvetica", "Arial", "sans-serif"], &installed);
+        assert_eq!(stack.family.as_ref(), "Liberation Sans");
+        if cfg!(target_os = "linux") {
+            assert_eq!(stack.fallbacks.fallback_list(), ["Noto Sans"]);
+        }
+
+        let installed = |name: &str| ["Noto Sans", "DejaVu Sans Mono"].contains(&name);
         let stack = font_stack(&["SF Mono", "Monaco", "monospace"], &installed);
         assert_eq!(stack.family.as_ref(), "DejaVu Sans Mono");
         assert!(stack.fallbacks.fallback_list().is_empty());

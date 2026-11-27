@@ -1,0 +1,28 @@
+{
+  "name": "gpui-astryx-parity-web",
+  "private": true,
+  "type": "module",
+  "description": "Renders Astryx web components in headless Chrome and records what they paint, for `cargo xtask parity`.",
+  "license": "MIT OR Apache-2.0",
+  "packageManager": "pnpm@10.12.4",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "run": "node run.mjs"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "0.7.17",
+    "@astryxdesign/theme-butter": "0.7.17",
+    "@astryxdesign/theme-chocolate": "0.7.17",
+    "@astryxdesign/theme-gothic": "0.7.17",
+    "@astryxdesign/theme-matcha": "0.7.17",
+    "@astryxdesign/theme-neutral": "0.7.17",
+    "@astryxdesign/theme-stone": "0.7.17",
+    "@astryxdesign/theme-y2k": "0.7.17",
+    "esbuild": "0.25.12",
+    "puppeteer-core": "24.31.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

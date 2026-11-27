@@ -1,0 +1,338 @@
+// Records what one parity case paints, in the shared parity format: CSS
+// pixels relative to the case root's top-left corner, colors as #RRGGBBAA
+// with every ancestor's opacity folded into the alpha. The GPUI side writes
+// the same format from its scene; see crates/parity.
+
+const canvas = document.createElement('canvas');
+canvas.width = canvas.height = 1;
+const ctx = canvas.getContext('2d', {willReadFrequently: true});
+const textCtx = document.createElement('canvas').getContext('2d');
+
+const hex2 = n => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, '0');
+
+// Any CSS color (rgb, oklch, color(), color-mix...) to sRGB bytes, the
+// browser doing the conversion. Exact for rgb()/rgba(), which Chrome uses
+// for every sRGB color.
+function rgba(css) {
+  const m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(css);
+  if (m) {
+    let a = m[4] == null ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+    return [+m[1], +m[2], +m[3], a];
+  }
+  if (css === 'transparent') return [0, 0, 0, 0];
+  ctx.clearRect(0, 0, 1, 1);
+  ctx.fillStyle = '#00000000';
+  ctx.fillStyle = css;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+  return [r, g, b, a / 255];
+}
+
+const color = (css, opacity) => withOpacity(rgba(css), opacity);
+
+function splitTopLevel(value) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i <= value.length; i++) {
+    const ch = value[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    else if ((ch === ',' && depth === 0) || i === value.length) {
+      parts.push(value.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  return parts;
+}
+
+function over(top, bottom) {
+  const a = top[3] + bottom[3] * (1 - top[3]);
+  if (a <= 0) return [0, 0, 0, 0];
+  const mix = i => (top[i] * top[3] + bottom[i] * bottom[3] * (1 - top[3])) / a;
+  return [mix(0), mix(1), mix(2), a];
+}
+
+// Astryx paints hover and pressed overlays as a one-color gradient over the
+// fill; GPUI draws the composited color, so flatten those to one color.
+function flatBackground(cs) {
+  const base = rgba(cs.backgroundColor);
+  const image = cs.backgroundImage;
+  if (!image || image === 'none') return {color: base, gradient: null};
+  const layers = splitTopLevel(image);
+  let color = base;
+  for (const layer of layers.reverse()) {
+    const m = /^linear-gradient\((.*)\)$/s.exec(layer);
+    if (!m) return {color: base, gradient: image};
+    const args = splitTopLevel(m[1]).filter(a => !/^(to\s|[-\d.]+(deg|turn|rad))/.test(a));
+    const colors = [...new Set(args.map(a => a.replace(/\s+[-\d.]+(%|px)(\s+[-\d.]+(%|px))?$/, '')))];
+    if (colors.length !== 1) return {color: base, gradient: image};
+    color = over(rgba(colors[0]), color);
+  }
+  return {color, gradient: null};
+}
+
+function withOpacity([r, g, b, a], opacity) {
+  const alpha = a * opacity;
+  if (alpha <= 0) return null;
+  return `#${hex2(r)}${hex2(g)}${hex2(b)}${hex2(alpha * 255)}`.toUpperCase();
+}
+
+const px = v => parseFloat(v) || 0;
+const round = v => Math.round(v * 100) / 100;
+const rectOf = (r, o) => [round(r.left - o.x), round(r.top - o.y), round(r.width), round(r.height)];
+
+// The area an SVG's shapes paint: each shape's geometry grown by half its
+// stroke, which is exact for round caps and joins. GPUI reports a path by the
+// outline it fills, not by its icon's box.
+function svgInk(svg, box) {
+  const view = svg.viewBox?.baseVal;
+  const scale = view && view.width > 0 ? box.width / view.width : 1;
+  let ink = null;
+  for (const shape of svg.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect')) {
+    const cs = getComputedStyle(shape);
+    if (cs.display === 'none' || cs.visibility !== 'visible') continue;
+    const b = shape.getBoundingClientRect();
+    const grow = cs.stroke && cs.stroke !== 'none' ? (parseFloat(cs.strokeWidth) || 0) * scale / 2 : 0;
+    const [left, top, right, bottom] = [b.left - grow, b.top - grow, b.right + grow, b.bottom + grow];
+    ink = ink
+      ? {left: Math.min(ink.left, left), top: Math.min(ink.top, top), right: Math.max(ink.right, right), bottom: Math.max(ink.bottom, bottom)}
+      : {left, top, right, bottom};
+  }
+  if (!ink) return box;
+  return {left: ink.left, top: ink.top, width: ink.right - ink.left, height: ink.bottom - ink.top};
+}
+
+function describe(el) {
+  const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).find(c => c.startsWith('xds-')) : null;
+  return `<${el.tagName.toLowerCase()}${cls ? `.${cls}` : ''}>`;
+}
+
+// CSS shrinks all radii by one factor when adjacent ones overlap.
+function radii(cs, w, h) {
+  const one = v => {
+    const first = v.split(' ')[0];
+    return first.endsWith('%') ? (parseFloat(first) / 100) * Math.min(w, h) : px(first);
+  };
+  const r = [
+    one(cs.borderTopLeftRadius),
+    one(cs.borderTopRightRadius),
+    one(cs.borderBottomRightRadius),
+    one(cs.borderBottomLeftRadius),
+  ];
+  const f = Math.min(
+    1,
+    w / (r[0] + r[1] || Infinity),
+    w / (r[3] + r[2] || Infinity),
+    h / (r[0] + r[3] || Infinity),
+    h / (r[1] + r[2] || Infinity),
+  );
+  return r.map(v => round(v * f));
+}
+
+// Splits a computed box-shadow list into layers.
+function shadowLayers(value) {
+  if (!value || value === 'none') return [];
+  return splitTopLevel(value).map(layer => {
+    let colorText = null;
+    let rest = layer;
+    const fn = /[a-z-]+\([^()]*(?:\([^()]*\)[^()]*)*\)/i.exec(layer);
+    if (fn) {
+      colorText = fn[0];
+      rest = layer.replace(fn[0], ' ');
+    } else {
+      const word = rest.split(/\s+/).find(t => /^[a-z#]/i.test(t) && t !== 'inset');
+      colorText = word ?? 'currentcolor';
+      rest = rest.replace(word ?? '', ' ');
+    }
+    const inset = /\binset\b/.test(rest);
+    const lengths = rest.replace('inset', ' ').trim().split(/\s+/).filter(Boolean).map(px);
+    const [x = 0, y = 0, blur = 0, spread = 0] = lengths;
+    return {colorText, x, y, blur, spread, inset};
+  });
+}
+
+function fullyClipped(cs) {
+  if (cs.clipPath && cs.clipPath !== 'none' && /inset\(\s*50%/.test(cs.clipPath)) return true;
+  if (cs.clip && /rect\(\s*0(px)?[,\s]+0(px)?[,\s]+0(px)?[,\s]+0(px)?\s*\)/.test(cs.clip)) return true;
+  return false;
+}
+
+const intersects = (a, b) =>
+  b == null || (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top);
+
+function intersect(a, b) {
+  if (b == null) return a;
+  return {
+    left: Math.max(a.left, b.left),
+    top: Math.max(a.top, b.top),
+    right: Math.min(a.right, b.right),
+    bottom: Math.min(a.bottom, b.bottom),
+  };
+}
+
+function transformed(ch, transform) {
+  if (transform === 'uppercase') return ch.toUpperCase();
+  if (transform === 'lowercase') return ch.toLowerCase();
+  return ch;
+}
+
+export function extractCase(root) {
+  if (!root) throw new Error('no such case');
+  const rr = root.getBoundingClientRect();
+  const origin = {x: rr.left, y: rr.top};
+  const out = {size: [round(rr.width), round(rr.height)], boxes: [], shadows: [], ink: [], warnings: []};
+
+  function visitText(node, cs, opacity, clip) {
+    const text = node.data;
+    const fill = cs.webkitTextFillColor && cs.webkitTextFillColor !== cs.color ? cs.webkitTextFillColor : cs.color;
+    const c = color(fill, opacity);
+    if (!c) return;
+    // Ink is measured at the screen's device scale, so its bounds are the
+    // whole device pixels the glyph covers there, hinting included, as GPUI's
+    // glyph sprites are. The baseline uses layout's own rounded ascent.
+    const scale = window.devicePixelRatio || 1;
+    const font = size => `${cs.fontStyle} ${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+    const fontSize = px(cs.fontSize);
+    const range = document.createRange();
+    let i = 0;
+    for (const ch of text) {
+      const at = i;
+      i += ch.length;
+      if (/\s/.test(ch)) continue;
+      range.setStart(node, at);
+      range.setEnd(node, at + ch.length);
+      const r = [...range.getClientRects()].find(r => r.width > 0 || r.height > 0);
+      if (!r || !intersects(r, clip)) continue;
+      const glyph = transformed(ch, cs.textTransform);
+      textCtx.font = font(fontSize);
+      const line = textCtx.measureText(glyph);
+      const baseline = r.top + line.fontBoundingBoxAscent;
+      textCtx.font = font(fontSize * scale);
+      const m = textCtx.measureText(glyph);
+      const left = r.left - m.actualBoundingBoxLeft / scale;
+      const right = r.left + m.actualBoundingBoxRight / scale;
+      const top = baseline - m.actualBoundingBoxAscent / scale;
+      const bottom = baseline + m.actualBoundingBoxDescent / scale;
+      if (right - left <= 0 || bottom - top <= 0) continue;
+      out.ink.push({
+        rect: [round(left - origin.x), round(top - origin.y), round(right - left), round(bottom - top)],
+        color: c,
+        what: `glyph '${ch}'`,
+        // Chrome places a line's baseline from the font's ascent and descent
+        // rounded to whole pixels; the comparator needs them to place GPUI's.
+        text: {
+          size: fontSize,
+          lineHeight: cs.lineHeight === 'normal' ? null : px(cs.lineHeight),
+          ascent: line.fontBoundingBoxAscent,
+          descent: line.fontBoundingBoxDescent,
+        },
+      });
+    }
+  }
+
+  function visit(el, parentOpacity, clip) {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none') return;
+    if (fullyClipped(cs)) return;
+    const opacity = parentOpacity * (parseFloat(cs.opacity) || 0);
+    if (opacity <= 0) return;
+    const r = el.getBoundingClientRect();
+    const visible = cs.visibility === 'visible' && intersects(r, clip);
+    const what = describe(el);
+
+    if (el instanceof SVGSVGElement) {
+      if (visible && r.width > 0 && r.height > 0) {
+        out.ink.push({rect: rectOf(svgInk(el, r), origin), color: color(cs.color, opacity) ?? '#00000000', what: `${what} icon`});
+      }
+      return;
+    }
+
+    if (visible && r.width > 0 && r.height > 0) {
+      const flat = flatBackground(cs);
+      const background = withOpacity(flat.color, opacity);
+      const gradient = flat.gradient;
+      const widths = [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map(px);
+      const styles = [cs.borderTopStyle, cs.borderRightStyle, cs.borderBottomStyle, cs.borderLeftStyle];
+      const sideColors = [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor].map(v => color(v, opacity));
+      const border = widths.map((w, s) => (styles[s] === 'none' || styles[s] === 'hidden' || !sideColors[s] ? 0 : w));
+      const borderColors = [...new Set(sideColors.filter((_, s) => border[s] > 0))];
+      if (borderColors.length > 1) out.warnings.push(`${what} has different border colors per side: ${borderColors.join(', ')}`);
+      const rad = radii(cs, r.width, r.height);
+      if (background || gradient || border.some(w => w > 0)) {
+        out.boxes.push({
+          rect: rectOf(r, origin),
+          background,
+          ...(gradient ? {gradient} : {}),
+          border,
+          borderColor: borderColors[0] ?? null,
+          radii: rad,
+          what,
+        });
+      }
+      for (const layer of shadowLayers(cs.boxShadow)) {
+        const c = color(layer.colorText === 'currentcolor' ? cs.color : layer.colorText, opacity);
+        if (!c) continue;
+        // The shape the shadow is cast from: the border box moved by the
+        // offset, grown by the spread (shrunk, for an inset shadow's hole).
+        const grow = layer.inset ? -layer.spread : layer.spread;
+        out.shadows.push({
+          cast: [
+            round(r.left - origin.x + layer.x - grow),
+            round(r.top - origin.y + layer.y - grow),
+            round(r.width + 2 * grow),
+            round(r.height + 2 * grow),
+          ],
+          radii: rad.map(v => (v > 0 ? round(Math.max(0, v + grow)) : 0)),
+          elementRadii: rad,
+          blur: layer.blur,
+          color: c,
+          inset: layer.inset,
+          what: `${what} ${layer.x}px ${layer.y}px ${layer.blur}px ${layer.spread}px`,
+        });
+      }
+      const ow = px(cs.outlineWidth);
+      const oc = color(cs.outlineColor, opacity);
+      if (cs.outlineStyle !== 'none' && ow > 0 && oc) {
+        const off = px(cs.outlineOffset);
+        const grow = off + ow;
+        out.boxes.push({
+          rect: [round(r.left - origin.x - grow), round(r.top - origin.y - grow), round(r.width + 2 * grow), round(r.height + 2 * grow)],
+          background: null,
+          border: [ow, ow, ow, ow],
+          borderColor: oc,
+          radii: rad.map(v => (v > 0 ? round(v + grow) : 0)),
+          what: `${what} outline`,
+        });
+      }
+      for (const pseudo of ['::before', '::after']) {
+        const ps = getComputedStyle(el, pseudo);
+        if (ps.content === 'none' || ps.content === 'normal' || ps.display === 'none') continue;
+        const paints =
+          color(ps.backgroundColor, opacity) ||
+          (ps.backgroundImage && ps.backgroundImage !== 'none') ||
+          (ps.boxShadow && ps.boxShadow !== 'none') ||
+          ([ps.borderTopWidth, ps.borderRightWidth, ps.borderBottomWidth, ps.borderLeftWidth].some(w => px(w) > 0) && ps.borderTopStyle !== 'none') ||
+          (ps.content !== '""' && ps.content !== "''");
+        if (paints) out.warnings.push(`${what}${pseudo} paints (content ${ps.content}) but its box cannot be measured`);
+      }
+    }
+
+    let childClip = clip;
+    if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+      childClip = intersect({left: r.left, top: r.top, right: r.right, bottom: r.bottom}, clip);
+    }
+    for (const child of el.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        if (visible || cs.visibility === 'visible') visitText(child, cs, opacity, childClip);
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        visit(child, opacity, childClip);
+      }
+    }
+  }
+
+  let opacity = 1;
+  for (let a = root.parentElement; a; a = a.parentElement) opacity *= parseFloat(getComputedStyle(a).opacity) || 0;
+  for (const child of root.children) visit(child, opacity, null);
+  return out;
+}

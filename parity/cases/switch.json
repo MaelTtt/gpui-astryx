@@ -1,0 +1,14 @@
+{
+  "component": "Switch",
+  "cases": [
+    {"name": "off", "props": {"label": "Wi-Fi", "value": false}},
+    {"name": "on", "props": {"label": "Wi-Fi", "value": true}},
+    {"name": "sm-off", "props": {"label": "Compact", "value": false, "size": "sm"}},
+    {"name": "sm-on", "props": {"label": "Compact", "value": true, "size": "sm"}},
+    {"name": "disabled-off", "props": {"label": "Unavailable", "value": false, "isDisabled": true}},
+    {"name": "disabled-on", "props": {"label": "Locked on", "value": true, "isDisabled": true}},
+    {"name": "label-hidden", "props": {"label": "Hidden label", "value": true, "isLabelHidden": true}},
+    {"name": "hover-off", "props": {"label": "Hover me", "value": false}, "state": "hover"},
+    {"name": "focus-on", "props": {"label": "Focused", "value": true}, "state": "focus"}
+  ]
+}

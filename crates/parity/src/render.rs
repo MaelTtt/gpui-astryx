@@ -1,0 +1,555 @@
+//! Draws the cases with gpui-astryx in a headless window and reads back
+//! exactly what GPUI painted: the scene's quads, shadows and sprites, plus a
+//! screenshot from GPUI's offscreen renderer.
+
+use std::{cell::RefCell, fs, path::Path, rc::Rc, sync::Arc};
+
+use gpui_astryx::{
+    AppContext as _, AstryxStyled as _, Bounds, ContentMask, Context, Corners, Edges,
+    HeadlessAppContext, IntoElement, MouseButton, ParentElement as _, Pixels, Point, Quad, Render,
+    Rgba, ScaledPixels, Styled as _, Theme, Window, WindowBounds, WindowOptions, div, point,
+    prelude::FluentBuilder as _,
+    px, size,
+    test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _},
+    tokens::{Mode, themes},
+};
+use image::{RgbaImage, imageops};
+
+use crate::{
+    cases,
+    fonts::{RecordingTextSystem, case_texts},
+    format::{
+        Capture, Case, CaseFile, CasePaint, Ink, PaintBox, PaintShadow, State, hex,
+        normalize_radii, round2,
+    },
+};
+
+/// Room around a case in its screenshot, as in `tools/parity-web/run.mjs`.
+pub(crate) const MARGIN: f32 = 12.0;
+/// Device pixels per CSS pixel in screenshots, as `SCALE` in run.mjs.
+const SCALE: f32 = 2.0;
+const WIDTH: f32 = 1000.0;
+
+struct Page {
+    component: String,
+    cases: Vec<Case>,
+    bounds: Rc<RefCell<Vec<Bounds<Pixels>>>>,
+}
+
+impl Render for Page {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        let store = self.bounds.clone();
+        div()
+            .size_full()
+            .astryx_page(cx)
+            .p(px(24.0))
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap(px(24.0))
+            .on_children_prepainted(move |bounds, _, _| *store.borrow_mut() = bounds)
+            .children(self.cases.iter().enumerate().map(|(i, case)| {
+                let element = cases::build(&self.component, case, ("parity", i).into())
+                    .expect("cases are validated before the window opens");
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_start()
+                    .when_some(case.width, |this, w| this.w(px(w)))
+                    .child(element)
+            }))
+    }
+}
+
+pub(crate) fn render(file: &CaseFile, out: &Path, combos: &[(String, Mode)]) -> Result<(), String> {
+    for (i, case) in file.cases.iter().enumerate() {
+        cases::build(&file.component, case, ("parity", i).into())
+            .map_err(|e| format!("case `{}`: {e}", case.name))?;
+    }
+
+    let text_system = Arc::new(RecordingTextSystem::new(
+        gpui_astryx::platform::current_platform(true).text_system(),
+    ));
+    let mut cx = HeadlessAppContext::with_platform(
+        text_system.clone(),
+        Arc::new(()),
+        gpui_astryx::platform::current_headless_renderer,
+    );
+    cx.update(gpui_astryx::init);
+    let bounds = Rc::new(RefCell::new(Vec::new()));
+    let height = (file.cases.len() as f32 * 160.0 + 100.0).min(8000.0);
+    let page = Page {
+        component: file.component.clone(),
+        cases: file.cases.clone(),
+        bounds: bounds.clone(),
+    };
+    let (handle, _) = cx
+        .update(|cx| {
+            gpui_astryx::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds {
+                        origin: Point::default(),
+                        size: size(px(WIDTH), px(height)),
+                    })),
+                    focus: true,
+                    show: false,
+                    ..Default::default()
+                },
+                cx,
+                |_, cx| cx.new(|_| page),
+            )
+        })
+        .map_err(|e| format!("could not open a headless window: {e}"))?;
+    let frame = |cx: &mut HeadlessAppContext| {
+        cx.update_window(handle, |_, window, cx| window.render_frame(cx))
+            .map_err(|e| e.to_string())
+    };
+
+    for (theme_name, mode) in combos {
+        let theme =
+            themes::by_name(theme_name).ok_or_else(|| format!("unknown theme `{theme_name}`"))?;
+        cx.update(|cx| {
+            Theme::set_theme(theme, cx);
+            Theme::set_mode(*mode, cx);
+        });
+        frame(&mut cx)?;
+        let dir = out.join(format!("{theme_name}-{}", mode_name(*mode)));
+        fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+
+        let mut paints = Vec::new();
+        for (i, case) in file.cases.iter().enumerate() {
+            let case_bounds = *bounds
+                .borrow()
+                .get(i)
+                .ok_or("the page did not lay out every case")?;
+            cx.update_window(handle, |_, window, cx| {
+                apply_state(window, case.state, case_bounds, cx)
+            })
+            .map_err(|e| e.to_string())??;
+            let mut paint = cx
+                .update_window(handle, |_, window, _| extract(window, case_bounds))
+                .map_err(|e| e.to_string())?;
+            let scale = cx
+                .update_window(handle, |_, window, _| window.scale_factor())
+                .map_err(|e| e.to_string())?;
+            let screenshot = cx
+                .capture_screenshot(handle)
+                .map_err(|e| format!("GPUI's offscreen renderer is unavailable: {e}"))?;
+            paint.name = case.name.clone();
+            let texts = case_texts(&case.props, case.children.as_ref());
+            (paint.fonts, paint.font_metrics) =
+                text_system.fonts_of(texts.iter().map(String::as_str));
+            paint.shot = format!("gpui-{i}.png");
+            crop(&screenshot, case_bounds, scale)
+                .save(dir.join(&paint.shot))
+                .map_err(|e| e.to_string())?;
+            cx.update_window(handle, |_, window, cx| reset_state(window, case.state, cx))
+                .map_err(|e| e.to_string())?;
+            paints.push(paint);
+        }
+        let capture = Capture {
+            component: file.component.clone(),
+            theme: theme_name.clone(),
+            mode: mode_name(*mode).into(),
+            margin: MARGIN,
+            cases: paints,
+        };
+        let json = serde_json::to_string_pretty(&capture).map_err(|e| e.to_string())?;
+        fs::write(dir.join("gpui.json"), json + "\n").map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+pub(crate) fn mode_name(mode: Mode) -> &'static str {
+    match mode {
+        Mode::Light => "light",
+        Mode::Dark => "dark",
+    }
+}
+
+fn center(b: Bounds<Pixels>) -> Point<Pixels> {
+    b.center()
+}
+
+fn apply_state(
+    window: &mut Window,
+    state: Option<State>,
+    case: Bounds<Pixels>,
+    cx: &mut gpui_astryx::App,
+) -> Result<(), String> {
+    match state {
+        None => {}
+        Some(State::Hover) => window.pointer_move(center(case), None, cx),
+        Some(State::Pressed) => {
+            window.pointer_move(center(case), None, cx);
+            window.pointer_down(center(case), MouseButton::Left, cx);
+        }
+        Some(State::Focus) => {
+            // Keyboard focus, as a user tabbing in: focus rings show only then.
+            let mut found = false;
+            for _ in 0..64 {
+                window.key_down("tab", false, cx);
+                window.key_up("tab", cx);
+                window.render_frame(cx);
+                if window
+                    .elements()
+                    .iter()
+                    .any(|e| e.focused() == Some(true) && case.contains(&e.bounds().center()))
+                {
+                    found = true;
+                    break;
+                }
+            }
+            if !found {
+                return Err("focus state: Tab never reached the case".into());
+            }
+        }
+    }
+    window.render_frame(cx);
+    Ok(())
+}
+
+fn reset_state(window: &mut Window, state: Option<State>, cx: &mut gpui_astryx::App) {
+    let away = point(px(2.0), px(2.0));
+    match state {
+        None => return,
+        Some(State::Hover) => window.pointer_move(away, None, cx),
+        Some(State::Pressed) => {
+            window.pointer_move(away, Some(MouseButton::Left), cx);
+            window.pointer_up(away, MouseButton::Left, cx);
+        }
+        Some(State::Focus) => window.blur(cx),
+    }
+    window.render_frame(cx);
+}
+
+fn crop(image: &RgbaImage, case: Bounds<Pixels>, scale: f32) -> RgbaImage {
+    let x = (f32::from(case.origin.x) - MARGIN) * scale;
+    let y = (f32::from(case.origin.y) - MARGIN) * scale;
+    let w = (f32::from(case.size.width).ceil() + 2.0 * MARGIN) * scale;
+    let h = (f32::from(case.size.height).ceil() + 2.0 * MARGIN) * scale;
+    let cropped = imageops::crop_imm(
+        image,
+        x.max(0.0).round() as u32,
+        y.max(0.0).round() as u32,
+        w.round() as u32,
+        h.round() as u32,
+    )
+    .to_image();
+    if scale == SCALE {
+        cropped
+    } else {
+        imageops::resize(
+            &cropped,
+            (w / scale * SCALE).round() as u32,
+            (h / scale * SCALE).round() as u32,
+            imageops::FilterType::Triangle,
+        )
+    }
+}
+
+/// GPUI splits a rounded or bordered quad into an interior and four edge
+/// strips, each clipped by its content mask (`Window::insert_quad`). The
+/// scene orders primitives by what they overlap, so one quad's pieces need
+/// not be adjacent. This puts the pieces back together into the quads the
+/// elements painted, at the index of their first piece.
+fn logical_quads(quads: &[Quad]) -> Vec<(usize, Quad)> {
+    let contains = |outer: &Bounds<ScaledPixels>, inner: &Bounds<ScaledPixels>| {
+        inner.origin.x >= outer.origin.x
+            && inner.origin.y >= outer.origin.y
+            && inner.bottom_right().x <= outer.bottom_right().x
+            && inner.bottom_right().y <= outer.bottom_right().y
+    };
+    let fragment = |q: &Quad| !contains(&q.content_mask.bounds, &q.bounds);
+
+    let mut out = Vec::new();
+    let mut groups: Vec<(Bounds<ScaledPixels>, Vec<usize>)> = Vec::new();
+    for (n, q) in quads.iter().enumerate() {
+        if !fragment(q) {
+            out.push((n, *q));
+        } else if let Some((_, pieces)) = groups.iter_mut().find(|(b, _)| *b == q.bounds) {
+            pieces.push(n);
+        } else {
+            groups.push((q.bounds, vec![n]));
+        }
+    }
+
+    for (outer, pieces) in groups {
+        if pieces.len() == 1 {
+            out.push((pieces[0], quads[pieces[0]]));
+            continue;
+        }
+        let touches_edge = |m: &Bounds<ScaledPixels>| {
+            m.origin.x <= outer.origin.x
+                || m.origin.y <= outer.origin.y
+                || m.bottom_right().x >= outer.bottom_right().x
+                || m.bottom_right().y >= outer.bottom_right().y
+        };
+        let plain =
+            |q: &Quad| q.corner_radii == Corners::default() && q.border_widths == Edges::default();
+        let mut interiors = Vec::new();
+        let mut plain_strips = Vec::new();
+        // A rounded or translucent border's strips are each the whole quad.
+        let mut whole: Vec<(usize, Quad)> = Vec::new();
+        for &n in &pieces {
+            let q = &quads[n];
+            if !touches_edge(&q.content_mask.bounds) {
+                interiors.push(n);
+            } else if plain(q) {
+                plain_strips.push(n);
+            } else if let Some((_, w)) = whole.iter_mut().find(|(_, w)| {
+                w.corner_radii == q.corner_radii
+                    && w.border_widths == q.border_widths
+                    && w.border_color == q.border_color
+                    && w.background == q.background
+            }) {
+                w.content_mask.bounds = w.content_mask.bounds.union(&q.content_mask.bounds);
+            } else {
+                whole.push((n, *q));
+            }
+        }
+        if !plain_strips.is_empty() {
+            let first = plain_strips[0];
+            let strip = quads[first];
+            let mut widths = Edges::default();
+            let mut mask = strip.content_mask.bounds;
+            for &n in &plain_strips {
+                let m = quads[n].content_mask.bounds;
+                mask = mask.union(&m);
+                let full_width = m.size.width >= outer.size.width;
+                let full_height = m.size.height >= outer.size.height;
+                if full_width && m.origin.y <= outer.origin.y {
+                    widths.top = m.size.height;
+                } else if full_width && m.bottom_right().y >= outer.bottom_right().y {
+                    widths.bottom = m.size.height;
+                } else if !full_height && m.origin.x <= outer.origin.x {
+                    widths.left = m.size.width;
+                } else if !full_height && m.bottom_right().x >= outer.bottom_right().x {
+                    widths.right = m.size.width;
+                }
+            }
+            // The interior painted with the strips carries the background.
+            let interior = interiors
+                .iter()
+                .copied()
+                .find(|&n| plain(&quads[n]) && quads[n].background != strip.background);
+            if let Some(n) = interior {
+                mask = mask.union(&quads[n].content_mask.bounds);
+                interiors.retain(|&i| i != n);
+            }
+            whole.push((
+                plain_strips
+                    .iter()
+                    .chain(&interior)
+                    .copied()
+                    .min()
+                    .unwrap_or(first),
+                Quad {
+                    background: interior.map(|n| quads[n].background).unwrap_or_default(),
+                    border_color: strip.background.as_solid().unwrap_or_default(),
+                    border_widths: widths,
+                    content_mask: ContentMask { bounds: mask },
+                    ..strip
+                },
+            ));
+        }
+        // A rounded quad's interior repeats its background; drop it there.
+        for n in interiors {
+            let q = &quads[n];
+            match whole.iter_mut().find(|(_, w)| w.background == q.background) {
+                Some((first, w)) => {
+                    *first = (*first).min(n);
+                    w.content_mask.bounds = w.content_mask.bounds.union(&q.content_mask.bounds);
+                }
+                None => whole.push((n, *q)),
+            }
+        }
+        out.extend(whole);
+    }
+    out.sort_by_key(|(n, _)| *n);
+    merge_borders(out)
+}
+/// GPUI paints an element's background, then its children, then its border
+/// as a second quad with a transparent background (`Style::paint`). Fold
+/// each such border into the background quad of the same box.
+fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
+    let has_border = |q: &Quad| q.border_widths != Edges::default() && q.border_color.a > 0.0;
+    let mut out: Vec<(usize, Quad)> = Vec::with_capacity(quads.len());
+    for (n, quad) in quads {
+        let border_only =
+            has_border(&quad) && quad.background.as_solid().is_some_and(|c| c.a == 0.0);
+        let owner = border_only
+            .then(|| {
+                out.iter_mut().rev().find(|(_, q)| {
+                    q.bounds == quad.bounds && q.corner_radii == quad.corner_radii && !has_border(q)
+                })
+            })
+            .flatten();
+        match owner {
+            Some((_, q)) => {
+                q.border_widths = quad.border_widths;
+                q.border_color = quad.border_color;
+            }
+            None => out.push((n, quad)),
+        }
+    }
+    out
+}
+fn extract(window: &Window, case: Bounds<Pixels>) -> CasePaint {
+    let scale = window.scale_factor();
+    let scene = window.rendered_scene();
+    let (ox, oy) = (f32::from(case.origin.x), f32::from(case.origin.y));
+    let (cw, ch) = (f32::from(case.size.width), f32::from(case.size.height));
+    let rect = |b: &Bounds<ScaledPixels>| {
+        [
+            round2(b.origin.x.0 / scale - ox),
+            round2(b.origin.y.0 / scale - oy),
+            round2(b.size.width.0 / scale),
+            round2(b.size.height.0 / scale),
+        ]
+    };
+    // A primitive belongs to the case when it lies within the case and its
+    // screenshot margin; the page background does not.
+    let within = |b: &Bounds<ScaledPixels>| {
+        let [x, y, w, h] = rect(b);
+        x >= -MARGIN - 0.01
+            && y >= -MARGIN - 0.01
+            && x + w <= cw + MARGIN + 0.01
+            && y + h <= ch + MARGIN + 0.01
+    };
+    let shown =
+        |b: &Bounds<ScaledPixels>, mask: &ContentMask<ScaledPixels>| b.intersects(&mask.bounds);
+    let color = |c: gpui_astryx::Hsla| {
+        let rgba = Rgba::from(c);
+        (rgba.a > 0.0).then(|| hex(rgba))
+    };
+    let corners = |c: &Corners<ScaledPixels>| {
+        [
+            c.top_left.0,
+            c.top_right.0,
+            c.bottom_right.0,
+            c.bottom_left.0,
+        ]
+        .map(|v| v / scale)
+    };
+
+    let mut paint = CasePaint {
+        size: [round2(cw), round2(ch)],
+        ..CasePaint::default()
+    };
+
+    for (n, quad) in &logical_quads(&scene.quads) {
+        if !within(&quad.bounds) || !shown(&quad.bounds, &quad.content_mask) {
+            continue;
+        }
+        let (background, gradient) = match quad.background.as_solid() {
+            Some(solid) => (color(solid), None),
+            None => (None, Some(format!("{:?}", quad.background))),
+        };
+        let w = &quad.border_widths;
+        let border_color = color(quad.border_color);
+        let border = if border_color.is_some() {
+            [w.top.0, w.right.0, w.bottom.0, w.left.0].map(|v| round2(v / scale))
+        } else {
+            [0.0; 4]
+        };
+        if background.is_none() && gradient.is_none() && border.iter().all(|w| *w == 0.0) {
+            continue;
+        }
+        let r = rect(&quad.bounds);
+        paint.boxes.push(PaintBox {
+            rect: r,
+            background,
+            gradient,
+            border,
+            border_color: border_color.filter(|_| border.iter().any(|w| *w > 0.0)),
+            radii: normalize_radii(corners(&quad.corner_radii), r[2], r[3]),
+            what: format!("quad #{n}"),
+        });
+    }
+
+    for (n, shadow) in scene.shadows.iter().enumerate() {
+        if !within(&shadow.shape_bounds) || !shown(&shadow.bounds, &shadow.content_mask) {
+            continue;
+        }
+        let Some(c) = color(shadow.color) else {
+            continue;
+        };
+        let cast = rect(&shadow.shape_bounds);
+        paint.shadows.push(PaintShadow {
+            cast,
+            radii: normalize_radii(corners(&shadow.shape_corner_radii), cast[2], cast[3]),
+            element_radii: None,
+            // GPUI's blur radius is the Gaussian's standard deviation; CSS's
+            // blur radius is twice that.
+            blur: round2(shadow.blur_radius.0 / scale * 2.0),
+            color: c,
+            inset: shadow.inset.as_bool(),
+            what: format!("shadow #{n}"),
+        });
+    }
+
+    let mut ink = |bounds: &Bounds<ScaledPixels>,
+                   mask: &ContentMask<ScaledPixels>,
+                   c: Option<String>,
+                   what: String| {
+        if within(bounds)
+            && shown(bounds, mask)
+            && let Some(color) = c
+        {
+            paint.ink.push(Ink {
+                rect: rect(bounds),
+                color,
+                what,
+                text: None,
+            });
+        }
+    };
+    for (n, s) in scene.monochrome_sprites.iter().enumerate() {
+        ink(
+            &s.bounds,
+            &s.content_mask,
+            color(s.color),
+            format!("sprite #{n}"),
+        );
+    }
+    for (n, s) in scene.subpixel_sprites.iter().enumerate() {
+        ink(
+            &s.bounds,
+            &s.content_mask,
+            color(s.color),
+            format!("subpixel sprite #{n}"),
+        );
+    }
+    for (n, s) in scene.polychrome_sprites.iter().enumerate() {
+        ink(
+            &s.bounds,
+            &s.content_mask,
+            Some("#FFFFFFFF".into()),
+            format!("image #{n}"),
+        );
+    }
+    for (n, path) in scene.paths.iter().enumerate() {
+        let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
+        path.append_to(&mut paints, &mut curves, &mut tiles);
+        if let Some(p) = paints.first() {
+            ink(
+                &p.bounds,
+                &p.content_mask,
+                p.color.as_solid().and_then(color),
+                format!("path #{n}"),
+            );
+        }
+    }
+    let underlines = scene
+        .underlines
+        .iter()
+        .filter(|u| within(&u.bounds))
+        .count();
+    if underlines > 0 {
+        paint.warnings.push(format!(
+            "{underlines} underline(s) painted; underlines are not compared yet"
+        ));
+    }
+    paint
+}

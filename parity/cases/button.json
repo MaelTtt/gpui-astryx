@@ -1,0 +1,14 @@
+{
+  "component": "Button",
+  "cases": [
+    {"name": "primary", "props": {"label": "Save", "variant": "primary"}},
+    {"name": "secondary", "props": {"label": "Save", "variant": "secondary"}},
+    {"name": "ghost", "props": {"label": "Save", "variant": "ghost"}},
+    {"name": "destructive", "props": {"label": "Delete", "variant": "destructive"}},
+    {"name": "small", "props": {"label": "Small", "variant": "primary", "size": "sm"}},
+    {"name": "large", "props": {"label": "Large", "variant": "primary", "size": "lg"}},
+    {"name": "disabled", "props": {"label": "Save", "variant": "primary", "isDisabled": true}},
+    {"name": "hover", "props": {"label": "Save", "variant": "secondary"}, "state": "hover"},
+    {"name": "focus", "props": {"label": "Save", "variant": "primary"}, "state": "focus"}
+  ]
+}

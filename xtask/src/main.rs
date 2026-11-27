@@ -5,6 +5,8 @@
 //!   committed file differs.
 //! - `export-tokens [--check]`: re-run the Node exporter against the pinned
 //!   Astryx packages in `tools/token-export`, then regenerate the Rust.
+//! - `parity <Component> [--theme a,b] [--mode light,dark]`: check that a
+//!   component paints what Astryx web paints (see `parity/README.md`).
 
 // A command-line tool reports on stdout.
 #![allow(clippy::print_stdout)]
@@ -25,7 +27,8 @@ fn main() -> ExitCode {
     let result = match args.first().map(String::as_str) {
         Some("tokens") => tokens(check),
         Some("export-tokens") => export_tokens(check).and_then(|()| tokens(check)),
-        _ => Err("usage: cargo xtask <tokens|export-tokens> [--check]".into()),
+        Some("parity") => parity(&args[1..]),
+        _ => Err("usage: cargo xtask <tokens|export-tokens> [--check] | parity <Component>".into()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -58,6 +61,99 @@ fn export_tokens(check: bool) -> Result<()> {
     run(&mut node)
 }
 
+/// `cargo xtask parity <Component> [--theme a,b] [--mode light,dark]`
+///
+/// Captures `parity/cases/<component>.json` with Astryx web in headless
+/// Chrome, renders the same cases with gpui-astryx headless, and compares.
+/// Exits non-zero unless every case matches.
+fn parity(args: &[String]) -> Result<()> {
+    let root = repo_root();
+    let component = args
+        .iter()
+        .find(|a| !a.starts_with("--") && !is_flag_value(args, a))
+        .ok_or("usage: cargo xtask parity <Component> [--theme a,b] [--mode light,dark]")?;
+    let name = component.to_lowercase();
+    let cases = root.join("parity/cases").join(format!("{name}.json"));
+    if !cases.exists() {
+        return Err(format!("no cases at {}", cases.display()));
+    }
+    let themes: Vec<String> = match flag(args, "--theme") {
+        Some(list) => list.split(',').map(str::to_owned).collect(),
+        None => theme_names(&root)?,
+    };
+    let modes: Vec<&str> = match flag(args, "--mode") {
+        Some(list) => list.split(',').collect(),
+        None => vec!["light", "dark"],
+    };
+    let combos = themes
+        .iter()
+        .flat_map(|t| modes.iter().map(move |m| format!("{t}:{m}")))
+        .collect::<Vec<_>>()
+        .join(",");
+    let out = root.join("target/parity").join(&name);
+    if out.exists() {
+        std::fs::remove_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    }
+
+    let web = root.join("tools/parity-web");
+    if !web.join("node_modules").exists() {
+        run(Command::new("pnpm")
+            .args(["install", "--frozen-lockfile", "--ignore-scripts"])
+            .current_dir(&web))?;
+    }
+    run(Command::new("node")
+        .arg(web.join("run.mjs"))
+        .arg("--cases")
+        .arg(&cases)
+        .arg("--out")
+        .arg(&out)
+        .arg("--combos")
+        .arg(&combos))?;
+    let status = Command::new(env!("CARGO"))
+        .args(["run", "--quiet", "--package", "astryx-parity", "--"])
+        .arg(&cases)
+        .arg(&out)
+        .arg(&combos)
+        .current_dir(&root)
+        .status()
+        .map_err(|e| format!("could not run astryx-parity: {e}"))?;
+    match status.code() {
+        Some(0) => Ok(()),
+        Some(1) => Err(format!("{component} does not match Astryx yet")),
+        _ => Err(format!("astryx-parity failed with {status}")),
+    }
+}
+
+/// Every exported theme, read from the token data so that xtask builds even
+/// when the generated Rust is stale.
+fn theme_names(root: &Path) -> Result<Vec<String>> {
+    let path = root.join("crates/astryx-tokens/data/tokens.json");
+    let json: Value = serde_json::from_str(
+        &std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?,
+    )
+    .map_err(|e| format!("{}: {e}", path.display()))?;
+    json["themes"]
+        .as_array()
+        .ok_or("tokens.json has no themes")?
+        .iter()
+        .map(|t| {
+            t["name"]
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| "a theme has no name".to_string())
+        })
+        .collect()
+}
+
+fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    let at = args.iter().position(|a| a == name)?;
+    args.get(at + 1).map(String::as_str)
+}
+
+fn is_flag_value(args: &[String], value: &String) -> bool {
+    args.windows(2)
+        .any(|w| w[0].starts_with("--") && std::ptr::eq(&w[1], value))
+}
 fn run(command: &mut Command) -> Result<()> {
     let status = command
         .status()
@@ -316,6 +412,9 @@ fn render_structs(node: &Node, path: &mut Vec<String>, out: &mut String) -> Resu
 fn render_tokens_struct(root: &Node, out: &mut String) {
     out.push_str("/// Every Astryx token of one theme in one mode, as typed fields.\n");
     out.push_str("#[derive(Clone, Copy, Debug, PartialEq)]\npub struct Tokens {\n");
+    out.push_str(
+        "    /// The theme's component restyling, in cascade order; see [`Tokens::component`].\n    pub components: &'static [ComponentRule],\n",
+    );
     for name in root.children.keys() {
         let doc = GROUP_DOCS
             .iter()
@@ -407,10 +506,71 @@ fn value(kind: &str, v: &Value) -> Result<String> {
     })
 }
 
+fn component_rules(rules: &Value) -> Result<String> {
+    let mut out = String::from("&[");
+    for rule in rules.as_array().ok_or("component rules are not a list")? {
+        let when = rule["when"]
+            .as_array()
+            .ok_or("rule conditions are not a list")?
+            .iter()
+            .map(|c| {
+                format!(
+                    "({:?}, {:?})",
+                    c[0].as_str().unwrap_or_default(),
+                    c[1].as_str().unwrap_or_default()
+                )
+            })
+            .collect::<Vec<_>>();
+        let state = rule["state"]
+            .as_str()
+            .map_or_else(|| "None".to_string(), |s| format!("Some({s:?})"));
+        let mut declarations = Vec::new();
+        for d in rule["declarations"]
+            .as_array()
+            .ok_or("declarations are not a list")?
+        {
+            let v = &d["value"];
+            let value = match d["kind"].as_str().unwrap_or_default() {
+                "color" => format!("StyleValue::Color({})", color(v)?),
+                "currentColor" => format!("StyleValue::CurrentColor({})", float(v)?),
+                "length" => format!("StyleValue::Length({})", float(v)?),
+                "number" => format!("StyleValue::Number({})", float(v)?),
+                "lengths" => format!(
+                    "StyleValue::Lengths(&[{}])",
+                    v.as_array()
+                        .ok_or("lengths are not a list")?
+                        .iter()
+                        .map(float)
+                        .collect::<Result<Vec<_>>>()?
+                        .join(", ")
+                ),
+                "keyword" => format!("StyleValue::Keyword({:?})", v.as_str().unwrap_or_default()),
+                "families" => format!("StyleValue::Families({})", value("families", v)?),
+                other => return Err(format!("unknown component value kind {other}")),
+            };
+            declarations.push(format!(
+                "Declaration {{ property: {:?}, value: {value} }}",
+                d["property"].as_str().unwrap_or_default()
+            ));
+        }
+        write!(
+            out,
+            "ComponentRule {{ component: {:?}, when: &[{}], state: {state}, declarations: &[{}] }},",
+            rule["component"].as_str().unwrap_or_default(),
+            when.join(", "),
+            declarations.join(", ")
+        )
+        .unwrap();
+    }
+    out.push(']');
+    Ok(out)
+}
+
 fn render_value(
     node: &Node,
     path: &mut Vec<String>,
     mode: &serde_json::Map<String, Value>,
+    components: Option<&Value>,
     out: &mut String,
 ) -> Result<()> {
     let ty = if path.is_empty() {
@@ -421,6 +581,9 @@ fn render_value(
         struct_name(path)
     };
     writeln!(out, "{ty} {{").unwrap();
+    if let Some(rules) = components {
+        writeln!(out, "components: {},", component_rules(rules)?).unwrap();
+    }
     for (name, child) in &node.children {
         write!(out, "{name}: ").unwrap();
         if let Some(leaf) = &child.leaf {
@@ -428,7 +591,7 @@ fn render_value(
             writeln!(out, "{},", value(&leaf.kind, &entry["value"])?).unwrap();
         } else {
             path.push(name.clone());
-            render_value(child, path, mode, out)?;
+            render_value(child, path, mode, None, out)?;
             path.pop();
             out.push_str(",\n");
         }
@@ -445,6 +608,30 @@ fn theme_const(name: &str) -> String {
     }
 }
 
+/// `Tokens::color_mut`: color tokens by CSS name, so a component can apply
+/// the token overrides a theme scopes to it (Astryx sets `--color-*` custom
+/// properties on the component's element).
+fn render_color_lookup(reference: &serde_json::Map<String, Value>, out: &mut String) -> Result<()> {
+    out.push_str(
+        "impl Tokens {\n\
+         \x20   /// The color token with the CSS name `name`, such as `\"--color-text-primary\"`.\n\
+         \x20   #[must_use]\n\
+         \x20   pub fn color_mut(&mut self, name: &str) -> Option<&mut Color> {\n\
+         \x20       Some(match name {\n",
+    );
+    for (token, entry) in reference {
+        if entry["kind"].as_str() == Some("color") {
+            writeln!(
+                out,
+                "{token:?} => &mut self.{},",
+                rust_path(token)?.join(".")
+            )
+            .unwrap();
+        }
+    }
+    out.push_str("_ => return None,\n})\n}\n}\n\n");
+    Ok(())
+}
 fn generate(json: &Value) -> Result<String> {
     let themes = json["themes"].as_array().ok_or("no themes")?;
     let reference = themes[0]["light"].as_object().ok_or("no light tokens")?;
@@ -470,7 +657,7 @@ fn generate(json: &Value) -> Result<String> {
         "// @generated by `cargo xtask tokens` from data/tokens.json (Astryx {}).\n\
          // Do not edit. Run `cargo xtask export-tokens` after an Astryx version bump.\n\n\
          use core::time::Duration;\n\n\
-         use crate::{{Color, CubicBezier, ShadowLayer, Theme, TypeStyle}};\n\n",
+         use crate::{{Color, ComponentRule, CubicBezier, Declaration, ShadowLayer, StyleValue, Theme, TypeStyle}};\n\n",
         json["astryx"].as_str().unwrap_or("?")
     ));
     writeln!(
@@ -482,6 +669,7 @@ fn generate(json: &Value) -> Result<String> {
     .unwrap();
     render_tokens_struct(&root, &mut out);
     render_structs(&root, &mut Vec::new(), &mut out)?;
+    render_color_lookup(reference, &mut out)?;
 
     let mut names = Vec::new();
     for theme in themes {
@@ -507,7 +695,11 @@ fn generate(json: &Value) -> Result<String> {
                 return Err(format!("{name} {mode} has a different token set"));
             }
             write!(out, "{mode}: ").unwrap();
-            render_value(&root, &mut Vec::new(), tokens, &mut out)?;
+            let rules = &theme["components"][mode];
+            if !rules.is_array() {
+                return Err(format!("{name} has no {mode} component rules"));
+            }
+            render_value(&root, &mut Vec::new(), tokens, Some(rules), &mut out)?;
             out.push_str(",\n");
         }
         out.push_str("};\n\n");

@@ -1,0 +1,191 @@
+// Renders one component's parity cases with the real Astryx web package in
+// headless Chrome and writes, per theme and mode, what each case paints
+// (web.json) and a screenshot of it (web-<case>.png).
+//
+// Usage: node run.mjs --cases <cases.json> --out <dir> --combos <theme:mode,...>
+// Chrome comes from $CHROME, or the first browser found on the system.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+
+import * as esbuild from 'esbuild';
+import puppeteer from 'puppeteer-core';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Room around a case in its screenshot, for shadows and focus rings.
+export const MARGIN = 12;
+// Device pixels per CSS pixel in screenshots, as GPUI's headless renderer.
+export const SCALE = 2;
+
+function arg(argv, name) {
+  const at = argv.indexOf(name);
+  if (at === -1 || at + 1 >= argv.length) throw new Error(`missing ${name}`);
+  return argv[at + 1];
+}
+
+function findChrome() {
+  if (process.env.CHROME) return process.env.CHROME;
+  const candidates = [
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  ];
+  const found = candidates.find(p => fs.existsSync(p));
+  if (!found) throw new Error('no Chrome found; set $CHROME to a Chrome or Chromium binary');
+  return found;
+}
+
+async function bundle(dir) {
+  fs.mkdirSync(dir, {recursive: true});
+  await esbuild.build({
+    entryPoints: [path.join(HERE, 'harness.jsx')],
+    bundle: true,
+    outfile: path.join(dir, 'bundle.js'),
+    format: 'iife',
+    jsx: 'automatic',
+    define: {'process.env.NODE_ENV': '"production"'},
+    logLevel: 'error',
+    absWorkingDir: HERE,
+  });
+  // Headless Chrome reports no hover and no pointer, so hover styles never
+  // match. GPUI targets desktops: a mouse that hovers, a fine pointer.
+  const cssPath = path.join(dir, 'bundle.css');
+  const ALWAYS = '(min-width: 0px)';
+  const NEVER = '(min-width: 99999px)';
+  const css = fs
+    .readFileSync(cssPath, 'utf8')
+    .replaceAll(/\((any-)?hover:\s*hover\)/g, ALWAYS)
+    .replaceAll(/\((any-)?hover:\s*none\)/g, NEVER)
+    .replaceAll(/\((any-)?pointer:\s*fine\)/g, ALWAYS)
+    .replaceAll(/\((any-)?pointer:\s*(coarse|none)\)/g, NEVER);
+  fs.writeFileSync(cssPath, css);
+  const html = `<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="bundle.css">
+<style>*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}html,body{margin:0}</style>
+</head><body><div id="root"></div><script src="bundle.js"></script></body></html>`;
+  fs.writeFileSync(path.join(dir, 'index.html'), html);
+  return pathToFileURL(path.join(dir, 'index.html')).href;
+}
+
+async function platformFonts(client, i) {
+  const {root} = await client.send('DOM.getDocument', {depth: -1});
+  const {nodeIds} = await client.send('DOM.querySelectorAll', {
+    nodeId: root.nodeId,
+    selector: `[data-parity-case="${i}"] *`,
+  });
+  const families = new Map();
+  for (const nodeId of nodeIds) {
+    try {
+      const {fonts} = await client.send('CSS.getPlatformFontsForNode', {nodeId});
+      for (const f of fonts) families.set(f.familyName, (families.get(f.familyName) ?? 0) + f.glyphCount);
+    } catch {
+      // Nodes without their own text have no fonts.
+    }
+  }
+  return Object.fromEntries(families);
+}
+
+async function applyState(page, i, state) {
+  const target = `[data-parity-case="${i}"] > *`;
+  if (!state) return;
+  if (state === 'hover') {
+    await page.hover(target);
+  } else if (state === 'pressed') {
+    await page.hover(target);
+    await page.mouse.down();
+  } else if (state === 'focus') {
+    await page.keyboard.press('Shift');
+    await page.evaluate(sel => {
+      const el = document.querySelector(sel);
+      const focusable = el.matches('button,input,a,[tabindex]')
+        ? el
+        : el.querySelector('button,input,a,[tabindex]');
+      (focusable ?? el).focus();
+    }, target);
+  } else {
+    throw new Error(`unknown state ${state}`);
+  }
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+async function resetState(page, state) {
+  if (!state) return;
+  if (state === 'pressed') await page.mouse.up();
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => document.activeElement?.blur());
+}
+
+async function main(argv) {
+  const spec = JSON.parse(fs.readFileSync(arg(argv, '--cases'), 'utf8'));
+  const out = path.resolve(arg(argv, '--out'));
+  const combos = arg(argv, '--combos').split(',').map(c => c.split(':'));
+
+  const url = await bundle(path.join(out, '.web'));
+  const browser = await puppeteer.launch({
+    executablePath: findChrome(),
+    headless: true,
+    args: ['--force-color-profile=srgb', '--hide-scrollbars'],
+  });
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    await page.setViewport({width: 1000, height: 800, deviceScaleFactor: SCALE});
+    await page.goto(url, {waitUntil: 'load'});
+    if (errors.length) throw new Error(errors.join('\n'));
+    const client = await page.createCDPSession();
+    await client.send('DOM.enable');
+    await client.send('CSS.enable');
+
+    for (const [theme, mode] of combos) {
+      await page.evaluate(
+        config => window.__parityRender(config),
+        {component: spec.component, cases: spec.cases, theme, mode},
+      );
+      if (errors.length) throw new Error(errors.join('\n'));
+      const dir = path.join(out, `${theme}-${mode}`);
+      fs.mkdirSync(dir, {recursive: true});
+      const cases = [];
+      for (const [i, c] of spec.cases.entries()) {
+        await applyState(page, i, c.state);
+        const paint = await page.evaluate(i => window.__parityExtract(i), i);
+        const box = await page.evaluate(i => {
+          const r = document.querySelector(`[data-parity-case="${i}"]`).getBoundingClientRect();
+          return {x: r.left, y: r.top, width: r.width, height: r.height};
+        }, i);
+        const shot = `web-${i}.png`;
+        await page.screenshot({
+          path: path.join(dir, shot),
+          clip: {
+            x: box.x - MARGIN,
+            y: box.y - MARGIN,
+            width: Math.ceil(box.width) + 2 * MARGIN,
+            height: Math.ceil(box.height) + 2 * MARGIN,
+          },
+          captureBeyondViewport: true,
+        });
+        const fonts = await platformFonts(client, i);
+        await resetState(page, c.state);
+        cases.push({name: c.name, ...paint, fonts, shot});
+      }
+      fs.writeFileSync(
+        path.join(dir, 'web.json'),
+        `${JSON.stringify({component: spec.component, theme, mode, margin: MARGIN, scale: SCALE, cases}, null, 1)}\n`,
+      );
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+try {
+  await main(process.argv.slice(2));
+} catch (error) {
+  console.error(`parity-web: ${error.stack ?? error.message}`);
+  process.exitCode = 1;
+}

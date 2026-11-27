@@ -162,6 +162,24 @@ fn checkbox_reports_the_next_value(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn indeterminate_checkbox_reports_checked(cx: &mut TestAppContext) {
+    let reported = Rc::new(Cell::new(None));
+    let cx = mount(cx, {
+        let reported = reported.clone();
+        move || {
+            let store = reported.clone();
+            Checkbox::new("all", "Select all")
+                .indeterminate(true)
+                .on_change(move |value, _, _| store.set(Some(*value)))
+                .into_any_element()
+        }
+    });
+
+    click(cx, 8.0, 8.0);
+    assert_eq!(reported.get(), Some(true));
+}
+
+#[gpui::test]
 fn theme_and_mode_switch_at_runtime(cx: &mut TestAppContext) {
     let cx = mount(cx, || Text::new("Hello").into_any_element());
 
@@ -208,6 +226,7 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
             .child(Divider::vertical().variant(DividerVariant::Strong))
             .child(Switch::new("s", "On").checked(true).size(ControlSize::Sm))
             .child(Checkbox::new("c", "On").checked(true))
+            .child(Checkbox::new("m", "Some").indeterminate(true))
             .into_any_element()
     });
 

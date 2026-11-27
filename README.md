@@ -63,7 +63,7 @@ cargo run -- --theme matcha --mode dark
 | `Card` | default, transparent, muted, ten hues; elevation; padding |
 | `Divider` | horizontal, vertical; subtle, strong; label |
 | `Switch` | controlled; sm, md; disabled; hidden label |
-| `Checkbox` | controlled; sm, md; disabled; hidden label |
+| `Checkbox` | controlled; checked, indeterminate; sm, md; disabled; hidden label |
 
 Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
 from `gpui-base`, GPUI Kit's unstyled layer. Astryx's focus outline is drawn
@@ -83,6 +83,15 @@ let t = cx.tokens();                    // typed tokens: t.color.accent, t.space
 The default follows the system appearance; `gpui_astryx::open_window` keeps
 it in sync. Changes also reach GPUI Kit's base theme, so scrollbars and other
 foundation pieces match.
+
+Themes also restyle single components (Astryx's `theme.components`): a
+square Button in y2k, its own Badge and Card hues, a heading font. These rules
+are exported with the tokens (`Tokens::component`) and each component applies
+its own. A rule that sets color tokens, such as a Card's ink colors, applies
+to everything inside that component.
+
+Every component matches Astryx web in all eight themes, light and dark, by
+`cargo xtask parity` (see [parity/README.md](parity/README.md)).
 
 Font stacks resolve like a browser: the first installed family in the theme's
 CSS stack wins, and CSS generics (`system-ui`, `monospace`, `serif`) expand to
@@ -112,13 +121,9 @@ packages.
 
 ## Known gaps
 
-- Component-scoped theme overrides are not exported yet. Some themes restyle
-  text inside colored cards (for example Butter's `card` hues); here those
-  cards use the global text colors.
 - GPUI's Linux text system does not apply a variable font's weight axis, so
   stacks prefer families that ship static faces. With only a variable family
   installed, every weight draws as regular.
-- The checkbox mark is a text glyph, not Astryx's SVG path.
 - Eight components so far; Astryx has many more.
 
 ## License

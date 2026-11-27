@@ -18,6 +18,7 @@ cargo clippy --workspace --all-targets -- --deny warnings
 cargo test --workspace                     # unit, headless UI (tests/ui.rs), doc
 cargo xtask tokens [--check]               # tokens.json -> generated.rs
 cargo xtask export-tokens [--check]        # Astryx packages -> tokens.json -> generated.rs
+cargo xtask parity <Component>             # compare against Astryx web (parity/README.md)
 cargo deny check
 ```
 
@@ -46,3 +47,21 @@ cargo deny check
   `crates/gpui-astryx/tests/ui.rs` for behavior (clicks, keys, theme changes).
 - For a visual change, run the gallery and look at it in light and dark and in
   more than one theme.
+
+## Matching Astryx: the parity loop
+
+`cargo xtask parity <Component>` is the check that a component matches
+Astryx. It renders `parity/cases/<component>.json` with Astryx web in headless
+Chrome and with gpui-astryx headless, then compares painted boxes, shadows,
+glyphs and colors across all themes and modes (details in
+`parity/README.md`). To port or fix a component:
+
+1. Add or extend `parity/cases/<component>.json` with Astryx props covering
+   each variant, size and state (`hover`, `pressed`, `focus`).
+2. Map any new props in `crates/parity/src/cases.rs`.
+3. Run `cargo xtask parity <Component>` (narrow with `--theme`/`--mode` while
+   iterating).
+4. Fix the component until it exits 0. Read `target/parity/<component>/report.md`
+   and the side-by-side PNGs for the details. Never widen a tolerance to get
+   a pass. If a finding is a gap a component cannot close (a missing token
+   export, a GPUI limitation), say so in the README's Known gaps instead.

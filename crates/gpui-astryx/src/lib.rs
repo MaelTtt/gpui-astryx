@@ -42,6 +42,7 @@
 pub extern crate gpui_kit as gpui;
 
 pub mod components;
+mod scope;
 mod styled;
 pub mod theme;
 
@@ -64,6 +65,7 @@ pub use tokens::Mode;
 /// theme, following the system light or dark appearance.
 pub fn init(cx: &mut App) {
     gpui_kit::base::init(cx);
+    scope::init(cx);
     theme::init(cx);
 }
 

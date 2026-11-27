@@ -8,8 +8,9 @@ use gpui::{
 };
 
 use super::{
-    Elevation,
+    Elevation, ThemedBox,
     focus::{focus_handle, focus_ring, is_focus_visible},
+    themed_padding_inline,
 };
 use crate::{
     AstryxStyled as _,
@@ -37,6 +38,29 @@ pub enum ButtonSize {
     #[default]
     Md,
     Lg,
+}
+
+impl ButtonVariant {
+    /// The Astryx `variant` prop value.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Primary => "primary",
+            Self::Secondary => "secondary",
+            Self::Ghost => "ghost",
+            Self::Destructive => "destructive",
+        }
+    }
+}
+
+impl ButtonSize {
+    /// The Astryx `size` prop value.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Sm => "sm",
+            Self::Md => "md",
+            Self::Lg => "lg",
+        }
+    }
 }
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -152,7 +176,7 @@ impl RenderOnce for Button {
         let focus = focus_handle(&self.id, window, cx);
         let show_focus = !self.disabled && is_focus_visible(&focus, window);
         let theme = cx.theme();
-        let t = theme.tokens();
+        let t = cx.tokens();
         let c = &t.color;
         let (fill, on_fill) = match self.variant {
             ButtonVariant::Primary => (c.accent, c.on_accent),
@@ -160,9 +184,19 @@ impl RenderOnce for Button {
             ButtonVariant::Ghost => (Color::rgba(0), c.text_primary),
             ButtonVariant::Destructive => (c.error, c.on_error),
         };
+        let props = [("variant", self.variant.name()), ("size", self.size.name())];
+        let themed = t.component("button", &props);
+        let on_fill = themed.color("color", on_fill).unwrap_or(on_fill);
+        let fill_in = |state: Option<&str>| {
+            let style = state.map_or(themed, |s| themed.state(s));
+            style.color("background-color", on_fill).unwrap_or(fill)
+        };
+        let fill = fill_in(None);
         // Astryx layers its hover and pressed overlays over the fill.
-        let hover = c.overlay_hover.over(fill).hsla();
-        let pressed = c.overlay_pressed.over(fill).hsla();
+        let hover = c.overlay_hover.over(fill_in(Some(":hover"))).hsla();
+        let pressed = c.overlay_pressed.over(fill_in(Some(":active"))).hsla();
+        let frame = ThemedBox::new(&themed, t.radius.element, on_fill);
+        let [pad_start, pad_end] = themed_padding_inline(&themed).unwrap_or([t.space.s3; 2]);
         let height = px(match self.size {
             ButtonSize::Sm => t.size.element_sm,
             ButtonSize::Md => t.size.element_md,
@@ -185,9 +219,11 @@ impl RenderOnce for Button {
             .flex_none()
             .h(height)
             .when(self.icon_only, |this| this.w(height))
-            .when(!self.icon_only, |this| this.px(px(t.space.s3)))
+            .when(!self.icon_only, |this| {
+                this.pl(px(pad_start)).pr(px(pad_end))
+            })
             .gap(px(t.space.s2))
-            .rounded(px(t.radius.element))
+            .map(|this| frame.apply(this))
             .bg(fill.hsla())
             .text_color(on_fill.hsla())
             .font_stack(theme.body_font())
@@ -211,7 +247,7 @@ impl RenderOnce for Button {
             .when(!self.icon_only, |this| this.child(self.label))
             .children(self.children)
             .when(show_focus, |this| {
-                this.child(focus_ring(t, ring_color, t.radius.element, 0.0))
+                this.child(focus_ring(t, ring_color, frame.corners[0], frame.border.0))
             })
             .map(|mut this| {
                 this.style().refine(&style);

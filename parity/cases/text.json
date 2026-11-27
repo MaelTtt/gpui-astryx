@@ -1,0 +1,16 @@
+{
+  "component": "Text",
+  "cases": [
+    {"name": "body", "props": {}, "children": "Body text for reading"},
+    {"name": "large", "props": {"type": "large"}, "children": "Large body text"},
+    {"name": "label", "props": {"type": "label"}, "children": "Form label"},
+    {"name": "supporting", "props": {"type": "supporting"}, "children": "Helper text below a field"},
+    {"name": "code", "props": {"type": "code"}, "children": "const x = 1;"},
+    {"name": "display-1", "props": {"type": "display-1"}, "children": "Hero"},
+    {"name": "display-2", "props": {"type": "display-2"}, "children": "$1.2M"},
+    {"name": "display-3", "props": {"type": "display-3"}, "children": "Revenue"},
+    {"name": "secondary", "props": {"color": "secondary"}, "children": "Secondary color"},
+    {"name": "accent", "props": {"color": "accent"}, "children": "Accent color"},
+    {"name": "disabled", "props": {"color": "disabled"}, "children": "Disabled color"}
+  ]
+}

@@ -7,10 +7,11 @@ use gpui::{
 
 use super::{
     ControlSize,
+    field::field_label,
     focus::{focus_handle, focus_ring, is_focus_visible},
 };
 use crate::{
-    AstryxStyled as _,
+    scope::scoped_tokens,
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -82,8 +83,7 @@ impl RenderOnce for Switch {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let focus = focus_handle(&self.id, window, cx);
         let show_focus = !self.disabled && is_focus_visible(&focus, window);
-        let theme = cx.theme();
-        let t = theme.tokens();
+        let t = cx.tokens();
         let c = &t.color;
         // Track and thumb sizes from Astryx's `Switch.tsx` (`THUMB_SIZE` and
         // the track size styles). The thumb grows when the switch turns on and
@@ -95,12 +95,30 @@ impl RenderOnce for Switch {
             (ControlSize::Md, true) => (40.0, 24.0, 20.0),
         };
         let padding = (height - thumb) / 2.0;
-        let (track, hover_tint) = if self.checked {
-            (c.accent, 0.15)
-        } else {
-            (c.background_gray, 0.05)
+        // Themes restyle the track (Astryx's `switch` theme target), such as
+        // its `--color-background-gray`.
+        let size = match self.size {
+            ControlSize::Sm => "sm",
+            ControlSize::Md => "md",
         };
-        let track_hover = track.mix(c.tint_hover, hover_tint).hsla();
+        let mut props = vec![("size", size)];
+        if self.checked {
+            props.push(("checked", "checked"));
+        }
+        if self.disabled {
+            props.push(("disabled", "disabled"));
+        }
+        let track_tokens = scoped_tokens(t, "switch", &props, cx).unwrap_or(t);
+        let (track, hover_tint) = if self.checked {
+            (track_tokens.color.accent, 0.15)
+        } else {
+            (track_tokens.color.background_gray, 0.05)
+        };
+        let track = track_tokens
+            .component("switch", &props)
+            .color("background-color", c.text_primary)
+            .unwrap_or(track);
+        let track_hover = track.mix(track_tokens.color.tint_hover, hover_tint).hsla();
         let group = SharedString::from(format!("astryx-switch-{}", self.id));
         let disabled = self.disabled;
 
@@ -113,10 +131,6 @@ impl RenderOnce for Switch {
             .flex()
             .items_center()
             .gap(px(t.space.s2))
-            .font_stack(theme.body_font())
-            .type_style(&t.text.body)
-            .text_color(c.text_primary.hsla())
-            .when(disabled, |this| this.opacity(0.5))
             .when_some(self.on_change, |this, on_change| {
                 this.on_change(move |checked, _, window, cx| on_change(&checked, window, cx))
             })
@@ -131,20 +145,25 @@ impl RenderOnce for Switch {
                     .p(px(padding))
                     .rounded(px(t.radius.full))
                     .bg(track.hsla())
+                    .when(disabled, |this| this.opacity(0.5))
                     .when(!disabled, |this| {
                         this.group_hover(group, move |s| s.bg(track_hover))
                     })
                     .child(
+                        // Astryx rounds the thumb by 50%, not `--radius-full`,
+                        // so it stays a circle when a theme squares pills.
                         div()
                             .size(px(thumb))
-                            .rounded(px(t.radius.full))
+                            .rounded(px(thumb / 2.0))
                             .bg(c.background_surface.hsla()),
                     )
                     .when(show_focus, |this| {
                         this.child(focus_ring(t, t.focus.outline_color, t.radius.full, 0.0))
                     }),
             )
-            .when(!self.label_hidden, |this| this.child(self.label))
+            .when(!self.label_hidden, |this| {
+                this.child(field_label(self.label, disabled, cx))
+            })
     }
 }
 

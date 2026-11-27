@@ -4,6 +4,7 @@ use gpui::{
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
+use super::{ThemedBox, themed_padding_inline};
 use crate::{
     AstryxStyled as _,
     theme::{ActiveTheme as _, ColorExt as _},
@@ -27,6 +28,28 @@ pub enum BadgeVariant {
     Red,
     Teal,
     Yellow,
+}
+
+impl BadgeVariant {
+    /// The Astryx `variant` prop value.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Neutral => "neutral",
+            Self::Info => "info",
+            Self::Success => "success",
+            Self::Warning => "warning",
+            Self::Error => "error",
+            Self::Blue => "blue",
+            Self::Cyan => "cyan",
+            Self::Green => "green",
+            Self::Orange => "orange",
+            Self::Pink => "pink",
+            Self::Purple => "purple",
+            Self::Red => "red",
+            Self::Teal => "teal",
+            Self::Yellow => "yellow",
+        }
+    }
 }
 
 /// A small pill that labels status or a count.
@@ -62,7 +85,7 @@ impl Styled for Badge {
 impl RenderOnce for Badge {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
-        let t = theme.tokens();
+        let t = cx.tokens();
         let c = &t.color;
         let (bg, fg) = match self.variant {
             BadgeVariant::Neutral => (c.neutral, c.text_primary),
@@ -80,20 +103,33 @@ impl RenderOnce for Badge {
             BadgeVariant::Teal => (c.background_teal, c.text_teal),
             BadgeVariant::Yellow => (c.background_yellow, c.text_yellow),
         };
+        let props = [("variant", self.variant.name())];
+        let themed = t.component("badge", &props);
+        let fg = themed.color("color", fg).unwrap_or(fg);
+        let bg = themed.color("background-color", fg).unwrap_or(bg);
+        let frame = ThemedBox::new(&themed, t.radius.full, fg);
+        let [pad_start, pad_end] = themed_padding_inline(&themed).unwrap_or([t.space.s2; 2]);
+        let [pad_top, pad_bottom] = themed.pair("padding-block").unwrap_or([0.0; 2]);
+        let height = themed.length("height").unwrap_or(t.space.s5);
+        let weight = themed.number("font-weight").unwrap_or(t.font.weight.medium);
         let style = self.style;
         div()
             .flex()
             .flex_none()
             .items_center()
-            .h(px(t.space.s5))
-            .px(px(t.space.s2))
+            .justify_center()
+            .h(px(height))
+            .pl(px(pad_start))
+            .pr(px(pad_end))
+            .pt(px(pad_top))
+            .pb(px(pad_bottom))
             .gap(px(t.space.s1))
-            .rounded(px(t.radius.full))
+            .map(|this| frame.apply(this))
             .bg(bg.hsla())
             .text_color(fg.hsla())
             .font_stack(theme.body_font())
             .type_style(&TypeStyle {
-                weight: t.font.weight.medium,
+                weight,
                 ..t.text.supporting
             })
             .child(self.label)

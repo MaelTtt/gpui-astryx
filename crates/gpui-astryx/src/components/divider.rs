@@ -64,7 +64,7 @@ impl Styled for Divider {
 impl RenderOnce for Divider {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
-        let t = theme.tokens();
+        let t = cx.tokens();
         let color = match self.variant {
             DividerVariant::Subtle => t.color.border,
             DividerVariant::Strong => t.color.border_emphasized,
@@ -76,8 +76,8 @@ impl RenderOnce for Divider {
             div()
                 .flex_1()
                 .bg(color)
-                .when(vertical, |this| this.w(width).min_h(width))
-                .when(!vertical, |this| this.h(width).min_w(width))
+                .when(vertical, |this| this.w(width))
+                .when(!vertical, |this| this.h(width))
         };
         let style = self.style;
         div()

@@ -3,7 +3,9 @@
 
 use core::time::Duration;
 
-use crate::{Color, CubicBezier, ShadowLayer, Theme, TypeStyle};
+use crate::{
+    Color, ComponentRule, CubicBezier, Declaration, ShadowLayer, StyleValue, Theme, TypeStyle,
+};
 
 /// The `@astryxdesign/core` version these tokens were resolved from.
 pub const ASTRYX_VERSION: &str = "0.7.17";
@@ -11,6 +13,8 @@ pub const ASTRYX_VERSION: &str = "0.7.17";
 /// Every Astryx token of one theme in one mode, as typed fields.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tokens {
+    /// The theme's component restyling, in cascade order; see [`Tokens::component`].
+    pub components: &'static [ComponentRule],
     /// Color roles: `--color-*`.
     pub color: ColorTokens,
     /// The focus outline: `--focus-outline-*`.
@@ -606,12 +610,197 @@ pub struct TextTokens {
     pub supporting: TypeStyle,
 }
 
+impl Tokens {
+    /// The color token with the CSS name `name`, such as `"--color-text-primary"`.
+    #[must_use]
+    pub fn color_mut(&mut self, name: &str) -> Option<&mut Color> {
+        Some(match name {
+            "--color-accent" => &mut self.color.accent,
+            "--color-accent-muted" => &mut self.color.accent_muted,
+            "--color-background-blue" => &mut self.color.background_blue,
+            "--color-background-body" => &mut self.color.background_body,
+            "--color-background-card" => &mut self.color.background_card,
+            "--color-background-cyan" => &mut self.color.background_cyan,
+            "--color-background-error-inverted" => &mut self.color.background_error_inverted,
+            "--color-background-gray" => &mut self.color.background_gray,
+            "--color-background-green" => &mut self.color.background_green,
+            "--color-background-inverted" => &mut self.color.background_inverted,
+            "--color-background-muted" => &mut self.color.background_muted,
+            "--color-background-orange" => &mut self.color.background_orange,
+            "--color-background-pink" => &mut self.color.background_pink,
+            "--color-background-popover" => &mut self.color.background_popover,
+            "--color-background-purple" => &mut self.color.background_purple,
+            "--color-background-red" => &mut self.color.background_red,
+            "--color-background-surface" => &mut self.color.background_surface,
+            "--color-background-teal" => &mut self.color.background_teal,
+            "--color-background-yellow" => &mut self.color.background_yellow,
+            "--color-border" => &mut self.color.border,
+            "--color-border-blue" => &mut self.color.border_blue,
+            "--color-border-cyan" => &mut self.color.border_cyan,
+            "--color-border-emphasized" => &mut self.color.border_emphasized,
+            "--color-border-error" => &mut self.color.border_error,
+            "--color-border-gray" => &mut self.color.border_gray,
+            "--color-border-green" => &mut self.color.border_green,
+            "--color-border-info" => &mut self.color.border_info,
+            "--color-border-orange" => &mut self.color.border_orange,
+            "--color-border-pink" => &mut self.color.border_pink,
+            "--color-border-purple" => &mut self.color.border_purple,
+            "--color-border-red" => &mut self.color.border_red,
+            "--color-border-success" => &mut self.color.border_success,
+            "--color-border-teal" => &mut self.color.border_teal,
+            "--color-border-warning" => &mut self.color.border_warning,
+            "--color-border-yellow" => &mut self.color.border_yellow,
+            "--color-data-blue-1" => &mut self.color.data_blue_1,
+            "--color-data-blue-2" => &mut self.color.data_blue_2,
+            "--color-data-blue-3" => &mut self.color.data_blue_3,
+            "--color-data-blue-4" => &mut self.color.data_blue_4,
+            "--color-data-blue-5" => &mut self.color.data_blue_5,
+            "--color-data-categorical-blue" => &mut self.color.data_categorical_blue,
+            "--color-data-categorical-brown" => &mut self.color.data_categorical_brown,
+            "--color-data-categorical-cyan" => &mut self.color.data_categorical_cyan,
+            "--color-data-categorical-green" => &mut self.color.data_categorical_green,
+            "--color-data-categorical-indigo" => &mut self.color.data_categorical_indigo,
+            "--color-data-categorical-orange" => &mut self.color.data_categorical_orange,
+            "--color-data-categorical-pink" => &mut self.color.data_categorical_pink,
+            "--color-data-categorical-purple" => &mut self.color.data_categorical_purple,
+            "--color-data-categorical-red" => &mut self.color.data_categorical_red,
+            "--color-data-categorical-teal" => &mut self.color.data_categorical_teal,
+            "--color-data-gray-1" => &mut self.color.data_gray_1,
+            "--color-data-gray-2" => &mut self.color.data_gray_2,
+            "--color-data-gray-3" => &mut self.color.data_gray_3,
+            "--color-data-gray-4" => &mut self.color.data_gray_4,
+            "--color-data-gray-5" => &mut self.color.data_gray_5,
+            "--color-data-neutral" => &mut self.color.data_neutral,
+            "--color-data-orange-1" => &mut self.color.data_orange_1,
+            "--color-data-orange-2" => &mut self.color.data_orange_2,
+            "--color-data-orange-3" => &mut self.color.data_orange_3,
+            "--color-data-orange-4" => &mut self.color.data_orange_4,
+            "--color-data-orange-5" => &mut self.color.data_orange_5,
+            "--color-data-pink-1" => &mut self.color.data_pink_1,
+            "--color-data-pink-2" => &mut self.color.data_pink_2,
+            "--color-data-pink-3" => &mut self.color.data_pink_3,
+            "--color-data-pink-4" => &mut self.color.data_pink_4,
+            "--color-data-pink-5" => &mut self.color.data_pink_5,
+            "--color-data-purple-1" => &mut self.color.data_purple_1,
+            "--color-data-purple-2" => &mut self.color.data_purple_2,
+            "--color-data-purple-3" => &mut self.color.data_purple_3,
+            "--color-data-purple-4" => &mut self.color.data_purple_4,
+            "--color-data-purple-5" => &mut self.color.data_purple_5,
+            "--color-data-red-1" => &mut self.color.data_red_1,
+            "--color-data-red-2" => &mut self.color.data_red_2,
+            "--color-data-red-3" => &mut self.color.data_red_3,
+            "--color-data-red-4" => &mut self.color.data_red_4,
+            "--color-data-red-5" => &mut self.color.data_red_5,
+            "--color-data-shamrock-1" => &mut self.color.data_shamrock_1,
+            "--color-data-shamrock-2" => &mut self.color.data_shamrock_2,
+            "--color-data-shamrock-3" => &mut self.color.data_shamrock_3,
+            "--color-data-shamrock-4" => &mut self.color.data_shamrock_4,
+            "--color-data-shamrock-5" => &mut self.color.data_shamrock_5,
+            "--color-data-teal-1" => &mut self.color.data_teal_1,
+            "--color-data-teal-2" => &mut self.color.data_teal_2,
+            "--color-data-teal-3" => &mut self.color.data_teal_3,
+            "--color-data-teal-4" => &mut self.color.data_teal_4,
+            "--color-data-teal-5" => &mut self.color.data_teal_5,
+            "--color-data-yellow-1" => &mut self.color.data_yellow_1,
+            "--color-data-yellow-2" => &mut self.color.data_yellow_2,
+            "--color-data-yellow-3" => &mut self.color.data_yellow_3,
+            "--color-data-yellow-4" => &mut self.color.data_yellow_4,
+            "--color-data-yellow-5" => &mut self.color.data_yellow_5,
+            "--color-error" => &mut self.color.error,
+            "--color-error-muted" => &mut self.color.error_muted,
+            "--color-icon-accent" => &mut self.color.icon_accent,
+            "--color-icon-blue" => &mut self.color.icon_blue,
+            "--color-icon-cyan" => &mut self.color.icon_cyan,
+            "--color-icon-disabled" => &mut self.color.icon_disabled,
+            "--color-icon-error" => &mut self.color.icon_error,
+            "--color-icon-gray" => &mut self.color.icon_gray,
+            "--color-icon-green" => &mut self.color.icon_green,
+            "--color-icon-info" => &mut self.color.icon_info,
+            "--color-icon-orange" => &mut self.color.icon_orange,
+            "--color-icon-pink" => &mut self.color.icon_pink,
+            "--color-icon-primary" => &mut self.color.icon_primary,
+            "--color-icon-purple" => &mut self.color.icon_purple,
+            "--color-icon-red" => &mut self.color.icon_red,
+            "--color-icon-secondary" => &mut self.color.icon_secondary,
+            "--color-icon-success" => &mut self.color.icon_success,
+            "--color-icon-teal" => &mut self.color.icon_teal,
+            "--color-icon-warning" => &mut self.color.icon_warning,
+            "--color-icon-yellow" => &mut self.color.icon_yellow,
+            "--color-info" => &mut self.color.info,
+            "--color-info-muted" => &mut self.color.info_muted,
+            "--color-neutral" => &mut self.color.neutral,
+            "--color-on-accent" => &mut self.color.on_accent,
+            "--color-on-dark" => &mut self.color.on_dark,
+            "--color-on-error" => &mut self.color.on_error,
+            "--color-on-error-muted" => &mut self.color.on_error_muted,
+            "--color-on-info" => &mut self.color.on_info,
+            "--color-on-info-muted" => &mut self.color.on_info_muted,
+            "--color-on-light" => &mut self.color.on_light,
+            "--color-on-success" => &mut self.color.on_success,
+            "--color-on-success-muted" => &mut self.color.on_success_muted,
+            "--color-on-warning" => &mut self.color.on_warning,
+            "--color-on-warning-muted" => &mut self.color.on_warning_muted,
+            "--color-overlay" => &mut self.color.overlay,
+            "--color-overlay-hover" => &mut self.color.overlay_hover,
+            "--color-overlay-pressed" => &mut self.color.overlay_pressed,
+            "--color-shadow" => &mut self.color.shadow,
+            "--color-skeleton" => &mut self.color.skeleton,
+            "--color-success" => &mut self.color.success,
+            "--color-success-muted" => &mut self.color.success_muted,
+            "--color-syntax-added" => &mut self.color.syntax_added,
+            "--color-syntax-added-marker" => &mut self.color.syntax_added_marker,
+            "--color-syntax-attribute" => &mut self.color.syntax_attribute,
+            "--color-syntax-background" => &mut self.color.syntax_background,
+            "--color-syntax-comment" => &mut self.color.syntax_comment,
+            "--color-syntax-constant" => &mut self.color.syntax_constant,
+            "--color-syntax-diff-header" => &mut self.color.syntax_diff_header,
+            "--color-syntax-function" => &mut self.color.syntax_function,
+            "--color-syntax-keyword" => &mut self.color.syntax_keyword,
+            "--color-syntax-number" => &mut self.color.syntax_number,
+            "--color-syntax-operator" => &mut self.color.syntax_operator,
+            "--color-syntax-property" => &mut self.color.syntax_property,
+            "--color-syntax-punctuation" => &mut self.color.syntax_punctuation,
+            "--color-syntax-removed" => &mut self.color.syntax_removed,
+            "--color-syntax-removed-marker" => &mut self.color.syntax_removed_marker,
+            "--color-syntax-string" => &mut self.color.syntax_string,
+            "--color-syntax-tag" => &mut self.color.syntax_tag,
+            "--color-syntax-type" => &mut self.color.syntax_type,
+            "--color-syntax-variable" => &mut self.color.syntax_variable,
+            "--color-text-accent" => &mut self.color.text_accent,
+            "--color-text-blue" => &mut self.color.text_blue,
+            "--color-text-cyan" => &mut self.color.text_cyan,
+            "--color-text-disabled" => &mut self.color.text_disabled,
+            "--color-text-error" => &mut self.color.text_error,
+            "--color-text-gray" => &mut self.color.text_gray,
+            "--color-text-green" => &mut self.color.text_green,
+            "--color-text-info" => &mut self.color.text_info,
+            "--color-text-orange" => &mut self.color.text_orange,
+            "--color-text-pink" => &mut self.color.text_pink,
+            "--color-text-primary" => &mut self.color.text_primary,
+            "--color-text-purple" => &mut self.color.text_purple,
+            "--color-text-red" => &mut self.color.text_red,
+            "--color-text-secondary" => &mut self.color.text_secondary,
+            "--color-text-success" => &mut self.color.text_success,
+            "--color-text-teal" => &mut self.color.text_teal,
+            "--color-text-warning" => &mut self.color.text_warning,
+            "--color-text-yellow" => &mut self.color.text_yellow,
+            "--color-tint-hover" => &mut self.color.tint_hover,
+            "--color-track" => &mut self.color.track,
+            "--color-warning" => &mut self.color.warning,
+            "--color-warning-muted" => &mut self.color.warning_muted,
+            "--focus-outline-color" => &mut self.focus.outline_color,
+            _ => return None,
+        })
+    }
+}
+
 /// The `astryx` theme from `@astryxdesign/core` 0.7.17, in light and dark.
 pub static DEFAULT: Theme = Theme {
     name: "astryx",
     package: "@astryxdesign/core",
     version: "0.7.17",
     light: Tokens {
+        components: &[],
         color: ColorTokens {
             accent: Color::rgba(0x0064E0FF),
             accent_muted: Color::rgba(0x0082FB33),
@@ -1077,6 +1266,7 @@ pub static DEFAULT: Theme = Theme {
         },
     },
     dark: Tokens {
+        components: &[],
         color: ColorTokens {
             accent: Color::rgba(0x0171E3FF),
             accent_muted: Color::rgba(0x0082FB3F),
@@ -1549,6 +1739,959 @@ pub static BUTTER: Theme = Theme {
     package: "@astryxdesign/theme-butter",
     version: "0.7.17",
     light: Tokens {
+        components: &[
+            ComponentRule {
+                component: "badge",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "height",
+                        value: StyleValue::Length(30.0),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[0.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x4D82FFFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding-inline",
+                    value: StyleValue::Lengths(&[16.0]),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.5),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: Some(":hover"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x225BFF14)),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "ghost")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "color",
+                    value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "destructive")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFFD9CFFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x3B0200FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "padding",
+                        value: StyleValue::Lengths(&[16.0]),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "gray")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(27.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3333),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(22.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4545),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(18.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5556),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(11.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4545),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(9.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.7778),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(53.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.283),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(43.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2093),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(34.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2941),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(18.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5556),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "JetBrains Mono",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4545),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Sarina",
+                            "Brush Script MT",
+                            "Snell Roundhand",
+                            "cursive",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(53.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.283),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Sarina",
+                            "Brush Script MT",
+                            "Snell Roundhand",
+                            "cursive",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(43.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2093),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Sarina",
+                            "Brush Script MT",
+                            "Snell Roundhand",
+                            "cursive",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(34.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2941),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0x225BFFFF),
             accent_muted: Color::rgba(0x225BFF33),
@@ -2022,6 +3165,959 @@ pub static BUTTER: Theme = Theme {
         },
     },
     dark: Tokens {
+        components: &[
+            ComponentRule {
+                component: "badge",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "height",
+                        value: StyleValue::Length(30.0),
+                    },
+                    Declaration {
+                        property: "padding-block",
+                        value: StyleValue::Lengths(&[0.0]),
+                    },
+                    Declaration {
+                        property: "padding-inline",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x4D82FFFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding-inline",
+                    value: StyleValue::Lengths(&[16.0]),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.5),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: Some(":hover"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xFDEE8C14)),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "ghost")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "color",
+                    value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "destructive")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFFB09BFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x6F1400FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "padding",
+                        value: StyleValue::Lengths(&[16.0]),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "gray")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(27.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3333),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(22.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4545),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(18.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5556),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(11.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4545),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(9.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.7778),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(53.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.283),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(43.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2093),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(34.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2941),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(18.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5556),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "JetBrains Mono",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Outfit",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4545),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Sarina",
+                            "Brush Script MT",
+                            "Snell Roundhand",
+                            "cursive",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(53.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.283),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Sarina",
+                            "Brush Script MT",
+                            "Snell Roundhand",
+                            "cursive",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(43.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2093),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Sarina",
+                            "Brush Script MT",
+                            "Snell Roundhand",
+                            "cursive",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(34.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2941),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0xFDEE8CFF),
             accent_muted: Color::rgba(0xFDEE8C40),
@@ -2502,6 +4598,602 @@ pub static CHOCOLATE: Theme = Theme {
     package: "@astryxdesign/theme-chocolate",
     version: "0.7.17",
     light: Tokens {
+        components: &[
+            ComponentRule {
+                component: "button",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[9999.0]),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.0),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xB88859FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x7D4E21FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x7B4200FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-accent",
+                    value: StyleValue::Color(Color::rgba(0x7D4E21FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-accent",
+                    value: StyleValue::Color(Color::rgba(0x7D4E21FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x7D4E21FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x7B4200FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x7D4E21FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x7B4200FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x7D4E21FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x7B4200FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x894D0EFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x894D0EFF)),
+                }],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(24.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3333),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(17.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4118),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6667),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(10.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(42.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2381),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(35.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2571),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(29.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3793),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Albert Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Albert Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(17.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4118),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Albert Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "JetBrains Mono",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Albert Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6667),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(42.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2381),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(35.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2571),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(29.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3793),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0x8C5927FF),
             accent_muted: Color::rgba(0x8C592714),
@@ -2966,6 +5658,602 @@ pub static CHOCOLATE: Theme = Theme {
         },
     },
     dark: Tokens {
+        components: &[
+            ComponentRule {
+                component: "button",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[9999.0]),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.0),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x6B5540FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xD4A06AFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xC4A882FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-accent",
+                    value: StyleValue::Color(Color::rgba(0xD4A06AFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-accent",
+                    value: StyleValue::Color(Color::rgba(0xD4A06AFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xD4A06AFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xC4A882FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xD4A06AFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xC4A882FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xD4A06AFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xE4AD77FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xE4AD77FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xF4BA82FF)),
+                }],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(24.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3333),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(17.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4118),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6667),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(10.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(42.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2381),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(35.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2571),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(29.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3793),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Albert Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Albert Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(17.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4118),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Albert Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "JetBrains Mono",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Albert Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6667),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(42.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2381),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(35.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2571),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fraunces",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(29.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3793),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0xD4A06AFF),
             accent_muted: Color::rgba(0xD4A06A20),
@@ -3437,6 +6725,873 @@ pub static GOTHIC: Theme = Theme {
     package: "@astryxdesign/theme-gothic",
     version: "0.7.17",
     light: Tokens {
+        components: &[
+            ComponentRule {
+                component: "badge",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(500.0),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xA3B5D6FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1F2C54FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x3E454BFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xB3C79AFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x244023FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xD3C490FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x573F0BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xC6A6A2FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x3E454BFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(0.0),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "ghost")],
+                state: Some(":hover"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xE8F1F60D)),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "destructive")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xC6A6A2FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "padding",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA7B1BBFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA7B1BBFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x1F2C54FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1F2C54FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x1F2C54FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x204858FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x204858FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x204858FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "gray")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x244023FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x244023FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x244023FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x6E3812FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x6E3812FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x6E3812FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x5C182FFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x5C182FFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5C182FFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x481B58FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x481B58FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x481B58FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x174A40FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x174A40FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x174A40FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x573F0BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x573F0BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x573F0BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(31.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4194),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(25.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.44),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(13.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5385),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(10.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(61.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2459),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(49.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2245),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(39.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "JetBrains Mono",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(13.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5385),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Manufacturing Consent",
+                            "UnifrakturMaguntia",
+                            "Old English Text MT",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(61.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2459),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Manufacturing Consent",
+                            "UnifrakturMaguntia",
+                            "Old English Text MT",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(49.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2245),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Manufacturing Consent",
+                            "UnifrakturMaguntia",
+                            "Old English Text MT",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(39.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0xE8F1F6FF),
             accent_muted: Color::rgba(0xE8F1F620),
@@ -3910,6 +8065,873 @@ pub static GOTHIC: Theme = Theme {
         },
     },
     dark: Tokens {
+        components: &[
+            ComponentRule {
+                component: "badge",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[8.0]),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(500.0),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xA3B5D6FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1F2C54FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x3E454BFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xB3C79AFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x244023FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xD3C490FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x573F0BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xC6A6A2FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x3E454BFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(0.0),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "ghost")],
+                state: Some(":hover"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xE8F1F60D)),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "destructive")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xC6A6A2FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "padding",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[12.0]),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA7B1BBFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA7B1BBFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x1F2C54FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1F2C54FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x1F2C54FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x204858FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x204858FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x204858FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "gray")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x244023FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x244023FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x244023FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x6E3812FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x6E3812FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x6E3812FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x5C182FFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x5C182FFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5C182FFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x481B58FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x481B58FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x481B58FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x174A40FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x174A40FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x174A40FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x573F0BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x573F0BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x573F0BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(31.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4194),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(25.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.44),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(13.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5385),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(10.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(61.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2459),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(49.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2245),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(39.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "JetBrains Mono",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Fustat",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(13.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5385),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Manufacturing Consent",
+                            "UnifrakturMaguntia",
+                            "Old English Text MT",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(61.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2459),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Manufacturing Consent",
+                            "UnifrakturMaguntia",
+                            "Old English Text MT",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(49.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2245),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Manufacturing Consent",
+                            "UnifrakturMaguntia",
+                            "Old English Text MT",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(39.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0xE8F1F6FF),
             accent_muted: Color::rgba(0xE8F1F620),
@@ -4390,6 +9412,598 @@ pub static MATCHA: Theme = Theme {
     package: "@astryxdesign/theme-matcha",
     version: "0.7.17",
     light: Tokens {
+        components: &[
+            ComponentRule {
+                component: "button",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[9999.0]),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[42.0]),
+                    },
+                    Declaration {
+                        property: "padding",
+                        value: StyleValue::Lengths(&[18.0]),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x3E481DFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x4C5924FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "gray")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x4C5924FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x4C5924FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x4C5924FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x4C5924FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x3E481DFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x3E481DFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x3E481DFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x4C5924FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x3E481DFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A6B2AFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(31.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4194),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(25.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.44),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(13.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5385),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(10.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(61.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2459),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(49.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2245),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(39.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "DM Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "DM Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "DM Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "JetBrains Mono",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "DM Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(13.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5385),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(61.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2459),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(49.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2245),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(39.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0x3E481DFF),
             accent_muted: Color::rgba(0x3E481D14),
@@ -4860,6 +10474,598 @@ pub static MATCHA: Theme = Theme {
         },
     },
     dark: Tokens {
+        components: &[
+            ComponentRule {
+                component: "button",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[9999.0]),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[42.0]),
+                    },
+                    Declaration {
+                        property: "padding",
+                        value: StyleValue::Lengths(&[18.0]),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xA8BF6AFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xA8BF6AFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "gray")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xA8BF6AFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xC0CBA9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xA8BF6AFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xA8BF6AFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xA8BF6AFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xA8BF6AFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xC0CBA9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xC0CBA9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xCDD8B9FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xCDD8B9FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(31.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4194),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(25.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.44),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(13.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5385),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(10.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(61.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2459),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(49.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2245),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(39.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "DM Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "DM Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "DM Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "JetBrains Mono",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "DM Sans",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(13.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5385),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(61.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2459),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(49.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2245),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Playwrite US Trad",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(39.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0xC0CBA9FF),
             accent_muted: Color::rgba(0xC0CBA920),
@@ -5337,6 +11543,786 @@ pub static NEUTRAL: Theme = Theme {
     package: "@astryxdesign/theme-neutral",
     version: "0.7.17",
     light: Tokens {
+        components: &[
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xE2E2E2FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1B1B1BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFFC4BEFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x76000CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFFC7A1FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x622700FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFAE19EFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x4B3900FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xBCE0BBFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x00490BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xA9E2D6FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x00463DFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x9AE2F4FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x004351FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xB9D7FFFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x003978FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xF7D5FFFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x5C0E6CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFFC0D7FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x70003FFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "gray")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xE2E2E2FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x1B1B1BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "destructive")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFFC4BEFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x76000CFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(24.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3333),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(17.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4118),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6667),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(10.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(42.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2381),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(35.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2571),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(29.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3793),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "switch",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-background-gray",
+                    value: StyleValue::Color(Color::rgba(0xD4D4D4FF)),
+                }],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(17.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4118),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "ui-monospace",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "Liberation Mono",
+                            "Courier New",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6667),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(42.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2381),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(35.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2571),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(29.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3793),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0x1B1B1BFF),
             accent_muted: Color::rgba(0xD4D4D4FF),
@@ -5836,6 +12822,786 @@ pub static NEUTRAL: Theme = Theme {
         },
     },
     dark: Tokens {
+        components: &[
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x303030FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xD4D4D4FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x5B2B28FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xFFAEA7FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x503424FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xFFB37EFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x453A1CFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xEEC448FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x2B422BFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x90CA90FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x28413CFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x90D7C8FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x274046FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x85D5E9FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x253C5AFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xA1CAFFFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x4A2F51FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xEAACF8FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x572B3DFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xFFA9CAFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "gray")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x303030FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xD4D4D4FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "destructive")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFF98903D)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xFFAEA7FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xB9B9B9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xB9B9B9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xB9B9B9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xB9B9B9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xB9B9B9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xB9B9B9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xB9B9B9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xB9B9B9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xB9B9B9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(24.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3333),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(17.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4118),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6667),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(10.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(42.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2381),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(35.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2571),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(29.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3793),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "switch",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-background-gray",
+                    value: StyleValue::Color(Color::rgba(0x525252FF)),
+                }],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(17.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4118),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "ui-monospace",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "Liberation Mono",
+                            "Courier New",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6667),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(42.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2381),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(35.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2571),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(29.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3793),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0xF1F1F1FF),
             accent_muted: Color::rgba(0x474747FF),
@@ -6342,6 +14108,765 @@ pub static STONE: Theme = Theme {
     package: "@astryxdesign/theme-stone",
     version: "0.7.17",
     light: Tokens {
+        components: &[
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xD3E4FCFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x344861FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xE2E2E8FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x46464EFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xD2ECCFFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x354F31FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xF4E1B7FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x524818FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFBDAD4FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x603C37FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[9999.0]),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.5),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x848489FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: Some(":hover"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x25252A0F)),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "destructive")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFBDAD4FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x603C37FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x525259FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x525259FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x525259FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "gray")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x525259FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x525259FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x525259FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x525259FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x525259FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x525259FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x525259FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0x525259FF)),
+                }],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(27.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3333),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(22.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4545),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(18.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5556),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(11.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4545),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(9.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.7778),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(53.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.283),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(43.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2093),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(34.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2941),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "switch",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-background-gray",
+                    value: StyleValue::Color(Color::rgba(0xD4D3DDFF)),
+                }],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(18.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5556),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "JetBrains Mono",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4545),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(53.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.283),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(43.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2093),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(34.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2941),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0x25252AFF),
             accent_muted: Color::rgba(0x25252A14),
@@ -6816,6 +15341,765 @@ pub static STONE: Theme = Theme {
         },
     },
     dark: Tokens {
+        components: &[
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x445469FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xD5E4F8FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x525159FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xE2E2E8FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x3E5D38FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xD5E9D2FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x615620FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xF1E1B9FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x684A45FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xF7DBD7FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-radius",
+                    value: StyleValue::Lengths(&[9999.0]),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.5),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x5E5E64FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: Some(":hover"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xF0F0F91A)),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "destructive")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x684A45FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xF7DBD7FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "padding",
+                    value: StyleValue::Lengths(&[12.0]),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xC6C6CFFF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xF0F0F9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xF0F0F9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "gray")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xF0F0F9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xF0F0F9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xE2E2E8FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xE2E2E8FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xF0F0F9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xE2E2E8FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xF0F0F9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-text-secondary",
+                    value: StyleValue::Color(Color::rgba(0xF0F0F9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(27.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.3333),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(22.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4545),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(18.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5556),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(700.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(11.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4545),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(9.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.7778),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(53.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.283),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(43.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2093),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(34.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2941),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "switch",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-background-gray",
+                    value: StyleValue::Color(Color::rgba(0x5E5E64FF)),
+                }],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(18.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5556),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "JetBrains Mono",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(14.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4286),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4545),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(53.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.283),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(43.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2093),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Montserrat",
+                            "Figtree",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(34.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2941),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0xF0F0F9FF),
             accent_muted: Color::rgba(0xF0F0F920),
@@ -7297,6 +16581,951 @@ pub static Y2K: Theme = Theme {
     package: "@astryxdesign/theme-y2k",
     version: "0.7.17",
     light: Tokens {
+        components: &[
+            ComponentRule {
+                component: "badge",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[9999.0]),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.5),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::CurrentColor(0.3),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xADDBFFFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x003454FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xF1E6DBFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x4F453BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xC5E17AFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x3F4E00FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFFE08AFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x584400FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFFC3C3FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x880023FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[0.0]),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.0),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x382E24FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "primary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0xCCCFFAFF)),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xC5E17AFF)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.0),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x3F4E00FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x3F4E00FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: Some(":hover"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xB5D360FF)),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "ghost")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-color",
+                    value: StyleValue::Color(Color::rgba(0x00000000)),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "destructive")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFFC3C3FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x880023FF)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.0),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x880023FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[0.0]),
+                    },
+                    Declaration {
+                        property: "padding",
+                        value: StyleValue::Lengths(&[18.0]),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "gray")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(31.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4194),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(25.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.44),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(13.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5385),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(10.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(61.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2459),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(49.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2245),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(39.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "JetBrains Mono",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5385),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Crimson Text",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(61.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2459),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Crimson Text",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(49.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2245),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Crimson Text",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(39.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0x2D241BFF),
             accent_muted: Color::rgba(0x2D241B14),
@@ -7770,6 +17999,951 @@ pub static Y2K: Theme = Theme {
         },
     },
     dark: Tokens {
+        components: &[
+            ComponentRule {
+                component: "badge",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[9999.0]),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.5),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::CurrentColor(0.3),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "info")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xADDBFFFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x003454FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xDFE2F3FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x16182BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xC5E17AFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x2A3600FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFDE08FFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x3D2E00FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "badge",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFFC3C3FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x610016FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[0.0]),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.0),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFC1A)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "primary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x0E0F1AFF)),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x00000000)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xC5E17AFF)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.0),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x2A3600FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x2A3600FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "secondary")],
+                state: Some(":hover"),
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xB5D263FF)),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "ghost")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "border-color",
+                    value: StyleValue::Color(Color::rgba(0x00000000)),
+                }],
+            },
+            ComponentRule {
+                component: "button",
+                when: &[("variant", "destructive")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "background-color",
+                        value: StyleValue::Color(Color::rgba(0xFFC3C3FF)),
+                    },
+                    Declaration {
+                        property: "color",
+                        value: StyleValue::Color(Color::rgba(0x610016FF)),
+                    },
+                    Declaration {
+                        property: "border-width",
+                        value: StyleValue::Length(1.0),
+                    },
+                    Declaration {
+                        property: "border-style",
+                        value: StyleValue::Keyword("solid"),
+                    },
+                    Declaration {
+                        property: "border-color",
+                        value: StyleValue::Color(Color::rgba(0x610016FF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "border-radius",
+                        value: StyleValue::Lengths(&[0.0]),
+                    },
+                    Declaration {
+                        property: "padding",
+                        value: StyleValue::Lengths(&[18.0]),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "blue")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x4A4F6BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "cyan")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x4A4F6BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "gray")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x4A4F6BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "green")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x4A4F6BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "orange")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x4A4F6BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "pink")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x4A4F6BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "purple")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x4A4F6BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "red")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x4A4F6BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "teal")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x4A4F6BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "yellow")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0x4A4F6BFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "default")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "card",
+                when: &[("variant", "muted")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "--color-text-primary",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                    Declaration {
+                        property: "--color-text-secondary",
+                        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+                    },
+                    Declaration {
+                        property: "--color-text-accent",
+                        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(31.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4194),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(25.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.44),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "4")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "5")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(13.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5385),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("level", "6")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(10.0),
+                    },
+                    Declaration {
+                        property: "font-weight",
+                        value: StyleValue::Number(600.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.6),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(61.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2459),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(49.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2245),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "heading",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(39.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "body")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "large")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(20.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.4),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "label")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "code")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "JetBrains Mono",
+                            "SF Mono",
+                            "Monaco",
+                            "Consolas",
+                            "monospace",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(16.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "supporting")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Poppins",
+                            "-apple-system",
+                            "BlinkMacSystemFont",
+                            "Segoe UI",
+                            "Roboto",
+                            "Helvetica",
+                            "Arial",
+                            "sans-serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(12.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.5385),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-1")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Crimson Text",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(61.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2459),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-2")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Crimson Text",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(49.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2245),
+                    },
+                ],
+            },
+            ComponentRule {
+                component: "text",
+                when: &[("type", "display-3")],
+                state: None,
+                declarations: &[
+                    Declaration {
+                        property: "font-family",
+                        value: StyleValue::Families(&[
+                            "Crimson Text",
+                            "Georgia",
+                            "Times New Roman",
+                            "Times",
+                            "serif",
+                        ]),
+                    },
+                    Declaration {
+                        property: "font-size",
+                        value: StyleValue::Length(39.0),
+                    },
+                    Declaration {
+                        property: "line-height",
+                        value: StyleValue::Number(1.2308),
+                    },
+                ],
+            },
+        ],
         color: ColorTokens {
             accent: Color::rgba(0xEDEFFCFF),
             accent_muted: Color::rgba(0xEDEFFC20),

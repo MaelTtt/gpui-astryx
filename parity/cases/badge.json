@@ -1,0 +1,14 @@
+{
+  "component": "Badge",
+  "cases": [
+    {"name": "neutral", "props": {"label": "Active"}},
+    {"name": "info", "props": {"label": "Info", "variant": "info"}},
+    {"name": "success", "props": {"label": "Done", "variant": "success"}},
+    {"name": "warning", "props": {"label": "Warning", "variant": "warning"}},
+    {"name": "error", "props": {"label": "3", "variant": "error"}},
+    {"name": "blue", "props": {"label": "Blue", "variant": "blue"}},
+    {"name": "green", "props": {"label": "Green", "variant": "green"}},
+    {"name": "purple", "props": {"label": "Engineering", "variant": "purple"}},
+    {"name": "yellow", "props": {"label": "Yellow", "variant": "yellow"}}
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "component": "Card",
+  "cases": [
+    {
+      "name": "default",
+      "props": {"width": 240},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Quarterly report"},
+        {"component": "Text", "props": {"type": "supporting", "display": "block"}, "children": "Updated today"}
+      ]
+    },
+    {
+      "name": "muted",
+      "props": {"width": 240, "variant": "muted"},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Muted card"},
+        {"component": "Text", "props": {"color": "secondary", "display": "block"}, "children": "Secondary text"}
+      ]
+    },
+    {
+      "name": "transparent",
+      "props": {"width": 240, "variant": "transparent"},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Transparent card"}
+    },
+    {
+      "name": "blue",
+      "props": {"width": 240, "variant": "blue"},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Blue card"},
+        {"component": "Text", "props": {"color": "secondary", "display": "block"}, "children": "Secondary text"},
+        {"component": "Text", "props": {"color": "accent", "display": "block"}, "children": "Accent text"}
+      ]
+    },
+    {
+      "name": "green",
+      "props": {"width": 240, "variant": "green"},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Green card"},
+        {"component": "Text", "props": {"color": "secondary", "display": "block"}, "children": "Secondary text"}
+      ]
+    },
+    {
+      "name": "purple",
+      "props": {"width": 240, "variant": "purple"},
+      "children": {"component": "Text", "props": {"color": "accent", "display": "block"}, "children": "Purple accent"}
+    },
+    {
+      "name": "yellow",
+      "props": {"width": 240, "variant": "yellow"},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Yellow card"}
+    },
+    {
+      "name": "elevated",
+      "props": {"width": 240, "elevation": "med"},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Elevated card"}
+    },
+    {
+      "name": "nested",
+      "props": {"width": 280, "variant": "blue"},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Outer"},
+        {
+          "component": "Card",
+          "props": {"variant": "default"},
+          "children": {"component": "Text", "props": {"display": "block"}, "children": "Inner"}
+        }
+      ]
+    }
+  ]
+}

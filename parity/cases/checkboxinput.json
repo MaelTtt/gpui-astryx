@@ -1,0 +1,17 @@
+{
+  "component": "CheckboxInput",
+  "cases": [
+    {"name": "unchecked", "props": {"label": "Accept terms", "value": false}},
+    {"name": "checked", "props": {"label": "Accept terms", "value": true}},
+    {"name": "indeterminate", "props": {"label": "Select all", "value": "indeterminate"}},
+    {"name": "sm-unchecked", "props": {"label": "Compact", "value": false, "size": "sm"}},
+    {"name": "sm-checked", "props": {"label": "Compact", "value": true, "size": "sm"}},
+    {"name": "sm-indeterminate", "props": {"label": "Compact", "value": "indeterminate", "size": "sm"}},
+    {"name": "disabled-unchecked", "props": {"label": "Unavailable", "value": false, "isDisabled": true}},
+    {"name": "disabled-checked", "props": {"label": "Locked on", "value": true, "isDisabled": true}},
+    {"name": "label-hidden", "props": {"label": "Hidden label", "value": true, "isLabelHidden": true}},
+    {"name": "hover-unchecked", "props": {"label": "Hover me", "value": false}, "state": "hover"},
+    {"name": "hover-checked", "props": {"label": "Hover me", "value": true}, "state": "hover"},
+    {"name": "focus-checked", "props": {"label": "Focused", "value": true}, "state": "focus"}
+  ]
+}
