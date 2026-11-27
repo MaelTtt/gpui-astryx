@@ -150,13 +150,33 @@ impl RenderOnce for Checkbox {
                     .size(px(side))
                     .rounded(px(t.radius.inner))
                     .border(px(border_width))
-                    .border_color(border.hsla())
-                    .bg(fill.hsla())
-                    .when(disabled, |this| this.opacity(0.5))
-                    .when(!disabled, |this| {
-                        this.group_hover(group, move |s| {
-                            s.bg(fill_hover.hsla()).border_color(border_hover.hsla())
-                        })
+                    .map(|this| {
+                        if disabled {
+                            // Astryx fades the whole box with `opacity: 0.5`,
+                            // but GPUI fades each quad on its own, which
+                            // would let the fill show through the faded
+                            // border. Painting the fill inside the border,
+                            // and the border already blended over the fill,
+                            // gives what the browser composites.
+                            this.border_color(border.over(fill).hsla())
+                                .opacity(0.5)
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .top_0()
+                                        .left_0()
+                                        .right_0()
+                                        .bottom_0()
+                                        .rounded(px((t.radius.inner - border_width).max(0.0)))
+                                        .bg(fill.hsla()),
+                                )
+                        } else {
+                            this.border_color(border.hsla())
+                                .bg(fill.hsla())
+                                .group_hover(group, move |s| {
+                                    s.bg(fill_hover.hsla()).border_color(border_hover.hsla())
+                                })
+                        }
                     })
                     .map(|this| match state {
                         CheckboxState::Checked => this.child(checkmark(check, c.on_accent.hsla())),

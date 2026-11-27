@@ -260,7 +260,12 @@ impl Render for Gallery {
                         cx.notify();
                     })),
             )
-            .child(Checkbox::new("readonly", "Disabled").disabled(true));
+            .child(Checkbox::new("readonly", "Disabled").disabled(true))
+            .child(
+                Checkbox::new("locked-check", "Disabled, checked")
+                    .checked(true)
+                    .disabled(true),
+            );
 
         let cards = row().items_start().children(
             [

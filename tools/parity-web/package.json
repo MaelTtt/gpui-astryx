@@ -20,6 +20,7 @@
     "@astryxdesign/theme-neutral": "0.7.17",
     "@astryxdesign/theme-stone": "0.7.17",
     "@astryxdesign/theme-y2k": "0.7.17",
+    "@puppeteer/browsers": "3.3.0",
     "esbuild": "0.25.12",
     "puppeteer-core": "24.31.0",
     "react": "19.3.1",

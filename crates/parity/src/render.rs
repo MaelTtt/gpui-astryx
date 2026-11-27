@@ -27,18 +27,21 @@ use crate::{
 /// Room around a case in its screenshot, as in `tools/parity-web/run.mjs`.
 pub(crate) const MARGIN: f32 = 12.0;
 /// Device pixels per CSS pixel in screenshots, as `SCALE` in run.mjs.
-const SCALE: f32 = 2.0;
+pub(crate) const SCALE: f32 = 2.0;
 const WIDTH: f32 = 1000.0;
 
 struct Page {
     component: String,
     cases: Vec<Case>,
     bounds: Rc<RefCell<Vec<Bounds<Pixels>>>>,
+    /// Each case's slot height, rounded up to a whole pixel after a first
+    /// layout, as the web harness rounds it.
+    slots: Rc<RefCell<Vec<f32>>>,
 }
 
 impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
-        let store = self.bounds.clone();
+        let slots = self.slots.borrow();
         div()
             .size_full()
             .astryx_page(cx)
@@ -47,16 +50,28 @@ impl Render for Page {
             .flex_col()
             .items_start()
             .gap(px(24.0))
-            .on_children_prepainted(move |bounds, _, _| *store.borrow_mut() = bounds)
             .children(self.cases.iter().enumerate().map(|(i, case)| {
                 let element = cases::build(&self.component, case, ("parity", i).into())
                     .expect("cases are validated before the window opens");
+                let store = self.bounds.clone();
                 div()
-                    .flex()
                     .flex_none()
-                    .items_start()
-                    .when_some(case.width, |this, w| this.w(px(w)))
-                    .child(element)
+                    .when_some(slots.get(i).copied(), |this, h| this.h(px(h)))
+                    .on_children_prepainted(move |bounds, _, _| {
+                        let mut store = store.borrow_mut();
+                        if store.len() <= i {
+                            store.resize(i + 1, Bounds::default());
+                        }
+                        store[i] = bounds[0];
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_start()
+                            .when_some(case.width, |this, w| this.w(px(w)))
+                            .child(element),
+                    )
             }))
     }
 }
@@ -77,11 +92,13 @@ pub(crate) fn render(file: &CaseFile, out: &Path, combos: &[(String, Mode)]) -> 
     );
     cx.update(gpui_astryx::init);
     let bounds = Rc::new(RefCell::new(Vec::new()));
+    let slots = Rc::new(RefCell::new(Vec::new()));
     let height = (file.cases.len() as f32 * 160.0 + 100.0).min(8000.0);
     let page = Page {
         component: file.component.clone(),
         cases: file.cases.clone(),
         bounds: bounds.clone(),
+        slots: slots.clone(),
     };
     let (handle, _) = cx
         .update(|cx| {
@@ -112,6 +129,15 @@ pub(crate) fn render(file: &CaseFile, out: &Path, combos: &[(String, Mode)]) -> 
             Theme::set_theme(theme, cx);
             Theme::set_mode(*mode, cx);
         });
+        slots.borrow_mut().clear();
+        frame(&mut cx)?;
+        *slots.borrow_mut() = bounds
+            .borrow()
+            .iter()
+            .map(|b| f32::from(b.size.height).ceil())
+            .collect();
+        cx.update_window(handle, |_, window, _| window.refresh())
+            .map_err(|e| e.to_string())?;
         frame(&mut cx)?;
         let dir = out.join(format!("{theme_name}-{}", mode_name(*mode)));
         fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -372,8 +398,28 @@ fn logical_quads(quads: &[Quad]) -> Vec<(usize, Quad)> {
 /// GPUI paints an element's background, then its children, then its border
 /// as a second quad with a transparent background (`Style::paint`). Fold
 /// each such border into the background quad of the same box.
+///
+/// A component may instead paint its background on a child that fills the
+/// box inside the border, with the CSS inner radii, so that the border does
+/// not sit over it (see the disabled checkbox). That is one CSS box too.
 fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
     let has_border = |q: &Quad| q.border_widths != Edges::default() && q.border_color.a > 0.0;
+    let near = |a: f32, b: f32| (a - b).abs() < 0.01;
+    let inside_border = |inner: &Quad, outer: &Quad| {
+        let b = outer.bounds.extend(outer.border_widths.map(|w| -*w));
+        let r = |outer: ScaledPixels, a: ScaledPixels, b: ScaledPixels| {
+            (outer.0 - a.0.max(b.0)).max(0.0)
+        };
+        let (o, w, i) = (outer.corner_radii, outer.border_widths, inner.corner_radii);
+        near(inner.bounds.origin.x.0, b.origin.x.0)
+            && near(inner.bounds.origin.y.0, b.origin.y.0)
+            && near(inner.bounds.size.width.0, b.size.width.0)
+            && near(inner.bounds.size.height.0, b.size.height.0)
+            && near(i.top_left.0, r(o.top_left, w.top, w.left))
+            && near(i.top_right.0, r(o.top_right, w.top, w.right))
+            && near(i.bottom_right.0, r(o.bottom_right, w.bottom, w.right))
+            && near(i.bottom_left.0, r(o.bottom_left, w.bottom, w.left))
+    };
     let mut out: Vec<(usize, Quad)> = Vec::with_capacity(quads.len());
     for (n, quad) in quads {
         let border_only =
@@ -381,12 +427,16 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
         let owner = border_only
             .then(|| {
                 out.iter_mut().rev().find(|(_, q)| {
-                    q.bounds == quad.bounds && q.corner_radii == quad.corner_radii && !has_border(q)
+                    !has_border(q)
+                        && (q.bounds == quad.bounds && q.corner_radii == quad.corner_radii
+                            || inside_border(q, &quad))
                 })
             })
             .flatten();
         match owner {
             Some((_, q)) => {
+                q.bounds = quad.bounds;
+                q.corner_radii = quad.corner_radii;
                 q.border_widths = quad.border_widths;
                 q.border_color = quad.border_color;
             }
@@ -465,6 +515,7 @@ fn extract(window: &Window, case: Bounds<Pixels>) -> CasePaint {
             border_color: border_color.filter(|_| border.iter().any(|w| *w > 0.0)),
             radii: normalize_radii(corners(&quad.corner_radii), r[2], r[3]),
             what: format!("quad #{n}"),
+            opacity: None,
         });
     }
 

@@ -56,18 +56,24 @@ function child(value, key) {
 
 function caseElement(component, c, i) {
   const Component = coreComponent(component);
+  // The slot's height is rounded up to a whole pixel once laid out, so every
+  // case starts on whole pixels: Chrome snaps paint to the device pixel grid
+  // by page position, and GPUI's capture does the same.
   return h(
     'div',
-    {
-      key: i,
-      'data-parity-case': i,
-      style: {
-        display: 'flex',
-        alignItems: 'flex-start',
-        width: c.width == null ? 'max-content' : `${c.width}px`,
+    {key: i, 'data-parity-slot': i},
+    h(
+      'div',
+      {
+        'data-parity-case': i,
+        style: {
+          display: 'flex',
+          alignItems: 'flex-start',
+          width: c.width == null ? 'max-content' : `${c.width}px`,
+        },
       },
-    },
-    h(Component, c.props ?? {}, children(c.children)),
+      h(Component, c.props ?? {}, children(c.children)),
+    ),
   );
 }
 
@@ -99,6 +105,9 @@ window.__parityRender = async ({component, cases, theme, mode}) => {
     );
   });
   await document.fonts.ready;
+  for (const slot of document.querySelectorAll('[data-parity-slot]')) {
+    slot.style.height = `${Math.ceil(slot.firstElementChild.getBoundingClientRect().height)}px`;
+  }
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 };
 

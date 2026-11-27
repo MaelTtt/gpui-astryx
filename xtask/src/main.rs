@@ -5,8 +5,9 @@
 //!   committed file differs.
 //! - `export-tokens [--check]`: re-run the Node exporter against the pinned
 //!   Astryx packages in `tools/token-export`, then regenerate the Rust.
-//! - `parity <Component> [--theme a,b] [--mode light,dark]`: check that a
-//!   component paints what Astryx web paints (see `parity/README.md`).
+//! - `parity <Component|all> [--theme a,b] [--mode light,dark]`: check that
+//!   a component, or every component with cases, paints what Astryx web
+//!   paints (see `parity/README.md`).
 
 // A command-line tool reports on stdout.
 #![allow(clippy::print_stdout)]
@@ -61,7 +62,7 @@ fn export_tokens(check: bool) -> Result<()> {
     run(&mut node)
 }
 
-/// `cargo xtask parity <Component> [--theme a,b] [--mode light,dark]`
+/// `cargo xtask parity <Component|all> [--theme a,b] [--mode light,dark]`
 ///
 /// Captures `parity/cases/<component>.json` with Astryx web in headless
 /// Chrome, renders the same cases with gpui-astryx headless, and compares.
@@ -71,7 +72,36 @@ fn parity(args: &[String]) -> Result<()> {
     let component = args
         .iter()
         .find(|a| !a.starts_with("--") && !is_flag_value(args, a))
-        .ok_or("usage: cargo xtask parity <Component> [--theme a,b] [--mode light,dark]")?;
+        .ok_or("usage: cargo xtask parity <Component|all> [--theme a,b] [--mode light,dark]")?;
+    if component != "all" {
+        return parity_one(&root, component, args);
+    }
+    let dir = root.join("parity/cases");
+    let mut names: Vec<String> = std::fs::read_dir(&dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?
+        .filter_map(|entry| {
+            let path = entry.ok()?.path();
+            (path.extension()? == "json").then(|| path.file_stem()?.to_str().map(str::to_owned))?
+        })
+        .collect();
+    names.sort();
+    let failed: Vec<String> = names
+        .iter()
+        .filter_map(|name| {
+            parity_one(&root, name, args).err().map(|e| {
+                eprintln!("error: {e}");
+                name.clone()
+            })
+        })
+        .collect();
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("no parity for {}", failed.join(", ")))
+    }
+}
+
+fn parity_one(root: &Path, component: &str, args: &[String]) -> Result<()> {
     let name = component.to_lowercase();
     let cases = root.join("parity/cases").join(format!("{name}.json"));
     if !cases.exists() {
@@ -79,7 +109,7 @@ fn parity(args: &[String]) -> Result<()> {
     }
     let themes: Vec<String> = match flag(args, "--theme") {
         Some(list) => list.split(',').map(str::to_owned).collect(),
-        None => theme_names(&root)?,
+        None => theme_names(root)?,
     };
     let modes: Vec<&str> = match flag(args, "--mode") {
         Some(list) => list.split(',').collect(),
@@ -114,7 +144,7 @@ fn parity(args: &[String]) -> Result<()> {
         .arg(&cases)
         .arg(&out)
         .arg(&combos)
-        .current_dir(&root)
+        .current_dir(root)
         .status()
         .map_err(|e| format!("could not run astryx-parity: {e}"))?;
     match status.code() {

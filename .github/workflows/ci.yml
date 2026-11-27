@@ -49,6 +49,47 @@ jobs:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo xtask export-tokens --check
 
+  parity:
+    name: Parity with Astryx web
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # No GPU on the runner: GPUI renders on lavapipe (software Vulkan).
+      # The fonts are the ones the theme font stacks resolve to.
+      - name: Install build dependencies, lavapipe and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake libasound2-dev libfontconfig1-dev libfreetype6-dev \
+            libssl-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev pkg-config mesa-vulkan-drivers \
+            fonts-liberation fonts-jetbrains-mono fonts-noto-core fonts-noto-mono
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: tools/parity-web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: tools/parity-web/pnpm-lock.yaml
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Cache the pinned Chrome
+        uses: actions/cache@v4
+        with:
+          path: target/parity-chrome
+          key: parity-chrome-${{ hashFiles('tools/parity-web/run.mjs') }}
+      - run: cargo xtask parity all
+      - name: Upload reports and diff images
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity
+          path: |
+            target/parity/*/report.md
+            target/parity/*/*/*.png
+
   deny:
     name: Dependencies (cargo-deny)
     runs-on: ubuntu-24.04

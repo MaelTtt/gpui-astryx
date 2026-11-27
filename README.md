@@ -91,7 +91,8 @@ its own. A rule that sets color tokens, such as a Card's ink colors, applies
 to everything inside that component.
 
 Every component matches Astryx web in all eight themes, light and dark, by
-`cargo xtask parity` (see [parity/README.md](parity/README.md)).
+`cargo xtask parity`, which compares what each side paints and their
+screenshots and runs in CI (see [parity/README.md](parity/README.md)).
 
 Font stacks resolve like a browser: the first installed family in the theme's
 CSS stack wins, and CSS generics (`system-ui`, `monospace`, `serif`) expand to
@@ -124,6 +125,9 @@ packages.
 - GPUI's Linux text system does not apply a variable font's weight axis, so
   stacks prefer families that ship static faces. With only a variable family
   installed, every weight draws as regular.
+- GPUI has no group opacity. A disabled Switch's thumb and a disabled
+  checkbox's checkmark blend with the faded fill under them, so their tone
+  differs a little from Astryx web.
 - Eight components so far; Astryx has many more.
 
 ## License

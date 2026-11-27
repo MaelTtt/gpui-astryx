@@ -3,12 +3,14 @@
 // (web.json) and a screenshot of it (web-<case>.png).
 //
 // Usage: node run.mjs --cases <cases.json> --out <dir> --combos <theme:mode,...>
-// Chrome comes from $CHROME, or the first browser found on the system.
+// Chrome is the pinned CHROME_BUILD, downloaded on first use; $CHROME
+// overrides it.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
+import {Browser, computeExecutablePath, install} from '@puppeteer/browsers';
 import * as esbuild from 'esbuild';
 import puppeteer from 'puppeteer-core';
 
@@ -24,19 +26,29 @@ function arg(argv, name) {
   return argv[at + 1];
 }
 
-function findChrome() {
-  if (process.env.CHROME) return process.env.CHROME;
-  const candidates = [
-    '/usr/bin/google-chrome-stable',
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  ];
-  const found = candidates.find(p => fs.existsSync(p));
-  if (!found) throw new Error('no Chrome found; set $CHROME to a Chrome or Chromium binary');
-  return found;
+// Chrome for Testing build every capture uses. Layout rounding and text
+// rasterization move between Chrome releases, so a capture is only
+// comparable with one from the same build.
+export const CHROME_BUILD = '158.0.8127.88';
+
+async function chrome() {
+  if (process.env.CHROME) {
+    console.error(`parity-web: using $CHROME (${process.env.CHROME}) instead of the pinned Chrome ${CHROME_BUILD}`);
+    return {executablePath: process.env.CHROME, headless: true};
+  }
+  const options = {
+    // Full Chrome, not chrome-headless-shell: the shell has other default
+    // fonts, such as its `monospace`.
+    browser: Browser.CHROME,
+    buildId: CHROME_BUILD,
+    cacheDir: path.resolve(HERE, '../../target/parity-chrome'),
+  };
+  const executablePath = computeExecutablePath(options);
+  if (!fs.existsSync(executablePath)) {
+    console.error(`parity-web: downloading Chrome ${CHROME_BUILD} into ${options.cacheDir}`);
+    await install(options);
+  }
+  return {executablePath, headless: true};
 }
 
 async function bundle(dir) {
@@ -127,8 +139,7 @@ async function main(argv) {
 
   const url = await bundle(path.join(out, '.web'));
   const browser = await puppeteer.launch({
-    executablePath: findChrome(),
-    headless: true,
+    ...(await chrome()),
     args: ['--force-color-profile=srgb', '--hide-scrollbars'],
   });
   try {

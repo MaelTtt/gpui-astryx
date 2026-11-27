@@ -268,6 +268,7 @@ export function extractCase(root) {
           borderColor: borderColors[0] ?? null,
           radii: rad,
           what,
+          ...(opacity < 1 ? {opacity} : {}),
         });
       }
       for (const layer of shadowLayers(cs.boxShadow)) {

@@ -17,6 +17,7 @@ pub(crate) struct CaseFile {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Case {
     pub name: String,
     /// Astryx web props, by their web names.
@@ -31,6 +32,18 @@ pub(crate) struct Case {
     pub width: Option<f32>,
     #[serde(default)]
     pub state: Option<State>,
+    /// More differing screenshot pixels than the default allows, and why.
+    #[serde(default)]
+    pub fuzzy: Option<Fuzzy>,
+}
+
+/// A case's declared screenshot difference, as a web-platform-tests reftest
+/// declares `fuzzy`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Fuzzy {
+    pub pixels: u32,
+    pub reason: String,
 }
 
 /// An interaction state the case is captured in.
@@ -92,6 +105,10 @@ pub(crate) struct PaintBox {
     /// scaling.
     pub radii: [f32; 4],
     pub what: String,
+    /// The opacity folded into the colors when below 1, written by the web
+    /// side only: GPUI has no group opacity to report.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f32>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

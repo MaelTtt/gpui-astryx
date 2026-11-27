@@ -72,6 +72,7 @@ fn run() -> Result<bool, String> {
             .map_err(|e| format!("{}: {e}", path.display()))
         };
         results.extend(compare::compare(
+            &file.cases,
             &read("web.json")?,
             &read("gpui.json")?,
             &dir,

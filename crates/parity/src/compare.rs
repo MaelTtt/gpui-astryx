@@ -7,7 +7,10 @@ use std::{fmt::Write as _, fs, path::Path};
 use image::{Rgba, RgbaImage};
 use serde::Serialize;
 
-use crate::format::{Capture, CasePaint, Ink, PaintBox, PaintShadow, parse_hex};
+use crate::{
+    format::{Capture, Case, CasePaint, Ink, PaintBox, PaintShadow, parse_hex},
+    render::SCALE,
+};
 
 /// How far two values may differ and still be the same paint. Layout and
 /// color are exact up to float and 8-bit rounding; glyph ink allows a pixel
@@ -21,6 +24,9 @@ pub(crate) struct Tolerance {
     pub blur: f32,
     /// A screenshot pixel differs when a channel differs by more than this.
     pub pixel: u8,
+    /// Differing screenshot pixels a case may have unless it declares
+    /// `fuzzy`.
+    pub differing_pixels: u32,
 }
 
 pub(crate) const TOLERANCE: Tolerance = Tolerance {
@@ -31,6 +37,7 @@ pub(crate) const TOLERANCE: Tolerance = Tolerance {
     glyph: 0.75,
     blur: 0.5,
     pixel: 32,
+    differing_pixels: 100,
 };
 
 #[derive(Debug, Serialize)]
@@ -42,18 +49,18 @@ pub(crate) struct CaseResult {
     pub findings: Vec<String>,
     /// Accepted platform differences, listed so they stay visible.
     pub notes: Vec<String>,
-    /// Share of screenshot pixels that differ noticeably (information only:
-    /// text antialiasing differs between renderers).
-    pub pixel_mismatch: f32,
+    /// Screenshot pixels that differ beyond rasterizer noise (`pixel_diff`).
+    pub differing_pixels: u32,
     pub diff_image: String,
 }
 
 pub(crate) fn compare(
+    cases: &[Case],
     web: &Capture,
     gpui: &Capture,
     dir: &Path,
 ) -> Result<Vec<CaseResult>, String> {
-    if web.cases.len() != gpui.cases.len() {
+    if web.cases.len() != gpui.cases.len() || web.cases.len() != cases.len() {
         return Err(format!(
             "web captured {} cases, GPUI {}",
             web.cases.len(),
@@ -66,11 +73,41 @@ pub(crate) fn compare(
         let mut notes = Vec::new();
         compare_case(w, g, &mut findings, &mut notes);
         let diff_image = format!("diff-{i}.png");
-        let pixel_mismatch = pixel_diff(
+        let glyphs = glyph_areas(w, g)
+            .into_iter()
+            .map(|[x, y, width, height]| {
+                [x, y, x + width, y + height].map(|v| (v + web.margin) * SCALE)
+            })
+            .collect::<Vec<_>>();
+        // What the text-width note accepts moves edges sideways by up to a
+        // CSS pixel; the screenshots get the same allowance.
+        let shift_x = if notes.iter().any(|n| n.contains(TEXT_WIDTH_NOTE)) {
+            SCALE as i64
+        } else {
+            SHIFT
+        };
+        let diff = pixel_diff(
             &dir.join(&w.shot),
             &dir.join(&g.shot),
             &dir.join(&diff_image),
+            &glyphs,
+            shift_x,
         )?;
+        let allowed = cases[i]
+            .fuzzy
+            .as_ref()
+            .map_or(TOLERANCE.differing_pixels, |f| f.pixels);
+        if diff.pixels > allowed {
+            findings.push(format!(
+                "pixels: {} screenshot pixels differ by up to {} (allowed {allowed}); see the diff image",
+                diff.pixels, diff.max_delta
+            ));
+        } else if let Some(fuzzy) = &cases[i].fuzzy {
+            notes.push(format!(
+                "{} screenshot pixels differ, within the case's declared {}: {}",
+                diff.pixels, fuzzy.pixels, fuzzy.reason
+            ));
+        }
         results.push(CaseResult {
             theme: web.theme.clone(),
             mode: web.mode.clone(),
@@ -78,7 +115,7 @@ pub(crate) fn compare(
             pass: findings.is_empty(),
             findings,
             notes,
-            pixel_mismatch,
+            differing_pixels: diff.pixels,
             diff_image: dir.join(diff_image).display().to_string(),
         });
     }
@@ -169,6 +206,8 @@ fn num(findings: &mut Vec<String>, what: &str, web: f32, gpui: f32, tolerance: f
     }
 }
 
+const TEXT_WIDTH_NOTE: &str = "GPUI rounds text width up to a whole pixel";
+
 /// GPUI's text element rounds its width up to a whole pixel
 /// (`elements/text.rs` in gpui-pre), so anything sized by text can be up to
 /// a pixel wider than in a browser. Nothing in a port can change that.
@@ -183,7 +222,7 @@ fn width(
     let wider = gpui - web;
     if has_text && wider > TOLERANCE.geometry && wider < 1.0 + 1e-3 {
         notes.push(format!(
-            "{what}: web {web}, gpui {gpui} (GPUI rounds text width up to a whole pixel)"
+            "{what}: web {web}, gpui {gpui} ({TEXT_WIDTH_NOTE})"
         ));
     } else {
         num(findings, what, web, gpui, TOLERANCE.geometry);
@@ -229,6 +268,23 @@ fn color(findings: &mut Vec<String>, what: &str, web: Option<&str>, gpui: Option
             gpui.unwrap_or("none")
         ));
     }
+}
+
+/// A box faded with `opacity` paints its border over its own background and
+/// then fades both together. This returns that border blended over the
+/// background and faded, as a hex color.
+fn group_border(border: Option<&str>, background: Option<&str>, opacity: f32) -> Option<String> {
+    let (b, f) = (parse_hex(border?)?, parse_hex(background?)?);
+    let alpha = |c: [u8; 4]| f32::from(c[3]) / 255.0 / opacity;
+    let (ba, fa) = (alpha(b), alpha(f));
+    let out = ba + fa * (1.0 - ba);
+    if out <= 0.0 {
+        return None;
+    }
+    let ch =
+        |k: usize| ((f32::from(b[k]) * ba + f32::from(f[k]) * fa * (1.0 - ba)) / out).round() as u8;
+    let a = (out * opacity * 255.0).round() as u8;
+    Some(format!("#{:02X}{:02X}{:02X}{a:02X}", ch(0), ch(1), ch(2)))
 }
 
 fn compare_box(
@@ -291,12 +347,34 @@ fn compare_box(
         );
     }
     if w.border.iter().chain(&g.border).any(|v| *v > 0.0) {
+        let blended = w
+            .opacity
+            .and_then(|o| group_border(w.border_color.as_deref(), w.background.as_deref(), o));
+        let mut found = Vec::new();
         color(
-            findings,
+            &mut found,
             &format!("{what} border color"),
             w.border_color.as_deref(),
             g.border_color.as_deref(),
         );
+        let mut still = Vec::new();
+        if !found.is_empty() && blended.is_some() {
+            color(
+                &mut still,
+                "",
+                blended.as_deref(),
+                g.border_color.as_deref(),
+            );
+            if still.is_empty() {
+                notes.push(format!(
+                    "{what} border color: web {} over its background, gpui {} (GPUI fades each quad on its own, so a faded box paints its border pre-blended)",
+                    w.border_color.as_deref().unwrap_or("none"),
+                    g.border_color.as_deref().unwrap_or("none"),
+                ));
+                found.clear();
+            }
+        }
+        findings.extend(found);
     }
     for (k, corner) in ["top-left", "top-right", "bottom-right", "bottom-left"]
         .iter()
@@ -517,9 +595,54 @@ fn describe_shadow(s: &PaintShadow) -> String {
     )
 }
 
-/// Writes web | GPUI | difference side by side; returns the share of pixels
-/// that differ by more than the pixel tolerance.
-fn pixel_diff(web: &Path, gpui: &Path, out: &Path) -> Result<f32, String> {
+/// Where glyphs are drawn, on either side, grown by a CSS pixel for their
+/// antialiasing: each web glyph and the GPUI ink paired with it. Two text
+/// rasterizers never agree pixel for pixel, so glyphs are compared by their
+/// measured ink and color instead, and the screenshot comparison skips them.
+fn glyph_areas(w: &CasePaint, g: &CasePaint) -> Vec<[f32; 4]> {
+    let (web, gpui) = (reading_order(&w.ink), reading_order(&g.ink));
+    let paired = web.len() == gpui.len();
+    let mut areas = Vec::new();
+    for (k, ink) in web.iter().enumerate() {
+        if ink.text.is_none() {
+            continue;
+        }
+        areas.push(ink.rect);
+        if paired {
+            areas.push(gpui[k].rect);
+        }
+    }
+    areas
+        .into_iter()
+        .map(|[x, y, width, height]| [x - 1.0, y - 1.0, width + 2.0, height + 2.0])
+        .collect()
+}
+
+/// How two screenshots differ once rasterizer noise is set aside.
+pub(crate) struct PixelDiff {
+    /// Screenshot pixels with no close match within `SHIFT` pixels in the
+    /// other screenshot, in either direction.
+    pub pixels: u32,
+    /// The largest channel difference among those pixels.
+    pub max_delta: u8,
+}
+
+/// How far, in screenshot pixels, a pixel may move and still match: half a
+/// CSS pixel at the screenshots' 2x. Two rasterizers place antialiased edges
+/// and glyph stems a fraction of a pixel apart; anything missing, extra,
+/// recolored or moved further still differs.
+const SHIFT: i64 = 1;
+
+/// Writes web | GPUI | difference side by side; the difference shows the
+/// pixels `PixelDiff` counts in red and the skipped `glyphs` (left, top,
+/// right, bottom in screenshot pixels) in gray.
+fn pixel_diff(
+    web: &Path,
+    gpui: &Path,
+    out: &Path,
+    glyphs: &[[f32; 4]],
+    shift_x: i64,
+) -> Result<PixelDiff, String> {
     let load = |p: &Path| {
         image::open(p)
             .map(|i| i.to_rgba8())
@@ -527,37 +650,80 @@ fn pixel_diff(web: &Path, gpui: &Path, out: &Path) -> Result<f32, String> {
     };
     let (a, b) = (load(web)?, load(gpui)?);
     let (w, h) = (a.width().max(b.width()), a.height().max(b.height()));
-    let px = |img: &RgbaImage, x: u32, y: u32| {
-        if x < img.width() && y < img.height() {
-            *img.get_pixel(x, y)
+    // Outside a smaller screenshot, a color no component paints.
+    let px = |img: &RgbaImage, x: i64, y: i64| {
+        let inside = x >= 0 && y >= 0 && x < i64::from(img.width()) && y < i64::from(img.height());
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "checked"
+        )]
+        if inside {
+            *img.get_pixel(x as u32, y as u32)
         } else {
             Rgba([255, 0, 255, 255])
         }
     };
-    let mut sheet = RgbaImage::new(w * 3, h);
-    let mut differing = 0u32;
-    for y in 0..h {
-        for x in 0..w {
-            let (pa, pb) = (px(&a, x, y), px(&b, x, y));
-            let delta =
-                pa.0.iter()
-                    .zip(pb.0)
-                    .map(|(p, q)| p.abs_diff(q))
-                    .max()
-                    .unwrap_or(0);
-            if delta > TOLERANCE.pixel {
-                differing += 1;
+    let delta = |p: Rgba<u8>, q: Rgba<u8>| {
+        p.0.iter()
+            .zip(q.0)
+            .map(|(p, q)| p.abs_diff(q))
+            .max()
+            .unwrap_or(0)
+    };
+    // The closest any pixel near (x, y) in `other` comes to `p`.
+    let nearest = |p: Rgba<u8>, other: &RgbaImage, x: i64, y: i64| {
+        let mut best = u8::MAX;
+        for dy in -SHIFT..=SHIFT {
+            for dx in -shift_x..=shift_x {
+                best = best.min(delta(p, px(other, x + dx, y + dy)));
             }
-            sheet.put_pixel(x, y, pa);
-            sheet.put_pixel(w + x, y, pb);
-            let shade = 255 - delta;
-            sheet.put_pixel(2 * w + x, y, Rgba([255, shade, shade, 255]));
+        }
+        best
+    };
+    let mut sheet = RgbaImage::new(w * 3, h);
+    let mut diff = PixelDiff {
+        pixels: 0,
+        max_delta: 0,
+    };
+    for y in 0..i64::from(h) {
+        for x in 0..i64::from(w) {
+            let (pa, pb) = (px(&a, x, y), px(&b, x, y));
+            #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
+            let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let skipped = glyphs
+                .iter()
+                .any(|[l, t, r, b]| cx >= *l && cx < *r && cy >= *t && cy < *b);
+            let worst = if skipped {
+                0
+            } else {
+                nearest(pa, &b, x, y).max(nearest(pb, &a, x, y))
+            };
+            let differs = worst > TOLERANCE.pixel;
+            if differs {
+                diff.pixels += 1;
+                diff.max_delta = diff.max_delta.max(worst);
+            }
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "within the sheet"
+            )]
+            let (sx, sy) = (x as u32, y as u32);
+            sheet.put_pixel(sx, sy, pa);
+            sheet.put_pixel(w + sx, sy, pb);
+            let shown = match (differs, skipped) {
+                (true, _) => Rgba([255, 255 - worst, 255 - worst, 255]),
+                (false, true) => Rgba([228, 228, 228, 255]),
+                (false, false) => Rgba([255, 255, 255, 255]),
+            };
+            sheet.put_pixel(2 * w + sx, sy, shown);
         }
     }
     sheet
         .save(out)
         .map_err(|e| format!("{}: {e}", out.display()))?;
-    Ok(differing as f32 / (w * h).max(1) as f32)
+    Ok(diff)
 }
 
 /// A markdown report of every result.
@@ -571,12 +737,12 @@ pub(crate) fn report(component: &str, results: &[CaseResult]) -> String {
     for r in results {
         let _ = writeln!(
             md,
-            "## {} {}-{}: {}\n\npixel mismatch {:.1}% · `{}`\n",
+            "## {} {}-{}: {}\n\n{} differing pixels · `{}`\n",
             r.case,
             r.theme,
             r.mode,
             if r.pass { "PASS" } else { "FAIL" },
-            r.pixel_mismatch * 100.0,
+            r.differing_pixels,
             r.diff_image
         );
         for f in &r.findings {
