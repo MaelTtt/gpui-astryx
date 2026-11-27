@@ -64,6 +64,10 @@ jobs:
             libssl-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxkbcommon-dev \
             libxkbcommon-x11-dev pkg-config mesa-vulkan-drivers \
             fonts-liberation fonts-jetbrains-mono fonts-noto-core fonts-noto-mono
+      # Ubuntu 24.04's AppArmor blocks the user namespaces Chrome's sandbox
+      # needs for a Chrome outside /opt (Puppeteer's troubleshooting guide).
+      - name: Allow Chrome's sandbox
+        run: echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: tools/parity-web/package.json
