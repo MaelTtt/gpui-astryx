@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: tools/package.json
       - uses: actions/setup-node@v4
@@ -68,7 +68,7 @@ jobs:
       # needs for a Chrome outside /opt (Puppeteer's troubleshooting guide).
       - name: Allow Chrome's sandbox
         run: echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: tools/package.json
       - uses: actions/setup-node@v4
