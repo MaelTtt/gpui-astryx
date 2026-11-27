@@ -344,6 +344,13 @@ fn text_input_reports_enter_unless_disabled(cx: &mut TestAppContext) {
     }
 }
 
+/// Moves the caret to the end of a multi-line field.
+const TO_END: &str = if cfg!(target_os = "macos") {
+    "cmd-down"
+} else {
+    "ctrl-end"
+};
+
 /// A text area whose value lives in `value`; `accept` decides whether an
 /// edit is stored. Reports every edit to `reported`.
 fn text_area(
@@ -404,7 +411,7 @@ fn text_area_is_controlled(cx: &mut TestAppContext) {
 
     *value.borrow_mut() = "Grace\nHopper".into();
     cx.update(|window, cx| window.draw(cx).clear(cx));
-    press(cx, "ctrl-end");
+    press(cx, TO_END);
     cx.simulate_input("s");
     assert_eq!(*reported.borrow(), ["Ada", "Adm", "Grace\nHoppers"]);
 }
@@ -477,7 +484,7 @@ fn tab_moves_focus_out_of_a_text_area(cx: &mut TestAppContext) {
         // button, so only the root brings focus back.
         if in_root {
             press(cx, "shift-tab");
-            press(cx, "ctrl-end");
+            press(cx, TO_END);
             cx.simulate_input("!");
             assert_eq!(*reported.borrow(), ["Ada!"]);
         }
