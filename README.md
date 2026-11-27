@@ -96,7 +96,8 @@ screenshots and runs in CI (see [parity/README.md](parity/README.md)).
 
 Font stacks resolve like a browser: the first installed family in the theme's
 CSS stack wins, and CSS generics (`system-ui`, `monospace`, `serif`) expand to
-the platform's usual families. After adding fonts with
+the platform's usual families. On Linux, `monospace` follows fontconfig, as
+Chrome does. After adding fonts with
 `cx.text_system().add_fonts`, call `Theme::refresh_fonts(cx)`.
 
 ## Layout

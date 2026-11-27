@@ -59,10 +59,11 @@ impl Fonts {
             |name: &str| installed.binary_search_by(|n| n.as_ref().cmp(name)).is_ok();
         // Families are the same in both modes.
         let family = &theme.light.font.family;
+        let mono = platform_monospace();
         Self {
-            body: font_stack(family.body, &is_installed),
-            heading: font_stack(family.heading, &is_installed),
-            code: font_stack(family.code, &is_installed),
+            body: font_stack(family.body, &is_installed, mono),
+            heading: font_stack(family.heading, &is_installed, mono),
+            code: font_stack(family.code, &is_installed, mono),
             installed,
             resolved: Rc::default(),
         }
@@ -74,9 +75,11 @@ impl Fonts {
             .entry(families.as_ptr() as usize)
             .or_insert_with(|| {
                 let installed = &self.installed;
-                font_stack(families, &|name: &str| {
-                    installed.binary_search_by(|n| n.as_ref().cmp(name)).is_ok()
-                })
+                font_stack(
+                    families,
+                    &|name: &str| installed.binary_search_by(|n| n.as_ref().cmp(name)).is_ok(),
+                    platform_monospace(),
+                )
             })
             .clone()
     }
@@ -317,8 +320,14 @@ fn typography_token() -> gpui::base::theme_tokens::TextStyleToken {
 /// expand to Chrome's default family for them (`serif` is Times New Roman,
 /// `sans-serif` is Arial) and then the platform's usual families; with no
 /// family left, Chrome draws its default serif font. `installed` answers
-/// whether GPUI can load a family.
-fn font_stack<'a>(families: &[&'a str], installed: &dyn Fn(&str) -> bool) -> FontStack {
+/// whether GPUI can load a family. `platform_mono` is the platform's own
+/// order for `monospace`, tried before the usual families
+/// ([`platform_monospace`]).
+fn font_stack<'a>(
+    families: &[&'a str],
+    installed: &dyn Fn(&str) -> bool,
+    platform_mono: &'a [String],
+) -> FontStack {
     // GPUI's own name for the platform UI font. It always resolves on macOS
     // and Windows; on Linux GPUI maps it to IBM Plex Sans.
     const SYSTEM_UI: &str = ".SystemUIFont";
@@ -339,8 +348,9 @@ fn font_stack<'a>(families: &[&'a str], installed: &dyn Fn(&str) -> bool) -> Fon
         "Arial",
     ];
     // Chrome's fixed-width default is Courier on macOS, Consolas on Windows
-    // and fontconfig's `monospace` on Linux, whose usual order this follows
-    // (fontconfig's 60-latin.conf).
+    // and fontconfig's `monospace` on Linux (`platform_mono`). Distros
+    // configure that differently; this is fontconfig's own default order
+    // (60-latin.conf), for when it has no answer.
     const MONO: &[&str] = &[
         "Courier",
         "Menlo",
@@ -411,7 +421,10 @@ fn font_stack<'a>(families: &[&'a str], installed: &dyn Fn(&str) -> bool) -> Fon
                     push(&mut names, SYSTEM_UI);
                 }
             }
-            "ui-monospace" if apple => MONO.iter().for_each(|&name| push(&mut names, name)),
+            "ui-monospace" if apple => {
+                platform_mono.iter().for_each(|name| push(&mut names, name));
+                MONO.iter().for_each(|&name| push(&mut names, name));
+            }
             "ui-serif" if apple => SERIF.iter().for_each(|&name| push(&mut names, name)),
             "ui-monospace" | "ui-serif" | "ui-rounded" => {}
             "system-ui" => SANS.iter().for_each(|&name| push(&mut names, name)),
@@ -419,7 +432,10 @@ fn font_stack<'a>(families: &[&'a str], installed: &dyn Fn(&str) -> bool) -> Fon
                 push(&mut names, SANS_DEFAULT);
                 SANS.iter().for_each(|&name| push(&mut names, name));
             }
-            "monospace" => MONO.iter().for_each(|&name| push(&mut names, name)),
+            "monospace" => {
+                platform_mono.iter().for_each(|name| push(&mut names, name));
+                MONO.iter().for_each(|&name| push(&mut names, name));
+            }
             "serif" => SERIF.iter().for_each(|&name| push(&mut names, name)),
             "cursive" => CURSIVE.iter().for_each(|&name| push(&mut names, name)),
             "fantasy" => FANTASY.iter().for_each(|&name| push(&mut names, name)),
@@ -436,6 +452,39 @@ fn font_stack<'a>(families: &[&'a str], installed: &dyn Fn(&str) -> bool) -> Fon
         fallbacks: FontFallbacks::from_fonts(names.map(str::to_owned).collect()),
     }
 }
+/// The families fontconfig prefers for `monospace`, best first, as Chrome
+/// asks for its fixed-width default on Linux. Empty elsewhere, or when
+/// fontconfig is unavailable.
+fn platform_monospace() -> &'static [String] {
+    static FAMILIES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    FAMILIES.get_or_init(|| {
+        #[cfg(target_os = "linux")]
+        {
+            use fontconfig::{FC_FAMILY, Fontconfig, Pattern, UnicodeCoverage};
+            let sorted = || -> Option<Vec<String>> {
+                let fc = Fontconfig::new()?;
+                let mut pattern = Pattern::new(&fc).ok()?;
+                pattern.add_string(FC_FAMILY, c"monospace").ok()?;
+                // Runs fontconfig's substitutions itself; running them twice
+                // reorders the families.
+                let fonts = pattern.sort_fonts(UnicodeCoverage::Trim).ok()?;
+                let mut families: Vec<String> = Vec::new();
+                for font in fonts.iter() {
+                    if let Ok(family) = font.get_string(FC_FAMILY)
+                        && !families.iter().any(|f| f == family)
+                    {
+                        families.push(family.to_owned());
+                    }
+                }
+                Some(families)
+            };
+            sorted().unwrap_or_default()
+        }
+        #[cfg(not(target_os = "linux"))]
+        Vec::new()
+    })
+}
+
 /// GPUI conversions and CSS color math for Astryx [`Color`]s.
 pub trait ColorExt {
     /// The color as GPUI's [`Hsla`].
@@ -560,6 +609,7 @@ mod tests {
         let stack = font_stack(
             &["Figtree", "-apple-system", "Arial", "sans-serif"],
             &installed,
+            &[],
         );
         if cfg!(target_os = "macos") {
             assert_eq!(stack.family.as_ref(), ".SystemUIFont");
@@ -569,18 +619,28 @@ mod tests {
 
         // Linux Chrome takes a metric-compatible family for a missing one.
         let installed = |name: &str| ["Noto Sans", "Liberation Sans"].contains(&name);
-        let stack = font_stack(&["Helvetica", "Arial", "sans-serif"], &installed);
+        let stack = font_stack(&["Helvetica", "Arial", "sans-serif"], &installed, &[]);
         assert_eq!(stack.family.as_ref(), "Liberation Sans");
         if cfg!(target_os = "linux") {
             assert_eq!(stack.fallbacks.fallback_list(), ["Noto Sans"]);
         }
 
         let installed = |name: &str| ["Noto Sans", "DejaVu Sans Mono"].contains(&name);
-        let stack = font_stack(&["SF Mono", "Monaco", "monospace"], &installed);
+        let stack = font_stack(&["SF Mono", "Monaco", "monospace"], &installed, &[]);
         assert_eq!(stack.family.as_ref(), "DejaVu Sans Mono");
         assert!(stack.fallbacks.fallback_list().is_empty());
 
-        let stack = font_stack(&["Missing"], &|_| false);
+        // The platform's `monospace` order wins over the usual one, as on
+        // Ubuntu, where fontconfig prefers DejaVu Sans Mono.
+        let installed = |name: &str| ["Noto Sans Mono", "DejaVu Sans Mono"].contains(&name);
+        let ubuntu = ["DejaVu Sans Mono".to_owned(), "Noto Sans Mono".to_owned()];
+        let stack = font_stack(&["SF Mono", "monospace"], &installed, &ubuntu);
+        assert_eq!(stack.family.as_ref(), "DejaVu Sans Mono");
+        assert_eq!(stack.fallbacks.fallback_list(), ["Noto Sans Mono"]);
+        let stack = font_stack(&["SF Mono", "monospace"], &installed, &[]);
+        assert_eq!(stack.family.as_ref(), "Noto Sans Mono");
+
+        let stack = font_stack(&["Missing"], &|_| false, &[]);
         assert_eq!(stack.family.as_ref(), ".SystemUIFont");
     }
 }
