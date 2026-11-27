@@ -159,7 +159,18 @@ function convert(token, value, typedSoFar, notes) {
 // pseudo-class blocks, with a color mode's `@light`/`@dark` block folded into
 // that mode. A property this table lacks fails the export, so a theme never
 // restyles something the Rust side silently ignores.
-const COMPONENTS = ['badge', 'button', 'card', 'heading', 'item', 'switch', 'text'];
+const COMPONENTS = [
+  'badge',
+  'button',
+  'card',
+  'heading',
+  'item',
+  'progress-bar',
+  'progress-bar-fill',
+  'progress-bar-track',
+  'switch',
+  'text',
+];
 const PROPERTY_KINDS = {
   backgroundColor: 'color',
   color: 'color',

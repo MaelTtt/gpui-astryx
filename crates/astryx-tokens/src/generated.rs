@@ -2492,6 +2492,60 @@ pub static BUTTER: Theme = Theme {
                 }],
             },
             ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x004A05FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x514700FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x821B00FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "disabled")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x605F52FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-track",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
+                }],
+            },
+            ComponentRule {
                 component: "text",
                 when: &[("type", "body")],
                 state: None,
@@ -3924,6 +3978,60 @@ pub static BUTTER: Theme = Theme {
                 declarations: &[Declaration {
                     property: "--color-text-secondary",
                     value: StyleValue::Color(Color::rgba(0xF0EDD4FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x83BC82FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xCDBE59FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xFFC5B5FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xD6D3B8FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "disabled")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xD6D3B8FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-track",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x725538FF)),
                 }],
             },
             ComponentRule {
@@ -12118,6 +12226,33 @@ pub static NEUTRAL: Theme = Theme {
                 }],
             },
             ComponentRule {
+                component: "progress-bar",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-background-muted",
+                    value: StyleValue::Color(Color::rgba(0xD4D4D4FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "disabled")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x474747FF)),
+                }],
+            },
+            ComponentRule {
                 component: "switch",
                 when: &[],
                 state: None,
@@ -13406,6 +13541,33 @@ pub static NEUTRAL: Theme = Theme {
                 }],
             },
             ComponentRule {
+                component: "progress-bar",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "--color-background-muted",
+                    value: StyleValue::Color(Color::rgba(0x525252FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xB9B9B9FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "disabled")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xB9B9B9FF)),
+                }],
+            },
+            ComponentRule {
                 component: "switch",
                 when: &[],
                 state: None,
@@ -14670,6 +14832,69 @@ pub static STONE: Theme = Theme {
                 ],
             },
             ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "accent")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x516074FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x354F31FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x524818FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x603C37FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x5F5F64FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "disabled")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x5F5F64FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-track",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xD4D3DDFF)),
+                }],
+            },
+            ComponentRule {
                 component: "switch",
                 when: &[],
                 state: None,
@@ -15901,6 +16126,69 @@ pub static STONE: Theme = Theme {
                         value: StyleValue::Number(1.2941),
                     },
                 ],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "accent")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xB6C8E1FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "success")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xB3D0AFFF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "warning")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xD9C794FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "error")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xE0BDB8FF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "neutral")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xC6C6CFFF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-fill",
+                when: &[("variant", "disabled")],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0xC6C6CFFF)),
+                }],
+            },
+            ComponentRule {
+                component: "progress-bar-track",
+                when: &[],
+                state: None,
+                declarations: &[Declaration {
+                    property: "background-color",
+                    value: StyleValue::Color(Color::rgba(0x5E5E64FF)),
+                }],
             },
             ComponentRule {
                 component: "switch",

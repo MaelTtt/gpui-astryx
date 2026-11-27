@@ -65,6 +65,7 @@ cargo run -- --theme matcha --mode dark
 | `Switch` | controlled; sm, md; disabled; hidden label |
 | `Checkbox` | controlled; checked, indeterminate; sm, md; disabled; hidden label |
 | `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label |
+| `ProgressBar` | value, max; accent, success, warning, error, neutral; value label with custom format; indeterminate (reduced motion pulses); disabled; hidden label |
 
 Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
 from `gpui-base`, GPUI Kit's unstyled layer. Astryx's focus outline is drawn
@@ -136,7 +137,9 @@ packages.
 - The parity check has no horizontal `RadioList` case: each label is a
   GPUI text element rounded up to a whole pixel, and in a row those pixels
   add up past the comparison's allowance.
-- Nine components so far; Astryx has many more.
+- `ProgressBar` has no marks (goal ticks with tooltips), and a determinate
+  fill jumps to a new value instead of easing to it as on the web.
+- Ten components so far; Astryx has many more.
 
 ## License
 

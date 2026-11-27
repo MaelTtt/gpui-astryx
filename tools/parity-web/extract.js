@@ -260,8 +260,11 @@ export function extractCase(root) {
       if (borderColors.length > 1) out.warnings.push(`${what} has different border colors per side: ${borderColors.join(', ')}`);
       const rad = radii(cs, r.width, r.height);
       if (background || gradient || border.some(w => w > 0)) {
+        // An ancestor's overflow clip cuts a box down to what shows; GPUI
+        // reports a clipped quad the same way.
+        const shown = intersect({left: r.left, top: r.top, right: r.right, bottom: r.bottom}, clip);
         out.boxes.push({
-          rect: rectOf(r, origin),
+          rect: rectOf({left: shown.left, top: shown.top, width: shown.right - shown.left, height: shown.bottom - shown.top}, origin),
           background,
           ...(gradient ? {gradient} : {}),
           border,

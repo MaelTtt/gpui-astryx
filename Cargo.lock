@@ -2216,6 +2216,7 @@ dependencies = [
  "astryx-tokens",
  "fontconfig",
  "gpui-kit",
+ "gpui-pre",
 ]
 
 [[package]]

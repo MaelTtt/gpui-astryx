@@ -12,8 +12,9 @@ use gpui_astryx::{
     ActiveTheme as _, AnyElement, AstryxStyled as _, Badge, BadgeVariant, Button, ButtonVariant,
     Card, CardVariant, Checkbox, ColorExt as _, Context, ControlSize, Divider, DividerVariant,
     Elevation, Heading, InteractiveElement as _, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke,
-    Modifiers, ParentElement as _, RadioList, RadioListItem, Render, SharedString, Styled as _,
-    Switch, TestAppContext, Text, TextRole, Theme, VisualTestContext, Window, div, point, px,
+    Modifiers, ParentElement as _, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
+    Render, SharedString, Styled as _, Switch, TestAppContext, Text, TextRole, Theme,
+    VisualTestContext, Window, div, point, px,
     tokens::{Mode, themes},
 };
 /// One control at the window's top-left corner.
@@ -222,6 +223,42 @@ fn radio_list_reports_the_picked_value(cx: &mut TestAppContext) {
     assert_eq!(changes.get(), 2);
 }
 #[gpui::test]
+fn indeterminate_progress_bar_animates_and_respects_reduced_motion(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        ProgressBar::new("loading", "Loading")
+            .indeterminate(true)
+            .into_any_element()
+    });
+    // A frame later the slide has moved; under reduced motion the fill spans
+    // the track and only pulses.
+    let fill_bounds = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .filter(|q| q.bounds.size.height.0 <= 8.0 * window.scale_factor() + 0.01)
+                .map(|q| q.bounds)
+                .collect::<Vec<_>>()
+        })
+    };
+    let first = fill_bounds(cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(400));
+    let later = fill_bounds(cx);
+    assert_ne!(first, later, "the indeterminate fill should slide");
+
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    let reduced = fill_bounds(cx);
+    assert!(
+        reduced
+            .windows(2)
+            .all(|w| w[0].size.width == w[1].size.width),
+        "under reduced motion the fill spans the track: {reduced:?}"
+    );
+}
+#[gpui::test]
 fn theme_and_mode_switch_at_runtime(cx: &mut TestAppContext) {
     let cx = mount(cx, || Text::new("Hello").into_any_element());
 
@@ -276,6 +313,13 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .item(RadioListItem::new("a", "A").description("First"))
                     .item(RadioListItem::new("b", "B").disabled(true)),
             )
+            .child(
+                ProgressBar::new("p", "Upload")
+                    .value(40.0)
+                    .value_label(true)
+                    .variant(ProgressBarVariant::Warning),
+            )
+            .child(ProgressBar::new("q", "Canceled").value(30.0).disabled(true))
             .into_any_element()
     });
 

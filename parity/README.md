@@ -115,4 +115,14 @@ whenever the case relies on it:
 Captures are only comparable with the same fonts on both sides. The web side
 uses whatever Chrome resolves on this machine; gpui-astryx resolves the same
 stack the same way (`font_stack` in `theme.rs`). The `fonts` field of each case
-records what each side used.
+records what each side used. Text a component draws that the case's props do
+not spell out (a formatted value, say) goes in the case's `texts` list so its
+font is recorded too:
+
+```json
+{"name": "label-hidden-value", "props": {"label": "Hidden", "value": 55,
+ "isLabelHidden": true, "hasValueLabel": true}, "texts": ["55%"]}
+```
+
+Both sides report a box cut down to what an ancestor's overflow clip lets
+show, so a fill slid partly out of its track compares by its visible part.

@@ -307,6 +307,36 @@ impl Render for Gallery {
                     .item(RadioListItem::new("off", "Other")),
             );
 
+        let progress = div()
+            .flex()
+            .flex_col()
+            .gap_5()
+            .w(px(320.0))
+            .child(
+                ProgressBar::new("upload", "Uploading")
+                    .value(64.0)
+                    .value_label(true),
+            )
+            .child(
+                ProgressBar::new("disk", "Disk usage")
+                    .value(3.2)
+                    .max(5.0)
+                    .value_label(true)
+                    .format_value_label(|value, max| format!("{value:.1} of {max:.0} GB").into())
+                    .variant(ProgressBarVariant::Warning),
+            )
+            .child(
+                ProgressBar::new("tests", "Tests")
+                    .value(100.0)
+                    .variant(ProgressBarVariant::Success),
+            )
+            .child(ProgressBar::new("sync", "Syncing").indeterminate(true))
+            .child(
+                ProgressBar::new("canceled", "Canceled")
+                    .value(30.0)
+                    .value_label(true)
+                    .disabled(true),
+            );
         let cards = row().items_start().children(
             [
                 ("Default", CardVariant::Default, Elevation::None),
@@ -391,6 +421,11 @@ impl Render for Gallery {
                                         "RadioList",
                                         "Controlled; one option of several.",
                                         radios,
+                                    ))
+                                    .child(section(
+                                        "ProgressBar",
+                                        "Determinate, variants, indeterminate and disabled.",
+                                        progress,
                                     ))
                                     .child(section("Card", "Variants and elevation.", cards))
                                     .child(section(

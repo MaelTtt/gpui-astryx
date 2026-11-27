@@ -7,8 +7,8 @@ use std::collections::BTreeSet;
 use gpui_astryx::{
     AnyElement, Axis, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, CardVariant,
     Checkbox, ControlSize, Divider, DividerVariant, ElementId, Elevation, Heading,
-    IntoElement as _, ParentElement as _, RadioList, RadioListItem, Styled as _, Switch, Text,
-    TextColor, TextRole, px,
+    IntoElement as _, ParentElement as _, ProgressBar, ProgressBarVariant, RadioList,
+    RadioListItem, Styled as _, Switch, Text, TextColor, TextRole, px,
 };
 use serde_json::{Map, Value};
 
@@ -41,6 +41,7 @@ fn node(
         "CheckboxInput" => checkbox(&mut props, id)?,
         "Divider" => divider(&mut props)?,
         "RadioList" => radio_list(&mut props, &mut children, id)?,
+        "ProgressBar" => progress_bar(&mut props, id)?,
         _ => {
             return Err(format!(
                 "no GPUI mapping for component `{component}` in crates/parity/src/cases.rs"
@@ -211,6 +212,34 @@ fn checkbox(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> 
         .disabled(props.bool("isDisabled")?.unwrap_or(false))
         .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false))
         .into_any_element())
+}
+
+fn progress_bar(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
+    let variant = match props.str("variant")?.unwrap_or("accent") {
+        "accent" => ProgressBarVariant::Accent,
+        "success" => ProgressBarVariant::Success,
+        "warning" => ProgressBarVariant::Warning,
+        "error" => ProgressBarVariant::Error,
+        "neutral" => ProgressBarVariant::Neutral,
+        other => {
+            return Err(format!(
+                "ProgressBar variant `{other}` has no GPUI equivalent"
+            ));
+        }
+    };
+    let mut bar = ProgressBar::new(id, props.required_str("label")?.to_owned())
+        .variant(variant)
+        .value_label(props.bool("hasValueLabel")?.unwrap_or(false))
+        .indeterminate(props.bool("isIndeterminate")?.unwrap_or(false))
+        .disabled(props.bool("isDisabled")?.unwrap_or(false))
+        .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false));
+    if let Some(value) = props.number("value")? {
+        bar = bar.value(value);
+    }
+    if let Some(max) = props.number("max")? {
+        bar = bar.max(max);
+    }
+    Ok(bar.into_any_element())
 }
 
 fn radio_list(

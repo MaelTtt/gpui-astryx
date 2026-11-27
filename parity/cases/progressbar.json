@@ -1,0 +1,17 @@
+{
+  "component": "ProgressBar",
+  "cases": [
+    {"name": "default", "width": 240, "props": {"label": "Upload", "value": 40}},
+    {"name": "value-label", "width": 240, "props": {"label": "Upload", "value": 72, "hasValueLabel": true}},
+    {"name": "custom-max", "width": 240, "props": {"label": "Disk usage", "value": 3.2, "max": 5, "hasValueLabel": true}},
+    {"name": "empty", "width": 240, "props": {"label": "Not started", "value": 0, "hasValueLabel": true}},
+    {"name": "full", "width": 240, "props": {"label": "Done", "value": 100}},
+    {"name": "success", "width": 240, "props": {"label": "Passed", "value": 60, "variant": "success"}},
+    {"name": "warning", "width": 240, "props": {"label": "Quota", "value": 85, "variant": "warning"}},
+    {"name": "error", "width": 240, "props": {"label": "Failed", "value": 30, "variant": "error"}},
+    {"name": "neutral", "width": 240, "props": {"label": "Indexing", "value": 50, "variant": "neutral"}},
+    {"name": "disabled", "width": 240, "props": {"label": "Canceled", "value": 30, "hasValueLabel": true, "isDisabled": true}},
+    {"name": "label-hidden", "width": 240, "props": {"label": "Hidden", "value": 55, "isLabelHidden": true}},
+    {"name": "label-hidden-value", "width": 240, "props": {"label": "Hidden", "value": 55, "isLabelHidden": true, "hasValueLabel": true}, "texts": ["55%"]}
+  ]
+}

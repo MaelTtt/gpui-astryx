@@ -162,7 +162,8 @@ pub(crate) fn render(file: &CaseFile, out: &Path, combos: &[(String, Mode)]) -> 
                 .capture_screenshot(handle)
                 .map_err(|e| format!("GPUI's offscreen renderer is unavailable: {e}"))?;
             paint.name = case.name.clone();
-            let texts = case_texts(&case.props, case.children.as_ref());
+            let mut texts = case_texts(&case.props, case.children.as_ref());
+            texts.extend(case.texts.iter().cloned());
             (paint.fonts, paint.font_metrics) =
                 text_system.fonts_of(texts.iter().map(String::as_str));
             paint.shot = format!("gpui-{i}.png");
@@ -439,6 +440,9 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
                 q.corner_radii = quad.corner_radii;
                 q.border_widths = quad.border_widths;
                 q.border_color = quad.border_color;
+                // An inner fill is clipped to the inside of the border; the
+                // merged box is the outer one.
+                q.content_mask = quad.content_mask;
             }
             None => out.push((n, quad)),
         }
@@ -506,7 +510,9 @@ fn extract(window: &Window, case: Bounds<Pixels>) -> CasePaint {
         if background.is_none() && gradient.is_none() && border.iter().all(|w| *w == 0.0) {
             continue;
         }
-        let r = rect(&quad.bounds);
+        // What the content mask (an overflow clip) lets show, as the web
+        // capture reports a clipped box.
+        let r = rect(&quad.bounds.intersect(&quad.content_mask.bounds));
         paint.boxes.push(PaintBox {
             rect: r,
             background,
