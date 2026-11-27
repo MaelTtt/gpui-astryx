@@ -1,0 +1,480 @@
+//! The active Astryx theme, light and dark mode, and conversion of Astryx
+//! token values into GPUI values.
+
+use astryx_tokens::{Color, Mode, ShadowLayer, Tokens, TypeStyle};
+use gpui::{
+    App, BoxShadow, FontFallbacks, FontWeight, Global, Hsla, Rgba, SharedString, WindowAppearance,
+    point, px,
+};
+
+/// The active Astryx theme: which bundled theme, which mode, and whether the
+/// mode follows the system appearance.
+///
+/// Read it with [`ActiveTheme::theme`] or [`ActiveTheme::tokens`]; change it
+/// with [`Theme::set_theme`], [`Theme::set_mode`] and
+/// [`Theme::follow_system`]. Each change refreshes every window and projects
+/// the Astryx values into GPUI Kit's base theme, so foundation pieces such as
+/// scrollbars and resize handles match.
+#[derive(Clone, Debug)]
+pub struct Theme {
+    theme: &'static astryx_tokens::Theme,
+    mode: Mode,
+    follow_system: bool,
+    fonts: Fonts,
+}
+
+/// GPUI-ready font families, resolved once per theme instead of per render.
+#[derive(Clone, Debug)]
+struct Fonts {
+    body: FontStack,
+    heading: FontStack,
+    code: FontStack,
+}
+
+/// A primary family and its fallbacks, as GPUI wants them.
+#[derive(Clone, Debug)]
+pub struct FontStack {
+    pub family: SharedString,
+    pub fallbacks: FontFallbacks,
+}
+
+impl Fonts {
+    fn resolve(theme: &astryx_tokens::Theme, cx: &App) -> Self {
+        let installed = cx.text_system().all_font_names();
+        let installed = |name: &str| installed.binary_search_by(|n| n.as_str().cmp(name)).is_ok();
+        // Families are the same in both modes.
+        let family = &theme.light.font.family;
+        Self {
+            body: font_stack(family.body, &installed),
+            heading: font_stack(family.heading, &installed),
+            code: font_stack(family.code, &installed),
+        }
+    }
+}
+
+impl Global for Theme {}
+
+impl Theme {
+    fn new(
+        theme: &'static astryx_tokens::Theme,
+        mode: Mode,
+        follow_system: bool,
+        cx: &App,
+    ) -> Self {
+        Self {
+            theme,
+            mode,
+            follow_system,
+            fonts: Fonts::resolve(theme, cx),
+        }
+    }
+
+    /// The same theme in another mode. Font families are the same in both
+    /// modes, so they are reused.
+    fn with_mode(&self, mode: Mode, follow_system: bool) -> Self {
+        Self {
+            mode,
+            follow_system,
+            ..self.clone()
+        }
+    }
+
+    /// The active theme.
+    #[must_use]
+    pub fn global(cx: &App) -> &Self {
+        cx.global::<Self>()
+    }
+
+    /// The bundled Astryx theme in use.
+    #[must_use]
+    pub fn astryx(&self) -> &'static astryx_tokens::Theme {
+        self.theme
+    }
+
+    /// The tokens of the active theme in the active mode.
+    #[must_use]
+    pub fn tokens(&self) -> &'static Tokens {
+        self.theme.tokens(self.mode)
+    }
+
+    /// The active mode.
+    #[must_use]
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    /// Whether the mode follows the system light or dark appearance.
+    #[must_use]
+    pub fn follows_system(&self) -> bool {
+        self.follow_system
+    }
+
+    /// The body font stack.
+    #[must_use]
+    pub fn body_font(&self) -> &FontStack {
+        &self.fonts.body
+    }
+
+    /// The heading font stack.
+    #[must_use]
+    pub fn heading_font(&self) -> &FontStack {
+        &self.fonts.heading
+    }
+
+    /// The code font stack.
+    #[must_use]
+    pub fn code_font(&self) -> &FontStack {
+        &self.fonts.code
+    }
+
+    /// Switch to another bundled theme, keeping the mode.
+    pub fn set_theme(theme: &'static astryx_tokens::Theme, cx: &mut App) {
+        let current = Self::global(cx);
+        let next = Self::new(theme, current.mode, current.follow_system, cx);
+        Self::apply(next, cx);
+    }
+
+    /// Re-resolve the theme's font stacks against the installed fonts. Call
+    /// after adding fonts with `cx.text_system().add_fonts`, for example to
+    /// bundle a theme's web font.
+    pub fn refresh_fonts(cx: &mut App) {
+        let current = Self::global(cx);
+        let next = Self::new(current.theme, current.mode, current.follow_system, cx);
+        Self::apply(next, cx);
+    }
+
+    /// Use a fixed mode. This stops following the system appearance.
+    pub fn set_mode(mode: Mode, cx: &mut App) {
+        let next = Self::global(cx).with_mode(mode, false);
+        Self::apply(next, cx);
+    }
+
+    /// Follow the system light or dark appearance again.
+    pub fn follow_system(cx: &mut App) {
+        let mode = mode_for(cx.window_appearance());
+        let next = Self::global(cx).with_mode(mode, true);
+        Self::apply(next, cx);
+    }
+
+    /// Adopt a window's appearance when the theme follows the system.
+    /// [`crate::open_window`] calls this for you.
+    pub fn sync_system_appearance(appearance: WindowAppearance, cx: &mut App) {
+        let current = Self::global(cx);
+        let mode = mode_for(appearance);
+        if current.follow_system && current.mode != mode {
+            let next = current.with_mode(mode, true);
+            Self::apply(next, cx);
+        }
+    }
+
+    fn apply(theme: Self, cx: &mut App) {
+        project_into_base(&theme, cx);
+        cx.set_global(theme);
+        cx.refresh_windows();
+    }
+}
+
+pub(crate) fn init(cx: &mut App) {
+    let theme = Theme::new(
+        &astryx_tokens::themes::DEFAULT,
+        mode_for(cx.window_appearance()),
+        true,
+        cx,
+    );
+    project_into_base(&theme, cx);
+    cx.set_global(theme);
+}
+
+fn mode_for(appearance: WindowAppearance) -> Mode {
+    match appearance {
+        WindowAppearance::Dark | WindowAppearance::VibrantDark => Mode::Dark,
+        WindowAppearance::Light | WindowAppearance::VibrantLight => Mode::Light,
+    }
+}
+
+/// GPUI Kit's base layer draws a few things itself (scrollbars, resize
+/// handles, input frames). Give it Astryx's semantic values.
+fn project_into_base(theme: &Theme, cx: &mut App) {
+    let t = theme.tokens();
+    let base = gpui::base::Theme::global_mut(cx);
+    base.appearance = match theme.mode {
+        Mode::Light => gpui::base::ThemeAppearance::Light,
+        Mode::Dark => gpui::base::ThemeAppearance::Dark,
+    };
+    let tokens = &mut base.tokens;
+    let c = &t.color;
+    let colors = &mut tokens.colors;
+    colors.background = c.background_body.hsla();
+    colors.foreground = c.text_primary.hsla();
+    colors.surface = c.background_surface.hsla();
+    colors.surface_foreground = c.text_primary.hsla();
+    colors.primary = c.accent.hsla();
+    colors.primary_foreground = c.on_accent.hsla();
+    colors.secondary = c.neutral.hsla();
+    colors.secondary_foreground = c.text_primary.hsla();
+    colors.muted = c.background_muted.hsla();
+    colors.muted_foreground = c.text_secondary.hsla();
+    colors.accent = c.accent_muted.hsla();
+    colors.accent_foreground = c.text_primary.hsla();
+    colors.destructive = c.error.hsla();
+    colors.destructive_foreground = c.on_error.hsla();
+    colors.border = c.border.hsla();
+    colors.input = c.border_emphasized.hsla();
+    colors.ring = t.focus.outline_color.hsla();
+    colors.selection = c.accent.with_alpha_factor(0.3).hsla();
+
+    let r = &t.radius;
+    tokens.radius.none = px(r.none);
+    tokens.radius.sm = px(r.inner);
+    tokens.radius.md = px(r.element);
+    tokens.radius.lg = px(r.container);
+    tokens.radius.xl = px(r.page);
+    tokens.radius.full = px(r.full);
+
+    let s = &t.space;
+    tokens.spacing.xxs = px(s.s0_5);
+    tokens.spacing.xs = px(s.s1);
+    tokens.spacing.sm = px(s.s2);
+    tokens.spacing.md = px(s.s3);
+    tokens.spacing.lg = px(s.s4);
+    tokens.spacing.xl = px(s.s6);
+    tokens.spacing.xxl = px(s.s8);
+
+    let typography = &mut tokens.typography;
+    typography.sans = theme.fonts.body.family.clone();
+    typography.mono = theme.fonts.code.family.clone();
+    let text = |style: &TypeStyle| {
+        let mut token = typography_token();
+        token.size = px(style.size);
+        token.line_height = px(style.line_height());
+        token.weight = FontWeight(style.weight);
+        token
+    };
+    typography.xs = text(&t.text.supporting);
+    typography.sm = text(&t.text.label);
+    typography.md = text(&t.text.body);
+    typography.lg = text(&t.text.large);
+    typography.xl = text(&t.text.heading_3);
+    typography.mono_md = text(&t.text.code);
+
+    tokens.shadow.sm = shadows(t.shadow.low);
+    tokens.shadow.md = shadows(t.shadow.med);
+    tokens.shadow.lg = shadows(t.shadow.high);
+}
+
+fn typography_token() -> gpui::base::theme_tokens::TextStyleToken {
+    gpui::base::theme_tokens::TextStyleToken::default()
+}
+
+/// Turn a CSS font-family stack into the GPUI family and fallbacks a browser
+/// would use on this machine.
+///
+/// GPUI resolves only exact, installed family names, and when the primary
+/// family is missing it falls back to its own stack at the default weight.
+/// So each CSS family is kept only if it is installed, and CSS generics
+/// (`system-ui`, `sans-serif`, `monospace`, ...) expand to the platform's
+/// usual families. `installed` answers whether GPUI can load a family.
+fn font_stack<'a>(families: &[&'a str], installed: &dyn Fn(&str) -> bool) -> FontStack {
+    // GPUI's own name for the platform UI font. It always resolves on macOS
+    // and Windows; on Linux GPUI maps it to IBM Plex Sans.
+    const SYSTEM_UI: &str = ".SystemUIFont";
+    // GPUI's Linux text system picks faces by their stored weight and does
+    // not apply a variable font's weight axis, so a variable family (Adwaita
+    // Sans, recent Cantarell) draws every weight as regular. Families that
+    // usually ship as static faces come first.
+    const SANS: &[&str] = &[
+        SYSTEM_UI,
+        "Segoe UI",
+        "Ubuntu",
+        "Noto Sans",
+        "DejaVu Sans",
+        "Liberation Sans",
+        "Adwaita Sans",
+        "Cantarell",
+        "Helvetica",
+        "Arial",
+    ];
+    const MONO: &[&str] = &[
+        "SF Mono",
+        "Menlo",
+        "Cascadia Mono",
+        "Consolas",
+        "Adwaita Mono",
+        "Ubuntu Mono",
+        "Noto Sans Mono",
+        "DejaVu Sans Mono",
+        "Liberation Mono",
+        "Courier New",
+    ];
+    const SERIF: &[&str] = &[
+        "New York",
+        "Georgia",
+        "Noto Serif",
+        "DejaVu Serif",
+        "Liberation Serif",
+        "Times New Roman",
+    ];
+
+    let is_installed = |name: &str| {
+        if name == SYSTEM_UI {
+            cfg!(any(target_os = "macos", target_os = "windows")) || installed("IBM Plex Sans")
+        } else {
+            installed(name)
+        }
+    };
+    let mut names: Vec<&'a str> = Vec::with_capacity(families.len() + 4);
+    let mut push = |name: &'a str| {
+        if !names.contains(&name) && is_installed(name) {
+            names.push(name);
+        }
+    };
+    for family in families {
+        match *family {
+            "-apple-system" | "BlinkMacSystemFont" | "system-ui" | "ui-sans-serif"
+            | "sans-serif" => SANS.iter().for_each(|&name| push(name)),
+            "ui-monospace" | "monospace" => MONO.iter().for_each(|&name| push(name)),
+            "ui-serif" | "serif" => SERIF.iter().for_each(|&name| push(name)),
+            other => push(other),
+        }
+    }
+    let mut names = names.into_iter();
+    FontStack {
+        // Nothing installed: let GPUI pick its own fallback.
+        family: names.next().unwrap_or(SYSTEM_UI).into(),
+        fallbacks: FontFallbacks::from_fonts(names.map(str::to_owned).collect()),
+    }
+}
+/// GPUI conversions and CSS color math for Astryx [`Color`]s.
+pub trait ColorExt {
+    /// The color as GPUI's [`Hsla`].
+    fn hsla(self) -> Hsla;
+    /// This color painted over `under` (CSS source-over compositing).
+    #[must_use]
+    fn over(self, under: Color) -> Color;
+    /// CSS `color-mix(in srgb, self, other <amount>)`, `amount` in `0..=1`.
+    #[must_use]
+    fn mix(self, other: Color, amount: f32) -> Color;
+}
+
+impl ColorExt for Color {
+    fn hsla(self) -> Hsla {
+        Rgba {
+            r: f32::from(self.r) / 255.0,
+            g: f32::from(self.g) / 255.0,
+            b: f32::from(self.b) / 255.0,
+            a: f32::from(self.a) / 255.0,
+        }
+        .into()
+    }
+
+    fn over(self, under: Color) -> Color {
+        let fa = f32::from(self.a) / 255.0;
+        let ba = f32::from(under.a) / 255.0;
+        let a = fa + ba * (1.0 - fa);
+        if a <= 0.0 {
+            return Color::rgba(0);
+        }
+        let channel = |f: u8, b: u8| {
+            let v = (f32::from(f) * fa + f32::from(b) * ba * (1.0 - fa)) / a;
+            v.round().clamp(0.0, 255.0) as u8
+        };
+        Color {
+            r: channel(self.r, under.r),
+            g: channel(self.g, under.g),
+            b: channel(self.b, under.b),
+            a: (a * 255.0).round() as u8,
+        }
+    }
+
+    fn mix(self, other: Color, amount: f32) -> Color {
+        // color-mix in srgb interpolates premultiplied channels.
+        let p = amount.clamp(0.0, 1.0);
+        let (sa, oa) = (f32::from(self.a) / 255.0, f32::from(other.a) / 255.0);
+        let a = sa * (1.0 - p) + oa * p;
+        if a <= 0.0 {
+            return Color::rgba(0);
+        }
+        let channel = |s: u8, o: u8| {
+            let v = (f32::from(s) * sa * (1.0 - p) + f32::from(o) * oa * p) / a;
+            v.round().clamp(0.0, 255.0) as u8
+        };
+        Color {
+            r: channel(self.r, other.r),
+            g: channel(self.g, other.g),
+            b: channel(self.b, other.b),
+            a: (a * 255.0).round() as u8,
+        }
+    }
+}
+
+/// An Astryx shadow token as GPUI box shadows.
+#[must_use]
+pub fn shadows(layers: &[ShadowLayer]) -> Vec<BoxShadow> {
+    layers
+        .iter()
+        .map(|layer| BoxShadow {
+            color: layer.color.hsla(),
+            offset: point(px(layer.x), px(layer.y)),
+            blur_radius: px(layer.blur),
+            spread_radius: px(layer.spread),
+            inset: layer.inset,
+        })
+        .collect()
+}
+
+/// Read the active theme from any GPUI context.
+pub trait ActiveTheme {
+    /// The active [`Theme`].
+    fn theme(&self) -> &Theme;
+
+    /// The active tokens: the theme's values in the active mode.
+    fn tokens(&self) -> &'static Tokens {
+        self.theme().tokens()
+    }
+}
+
+impl ActiveTheme for App {
+    #[inline]
+    fn theme(&self) -> &Theme {
+        Theme::global(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compositing_matches_css() {
+        let white = Color::rgba(0xFFFF_FFFF);
+        let half_black = Color::rgba(0x0000_0080);
+        assert_eq!(half_black.over(white), Color::rgba(0x7F7F_7FFF));
+        assert_eq!(Color::rgba(0).over(white), white);
+        assert_eq!(
+            white.mix(Color::rgba(0x0000_00FF), 0.5),
+            Color::rgba(0x8080_80FF)
+        );
+    }
+
+    #[test]
+    fn font_stacks_resolve_like_a_browser() {
+        let installed = |name: &str| ["Noto Sans", "DejaVu Sans Mono", "Arial"].contains(&name);
+        let stack = font_stack(
+            &["Figtree", "-apple-system", "Arial", "sans-serif"],
+            &installed,
+        );
+        if cfg!(any(target_os = "macos", target_os = "windows")) {
+            assert_eq!(stack.family.as_ref(), ".SystemUIFont");
+        } else {
+            assert_eq!(stack.family.as_ref(), "Noto Sans");
+            assert_eq!(stack.fallbacks.fallback_list(), ["Arial"]);
+        }
+
+        let stack = font_stack(&["SF Mono", "Monaco", "monospace"], &installed);
+        assert_eq!(stack.family.as_ref(), "DejaVu Sans Mono");
+        assert!(stack.fallbacks.fallback_list().is_empty());
+
+        let stack = font_stack(&["Missing"], &|_| false);
+        assert_eq!(stack.family.as_ref(), ".SystemUIFont");
+    }
+}

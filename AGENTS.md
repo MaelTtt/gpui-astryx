@@ -1,0 +1,48 @@
+# AGENTS.md
+
+Guidance for coding agents and contributors working in this repository.
+
+## What this is
+
+An unofficial port of Astryx (Meta's MIT-licensed design system) to GPUI.
+Never claim affiliation with Meta. Keep the "Unofficial" wording in crate
+descriptions, docs and README.
+
+## Commands
+
+```sh
+cargo run                                  # gallery (default member)
+cargo run -- --theme <name> --mode <light|dark>
+cargo fmt --all
+cargo clippy --workspace --all-targets -- --deny warnings
+cargo test --workspace                     # unit, headless UI (tests/ui.rs), doc
+cargo xtask tokens [--check]               # tokens.json -> generated.rs
+cargo xtask export-tokens [--check]        # Astryx packages -> tokens.json -> generated.rs
+cargo deny check
+```
+
+## Rules
+
+- Values come from tokens. Components read `cx.tokens()`; never hard-code a
+  color, spacing, radius or type value that Astryx defines as a token. Sizes
+  Astryx hard-codes in its component source (switch track, thumb) may be
+  constants, with a comment naming the Astryx source.
+- Match the Astryx component: read its source under `packages/core/src/<Name>`
+  in the Astryx repository for variants, sizes and token usage before adding
+  or changing a component.
+- Never edit `crates/astryx-tokens/src/generated.rs` or `data/tokens.json` by
+  hand. Change the exporter or xtask and regenerate.
+- `tools/token-export/vendor/css-values.mjs` is a verbatim copy of Astryx's
+  `packages/native/scripts/css-values.mjs`; update it only by copying a newer
+  upstream file.
+- Behavior (focus, keyboard, accessibility) comes from `gpui-base`
+  primitives; do not reimplement it. Styling lives in this repository.
+- Pin `gpui-kit` exactly; a GPUI Kit release can move to a new GPUI snapshot.
+- Components are `RenderOnce` builders: `new(...)` plus chained setters
+  marked `#[must_use]`, one fluent chain in `render` (`when`, `when_some`,
+  `map`). Interactive controls are controlled: `on_change` reports the next
+  value by reference so `cx.listener` fits.
+- Add a builder test for each component, and a headless test in
+  `crates/gpui-astryx/tests/ui.rs` for behavior (clicks, keys, theme changes).
+- For a visual change, run the gallery and look at it in light and dark and in
+  more than one theme.

@@ -1,0 +1,24 @@
+{
+  "name": "gpui-astryx-token-export",
+  "private": true,
+  "type": "module",
+  "description": "Build-time exporter: resolves every published Astryx theme with Astryx core's own resolver and writes static token values for the Rust code generator.",
+  "license": "MIT OR Apache-2.0",
+  "packageManager": "pnpm@10.12.4",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "export": "node export.mjs"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "0.7.17",
+    "@astryxdesign/theme-butter": "0.7.17",
+    "@astryxdesign/theme-chocolate": "0.7.17",
+    "@astryxdesign/theme-gothic": "0.7.17",
+    "@astryxdesign/theme-matcha": "0.7.17",
+    "@astryxdesign/theme-neutral": "0.7.17",
+    "@astryxdesign/theme-stone": "0.7.17",
+    "@astryxdesign/theme-y2k": "0.7.17"
+  }
+}

@@ -1,0 +1,73 @@
+[workspace]
+members = ["crates/*", "xtask"]
+default-members = ["crates/gallery"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/maelttt/gpui-astryx"
+homepage = "https://github.com/maelttt/gpui-astryx"
+authors = ["gpui-astryx contributors"]
+categories = ["gui"]
+keywords = ["gpui", "astryx", "design-system", "ui", "desktop"]
+
+[workspace.dependencies]
+astryx-tokens = { path = "crates/astryx-tokens", version = "0.1.0" }
+gpui-astryx = { path = "crates/gpui-astryx", version = "0.1.0" }
+
+# GPUI arrives through GPUI Kit, which pins the exact `gpui-pre-*` snapshot it
+# was built against and re-exports GPUI at its root. Only its foundation
+# (`gpui-base`) is used: Astryx owns every pixel. When official GPUI crates
+# ship, GPUI Kit migrates internally and imports here stay `gpui_astryx::*`.
+# Pin exactly: a GPUI Kit release may move to a newer GPUI snapshot.
+gpui-kit = { version = "=0.11.0", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "allow"
+rust_2018_idioms = { level = "warn", priority = -1 }
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+print_stdout = "warn"
+redundant_clone = "warn"
+# GPUI builder chains and render closures trip these without being wrong.
+type_complexity = "allow"
+too_many_arguments = "allow"
+module_inception = "allow"
+
+# Keep Cargo's default codegen units in dev: incremental rebuilds re-codegen
+# whole units, so fewer units make every edit slower.
+[profile.dev]
+debug = "limited"
+split-debuginfo = "unpacked"
+
+# GPUI's layout, text shaping and rendering crates are hot even in debug
+# builds; optimizing them costs little compile time and keeps the gallery
+# smooth. Proc-macro crates are left alone on purpose.
+[profile.dev.package]
+gpui-pre = { opt-level = 3 }
+gpui-pre-platform = { opt-level = 3 }
+gpui-pre-sum-tree = { opt-level = 3 }
+taffy = { opt-level = 3 }
+rustybuzz = { opt-level = 3 }
+ttf-parser = { opt-level = 3 }
+resvg = { opt-level = 3 }
+smol = { opt-level = 3 }
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
+
+# `cargo build --profile dist` for shipped binaries: slower to build, smaller
+# and faster to run.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+panic = "abort"

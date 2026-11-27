@@ -1,0 +1,396 @@
+//! The gpui-astryx gallery: every component in every bundled theme.
+//!
+//! `cargo run` (the gallery is the default member), optionally with
+//! `-- --theme <name> --mode <light|dark>`.
+
+use gpui_astryx::{
+    tokens::{Mode, themes},
+    *,
+};
+
+struct Gallery {
+    clicks: usize,
+    notifications: bool,
+    compact: bool,
+    terms: bool,
+    newsletter: bool,
+}
+
+impl Gallery {
+    fn new() -> Self {
+        Self {
+            clicks: 0,
+            notifications: true,
+            compact: false,
+            terms: true,
+            newsletter: false,
+        }
+    }
+
+    fn sidebar(&self, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let t = theme.tokens();
+        let active = theme.astryx().name;
+        let mode = theme.mode();
+        let follows = theme.follows_system();
+        div()
+            .id("sidebar")
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(220.0))
+            .h_full()
+            .overflow_y_scroll()
+            .gap(px(t.space.s2))
+            .p(px(t.space.s4))
+            .bg(t.color.background_surface.hsla())
+            .border_r(px(t.size.border_width))
+            .border_color(t.color.border.hsla())
+            .child(Heading::new(5, "gpui-astryx"))
+            .child(
+                Text::new("Theme")
+                    .role(TextRole::Label)
+                    .color(TextColor::Secondary),
+            )
+            .children(themes::ALL.iter().map(|theme| {
+                let theme: &'static tokens::Theme = theme;
+                Button::new(
+                    SharedString::from(format!("theme-{}", theme.name)),
+                    theme.name,
+                )
+                .variant(ButtonVariant::Ghost)
+                .size(ButtonSize::Sm)
+                .selected(theme.name == active)
+                .justify_start()
+                .on_click(move |_, _, cx| Theme::set_theme(theme, cx))
+            }))
+            .child(Divider::horizontal().my(px(t.space.s2)))
+            .child(
+                Text::new("Mode")
+                    .role(TextRole::Label)
+                    .color(TextColor::Secondary),
+            )
+            .child(
+                Switch::new("dark-mode", "Dark")
+                    .checked(mode == Mode::Dark)
+                    .on_change(|dark, _, cx| {
+                        Theme::set_mode(if *dark { Mode::Dark } else { Mode::Light }, cx);
+                    }),
+            )
+            .child(
+                Checkbox::new("follow-system", "Follow system")
+                    .checked(follows)
+                    .on_change(move |follow, _, cx| {
+                        if *follow {
+                            Theme::follow_system(cx);
+                        } else {
+                            Theme::set_mode(mode, cx);
+                        }
+                    }),
+            )
+    }
+}
+
+fn section(title: &'static str, description: &'static str, content: impl IntoElement) -> Card {
+    Card::new()
+        .gap_3()
+        .child(Heading::new(4, title))
+        .child(Text::new(description).color(TextColor::Secondary))
+        .child(content)
+}
+
+fn row() -> Div {
+    div().flex().flex_wrap().items_center().gap_3()
+}
+
+/// One of the gallery's columns; they wrap under each other when narrow.
+fn column() -> Div {
+    div().flex().flex_col().flex_1().min_w(px(400.0)).gap_5()
+}
+impl Render for Gallery {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        let t = cx.tokens();
+        let clicks = self.clicks;
+
+        let buttons = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                row()
+                    .child(
+                        Button::new("primary", "Primary")
+                            .variant(ButtonVariant::Primary)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.clicks += 1;
+                                cx.notify();
+                            })),
+                    )
+                    .child(Button::new("secondary", "Secondary"))
+                    .child(Button::new("ghost", "Ghost").variant(ButtonVariant::Ghost))
+                    .child(Button::new("destructive", "Delete").variant(ButtonVariant::Destructive))
+                    .child(
+                        Button::new("disabled", "Disabled")
+                            .variant(ButtonVariant::Primary)
+                            .disabled(true),
+                    ),
+            )
+            .child(
+                row()
+                    .child(Button::new("sm", "Small").size(ButtonSize::Sm))
+                    .child(Button::new("md", "Medium"))
+                    .child(Button::new("lg", "Large").size(ButtonSize::Lg))
+                    .child(
+                        Button::new("elevated", "Elevated")
+                            .variant(ButtonVariant::Primary)
+                            .elevation(Elevation::Med),
+                    )
+                    .child(
+                        Button::new("inbox", "Inbox")
+                            .child(Badge::new(clicks.to_string()).variant(BadgeVariant::Info)),
+                    ),
+            )
+            .child(
+                Text::new(format!("Primary clicked {clicks} times"))
+                    .role(TextRole::Supporting)
+                    .color(TextColor::Secondary),
+            );
+
+        let typography = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(Text::new("Display").role(TextRole::Display2))
+            .children((1..=6).map(|level| Heading::new(level, format!("Heading {level}"))))
+            .child(Text::new("Large text for introductions.").role(TextRole::Large))
+            .child(Text::new(
+                "Body text is the default for running copy and descriptions.",
+            ))
+            .child(
+                Text::new("Supporting text adds detail.")
+                    .role(TextRole::Supporting)
+                    .color(TextColor::Secondary),
+            )
+            .child(Text::new("Accent text").color(TextColor::Accent))
+            .child(Text::new("Disabled text").color(TextColor::Disabled))
+            .child(
+                Text::new("let tokens = themes::DEFAULT.tokens(Mode::Dark);").role(TextRole::Code),
+            );
+
+        let badges = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                row()
+                    .child(Badge::new("Neutral"))
+                    .child(Badge::new("Info").variant(BadgeVariant::Info))
+                    .child(Badge::new("Success").variant(BadgeVariant::Success))
+                    .child(Badge::new("Warning").variant(BadgeVariant::Warning))
+                    .child(Badge::new("Error").variant(BadgeVariant::Error)),
+            )
+            .child(
+                row().children(
+                    [
+                        ("Blue", BadgeVariant::Blue),
+                        ("Cyan", BadgeVariant::Cyan),
+                        ("Green", BadgeVariant::Green),
+                        ("Orange", BadgeVariant::Orange),
+                        ("Pink", BadgeVariant::Pink),
+                        ("Purple", BadgeVariant::Purple),
+                        ("Red", BadgeVariant::Red),
+                        ("Teal", BadgeVariant::Teal),
+                        ("Yellow", BadgeVariant::Yellow),
+                    ]
+                    .map(|(label, variant)| Badge::new(label).variant(variant)),
+                ),
+            );
+
+        let controls = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                Switch::new("notifications", "Notifications")
+                    .checked(self.notifications)
+                    .on_change(cx.listener(|this, checked, _, cx| {
+                        this.notifications = *checked;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Switch::new("compact", "Compact (small)")
+                    .size(ControlSize::Sm)
+                    .checked(self.compact)
+                    .on_change(cx.listener(|this, checked, _, cx| {
+                        this.compact = *checked;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Switch::new("locked", "Disabled")
+                    .checked(true)
+                    .disabled(true),
+            )
+            .child(Divider::horizontal())
+            .child(
+                Checkbox::new("terms", "I accept the terms")
+                    .checked(self.terms)
+                    .on_change(cx.listener(|this, checked, _, cx| {
+                        this.terms = *checked;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Checkbox::new("newsletter", "Send me the newsletter (small)")
+                    .size(ControlSize::Sm)
+                    .checked(self.newsletter)
+                    .on_change(cx.listener(|this, checked, _, cx| {
+                        this.newsletter = *checked;
+                        cx.notify();
+                    })),
+            )
+            .child(Checkbox::new("readonly", "Disabled").disabled(true));
+
+        let cards = row().items_start().children(
+            [
+                ("Default", CardVariant::Default, Elevation::None),
+                ("Muted", CardVariant::Muted, Elevation::None),
+                ("Blue", CardVariant::Blue, Elevation::None),
+                ("Elevated", CardVariant::Default, Elevation::High),
+            ]
+            .map(|(title, variant, elevation)| {
+                Card::new()
+                    .variant(variant)
+                    .elevation(elevation)
+                    .w(px(170.0))
+                    .gap_1()
+                    .child(Text::new(title).role(TextRole::Label))
+                    .child(
+                        Text::new("Cards group one item.")
+                            .role(TextRole::Supporting)
+                            .color(TextColor::Secondary),
+                    )
+            }),
+        );
+
+        let dividers = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(Divider::horizontal())
+            .child(Divider::horizontal().variant(DividerVariant::Strong))
+            .child(Divider::horizontal().label("or"))
+            .child(
+                row()
+                    .h(px(40.0))
+                    .child(Text::new("Left"))
+                    .child(Divider::vertical())
+                    .child(Text::new("Right")),
+            );
+
+        div()
+            .flex()
+            .size_full()
+            .astryx_page(cx)
+            .child(self.sidebar(cx))
+            .child(
+                div()
+                    .id("content")
+                    .flex_1()
+                    .h_full()
+                    .overflow_y_scroll()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_start()
+                            .gap(px(t.space.s5))
+                            .p(px(t.space.s6))
+                            .child(
+                                column()
+                                    .child(section(
+                                        "Button",
+                                        "Variants, sizes, elevation and children.",
+                                        buttons,
+                                    ))
+                                    .child(section(
+                                        "Badge",
+                                        "Status and decorative colors.",
+                                        badges,
+                                    ))
+                                    .child(section(
+                                        "Switch and Checkbox",
+                                        "Controlled; click or use Tab and Space.",
+                                        controls,
+                                    )),
+                            )
+                            .child(
+                                column()
+                                    .child(section(
+                                        "Typography",
+                                        "Text roles, headings and color roles.",
+                                        typography,
+                                    ))
+                                    .child(section("Card", "Variants and elevation.", cards))
+                                    .child(section(
+                                        "Divider",
+                                        "Subtle, strong, labelled and vertical.",
+                                        dividers,
+                                    )),
+                            ),
+                    ),
+            )
+    }
+}
+
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let mut theme = None;
+    let mut mode = None;
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--theme" => theme = args.next(),
+            "--mode" => mode = args.next(),
+            _ => {}
+        }
+    }
+
+    gpui_astryx::application().run(move |cx| {
+        gpui_astryx::init(cx);
+        if let Some(name) = theme {
+            match themes::by_name(&name) {
+                Some(theme) => Theme::set_theme(theme, cx),
+                None => eprintln!("unknown theme {name:?}; bundled themes: {}", theme_names()),
+            }
+        }
+        match mode.as_deref() {
+            Some("light") => Theme::set_mode(Mode::Light, cx),
+            Some("dark") => Theme::set_mode(Mode::Dark, cx),
+            Some(other) => eprintln!("unknown mode {other:?}; use light or dark"),
+            None => {}
+        }
+
+        let bounds = Bounds::centered(None, size(px(1180.0), px(860.0)), cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            titlebar: Some(TitlebarOptions {
+                title: Some("gpui-astryx gallery".into()),
+                ..Default::default()
+            }),
+            app_id: Some("gpui-astryx-gallery".into()),
+            ..Default::default()
+        };
+        gpui_astryx::open_window(options, cx, |_, cx| cx.new(|_| Gallery::new()))
+            .expect("failed to open the gallery window");
+        cx.activate(true);
+    });
+}
+
+fn theme_names() -> String {
+    themes::ALL
+        .iter()
+        .map(|t| t.name)
+        .collect::<Vec<_>>()
+        .join(", ")
+}

@@ -1,0 +1,128 @@
+# gpui-astryx
+
+[Astryx](https://github.com/meta/astryx), Meta's open source design system, as
+native [GPUI](https://gpui.rs) components for Rust desktop apps.
+
+> Unofficial. Not affiliated with or endorsed by Meta. Astryx is MIT licensed
+> by Meta Platforms, Inc.; see [NOTICE](NOTICE).
+
+Every bundled Astryx theme (astryx, butter, chocolate, gothic, matcha,
+neutral, stone, y2k) in light and dark, with values resolved by Astryx core's
+own resolver, so colors, spacing, radii, type and shadows match the web.
+
+```rust
+use gpui_astryx::*;
+
+struct Hello;
+
+impl Render for Hello {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .astryx_page(cx)
+            .p_4()
+            .gap_2()
+            .child(Heading::new(1, "Hello"))
+            .child(Button::new("go", "Let's go").variant(ButtonVariant::Primary))
+    }
+}
+
+fn main() {
+    gpui_astryx::application().run(|cx| {
+        gpui_astryx::init(cx);
+        gpui_astryx::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
+            .expect("failed to open window");
+    });
+}
+```
+
+```toml
+[dependencies]
+gpui-astryx = { git = "https://github.com/maelttt/gpui-astryx" }
+```
+
+`gpui-astryx` is the only dependency an app needs: GPUI is re-exported at the
+root through [GPUI Kit](https://gpui-kit.com), which pins a matching GPUI
+snapshot.
+
+## Gallery
+
+```sh
+cargo run                                   # every component, theme picker, mode switch
+cargo run -- --theme matcha --mode dark
+```
+
+## Components
+
+| Component | Astryx options |
+| --- | --- |
+| `Button` | primary, secondary, ghost, destructive; sm, md, lg; elevation; selected; icon-only; children |
+| `Text` | body, large, label, supporting, code, display 1-3; primary, secondary, disabled, accent, inherit; weight |
+| `Heading` | levels 1-6 |
+| `Badge` | neutral, info, success, warning, error, nine hues |
+| `Card` | default, transparent, muted, ten hues; elevation; padding |
+| `Divider` | horizontal, vertical; subtle, strong; label |
+| `Switch` | controlled; sm, md; disabled; hidden label |
+| `Checkbox` | controlled; sm, md; disabled; hidden label |
+
+Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
+from `gpui-base`, GPUI Kit's unstyled layer. Astryx's focus outline is drawn
+only for keyboard focus, like `:focus-visible`.
+
+## Theming
+
+```rust
+use gpui_astryx::{Theme, tokens::{Mode, themes}};
+
+Theme::set_theme(&themes::NEUTRAL, cx); // keeps the mode
+Theme::set_mode(Mode::Dark, cx);        // stops following the system
+Theme::follow_system(cx);               // follow light/dark again
+let t = cx.tokens();                    // typed tokens: t.color.accent, t.space.s4, ...
+```
+
+The default follows the system appearance; `gpui_astryx::open_window` keeps
+it in sync. Changes also reach GPUI Kit's base theme, so scrollbars and other
+foundation pieces match.
+
+Font stacks resolve like a browser: the first installed family in the theme's
+CSS stack wins, and CSS generics (`system-ui`, `monospace`, `serif`) expand to
+the platform's usual families. After adding fonts with
+`cx.text_system().add_fonts`, call `Theme::refresh_fonts(cx)`.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `crates/astryx-tokens` | `no_std`, zero-dependency typed tokens for every theme and mode, usable without GPUI |
+| `crates/gpui-astryx` | the theme global and components |
+| `crates/gallery` | the showcase app (`cargo run`) |
+| `tools/token-export` | Node exporter: pinned `@astryxdesign/*` packages, Astryx core's resolver |
+| `xtask` | `cargo xtask tokens` (Rust codegen), `cargo xtask export-tokens` (Node + codegen) |
+
+### Updating Astryx
+
+1. Bump the `@astryxdesign/*` versions in `tools/token-export/package.json`
+   and run `pnpm install` there.
+2. Run `cargo xtask export-tokens`, review the diff of
+   `crates/astryx-tokens/data/tokens.json`, and commit it with the generated
+   Rust.
+
+CI fails when the committed tokens or generated Rust drift from the pinned
+packages.
+
+## Known gaps
+
+- Component-scoped theme overrides are not exported yet. Some themes restyle
+  text inside colored cards (for example Butter's `card` hues); here those
+  cards use the global text colors.
+- GPUI's Linux text system does not apply a variable font's weight axis, so
+  stacks prefer families that ship static faces. With only a variable family
+  installed, every weight draws as regular.
+- The checkbox mark is a text glyph, not Astryx's SVG path.
+- Eight components so far; Astryx has many more.
+
+## License
+
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
+[MIT license](LICENSE-MIT) at your option. Astryx-derived material is MIT,
+© Meta Platforms, Inc.; see [NOTICE](NOTICE).

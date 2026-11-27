@@ -1,0 +1,223 @@
+//! Headless interaction tests: real GPUI windows, simulated input.
+
+// GPUI's test macro expands to `gpui::` paths.
+extern crate gpui_kit as gpui;
+
+use std::{cell::Cell, rc::Rc};
+
+use gpui_astryx::{
+    ActiveTheme as _, AnyElement, AstryxStyled as _, Badge, BadgeVariant, Button, ButtonVariant,
+    Card, CardVariant, Checkbox, ColorExt as _, Context, ControlSize, Divider, DividerVariant,
+    Elevation, Heading, InteractiveElement as _, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke,
+    Modifiers, ParentElement as _, Render, Styled as _, Switch, TestAppContext, Text, TextRole,
+    Theme, VisualTestContext, Window, div, point, px,
+    tokens::{Mode, themes},
+};
+/// One control at the window's top-left corner.
+struct Harness {
+    build: Box<dyn Fn() -> AnyElement>,
+}
+
+impl Render for Harness {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        div()
+            .size(px(300.0))
+            .astryx_page(cx)
+            .tab_group()
+            .child((self.build)())
+    }
+}
+
+fn mount(
+    cx: &mut TestAppContext,
+    build: impl Fn() -> AnyElement + 'static,
+) -> &mut VisualTestContext {
+    cx.update(gpui_astryx::init);
+    let (_, cx) = cx.add_window_view(move |_, _| Harness {
+        build: Box::new(build),
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx
+}
+
+fn press(cx: &mut VisualTestContext, key: &str) {
+    let keystroke =
+        cx.update(|_, cx| Keystroke::parse_with_os(key, cx.platform_info().os).unwrap());
+    cx.simulate_event(KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    cx.simulate_event(KeyUpEvent { keystroke });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+fn click(cx: &mut VisualTestContext, x: f32, y: f32) {
+    cx.simulate_click(point(px(x), px(y)), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+#[gpui::test]
+fn button_clicks_by_pointer_and_keyboard(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let clicks = clicks.clone();
+            Button::new("save", "Save")
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .into_any_element()
+        }
+    });
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 1);
+
+    press(cx, "space");
+    press(cx, "enter");
+    assert_eq!(clicks.get(), 3);
+}
+
+#[gpui::test]
+fn disabled_button_ignores_clicks(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let clicks = clicks.clone();
+            Button::new("save", "Save")
+                .disabled(true)
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .into_any_element()
+        }
+    });
+
+    click(cx, 10.0, 10.0);
+    press(cx, "space");
+    assert_eq!(clicks.get(), 0);
+}
+
+#[gpui::test]
+fn switch_reports_the_next_value(cx: &mut TestAppContext) {
+    let checked = Rc::new(Cell::new(false));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let (checked, changes) = (checked.clone(), changes.clone());
+        move || {
+            let (store, changes) = (checked.clone(), changes.clone());
+            Switch::new("wifi", "Wi-Fi")
+                .checked(checked.get())
+                .on_change(move |value, _, _| {
+                    store.set(*value);
+                    changes.set(changes.get() + 1);
+                })
+                .into_any_element()
+        }
+    });
+
+    click(cx, 10.0, 10.0);
+    assert!(checked.get());
+    // The switch is controlled: the next render passes the stored value back.
+    press(cx, "space");
+    assert!(!checked.get());
+    assert_eq!(changes.get(), 2);
+}
+
+#[gpui::test]
+fn disabled_switch_does_not_change(cx: &mut TestAppContext) {
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let changes = changes.clone();
+        move || {
+            let changes = changes.clone();
+            Switch::new("wifi", "Wi-Fi")
+                .disabled(true)
+                .on_change(move |_, _, _| changes.set(changes.get() + 1))
+                .into_any_element()
+        }
+    });
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(changes.get(), 0);
+}
+
+#[gpui::test]
+fn checkbox_reports_the_next_value(cx: &mut TestAppContext) {
+    let checked = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let checked = checked.clone();
+        move || {
+            let store = checked.clone();
+            Checkbox::new("terms", "Accept")
+                .checked(checked.get())
+                .on_change(move |value, _, _| store.set(*value))
+                .into_any_element()
+        }
+    });
+
+    click(cx, 8.0, 8.0);
+    assert!(checked.get());
+    press(cx, "space");
+    assert!(!checked.get());
+}
+
+#[gpui::test]
+fn theme_and_mode_switch_at_runtime(cx: &mut TestAppContext) {
+    let cx = mount(cx, || Text::new("Hello").into_any_element());
+
+    cx.update(|_, cx| {
+        assert_eq!(cx.theme().astryx().name, "astryx");
+        assert!(cx.theme().follows_system());
+
+        Theme::set_theme(&themes::MATCHA, cx);
+        Theme::set_mode(Mode::Dark, cx);
+        assert_eq!(cx.theme().astryx().name, "matcha");
+        assert_eq!(cx.theme().mode(), Mode::Dark);
+        assert!(!cx.theme().follows_system());
+        assert_eq!(cx.tokens(), themes::MATCHA.tokens(Mode::Dark));
+
+        // GPUI Kit's base theme follows, so foundation pieces match.
+        let accent = themes::MATCHA.dark.color.accent.hsla();
+        assert_eq!(gpui::base::Theme::global(cx).tokens.colors.primary, accent);
+
+        Theme::follow_system(cx);
+        assert!(cx.theme().follows_system());
+        assert_eq!(cx.theme().astryx().name, "matcha");
+    });
+}
+
+#[gpui::test]
+fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .flex()
+            .flex_col()
+            .child(Heading::new(1, "Title"))
+            .child(Text::new("Code").role(TextRole::Code))
+            .child(
+                Button::new("b", "Go")
+                    .variant(ButtonVariant::Primary)
+                    .elevation(Elevation::High),
+            )
+            .child(Badge::new("New").variant(BadgeVariant::Success))
+            .child(
+                Card::new()
+                    .variant(CardVariant::Muted)
+                    .child(Divider::horizontal().label("or")),
+            )
+            .child(Divider::vertical().variant(DividerVariant::Strong))
+            .child(Switch::new("s", "On").checked(true).size(ControlSize::Sm))
+            .child(Checkbox::new("c", "On").checked(true))
+            .into_any_element()
+    });
+
+    for theme in themes::ALL {
+        for mode in [Mode::Light, Mode::Dark] {
+            cx.update(|window, cx| {
+                Theme::set_theme(theme, cx);
+                Theme::set_mode(mode, cx);
+                window.draw(cx).clear(cx);
+            });
+        }
+    }
+}

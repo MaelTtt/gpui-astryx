@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        patterns: ["*"]
+        # GPUI Kit pins a GPUI snapshot; review its bumps on their own.
+        exclude-patterns: ["gpui-kit"]
+
+  # A new Astryx release: the `tokens` CI job fails until
+  # `cargo xtask export-tokens` is run and the result committed.
+  - package-ecosystem: npm
+    directory: /tools/token-export
+    schedule:
+      interval: weekly
+    groups:
+      astryx:
+        patterns: ["@astryxdesign/*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

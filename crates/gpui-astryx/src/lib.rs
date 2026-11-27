@@ -1,0 +1,90 @@
+//! [Astryx](https://astryx.atmeta.com), Meta's open source design system, as
+//! native [GPUI](https://gpui.rs) components.
+//!
+//! This crate is one dependency: GPUI is re-exported at the root (through
+//! [GPUI Kit](https://gpui-kit.com), which pins a matching GPUI snapshot), so
+//! `use gpui_astryx::*;` gives you GPUI, the Astryx theme and the components.
+//! Behavior (focus, keyboard, accessibility) comes from `gpui-base`, GPUI
+//! Kit's unstyled layer; every visual comes from Astryx tokens.
+//!
+//! ```no_run
+//! use gpui_astryx::*;
+//!
+//! struct Hello;
+//!
+//! impl Render for Hello {
+//!     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+//!         div()
+//!             .size_full()
+//!             .astryx_page(cx)
+//!             .p_4()
+//!             .child(Heading::new(1, "Hello"))
+//!             .child(Button::new("go", "Let's go").variant(ButtonVariant::Primary))
+//!     }
+//! }
+//!
+//! fn main() {
+//!     gpui_astryx::application().run(|cx| {
+//!         gpui_astryx::init(cx);
+//!         gpui_astryx::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
+//!             .expect("failed to open window");
+//!     });
+//! }
+//! ```
+//!
+//! Astryx is © Meta Platforms, Inc. and licensed under MIT. This project is an
+//! unofficial port and is not affiliated with or endorsed by Meta.
+
+// GPUI's derive macros expand to `gpui::...` paths; this alias resolves them
+// through the GPUI Kit facade, whichever GPUI backend it is built on. Public
+// (and hidden) like GPUI Kit's own `gpui` alias, which it would otherwise shadow.
+#[doc(hidden)]
+pub extern crate gpui_kit as gpui;
+
+pub mod components;
+mod styled;
+pub mod theme;
+
+pub use gpui_kit::*;
+
+/// The Astryx design tokens, independent of GPUI.
+pub use astryx_tokens as tokens;
+
+pub use components::{
+    Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, CardVariant, Checkbox,
+    ControlSize, Divider, DividerVariant, Elevation, Heading, Switch, Text, TextColor, TextRole,
+};
+pub use styled::AstryxStyled;
+pub use theme::{ActiveTheme, ColorExt, Theme};
+pub use tokens::Mode;
+
+/// Initialize GPUI Kit's foundation and the Astryx theme.
+///
+/// Call once, before opening windows. The theme starts on Astryx's default
+/// theme, following the system light or dark appearance.
+pub fn init(cx: &mut App) {
+    gpui_kit::base::init(cx);
+    theme::init(cx);
+}
+
+/// Open a window whose content follows the Astryx theme.
+///
+/// Like [`gpui_kit::open_window`], the window gets GPUI Kit's `Root` (overlay
+/// hosting, Tab navigation). The theme also tracks the window's light or dark
+/// appearance while [`Theme::follows_system`] is on. Returns the window and the
+/// content entity. In an async context, call this inside `cx.update`.
+pub fn open_window<V: Render>(
+    options: WindowOptions,
+    cx: &mut App,
+    build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+) -> Result<(AnyWindowHandle, Entity<V>)> {
+    gpui_kit::open_window(options, cx, |window, cx| {
+        Theme::sync_system_appearance(window.appearance(), cx);
+        window
+            .observe_window_appearance(|window, cx| {
+                Theme::sync_system_appearance(window.appearance(), cx);
+            })
+            .detach();
+        build(window, cx)
+    })
+}

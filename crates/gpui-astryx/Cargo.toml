@@ -1,0 +1,33 @@
+[package]
+name = "gpui-astryx"
+description = "Astryx, Meta's open source design system, as native GPUI components. Unofficial."
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+categories.workspace = true
+keywords.workspace = true
+
+[features]
+default = ["x11"]
+# Linux keeps Wayland enabled when X11 is turned off.
+x11 = ["gpui-kit/x11"]
+# Select GPUI Fast (incremental rendering) for GPUI and its foundation layers.
+gpui-fast = ["gpui-kit/gpui-fast"]
+# GPUI's headless test harness, for UI tests in this crate and in apps.
+test-support = ["gpui-kit/test-support"]
+inspector = ["gpui-kit/inspector"]
+
+[dependencies]
+astryx-tokens.workspace = true
+gpui-kit.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true
