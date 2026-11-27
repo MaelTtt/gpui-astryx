@@ -77,6 +77,9 @@ pub(crate) struct CasePaint {
     pub shadows: Vec<PaintShadow>,
     /// Glyphs and icons: the pixels a rasterizer inks.
     pub ink: Vec<Ink>,
+    /// Each text element's unrounded width (web only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub runs: Vec<RunWidth>,
     /// Paint the capture saw but could not measure; a case with warnings
     /// cannot pass.
     #[serde(default)]
@@ -88,6 +91,15 @@ pub(crate) struct CasePaint {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub font_metrics: BTreeMap<String, [f32; 2]>,
     pub shot: String,
+}
+
+/// A text element's advance width as the browser laid it out: its widest
+/// line, before any rounding.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+pub(crate) struct RunWidth {
+    /// The `TextLine::run` it measures.
+    pub run: u32,
+    pub width: f32,
 }
 
 /// A filled or bordered rectangle.

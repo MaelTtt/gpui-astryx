@@ -592,10 +592,24 @@ fn extract(window: &Window, case: Bounds<Pixels>) -> CasePaint {
         });
     }
 
+    // A shadow painted in pieces, each clipped to its own content mask (a
+    // drop shadow kept outside its box), is one shadow.
+    let mut seen: Vec<&gpui_astryx::Shadow> = Vec::new();
     for (n, shadow) in scene.shadows.iter().enumerate() {
         if !within(&shadow.shape_bounds) || !shown(&shadow.bounds, &shadow.content_mask) {
             continue;
         }
+        let same = |s: &&gpui_astryx::Shadow| {
+            s.shape_bounds == shadow.shape_bounds
+                && s.shape_corner_radii == shadow.shape_corner_radii
+                && s.blur_radius == shadow.blur_radius
+                && s.color == shadow.color
+                && s.inset == shadow.inset
+        };
+        if seen.iter().any(same) {
+            continue;
+        }
+        seen.push(shadow);
         let Some(c) = color(shadow.color) else {
             continue;
         };

@@ -113,7 +113,8 @@ Chrome does. After adding fonts with
 | `crates/astryx-tokens` | `no_std`, zero-dependency typed tokens for every theme and mode, usable without GPUI |
 | `crates/gpui-astryx` | the theme global and components |
 | `crates/gallery` | the showcase app (`cargo run`) |
-| `tools/token-export` | Node exporter: pinned `@astryxdesign/*` packages, Astryx core's resolver |
+| `tools` | the Node tools, one pnpm workspace with one lockfile; the pinned `@astryxdesign/*` versions are its catalog (`pnpm-workspace.yaml`) |
+| `tools/token-export` | Node exporter: Astryx core's resolver |
 | `crates/parity` | the parity check against Astryx web, and `gallery-shot` (headless gallery screenshots) |
 | `parity` | parity cases and `contracts.json`, Astryx's documented props per component |
 | `tools/parity-web` | the web side of the parity check: headless Chrome and the DOM walker |
@@ -121,8 +122,8 @@ Chrome does. After adding fonts with
 
 ### Updating Astryx
 
-1. Bump the `@astryxdesign/*` versions in `tools/token-export/package.json`
-   and run `pnpm install` there.
+1. Bump the `@astryxdesign/*` versions in the catalog in
+   `tools/pnpm-workspace.yaml` and run `pnpm install` in `tools`.
 2. Run `cargo xtask export-tokens`, review the diff of
    `crates/astryx-tokens/data/tokens.json` and `parity/contracts.json`, and
    commit them with the generated Rust.

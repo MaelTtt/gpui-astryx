@@ -31,7 +31,9 @@ pub use text_area::{TextArea, TextAreaSize};
 pub use text_input::{InputStatus, InputStatusType, TextInput, TextInputSize};
 
 use astryx_tokens::{Color, ComponentStyle, ShadowLayer, Tokens};
-use gpui::{Styled, px};
+use gpui::{
+    Bounds, BoxShadow, ContentMask, Corners, IntoElement, Pixels, Styled, Window, canvas, point, px,
+};
 
 use crate::theme::ColorExt as _;
 
@@ -163,6 +165,132 @@ pub(crate) fn padding_box(border_width: f32, corners: [f32; 4]) -> gpui::Div {
         .rounded_br(br)
         .rounded_bl(bl)
 }
+
+/// The drop shadows of the box this is a child of (with corners top-left,
+/// top-right, bottom-right, bottom-left and a `border` wide border), painted
+/// only outside that box, as CSS paints them. GPUI paints the whole blurred
+/// shape, under the box too, where a translucent background lets it show.
+/// GPUI clips only to rectangles, so the shadows paint once per rectangle
+/// outside the box: four bands around it and, along each rounded corner, rows
+/// of one device pixel out to the curve. Add it as the box's first child.
+pub(crate) fn drop_shadows(
+    shadows: Vec<BoxShadow>,
+    corners: [f32; 4],
+    border: f32,
+) -> impl IntoElement {
+    let outset = px(-border);
+    canvas(
+        |_, _, _| {},
+        move |bounds, (), window, _| paint_outside(bounds, corners, &shadows, window),
+    )
+    .absolute()
+    .top(outset)
+    .right(outset)
+    .bottom(outset)
+    .left(outset)
+}
+
+fn paint_outside(
+    bounds: Bounds<Pixels>,
+    corners: [f32; 4],
+    shadows: &[BoxShadow],
+    window: &mut Window,
+) {
+    let shadows: Vec<BoxShadow> = shadows.iter().filter(|s| !s.inset).cloned().collect();
+    if shadows.is_empty() {
+        return;
+    }
+    let scale = window.scale_factor();
+    // The box as GPUI paints it, in device pixels: snapped outward.
+    let left = (f32::from(bounds.left()) * scale).floor();
+    let top = (f32::from(bounds.top()) * scale).floor();
+    let right = (f32::from(bounds.right()) * scale).ceil();
+    let bottom = (f32::from(bounds.bottom()) * scale).ceil();
+    let (width, height) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+    // CSS shrinks all radii together when they would overlap.
+    let [tl, tr, br, bl] = corners;
+    let fit = [
+        width / (tl + tr),
+        width / (bl + br),
+        height / (tl + bl),
+        height / (tr + br),
+    ]
+    .into_iter()
+    .filter(|f| f.is_finite())
+    .fold(1.0, f32::min);
+    let radii = corners.map(|r| r * fit);
+    let corner_radii = Corners {
+        top_left: px(radii[0]),
+        top_right: px(radii[1]),
+        bottom_right: px(radii[2]),
+        bottom_left: px(radii[3]),
+    };
+    let reach = shadows
+        .iter()
+        .map(|s| {
+            f32::from(s.offset.x.abs().max(s.offset.y.abs()))
+                + f32::from(s.spread_radius).max(0.0)
+                + 3.0 * f32::from(s.blur_radius)
+        })
+        .fold(0.0, f32::max);
+    let reach = (reach * scale).ceil() + 1.0;
+
+    let mut paint = |l: f32, t: f32, r: f32, b: f32| {
+        if r <= l || b <= t {
+            return;
+        }
+        let mask = Bounds::from_corners(
+            point(px(l / scale), px(t / scale)),
+            point(px(r / scale), px(b / scale)),
+        );
+        window.with_content_mask(Some(ContentMask { bounds: mask }), |window| {
+            window.paint_drop_shadows(bounds, corner_radii, &shadows);
+        });
+    };
+    paint(left - reach, top - reach, right + reach, top);
+    paint(left - reach, bottom, right + reach, bottom + reach);
+    paint(left - reach, top, left, bottom);
+    paint(right, top, right + reach, bottom);
+
+    // Each corner outside its curve, in rows of one device pixel counted from
+    // the corner's horizontal edge; rows of equal width paint together.
+    for (k, radius) in radii.into_iter().enumerate() {
+        let r = radius * scale;
+        if r <= 0.0 {
+            continue;
+        }
+        let rows = r.ceil() as u32;
+        let width_at = |row: u32| {
+            let y = (row as f32 + 0.5).min(r);
+            let dy = r - y;
+            (r - (r * r - dy * dy).max(0.0).sqrt()).round()
+        };
+        let mut row = 0;
+        while row < rows {
+            let w = width_at(row);
+            let mut end = row + 1;
+            while end < rows && width_at(end) == w {
+                end += 1;
+            }
+            if w > 0.0 {
+                let (near, far) = (row as f32, end as f32);
+                let (y0, y1) = if k < 2 {
+                    (top + near, top + far)
+                } else {
+                    (bottom - far, bottom - near)
+                };
+                let (x0, x1) = if k == 0 || k == 3 {
+                    (left, left + w)
+                } else {
+                    (right - w, right)
+                };
+                paint(x0, y0, x1, y1);
+            }
+            row = end;
+        }
+    }
+}
+
 /// A theme's inline padding (start, end), from `padding-inline` or the
 /// `padding` shorthand.
 pub(crate) fn themed_padding_inline(style: &ComponentStyle<'_>) -> Option<[f32; 2]> {

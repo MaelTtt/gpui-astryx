@@ -38,12 +38,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
-          package_json_file: tools/token-export/package.json
+          package_json_file: tools/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: tools/token-export/pnpm-lock.yaml
+          cache-dependency-path: tools/pnpm-lock.yaml
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -70,12 +70,12 @@ jobs:
         run: echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
       - uses: pnpm/action-setup@v4
         with:
-          package_json_file: tools/parity-web/package.json
+          package_json_file: tools/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: tools/parity-web/pnpm-lock.yaml
+          cache-dependency-path: tools/pnpm-lock.yaml
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -95,7 +95,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: target/parity/*/*/web*
-          key: parity-web-${{ steps.fonts.outputs.hash }}-${{ hashFiles('parity/cases/**', 'tools/parity-web/**') }}
+          key: parity-web-${{ steps.fonts.outputs.hash }}-${{ hashFiles('parity/cases/**', 'tools/parity-web/**', 'tools/pnpm-*.yaml') }}
           restore-keys: parity-web-${{ steps.fonts.outputs.hash }}-
       - run: cargo xtask parity all
       - name: Upload reports and diff images
@@ -143,6 +143,19 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+          # The action's default RUSTFLAGS ("-D warnings") would override
+          # .cargo/config.toml's target rustflags, dropping the 8 MB Windows
+          # stack. Clippy below denies warnings instead.
+          rustflags: ""
+      # Fails if the stack flag stops reaching rustc on Windows.
+      - name: Check the Windows stack flag
+        if: runner.os == 'Windows'
+        run: |
+          # Extra rustc arguments force a rebuild of xtask, whose verbose
+          # rustc command line then shows the flags Cargo passed.
+          cargo rustc --package xtask --bin xtask --verbose -- --cfg stack_check > rustc.log 2>&1 || { cat rustc.log; exit 1; }
+          grep -q 'link-arg=/STACK:8000000' rustc.log || {
+            echo "link-arg=/STACK:8000000 does not reach rustc (RUSTFLAGS='${RUSTFLAGS-}')"; exit 1; }
       # One feature set for clippy and tests, so the GPUI build is shared.
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- --deny warnings

@@ -2,6 +2,7 @@
   "component": "RadioList",
   "cases": [
     {"name": "default", "props": {"label": "Notify me by", "value": "email"},
+     "fuzzy": {"pixels": 150, "reason": "Chrome antialiases a circle's edge softer than GPUI, and the checked accent circle shows it all around its rim"},
      "children": [
        {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
        {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}},
@@ -20,6 +21,7 @@
        {"component": "RadioListItem", "props": {"label": "Pro", "value": "pro"}}
      ]},
     {"name": "descriptions", "props": {"label": "Delivery", "value": "standard", "description": "Choose how fast it ships."},
+     "fuzzy": {"pixels": 150, "reason": "Chrome antialiases a circle's edge softer than GPUI, and the checked accent circle shows it all around its rim"},
      "children": [
        {"component": "RadioListItem", "props": {"label": "Standard", "value": "standard", "description": "Five to seven days"}},
        {"component": "RadioListItem", "props": {"label": "Express", "value": "express", "description": "Next day"}}
@@ -30,6 +32,7 @@
        {"component": "RadioListItem", "props": {"label": "Comfortable", "value": "comfortable"}}
      ]},
     {"name": "item-disabled", "props": {"label": "Region", "value": "eu"},
+     "fuzzy": {"pixels": 150, "reason": "Chrome antialiases a circle's edge softer than GPUI, and the checked accent circle shows it all around its rim"},
      "children": [
        {"component": "RadioListItem", "props": {"label": "Europe", "value": "eu"}},
        {"component": "RadioListItem", "props": {"label": "Asia", "value": "asia", "isDisabled": true}}

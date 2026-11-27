@@ -13,13 +13,15 @@ cargo xtask parity Text --fresh                    # recapture the web side
 ```
 
 A web capture is reused while nothing it depends on changed: the case file,
-the `tools/parity-web` harness and lockfile, `$CHROME`, and the theme and
-mode (a hash of them is `web.key` next to each `web.json`). Components run
+the `tools/parity-web` harness, the `tools` lockfile, `$CHROME`, and the
+theme and mode (a hash of them is `web.key` next to each `web.json`). Components run
 in parallel, each with its own Chrome, so `all` mostly costs the GPUI side.
 The optimized dev profile for the rasterizer and PNG crates (root
 `Cargo.toml`) keeps that side fast in debug builds.
 
-Requirements: Node with pnpm (dependencies install on first run). The web side
+Requirements: Node with pnpm. Each run first installs the locked packages
+(`pnpm install --frozen-lockfile` in `tools`, quick when nothing changed), so
+captures never come from packages the lockfile no longer names. The web side
 runs a pinned Chrome for Testing build (`CHROME_BUILD` in
 `tools/parity-web/run.mjs`), downloaded into `target/parity-chrome` on first
 use. Setting `$CHROME` to another binary overrides it, for debugging only:
@@ -81,11 +83,14 @@ destructive neutral-light: box <button> background: web #FFC4BEFF, gpui #C9303AF
 Fix the component, not the tolerance. Notes record differences that are
 accepted because no port could remove them:
 
-- GPUI rounds each text element's width up to a whole pixel. A box can be
-  up to a pixel wider for each text element side by side inside it, and a
-  box or glyph can sit up to a pixel further right for each text element
-  before it on its row. The web side numbers its text elements (`run` in
-  each glyph's `text`) to count them.
+- GPUI rounds each text element's width up to a whole pixel. The web side
+  numbers its text elements (`run` in each glyph's `text`) and records each
+  one's width, so the allowance is exactly what that rounding adds:
+  `ceil(w) - w` for a text element `w` pixels wide (with 0.02px for the
+  two shapers' differences inside the ceiling). A box can be wider by the
+  sum over the text elements side by side inside it, and a box, glyph or
+  shadow can sit further right by the sum over the text elements before it
+  on its row.
 - GPUI does not grow a shadow's radii with its spread; a shadow matches when
   it uses the element's radii.
 - Chrome rounds a font's ascent and descent to whole pixels before it centers
@@ -110,7 +115,10 @@ each case's screenshots are compared too, at 2 device pixels per CSS pixel:
   GPUI ink paired with it, grown by a CSS pixel) is skipped. It shows gray in
   the diff image.
 - Where a note accepts GPUI's text width rounding, the screenshots get the
-  same sideways allowance: the largest move accepted, rounded up.
+  same sideways allowance (the move accepted, rounded up) inside the moved
+  box or glyph's area only (a shadow's area includes its blur), and along
+  the right edge when the case itself is wider. Everywhere else a pixel
+  must match within one device pixel.
 - A case passes with up to 100 differing pixels: what Chrome and GPUI
   antialias differently along curved edges stays well under that.
 
@@ -147,3 +155,16 @@ targets, from the `.doc.mjs` files the pinned `@astryxdesign/core` ships.
 <Component>` prints one, with how many cases exercise each prop. The
 `options_match_astryx_contracts` test in `cases.rs` checks that every option
 enum offers exactly the values Astryx documents.
+
+## Theme rules read
+
+A theme rule can restyle something the web paints nowhere visible (a radius
+on a wrapper with no fill), so parity cannot show that gpui-astryx ignores
+it. The `every_theme_rule_is_read` test in `crates/parity/src/audit.rs`
+renders every case in every theme and mode with the tokens crate's `audit`
+feature recording each rule property a component asks for. It fails when a
+ported component's theme target (from `contracts.json`) has an exported rule
+nobody reads, unless `IGNORED` there lists it with the reason. It writes
+`parity/theme-reads.json`, which `cargo xtask astryx <Component>` prints
+under the theme targets; after a change, refresh it with
+`UPDATE_THEME_READS=1 cargo test -p astryx-parity every_theme_rule_is_read`.

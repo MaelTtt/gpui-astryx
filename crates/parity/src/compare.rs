@@ -2,13 +2,13 @@
 //! tolerance is a finding, named with both values; a case passes only with
 //! no findings and no unmeasured paint.
 
-use std::{cell::Cell, collections::BTreeMap, fmt::Write as _, fs, path::Path};
+use std::{cell::RefCell, collections::BTreeMap, fmt::Write as _, fs, path::Path};
 
 use image::{Rgba, RgbaImage};
 use serde::Serialize;
 
 use crate::{
-    format::{Capture, Case, CasePaint, Ink, PaintBox, PaintShadow, parse_hex},
+    format::{Capture, Case, CasePaint, Ink, PaintBox, PaintShadow, RunWidth, parse_hex},
     render::SCALE,
 };
 
@@ -71,8 +71,8 @@ pub(crate) fn compare(
     for (i, (w, g)) in web.cases.iter().zip(&gpui.cases).enumerate() {
         let mut findings = Vec::new();
         let mut notes = Vec::new();
-        let runs = TextRuns::new(&w.ink);
-        compare_case(w, g, &runs, &mut findings, &mut notes);
+        let runs = TextRuns::new(&w.ink, &w.runs);
+        compare_case(w, g, &runs, web.margin, &mut findings, &mut notes);
         let diff_image = w.shot.replacen("web-", "diff-", 1);
         let glyphs = glyph_areas(w, g)
             .into_iter()
@@ -80,15 +80,24 @@ pub(crate) fn compare(
                 [x, y, x + width, y + height].map(|v| (v + web.margin) * SCALE)
             })
             .collect::<Vec<_>>();
-        // Edges that text rounding moved get the same allowance in the
-        // screenshots.
-        let shift_x = SHIFT.max((runs.accepted.get() * SCALE).ceil() as i64);
+        // What text rounding moved may move as far in the screenshots,
+        // there and nowhere else.
+        let moved = runs
+            .moved
+            .borrow()
+            .iter()
+            .map(|&([x, y, width, height], by)| {
+                let area = [x - 1.0, y - 1.0, x + width + by + 1.0, y + height + 1.0]
+                    .map(|v| (v + web.margin) * SCALE);
+                (area, SHIFT.max((by * SCALE).ceil() as i64))
+            })
+            .collect::<Vec<_>>();
         let diff = pixel_diff(
             &dir.join(&w.shot),
             &dir.join(&g.shot),
             &dir.join(&diff_image),
             &glyphs,
-            shift_x,
+            &moved,
         )?;
         let allowed = cases[i]
             .fuzzy
@@ -123,6 +132,7 @@ fn compare_case(
     w: &CasePaint,
     g: &CasePaint,
     runs: &TextRuns,
+    margin: f32,
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
 ) {
@@ -140,6 +150,8 @@ fn compare_case(
         g.size[0],
         TOLERANCE.geometry,
         runs.across([0.0, 0.0, w.size[0], w.size[1]]),
+        // A wider case is a wider screenshot: its extra columns at the right.
+        Some([w.size[0] + margin, -margin, 0.0, w.size[1] + 2.0 * margin]),
     );
     num(
         findings,
@@ -168,7 +180,7 @@ fn compare_case(
 
     let pairs = match_by(&w.shadows, &g.shadows, |s| s.cast);
     for (wi, gi) in &pairs.matched {
-        compare_shadow(findings, notes, &w.shadows[*wi], &g.shadows[*gi]);
+        compare_shadow(findings, notes, runs, &w.shadows[*wi], &g.shadows[*gi]);
     }
     for wi in &pairs.web_only {
         findings.push(format!(
@@ -211,20 +223,32 @@ fn num(findings: &mut Vec<String>, what: &str, web: f32, gpui: f32, tolerance: f
 
 const TEXT_WIDTH_NOTE: &str = "GPUI rounds each text element's width up to a whole pixel";
 
-/// Where the web side's text elements are, for the allowance GPUI's text
-/// rounding needs. GPUI's text element rounds its width up to a whole pixel
-/// (`elements/text.rs` in gpui-pre), so each text element can be up to a
-/// pixel wider than in a browser, and what follows it on its row moves right
-/// by as much. Nothing in a port can change that.
+/// Where the web side's text elements are and how far GPUI's text rounding
+/// can move what follows them. GPUI's text element rounds its width up to a
+/// whole pixel (`elements/text.rs` in gpui-pre), so a text element `w` wide
+/// in the browser is `ceil(w)` wide in GPUI, and what follows it on its row
+/// moves right by the difference. Nothing in a port can change that; any
+/// move beyond it is a real difference.
 struct TextRuns {
-    /// Each text element's ink bounds, with its run id.
-    runs: Vec<(u32, [f32; 4])>,
-    /// The largest rightward move accepted so far, in CSS pixels.
-    accepted: Cell<f32>,
+    /// Each text element's ink bounds, with its run id and how much wider
+    /// GPUI lays it out.
+    runs: Vec<(u32, [f32; 4], f32)>,
+    /// Areas whose rightward move was accepted, with the move, in CSS pixels:
+    /// the screenshot comparison lets pixels there move as far.
+    moved: RefCell<Vec<([f32; 4], f32)>>,
+}
+
+/// How much wider GPUI lays out a text element the browser makes `width`
+/// wide: `ceil(width) - width`. Chrome and GPUI shape the same text a few
+/// hundredths of a pixel apart, so a width just under a whole pixel can
+/// round up past it in GPUI.
+fn rounding(width: Option<f32>) -> f32 {
+    const SHAPING: f32 = 0.02;
+    width.map_or(1.0, |w| (w + SHAPING).ceil() - w)
 }
 
 impl TextRuns {
-    fn new(ink: &[Ink]) -> Self {
+    fn new(ink: &[Ink], widths: &[RunWidth]) -> Self {
         let mut runs = BTreeMap::<u32, [f32; 4]>::new();
         for ink in ink {
             let Some(text) = ink.text else { continue };
@@ -239,9 +263,13 @@ impl TextRuns {
                 })
                 .or_insert(ink.rect);
         }
+        let width = |run: u32| widths.iter().find(|w| w.run == run).map(|w| w.width);
         Self {
-            runs: runs.into_iter().collect(),
-            accepted: Cell::new(0.0),
+            runs: runs
+                .into_iter()
+                .map(|(run, rect)| (run, rect, rounding(width(run))))
+                .collect(),
+            moved: RefCell::new(Vec::new()),
         }
     }
 
@@ -249,46 +277,48 @@ impl TextRuns {
         run[1] < bottom && top < run[1] + run[3]
     }
 
-    /// Text elements wholly left of `x` on the rows from `top` to `bottom`,
-    /// other than `own`: each moves what starts at `x` by up to a pixel.
+    /// How far the text elements wholly left of `x` on the rows from `top`
+    /// to `bottom`, other than `own`, can move what starts at `x`.
     fn before(&self, x: f32, top: f32, bottom: f32, own: Option<u32>) -> f32 {
         // Ink can overhang its element's advance a little.
         const OVERHANG: f32 = 1.0;
         self.runs
             .iter()
-            .filter(|(id, r)| {
+            .filter(|(id, r, _)| {
                 Some(*id) != own
                     && r[0] + r[2] <= x + OVERHANG
                     && Self::overlaps_rows(*r, top, bottom)
             })
-            .count() as f32
+            .map(|(_, _, extra)| extra)
+            .sum()
     }
 
-    /// The most text elements side by side within `rect`: each can widen it
-    /// by up to a pixel.
+    /// How much the text elements side by side within `rect` can widen it:
+    /// the most on any one row.
     fn across(&self, rect: [f32; 4]) -> f32 {
         const EDGE: f32 = 1.0;
-        let inside: Vec<[f32; 4]> = self
+        let inside: Vec<([f32; 4], f32)> = self
             .runs
             .iter()
-            .map(|(_, r)| *r)
-            .filter(|r| r[0] >= rect[0] - EDGE && r[0] + r[2] <= rect[0] + rect[2] + EDGE)
-            .filter(|r| Self::overlaps_rows(*r, rect[1], rect[1] + rect[3]))
+            .map(|(_, r, extra)| (*r, *extra))
+            .filter(|(r, _)| r[0] >= rect[0] - EDGE && r[0] + r[2] <= rect[0] + rect[2] + EDGE)
+            .filter(|(r, _)| Self::overlaps_rows(*r, rect[1], rect[1] + rect[3]))
             .collect();
         inside
             .iter()
-            .map(|r| {
+            .map(|(r, _)| {
                 inside
                     .iter()
-                    .filter(|o| Self::overlaps_rows(**o, r[1], r[1] + r[3]))
-                    .count()
+                    .filter(|(o, _)| Self::overlaps_rows(*o, r[1], r[1] + r[3]))
+                    .map(|(_, extra)| extra)
+                    .sum::<f32>()
             })
-            .max()
-            .unwrap_or(0) as f32
+            .fold(0.0, f32::max)
     }
 
     /// Compares a left edge or width that GPUI's text rounding can push right
-    /// (or widen) by up to `allowance` pixels beyond `tolerance`.
+    /// (or widen) by up to `allowance` pixels beyond `tolerance`. `area` is
+    /// what moves when it does, for the screenshot comparison.
     #[allow(clippy::too_many_arguments)]
     fn check(
         &self,
@@ -299,33 +329,24 @@ impl TextRuns {
         gpui: f32,
         tolerance: f32,
         allowance: f32,
+        area: Option<[f32; 4]>,
     ) {
         let moved = gpui - web;
         if allowance > 0.0
             && moved > tolerance + 1e-3
             && moved <= tolerance.max(0.0) + allowance + 1e-3
         {
-            self.accepted.set(self.accepted.get().max(moved));
+            if let Some(area) = area {
+                self.moved.borrow_mut().push((area, moved));
+            }
             notes.push(format!(
-                "{what}: web {web}, gpui {gpui} ({TEXT_WIDTH_NOTE}; {allowance} on its row)"
+                "{what}: web {web}, gpui {gpui} ({TEXT_WIDTH_NOTE}; up to {allowance:.2} on its row)"
             ));
         } else {
             num(findings, what, web, gpui, tolerance);
         }
     }
 }
-fn rect4(findings: &mut Vec<String>, what: &str, web: [f32; 4], gpui: [f32; 4], tolerance: f32) {
-    for (k, name) in ["x", "y", "width", "height"].iter().enumerate() {
-        num(
-            findings,
-            &format!("{what} {name}"),
-            web[k],
-            gpui[k],
-            tolerance,
-        );
-    }
-}
-
 fn color(findings: &mut Vec<String>, what: &str, web: Option<&str>, gpui: Option<&str>) {
     // Channels compare premultiplied: what a color adds to the page. A faint
     // overlay's channels can differ a lot without a visible difference.
@@ -389,6 +410,7 @@ fn compare_box(
         g.rect[0],
         TOLERANCE.geometry,
         runs.before(x, y, y + height, None),
+        Some(w.rect),
     );
     num(
         findings,
@@ -405,6 +427,7 @@ fn compare_box(
         g.rect[2],
         TOLERANCE.geometry,
         runs.across(w.rect),
+        Some(w.rect),
     );
     num(
         findings,
@@ -482,15 +505,53 @@ fn compare_box(
 fn compare_shadow(
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
+    runs: &TextRuns,
     w: &PaintShadow,
     g: &PaintShadow,
 ) {
     let what = format!("shadow {}", w.what);
-    rect4(
+    // A shadow is cast from its box, so text rounding moves and widens it as
+    // it does the box; its blur spreads that over the blur's reach.
+    let [x, y, width, height] = w.cast;
+    let reach = w.blur * 1.5;
+    let area = [
+        x - reach,
+        y - reach,
+        width + 2.0 * reach,
+        height + 2.0 * reach,
+    ];
+    runs.check(
         findings,
-        &format!("{what} cast shape"),
-        w.cast,
-        g.cast,
+        notes,
+        &format!("{what} cast shape x"),
+        x,
+        g.cast[0],
+        TOLERANCE.geometry,
+        runs.before(x, y, y + height, None),
+        Some(area),
+    );
+    num(
+        findings,
+        &format!("{what} cast shape y"),
+        y,
+        g.cast[1],
+        TOLERANCE.geometry,
+    );
+    runs.check(
+        findings,
+        notes,
+        &format!("{what} cast shape width"),
+        width,
+        g.cast[2],
+        TOLERANCE.geometry,
+        runs.across(w.cast),
+        Some(area),
+    );
+    num(
+        findings,
+        &format!("{what} cast shape height"),
+        height,
+        g.cast[3],
         TOLERANCE.geometry,
     );
     num(
@@ -627,6 +688,7 @@ fn compare_ink(
                     eb[k],
                     TOLERANCE.glyph,
                     before,
+                    Some(a.rect),
                 );
             } else {
                 num(findings, &what, ea[k], eb[k], TOLERANCE.glyph);
@@ -736,21 +798,22 @@ pub(crate) struct PixelDiff {
     pub max_delta: u8,
 }
 
-/// How far, in screenshot pixels, a pixel may move and still match: half a
-/// CSS pixel at the screenshots' 2x. Two rasterizers place antialiased edges
+/// How far, in screenshot pixels, a pixel may move and still match outside
+/// what text rounding moved: half a CSS pixel at the screenshots' 2x. Two rasterizers place antialiased edges
 /// and glyph stems a fraction of a pixel apart; anything missing, extra,
 /// recolored or moved further still differs.
 const SHIFT: i64 = 1;
 
 /// Writes web | GPUI | difference side by side; the difference shows the
 /// pixels `PixelDiff` counts in red and the skipped `glyphs` (left, top,
-/// right, bottom in screenshot pixels) in gray.
+/// right, bottom in screenshot pixels) in gray. Within each `moved` area
+/// (the same edges), a pixel may move right or left by the area's shift.
 fn pixel_diff(
     web: &Path,
     gpui: &Path,
     out: &Path,
     glyphs: &[[f32; 4]],
-    shift_x: i64,
+    moved: &[([f32; 4], i64)],
 ) -> Result<PixelDiff, String> {
     let load = |p: &Path| {
         image::open(p)
@@ -781,7 +844,7 @@ fn pixel_diff(
             .unwrap_or(0)
     };
     // The closest any pixel near (x, y) in `other` comes to `p`.
-    let nearest = |p: Rgba<u8>, other: &RgbaImage, x: i64, y: i64| {
+    let nearest = |p: Rgba<u8>, other: &RgbaImage, x: i64, y: i64, shift_x: i64| {
         let mut best = u8::MAX;
         for dy in -SHIFT..=SHIFT {
             for dx in -shift_x..=shift_x {
@@ -800,13 +863,17 @@ fn pixel_diff(
             let (pa, pb) = (px(&a, x, y), px(&b, x, y));
             #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
             let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
-            let skipped = glyphs
+            let inside = |[l, t, r, b]: &[f32; 4]| cx >= *l && cx < *r && cy >= *t && cy < *b;
+            let skipped = glyphs.iter().any(inside);
+            let shift_x = moved
                 .iter()
-                .any(|[l, t, r, b]| cx >= *l && cx < *r && cy >= *t && cy < *b);
+                .filter(|(area, _)| inside(area))
+                .map(|(_, shift)| *shift)
+                .fold(SHIFT, i64::max);
             let worst = if skipped {
                 0
             } else {
-                nearest(pa, &b, x, y).max(nearest(pb, &a, x, y))
+                nearest(pa, &b, x, y, shift_x).max(nearest(pb, &a, x, y, shift_x))
             };
             let differs = worst > TOLERANCE.pixel;
             if differs {

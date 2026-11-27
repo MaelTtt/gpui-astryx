@@ -8,9 +8,9 @@ use gpui::{
 };
 
 use super::{
-    Elevation, ThemedBox,
+    Elevation, ThemedBox, drop_shadows,
     focus::{focus_handle, focus_ring, is_focus_visible},
-    themed_padding_inline,
+    padding_box, themed_padding_inline,
 };
 use crate::{
     AstryxStyled as _,
@@ -197,7 +197,9 @@ impl RenderOnce for Button {
             t.focus.outline_color
         };
         let disabled = self.disabled;
-        let resting_shadow = shadows(self.elevation.layers(t));
+        let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))
+            .into_iter()
+            .partition(|shadow| shadow.inset);
         let style = self.style;
 
         gpui::base::Button::new(self.id)
@@ -213,7 +215,6 @@ impl RenderOnce for Button {
             .text_color(on_fill.hsla())
             .font_stack(theme.body_font())
             .type_style(&label_style)
-            .shadow(resting_shadow)
             .when(!disabled, |this| {
                 this.hover(move |s| s.bg(hover))
                     .active(move |s| s.bg(pressed))
@@ -224,6 +225,12 @@ impl RenderOnce for Button {
             .styles(move |s| {
                 s.selected(move |s| s.bg(pressed))
                     .disabled(|s| s.opacity(0.5))
+            })
+            .when(!outset.is_empty(), |this| {
+                this.child(drop_shadows(outset, frame.corners, frame.border.0))
+            })
+            .when(!inset.is_empty(), |this| {
+                this.child(padding_box(frame.border.0, frame.corners).shadow(inset))
             })
             .accessibility_label(self.label.clone())
             .when_some(self.on_click, |this, on_click| {

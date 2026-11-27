@@ -7,6 +7,10 @@
     {"name": "destructive", "props": {"label": "Delete", "variant": "destructive"}},
     {"name": "small", "props": {"label": "Small", "variant": "primary", "size": "sm"}},
     {"name": "large", "props": {"label": "Large", "variant": "primary", "size": "lg"}},
+    {"name": "elevation-low", "props": {"label": "Save", "variant": "secondary", "elevation": "low"}},
+    {"name": "elevation-med", "props": {"label": "Save", "variant": "secondary", "elevation": "med"}},
+    {"name": "elevation-high", "props": {"label": "Save", "variant": "primary", "elevation": "high"}},
+    {"name": "elevation-hover", "props": {"label": "Save", "variant": "secondary", "elevation": "high"}, "state": "hover"},
     {"name": "disabled", "props": {"label": "Save", "variant": "primary", "isDisabled": true}},
     {"name": "hover", "props": {"label": "Save", "variant": "secondary"}, "state": "hover"},
     {"name": "focus", "props": {"label": "Save", "variant": "primary"}, "state": "focus"}

@@ -10,15 +10,19 @@ updates:
         # GPUI Kit pins a GPUI snapshot; review its bumps on their own.
         exclude-patterns: ["gpui-kit"]
 
-  # A new Astryx release: the `tokens` CI job fails until
-  # `cargo xtask export-tokens` is run and the result committed.
+  # The Node tools: one pnpm workspace with one lockfile. A new Astryx
+  # release (bumped in the catalog in pnpm-workspace.yaml) fails the `tokens`
+  # CI job until `cargo xtask export-tokens` is run and the result
+  # committed; other bumps recapture the web side of the parity check.
   - package-ecosystem: npm
-    directory: /tools/token-export
+    directory: /tools
     schedule:
       interval: weekly
     groups:
       astryx:
-        patterns: ["@astryxdesign/*"]
+        patterns: ["@astryxdesign/*", "react", "react-dom"]
+      tools:
+        patterns: ["*"]
 
   - package-ecosystem: github-actions
     directory: /

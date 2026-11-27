@@ -27,7 +27,40 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "audit")]
+extern crate std;
+
 mod generated;
+
+/// Which theme rule properties components ask for (the `audit` feature):
+/// every exported rule should be read by the component it restyles.
+#[cfg(feature = "audit")]
+pub mod audit {
+    use std::{cell::RefCell, collections::BTreeSet, string::String};
+
+    /// What `ComponentStyle::scoped_tokens` reads: every token a theme scopes
+    /// to the component (the properties starting with `--`).
+    pub const SCOPED_TOKENS: &str = "--*";
+
+    std::thread_local! {
+        static READS: RefCell<BTreeSet<(String, String)>> = const { RefCell::new(BTreeSet::new()) };
+    }
+
+    pub(crate) fn record(component: &str, property: &str) {
+        READS.with(|reads| {
+            reads
+                .borrow_mut()
+                .insert((component.into(), property.into()));
+        });
+    }
+
+    /// The (component, property) pairs asked for on this thread since the
+    /// last call.
+    #[must_use]
+    pub fn take() -> BTreeSet<(String, String)> {
+        READS.with(|reads| core::mem::take(&mut *reads.borrow_mut()))
+    }
+}
 
 pub use generated::*;
 
@@ -329,6 +362,12 @@ impl<'a> ComponentStyle<'a> {
     /// The winning value of a property, if the theme sets it.
     #[must_use]
     pub fn get(&self, property: &str) -> Option<StyleValue> {
+        #[cfg(feature = "audit")]
+        audit::record(self.component, property);
+        self.resolve(property)
+    }
+
+    fn resolve(&self, property: &str) -> Option<StyleValue> {
         let mut best: Option<(usize, StyleValue)> = None;
         for rule in self.rules {
             if !self.applies(rule) {
@@ -354,6 +393,8 @@ impl<'a> ComponentStyle<'a> {
     /// rules out.
     #[must_use]
     pub fn scoped_tokens(&self, base: &Tokens) -> Option<Tokens> {
+        #[cfg(feature = "audit")]
+        audit::record(self.component, audit::SCOPED_TOKENS);
         let mut scoped: Option<Tokens> = None;
         for rule in self.rules {
             if !self.applies(rule) {
@@ -364,9 +405,10 @@ impl<'a> ComponentStyle<'a> {
                     continue;
                 }
                 let tokens = scoped.get_or_insert(*base);
-                let color = self
-                    .color(declaration.property, Color::rgba(0))
-                    .expect("scoped tokens are plain colors");
+                let color = match self.resolve(declaration.property) {
+                    Some(StyleValue::Color(color)) => color,
+                    _ => panic!("scoped tokens are plain colors"),
+                };
                 *tokens
                     .color_mut(declaration.property)
                     .expect("scoped tokens name color tokens") = color;

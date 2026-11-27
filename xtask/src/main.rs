@@ -138,6 +138,7 @@ fn astryx(args: &[String]) -> Result<()> {
     if !targets.is_empty() {
         println!("\ntheme targets: {}", targets.join(", "));
     }
+    print_theme_reads(&root, contract)?;
     if case_count == 0 {
         println!("\nno parity cases yet ({})", cases_path.display());
     } else {
@@ -151,13 +152,57 @@ fn astryx(args: &[String]) -> Result<()> {
     }
     Ok(())
 }
-fn export_tokens(check: bool) -> Result<()> {
-    let dir = repo_root().join("tools/token-export");
-    if !dir.join("node_modules").exists() {
-        run(Command::new("pnpm")
-            .args(["install", "--frozen-lockfile", "--ignore-scripts"])
-            .current_dir(&dir))?;
+/// What gpui-astryx reads of each theme target's rules, from
+/// `parity/theme-reads.json` (kept current by the parity crate's
+/// `every_theme_rule_is_read` test). Silent for unported components.
+fn print_theme_reads(root: &Path, contract: &Value) -> Result<()> {
+    let reads: Value = serde_json::from_str(
+        &std::fs::read_to_string(root.join("parity/theme-reads.json"))
+            .map_err(|e| format!("parity/theme-reads.json: {e}"))?,
+    )
+    .map_err(|e| format!("parity/theme-reads.json: {e}"))?;
+    for target in contract["themeTargets"].as_array().into_iter().flatten() {
+        let name = target["name"].as_str().unwrap_or("?");
+        let Some(entry) = reads["targets"].get(name) else {
+            continue;
+        };
+        let read: Vec<&str> = entry["reads"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        let read = if read.is_empty() {
+            "nothing".to_owned()
+        } else {
+            read.join(", ")
+        };
+        println!("  {name} reads: {read}");
+        for (property, reason) in entry["unread"].as_object().into_iter().flatten() {
+            println!(
+                "  {name} leaves {property} unread: {}",
+                reason.as_str().unwrap_or("?")
+            );
+        }
     }
+    Ok(())
+}
+
+/// Installs the Node tools' locked packages. Every run, not only when
+/// `node_modules` is missing: after a lockfile change, packages left over
+/// from the old one would produce results (and cached web captures keyed by
+/// the new lockfile) that the lockfile does not describe. An up-to-date
+/// install takes about a second.
+fn install_node_tools(root: &Path) -> Result<()> {
+    run(Command::new("pnpm")
+        .args(["install", "--frozen-lockfile", "--ignore-scripts"])
+        .current_dir(root.join("tools")))
+}
+
+fn export_tokens(check: bool) -> Result<()> {
+    let root = repo_root();
+    install_node_tools(&root)?;
+    let dir = root.join("tools/token-export");
     let mut node = Command::new("node");
     node.arg("export.mjs").current_dir(&dir);
     if check {
@@ -183,12 +228,7 @@ fn parity(args: &[String]) -> Result<()> {
     run(Command::new(env!("CARGO"))
         .args(["build", "--quiet", "--package", "astryx-parity"])
         .current_dir(&root))?;
-    let web = root.join("tools/parity-web");
-    if !web.join("node_modules").exists() {
-        run(Command::new("pnpm")
-            .args(["install", "--frozen-lockfile", "--ignore-scripts"])
-            .current_dir(&web))?;
-    }
+    install_node_tools(&root)?;
     if component != "all" {
         return parity_one(&root, component, args, 4, &mut |line| println!("{line}"));
     }
@@ -345,7 +385,8 @@ fn parity_binary(root: &Path) -> PathBuf {
 }
 
 /// What one web capture depends on: the cases, the capture code and its
-/// pinned packages (which pin Astryx and Chrome), a `$CHROME` override and
+/// locked packages (which pin Astryx and Chrome; `install_node_tools` keeps
+/// what is installed to the lockfile), a `$CHROME` override and
 /// the theme and mode. Fonts installed on the machine are not covered;
 /// `--fresh` recaptures after a font change.
 fn web_key(root: &Path, cases: &Path, combo: &str) -> Result<String> {
@@ -364,7 +405,8 @@ fn web_key(root: &Path, cases: &Path, combo: &str) -> Result<String> {
         web.join("extract.js"),
         web.join("harness.jsx"),
         web.join("package.json"),
-        web.join("pnpm-lock.yaml"),
+        root.join("tools/pnpm-workspace.yaml"),
+        root.join("tools/pnpm-lock.yaml"),
     ] {
         feed(&std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?);
     }

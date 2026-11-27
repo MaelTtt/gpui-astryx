@@ -1,0 +1,19 @@
+# The token exporter and the parity check's web side share one lockfile, so
+# the icons exported to Rust and the ones Chrome renders come from the same
+# packages: a shared dependency, such as the themes' lucide-react, resolves
+# once for both.
+packages:
+  - token-export
+  - parity-web
+
+catalog:
+  "@astryxdesign/core": 0.7.17
+  "@astryxdesign/theme-butter": 0.7.17
+  "@astryxdesign/theme-chocolate": 0.7.17
+  "@astryxdesign/theme-gothic": 0.7.17
+  "@astryxdesign/theme-matcha": 0.7.17
+  "@astryxdesign/theme-neutral": 0.7.17
+  "@astryxdesign/theme-stone": 0.7.17
+  "@astryxdesign/theme-y2k": 0.7.17
+  react: 19.3.1
+  react-dom: 19.3.1

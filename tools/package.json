@@ -1,0 +1,10 @@
+{
+  "name": "gpui-astryx-tools",
+  "private": true,
+  "description": "The Node tools behind `cargo xtask export-tokens` and `cargo xtask parity`, as one pnpm workspace.",
+  "license": "MIT OR Apache-2.0",
+  "packageManager": "pnpm@10.12.4",
+  "engines": {
+    "node": ">=20"
+  }
+}

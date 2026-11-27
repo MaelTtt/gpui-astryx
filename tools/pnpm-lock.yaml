@@ -4,30 +4,62 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    '@astryxdesign/core':
+      specifier: 0.7.17
+      version: 0.7.17
+    '@astryxdesign/theme-butter':
+      specifier: 0.7.17
+      version: 0.7.17
+    '@astryxdesign/theme-chocolate':
+      specifier: 0.7.17
+      version: 0.7.17
+    '@astryxdesign/theme-gothic':
+      specifier: 0.7.17
+      version: 0.7.17
+    '@astryxdesign/theme-matcha':
+      specifier: 0.7.17
+      version: 0.7.17
+    '@astryxdesign/theme-neutral':
+      specifier: 0.7.17
+      version: 0.7.17
+    '@astryxdesign/theme-stone':
+      specifier: 0.7.17
+      version: 0.7.17
+    react:
+      specifier: 19.3.1
+      version: 19.3.1
+    react-dom:
+      specifier: 19.3.1
+      version: 19.3.1
+
 importers:
 
-  .:
+  .: {}
+
+  parity-web:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.17
+        specifier: 'catalog:'
         version: 0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-butter':
-        specifier: 0.7.17
+        specifier: 'catalog:'
         version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-chocolate':
-        specifier: 0.7.17
+        specifier: 'catalog:'
         version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-gothic':
-        specifier: 0.7.17
+        specifier: 'catalog:'
         version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-matcha':
-        specifier: 0.7.17
+        specifier: 'catalog:'
         version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-neutral':
-        specifier: 0.7.17
+        specifier: 'catalog:'
         version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-stone':
-        specifier: 0.7.17
+        specifier: 'catalog:'
         version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-y2k':
         specifier: 0.7.17
@@ -42,10 +74,43 @@ importers:
         specifier: 24.31.0
         version: 24.31.0(bare-buffer@3.7.3)
       react:
-        specifier: 19.3.1
+        specifier: 'catalog:'
         version: 19.3.1
       react-dom:
-        specifier: 19.3.1
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+
+  token-export:
+    dependencies:
+      '@astryxdesign/core':
+        specifier: 'catalog:'
+        version: 0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/theme-butter':
+        specifier: 'catalog:'
+        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/theme-chocolate':
+        specifier: 'catalog:'
+        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/theme-gothic':
+        specifier: 'catalog:'
+        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/theme-matcha':
+        specifier: 'catalog:'
+        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/theme-neutral':
+        specifier: 'catalog:'
+        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/theme-stone':
+        specifier: 'catalog:'
+        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/theme-y2k':
+        specifier: 0.7.17
+        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
 
 packages:
@@ -656,8 +721,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -1160,7 +1225,7 @@ snapshots:
       devtools-protocol: 0.0.1521046
       typed-query-selector: 2.12.4
       webdriver-bidi-protocol: 0.3.9
-      ws: 8.23.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -1295,7 +1360,7 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@8.23.0: {}
+  ws@8.23.1: {}
 
   y18n@5.0.8: {}
 

@@ -176,7 +176,7 @@ export function extractCase(root) {
   if (!root) throw new Error('no such case');
   const rr = root.getBoundingClientRect();
   const origin = {x: rr.left, y: rr.top};
-  const out = {size: [round(rr.width), round(rr.height)], boxes: [], shadows: [], ink: [], warnings: []};
+  const out = {size: [round(rr.width), round(rr.height)], boxes: [], shadows: [], ink: [], runs: [], warnings: []};
   let runs = 0;
 
   function visitText(node, cs, opacity, clip) {
@@ -192,6 +192,12 @@ export function extractCase(root) {
     const fontSize = px(cs.fontSize);
     const range = document.createRange();
     const run = runs++;
+    // The run's unrounded advance width (its widest line): GPUI rounds each
+    // text element's width up to a whole pixel, and the comparator predicts
+    // how far that moves what follows.
+    range.selectNodeContents(node);
+    const width = Math.max(0, ...[...range.getClientRects()].map(r => r.width));
+    if (width > 0) out.runs.push({run, width: Math.round(width * 10000) / 10000});
     let i = 0;
     for (const ch of text) {
       const at = i;

@@ -1,0 +1,173 @@
+{
+  "about": "For each ported Astryx theme target: the theme rule properties gpui-astryx reads (`--*` is every scoped token), and exported ones it deliberately leaves unread. Written by the every_theme_rule_is_read test in crates/parity.",
+  "targets": {
+    "badge": {
+      "reads": [
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style",
+        "border-width",
+        "color",
+        "font-weight",
+        "height",
+        "padding",
+        "padding-block",
+        "padding-inline"
+      ]
+    },
+    "button": {
+      "reads": [
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style",
+        "border-width",
+        "color",
+        "padding",
+        "padding-inline"
+      ]
+    },
+    "card": {
+      "reads": [
+        "--*",
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-width",
+        "padding"
+      ]
+    },
+    "checkbox-indicator": {
+      "reads": []
+    },
+    "checkbox-input": {
+      "reads": []
+    },
+    "checkbox-label": {
+      "reads": []
+    },
+    "divider": {
+      "reads": []
+    },
+    "field": {
+      "reads": [],
+      "unread": {
+        "border-radius": "Astryx's Field root is a layout wrapper with no fill, border or clip, so its radius paints nothing"
+      }
+    },
+    "field-label": {
+      "reads": []
+    },
+    "field-status": {
+      "reads": [
+        "background-color",
+        "color"
+      ]
+    },
+    "field-status-icon": {
+      "reads": []
+    },
+    "heading": {
+      "reads": [
+        "font-family",
+        "font-size",
+        "font-weight",
+        "line-height"
+      ]
+    },
+    "input-clear-button": {
+      "reads": []
+    },
+    "input-clear-icon": {
+      "reads": []
+    },
+    "input-status-icon": {
+      "reads": []
+    },
+    "progress-bar": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "progress-bar-fill": {
+      "reads": [
+        "background-color"
+      ]
+    },
+    "progress-bar-mark": {
+      "reads": [],
+      "unread": {
+        "background-color": "ProgressBar's marks are not ported yet (README, Known gaps)"
+      }
+    },
+    "progress-bar-track": {
+      "reads": [
+        "background-color"
+      ]
+    },
+    "radio-indicator": {
+      "reads": []
+    },
+    "radio-indicator-dot": {
+      "reads": []
+    },
+    "radio-list": {
+      "reads": []
+    },
+    "radio-list-item": {
+      "reads": []
+    },
+    "switch": {
+      "reads": [
+        "--*",
+        "background-color"
+      ]
+    },
+    "switch-field": {
+      "reads": []
+    },
+    "switch-label": {
+      "reads": []
+    },
+    "switch-thumb": {
+      "reads": []
+    },
+    "text": {
+      "reads": [
+        "font-family",
+        "font-size",
+        "font-weight",
+        "line-height"
+      ]
+    },
+    "text-area": {
+      "reads": [
+        "--*",
+        "border-color",
+        "border-radius",
+        "padding",
+        "padding-block",
+        "padding-inline"
+      ]
+    },
+    "text-area-control": {
+      "reads": []
+    },
+    "text-area-counter": {
+      "reads": []
+    },
+    "text-input": {
+      "reads": [
+        "--*",
+        "border-color",
+        "border-radius",
+        "padding",
+        "padding-inline"
+      ],
+      "unread": {
+        "padding-block": "a one-line field's height is fixed by its size and its line is centered (Astryx Field/inputStyles.stylex.ts), so block padding moves nothing"
+      }
+    }
+  }
+}

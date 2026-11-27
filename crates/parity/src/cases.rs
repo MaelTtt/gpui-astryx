@@ -61,6 +61,7 @@ fn button(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
     Ok(Button::new(id, props.required_str("label")?.to_owned())
         .variant(props.choice("variant")?.unwrap_or_default())
         .size(props.choice("size")?.unwrap_or_default())
+        .elevation(props.choice("elevation")?.unwrap_or_default())
         .disabled(props.bool("isDisabled")?.unwrap_or(false))
         .into_any_element())
 }

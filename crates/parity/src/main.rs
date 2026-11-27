@@ -11,6 +11,12 @@
 // A command-line tool reports on stdout.
 #![allow(clippy::print_stdout)]
 
+// GPUI's test macro expands to `gpui::` paths.
+#[cfg(test)]
+extern crate gpui_kit as gpui;
+
+#[cfg(test)]
+mod audit;
 mod cases;
 mod compare;
 mod fonts;

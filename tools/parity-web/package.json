@@ -12,18 +12,18 @@
     "run": "node run.mjs"
   },
   "dependencies": {
-    "@astryxdesign/core": "0.7.17",
-    "@astryxdesign/theme-butter": "0.7.17",
-    "@astryxdesign/theme-chocolate": "0.7.17",
-    "@astryxdesign/theme-gothic": "0.7.17",
-    "@astryxdesign/theme-matcha": "0.7.17",
-    "@astryxdesign/theme-neutral": "0.7.17",
-    "@astryxdesign/theme-stone": "0.7.17",
+    "@astryxdesign/core": "catalog:",
+    "@astryxdesign/theme-butter": "catalog:",
+    "@astryxdesign/theme-chocolate": "catalog:",
+    "@astryxdesign/theme-gothic": "catalog:",
+    "@astryxdesign/theme-matcha": "catalog:",
+    "@astryxdesign/theme-neutral": "catalog:",
+    "@astryxdesign/theme-stone": "catalog:",
     "@astryxdesign/theme-y2k": "0.7.17",
     "@puppeteer/browsers": "3.3.0",
     "esbuild": "0.25.12",
     "puppeteer-core": "24.31.0",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react": "catalog:",
+    "react-dom": "catalog:"
   }
 }

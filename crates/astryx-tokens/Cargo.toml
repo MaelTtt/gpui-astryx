@@ -13,6 +13,11 @@ categories = ["gui", "no-std"]
 keywords.workspace = true
 include = ["src/**", "README.md", "LICENSE-*", "NOTICE"]
 
+[features]
+# Records which theme rule properties components ask for (`audit::take`),
+# for the check that every exported rule is read. Uses std; off by default.
+audit = []
+
 [dependencies]
 
 [lints]

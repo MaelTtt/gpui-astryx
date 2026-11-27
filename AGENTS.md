@@ -21,7 +21,7 @@ cargo xtask export-tokens [--check]        # Astryx packages -> tokens.json -> g
 cargo xtask parity <Component|all>         # compare against Astryx web (parity/README.md)
 cargo xtask parity <Component> --case a,b  # only these cases; --fresh recaptures the web side
 cargo xtask shot [--theme a,b --mode dark] # headless gallery screenshots in target/shots
-cargo xtask astryx <Component>             # Astryx's props and theme targets, parity coverage
+cargo xtask astryx <Component>             # Astryx's props, theme targets and the rules read, parity coverage
 cargo deny check
 ```
 
@@ -74,3 +74,6 @@ glyphs and colors across all themes and modes (details in
    and the side-by-side PNGs for the details. Never widen a tolerance to get
    a pass. If a finding is a gap a component cannot close (a missing token
    export, a GPUI limitation), say so in the README's Known gaps instead.
+5. Read every theme rule the component's targets export: `cargo test` fails
+   on an unread one (`crates/parity/src/audit.rs`, parity/README.md "Theme
+   rules read").
