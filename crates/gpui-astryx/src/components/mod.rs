@@ -8,11 +8,13 @@ mod checkbox;
 mod divider;
 mod field;
 mod focus;
+mod icon;
 mod indicator;
 mod progress_bar;
 mod radio;
 mod switch;
 mod text;
+mod text_input;
 
 pub use badge::{Badge, BadgeVariant};
 pub use button::{Button, ButtonSize, ButtonVariant};
@@ -23,6 +25,7 @@ pub use progress_bar::{ProgressBar, ProgressBarVariant};
 pub use radio::{RadioList, RadioListItem};
 pub use switch::Switch;
 pub use text::{Heading, Text, TextColor, TextRole};
+pub use text_input::{InputStatus, InputStatusType, TextInput, TextInputSize};
 
 use astryx_tokens::{Color, ComponentStyle, ShadowLayer, Tokens};
 use gpui::{Styled, px};
@@ -142,6 +145,21 @@ pub(crate) fn snap_border_width(width: f32) -> f32 {
     if width >= 1.0 { width.floor() } else { width }
 }
 
+/// A box filling the padding box of the element it is a child of: that
+/// element's `corners` (top-left, top-right, bottom-right, bottom-left) less
+/// its `border_width`, as CSS rounds the padding box. CSS casts inset shadows
+/// inside the border; GPUI casts them from the border box, under the border,
+/// so they go on this box instead.
+pub(crate) fn padding_box(border_width: f32, corners: [f32; 4]) -> gpui::Div {
+    let [tl, tr, br, bl] = corners.map(|r| px((r - border_width).max(0.0)));
+    gpui::div()
+        .absolute()
+        .inset_0()
+        .rounded_tl(tl)
+        .rounded_tr(tr)
+        .rounded_br(br)
+        .rounded_bl(bl)
+}
 /// A theme's inline padding (start, end), from `padding-inline` or the
 /// `padding` shorthand.
 pub(crate) fn themed_padding_inline(style: &ComponentStyle<'_>) -> Option<[f32; 2]> {

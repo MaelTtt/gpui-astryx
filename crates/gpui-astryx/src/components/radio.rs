@@ -8,7 +8,7 @@ use gpui::{
 
 use super::{
     AstryxValue as _, ControlSize,
-    field::{field, supporting_text},
+    field::{Field, supporting_text},
     focus::{focus_handle, focus_ring, is_focus_visible},
     indicator::IndicatorColors,
 };
@@ -245,14 +245,13 @@ impl RenderOnce for RadioList {
                 Axis::Horizontal => this.flex_row().gap(px(t.space.s5)),
             })
             .children(rows);
-        field(
-            self.label,
-            self.description,
-            self.label_hidden,
-            self.disabled,
-            group,
-            cx,
-        )
+        Field {
+            description: self.description,
+            label_hidden: self.label_hidden,
+            disabled: self.disabled,
+            ..Field::new(self.label)
+        }
+        .render(group, cx)
     }
 }
 

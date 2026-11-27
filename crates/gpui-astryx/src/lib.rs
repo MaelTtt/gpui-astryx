@@ -53,8 +53,9 @@ pub use astryx_tokens as tokens;
 
 pub use components::{
     AstryxValue, Badge, BadgeVariant, Button, ButtonSize, ButtonVariant, Card, CardVariant,
-    Checkbox, ControlSize, Divider, DividerVariant, Elevation, Heading, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, Switch, Text, TextColor, TextRole,
+    Checkbox, ControlSize, Divider, DividerVariant, Elevation, Heading, InputStatus,
+    InputStatusType, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Switch, Text,
+    TextColor, TextInput, TextInputSize, TextRole,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

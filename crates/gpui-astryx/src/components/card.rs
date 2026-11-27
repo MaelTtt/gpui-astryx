@@ -3,7 +3,7 @@ use gpui::{
     Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
-use super::{Elevation, snap_border_width};
+use super::{Elevation, padding_box, snap_border_width};
 use crate::{
     components::{AstryxValue as _, astryx_values},
     scope::{scope, scoped_tokens},
@@ -135,8 +135,12 @@ impl RenderOnce for Card {
         let [tl, tr, br, bl] = themed
             .edges("border-radius")
             .unwrap_or([t.radius.container; 4]);
+        let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))
+            .into_iter()
+            .partition(|shadow| shadow.inset);
         let style = self.style;
         let card = div()
+            .relative()
             .flex()
             .flex_col()
             .pt(px(top))
@@ -151,7 +155,11 @@ impl RenderOnce for Card {
             .when_some(border, |this, (width, color)| {
                 this.border(px(width)).border_color(color.hsla())
             })
-            .shadow(shadows(self.elevation.layers(t)))
+            .shadow(outset)
+            // Before the children, so the shadow paints under them.
+            .when(!inset.is_empty(), |this| {
+                this.child(padding_box(border_width, [tl, tr, br, bl]).shadow(inset))
+            })
             .children(self.children)
             .map(|mut this| {
                 this.style().refine(&style);

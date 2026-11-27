@@ -63,7 +63,7 @@ impl Mode {
     }
 }
 
-/// An Astryx theme: a name and one [`Tokens`] per [`Mode`].
+/// An Astryx theme: a name, its status icons and one [`Tokens`] per [`Mode`].
 #[derive(Debug, PartialEq)]
 pub struct Theme {
     /// The Astryx theme name, such as `"neutral"`.
@@ -72,10 +72,61 @@ pub struct Theme {
     pub package: &'static str,
     /// The npm package version the theme was resolved from.
     pub version: &'static str,
+    /// The icons the theme's icon registry resolves for statuses.
+    pub icons: Icons,
     pub light: Tokens,
     pub dark: Tokens,
 }
 
+/// The status icons a theme draws (Astryx's `getIcon`).
+#[derive(Debug, PartialEq)]
+pub struct Icons {
+    pub success: Icon,
+    pub error: Icon,
+    pub warning: Icon,
+}
+
+/// An icon as SVG path data on a square view box, painted with the current
+/// color.
+#[derive(Debug, PartialEq)]
+pub struct Icon {
+    /// The side of the view box, which starts at the origin.
+    pub view_box: f32,
+    pub paint: IconPaint,
+    pub paths: &'static [&'static str],
+}
+
+/// How an icon's paths are painted.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum IconPaint {
+    /// Filled, each path on its own.
+    Fill {
+        /// The even-odd fill rule, rather than nonzero.
+        even_odd: bool,
+    },
+    /// Stroked, in view-box units.
+    Stroke {
+        width: f32,
+        cap: StrokeCap,
+        join: StrokeJoin,
+    },
+}
+
+/// SVG `stroke-linecap`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StrokeCap {
+    Butt,
+    Round,
+    Square,
+}
+
+/// SVG `stroke-linejoin`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StrokeJoin {
+    Miter,
+    Round,
+    Bevel,
+}
 impl Theme {
     /// The tokens for one mode.
     #[must_use]

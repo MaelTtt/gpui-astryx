@@ -137,6 +137,16 @@ pub(crate) struct Ink {
     /// The line a glyph sits on (web only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<TextLine>,
+    /// A glyph sprite (GPUI only; the web side marks glyphs with `text`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub glyph: bool,
+}
+
+impl Ink {
+    /// Text, as opposed to an icon or image.
+    pub(crate) fn is_glyph(&self) -> bool {
+        self.glyph || self.text.is_some()
+    }
 }
 
 /// A glyph's font size and line, in CSS pixels, as the browser laid it out.

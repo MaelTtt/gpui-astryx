@@ -120,13 +120,8 @@ function radii(cs, w, h) {
     one(cs.borderBottomRightRadius),
     one(cs.borderBottomLeftRadius),
   ];
-  const f = Math.min(
-    1,
-    w / (r[0] + r[1] || Infinity),
-    w / (r[3] + r[2] || Infinity),
-    h / (r[0] + r[3] || Infinity),
-    h / (r[1] + r[2] || Infinity),
-  );
+  const fit = (side, a, b) => (a + b > 0 ? side / (a + b) : Infinity);
+  const f = Math.min(1, fit(w, r[0], r[1]), fit(w, r[3], r[2]), fit(h, r[0], r[3]), fit(h, r[1], r[2]));
   return r.map(v => round(v * f));
 }
 
@@ -234,6 +229,55 @@ export function extractCase(root) {
     }
   }
 
+  // An <input>'s text is no DOM text node. A mirror with the same font and
+  // line box, placed where Chrome centers the input's line, gives Chrome's
+  // own glyph positions for it.
+  function visitInput(el, cs, opacity, clip) {
+    const value = el.value;
+    if (!value && !el.placeholder) return;
+    const tcs = value ? cs : getComputedStyle(el, '::placeholder');
+    // `type="password"` draws a disc per character.
+    const text = value ? (el.type === 'password' ? '\u2022'.repeat([...value].length) : value) : el.placeholder;
+    const r = el.getBoundingClientRect();
+    const left = r.left + px(cs.borderLeftWidth) + px(cs.paddingLeft);
+    const top = r.top + px(cs.borderTopWidth) + px(cs.paddingTop);
+    const height = r.bottom - px(cs.borderBottomWidth) - px(cs.paddingBottom) - top;
+    const lineHeight = px(cs.lineHeight);
+    const mirror = document.createElement('div');
+    Object.assign(mirror.style, {
+      position: 'fixed',
+      left: `${left}px`,
+      top: `${top + (height - lineHeight) / 2}px`,
+      margin: '0',
+      padding: '0',
+      border: '0',
+      whiteSpace: 'pre',
+      font: cs.font,
+      letterSpacing: cs.letterSpacing,
+      lineHeight: cs.lineHeight,
+      textTransform: cs.textTransform,
+      visibility: 'hidden',
+    });
+    mirror.textContent = text;
+    document.body.appendChild(mirror);
+    try {
+      const style = {
+        color: tcs.color,
+        webkitTextFillColor: tcs.webkitTextFillColor,
+        fontStyle: cs.fontStyle,
+        fontWeight: cs.fontWeight,
+        fontFamily: cs.fontFamily,
+        fontSize: cs.fontSize,
+        lineHeight: cs.lineHeight,
+        textTransform: cs.textTransform,
+      };
+      // The input clips its text to its content box.
+      const box = {left, top, right: r.right - px(cs.borderRightWidth) - px(cs.paddingRight), bottom: top + height};
+      visitText(mirror.firstChild, style, opacity, intersect(box, clip));
+    } finally {
+      mirror.remove();
+    }
+  }
   function visit(el, parentOpacity, clip) {
     const cs = getComputedStyle(el);
     if (cs.display === 'none') return;
@@ -281,17 +325,24 @@ export function extractCase(root) {
         const c = color(layer.colorText === 'currentcolor' ? cs.color : layer.colorText, opacity);
         if (!c) continue;
         // The shape the shadow is cast from: the border box moved by the
-        // offset, grown by the spread (shrunk, for an inset shadow's hole).
+        // offset, grown by the spread. An inset shadow fills the padding box,
+        // inside the border, around a hole: the padding box shrunk by the
+        // spread.
         const grow = layer.inset ? -layer.spread : layer.spread;
+        const [bt, br, bb, bl] = layer.inset ? widths : [0, 0, 0, 0];
+        const box = {left: r.left + bl, top: r.top + bt, width: r.width - bl - br, height: r.height - bt - bb};
+        const boxRadii = layer.inset
+          ? [rad[0] - Math.max(bt, bl), rad[1] - Math.max(bt, br), rad[2] - Math.max(bb, br), rad[3] - Math.max(bb, bl)].map(v => Math.max(0, v))
+          : rad;
         out.shadows.push({
           cast: [
-            round(r.left - origin.x + layer.x - grow),
-            round(r.top - origin.y + layer.y - grow),
-            round(r.width + 2 * grow),
-            round(r.height + 2 * grow),
+            round(box.left - origin.x + layer.x - grow),
+            round(box.top - origin.y + layer.y - grow),
+            round(box.width + 2 * grow),
+            round(box.height + 2 * grow),
           ],
-          radii: rad.map(v => (v > 0 ? round(Math.max(0, v + grow)) : 0)),
-          elementRadii: rad,
+          radii: boxRadii.map(v => (v > 0 ? round(Math.max(0, v + grow)) : 0)),
+          elementRadii: boxRadii.map(round),
           blur: layer.blur,
           color: c,
           inset: layer.inset,
@@ -324,6 +375,8 @@ export function extractCase(root) {
         if (paints) out.warnings.push(`${what}${pseudo} paints (content ${ps.content}) but its box cannot be measured`);
       }
     }
+
+    if (el instanceof HTMLInputElement && visible) visitInput(el, cs, opacity, clip);
 
     let childClip = clip;
     if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {

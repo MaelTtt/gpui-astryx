@@ -1,0 +1,25 @@
+{
+  "component": "TextInput",
+  "cases": [
+    {"name": "default", "props": {"label": "Name", "value": "Ada Lovelace", "width": 320}},
+    {"name": "placeholder", "props": {"label": "Name", "value": "", "placeholder": "Your full name", "width": 320}},
+    {"name": "description", "props": {"label": "Email", "value": "ada@example.com", "description": "We never share it.", "width": 320}},
+    {"name": "optional", "props": {"label": "Nickname", "value": "", "isOptional": true, "width": 320}},
+    {"name": "required", "props": {"label": "Name", "value": "Ada", "isRequired": true, "width": 320}},
+    {"name": "label-hidden", "props": {"label": "Search", "value": "", "placeholder": "Search", "isLabelHidden": true, "width": 320}},
+    {"name": "sm", "props": {"label": "Name", "value": "Ada", "size": "sm", "width": 320}},
+    {"name": "lg", "props": {"label": "Name", "value": "Ada", "size": "lg", "width": 320}},
+    {"name": "disabled", "props": {"label": "Name", "value": "Ada Lovelace", "isDisabled": true, "width": 320}},
+    {"name": "read-only", "props": {"label": "Name", "value": "Ada Lovelace", "isReadOnly": true, "width": 320}},
+    {"name": "password", "props": {"label": "Password", "value": "hunter2", "type": "password", "width": 320}},
+    {"name": "error", "props": {"label": "Email", "value": "ada@", "status": {"type": "error", "message": "Add a domain, like example.com."}, "width": 320}},
+    {"name": "warning", "props": {"label": "Username", "value": "ada", "status": {"type": "warning", "message": "Short names are easy to guess."}, "width": 320}},
+    {"name": "success", "props": {"label": "Username", "value": "ada_lovelace", "status": {"type": "success", "message": "That name is free."}, "width": 320}},
+    {"name": "error-no-message", "props": {"label": "Email", "value": "ada@", "status": {"type": "error"}, "width": 320}},
+    {"name": "sm-error", "props": {"label": "Email", "value": "ada@", "size": "sm", "status": {"type": "error", "message": "Add a domain."}, "width": 320}},
+    {"name": "hover", "state": "hover", "props": {"label": "Name", "value": "Ada", "isLabelHidden": true, "width": 320}},
+    {"name": "hover-error", "state": "hover", "props": {"label": "Email", "value": "ada@", "isLabelHidden": true, "status": {"type": "error"}, "width": 320}},
+    {"name": "focus", "state": "focus", "props": {"label": "Name", "value": "", "placeholder": "Your full name", "width": 320}},
+    {"name": "focus-error", "state": "focus", "props": {"label": "Email", "value": "", "placeholder": "you@example.com", "status": {"type": "error", "message": "Required."}, "width": 320}}
+  ]
+}

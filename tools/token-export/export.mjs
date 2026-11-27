@@ -5,7 +5,8 @@
  * mode, so this script never re-implements theme logic. Component restyling
  * (`theme.components`) resolves against those same tokens. CSS values convert
  * through `vendor/css-values.mjs`, the converter Astryx's native Swift
- * generator uses. The Rust side (`cargo xtask tokens`) turns the JSON into
+ * generator uses. Status icons come from rendering each theme's icon
+ * registry. The Rust side (`cargo xtask tokens`) turns the JSON into
  * typed, `const`-built Rust. Component contracts (`contracts.mjs`) go to
  * `parity/contracts.json`.
  *
@@ -15,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {renderToStaticMarkup} from 'react-dom/server';
 import {
   checkFamilyIsStatic,
   CssValueError,
@@ -287,6 +289,68 @@ function componentRules(theme, mode, tokens, warnings) {
   }
   return rules;
 }
+// The icons components draw (`getIcon`), as SVG path data on a square view
+// box with one paint. A theme's icon registry swaps in another icon library
+// (Lucide in every published theme), so the shapes come from rendering the
+// icon each theme resolves. An icon this cannot express fails the export.
+const ICONS = ['success', 'error', 'warning'];
+
+function svgTags(markup) {
+  return [...markup.matchAll(/<(\w+)((?:\s+[\w:-]+="[^"]*")*)\s*\/?>/g)].map(([, tag, attrs]) => [
+    tag,
+    Object.fromEntries([...attrs.matchAll(/([\w:-]+)="([^"]*)"/g)].map(m => [m[1], m[2]])),
+  ]);
+}
+
+function exportIcon(markup, where) {
+  const [[root, svg] = [], ...shapes] = svgTags(markup);
+  if (root !== 'svg') throw new Error(`${where}: not an <svg>`);
+  const box = (svg.viewBox ?? '').trim().split(/[\s,]+/).map(Number);
+  if (box.length !== 4 || box[0] !== 0 || box[1] !== 0 || box[2] !== box[3]) {
+    throw new Error(`${where}: view box ${svg.viewBox} is not a square at the origin`);
+  }
+  const fill = svg.fill ?? 'black';
+  const stroke = svg.stroke ?? 'none';
+  const current = v => /^currentcolor$/i.test(v);
+  let paint;
+  if (current(fill) && stroke === 'none') {
+    paint = {kind: 'fill', evenOdd: false};
+  } else if (fill === 'none' && current(stroke)) {
+    paint = {
+      kind: 'stroke',
+      width: Number(svg['stroke-width'] ?? 1),
+      cap: svg['stroke-linecap'] ?? 'butt',
+      join: svg['stroke-linejoin'] ?? 'miter',
+    };
+  } else {
+    throw new Error(`${where}: fill ${fill} with stroke ${stroke}; an icon is filled or stroked with currentColor`);
+  }
+  const fillRules = new Set();
+  const paths = shapes.map(([tag, attrs]) => {
+    // `clip-rule` only applies inside a <clipPath>.
+    const {d, cx, cy, r, 'fill-rule': fillRule, 'clip-rule': _clipRule, ...rest} = attrs;
+    if (Object.keys(rest).length) throw new Error(`${where}: <${tag}> sets ${Object.keys(rest).join(', ')}`);
+    fillRules.add(fillRule ?? svg['fill-rule'] ?? 'nonzero');
+    if (tag === 'path') return d;
+    if (tag === 'circle') {
+      const [x, y, radius] = [cx, cy, r].map(Number);
+      return `M${x - radius} ${y}a${radius} ${radius} 0 1 0 ${2 * radius} 0a${radius} ${radius} 0 1 0 ${-2 * radius} 0z`;
+    }
+    throw new Error(`${where}: <${tag}> is not a path or circle`);
+  });
+  if (fillRules.size > 1) throw new Error(`${where}: paths use different fill rules`);
+  if (paint.kind === 'fill') paint.evenOdd = fillRules.has('evenodd');
+  return {viewBox: box[2], paint, paths};
+}
+
+function exportIcons(getIcon, theme) {
+  return Object.fromEntries(
+    ICONS.map(name => {
+      const where = `${theme?.name ?? 'astryx'}: icon ${name}`;
+      return [name, exportIcon(renderToStaticMarkup(getIcon(name, theme)), where)];
+    }),
+  );
+}
 function resolveMode(resolveThemeTokens, theme, mode, warnings) {
   const resolved = resolveThemeTokens(theme, {mode});
   const defaults = theme ? resolveThemeTokens(null, {mode}) : {};
@@ -321,6 +385,7 @@ async function main(argv) {
   const check = argv.includes('--check');
 
   const {resolveThemeTokens} = await import('@astryxdesign/core/theme');
+  const {getIcon} = await import('@astryxdesign/core');
   const coreVersion = packageVersion('@astryxdesign/core');
   const sources = [{name: 'astryx', theme: null, package: '@astryxdesign/core'}];
   for (const dir of THEME_PACKAGES) {
@@ -349,7 +414,8 @@ async function main(argv) {
       );
       components[mode] = componentRules(theme, mode, raw, warnings);
     }
-    return {name, package: pkg, version: packageVersion(pkg), light, dark, components};
+    const icons = exportIcons(getIcon, theme);
+    return {name, package: pkg, version: packageVersion(pkg), icons, light, dark, components};
   });
 
   const reference = Object.keys(themes[0].light).join();

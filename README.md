@@ -66,6 +66,7 @@ cargo run -- --theme matcha --mode dark
 | `Checkbox` | controlled; checked, indeterminate; sm, md; disabled; hidden label |
 | `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label |
 | `ProgressBar` | value, max; accent, success, warning, error, neutral; value label with custom format; indeterminate (reduced motion pulses); disabled; hidden label |
+| `TextInput` | controlled; placeholder; description; sm, md, lg; disabled, read-only; password (masked); optional, required marker; error, warning, success status with message; width; hidden label; on Enter |
 
 Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
 from `gpui-base`, GPUI Kit's unstyled layer. Astryx's focus outline is drawn
@@ -90,7 +91,9 @@ Themes also restyle single components (Astryx's `theme.components`): a
 square Button in y2k, its own Badge and Card hues, a heading font. These rules
 are exported with the tokens (`Tokens::component`) and each component applies
 its own. A rule that sets color tokens, such as a Card's ink colors, applies
-to everything inside that component.
+to everything inside that component. Each theme's status icons (core's solid
+icons, Lucide's outlines in the published themes) are exported the same way,
+as path data in each tokens theme's `icons`.
 
 Every component matches Astryx web in all eight themes, light and dark, by
 `cargo xtask parity`, which compares what each side paints and their
@@ -141,7 +144,12 @@ the pinned packages.
   `gpui-base` has no arrow-key navigation for radio groups yet.
 - `ProgressBar` has no marks (goal ticks with tooltips), and a determinate
   fill jumps to a new value instead of easing to it as on the web.
-- Ten components so far; Astryx has many more.
+- `TextInput` has no start icon, clear button, loading spinner, label
+  tooltip, disabled message, or detached and tooltip status variants, and
+  does not join an `InputGroup`. Touch-keyboard and autofill hints
+  (`inputMode`, `enterKeyHint`, `autoCapitalize`, `autoComplete`,
+  autocorrect, spellcheck) have no GPUI counterpart.
+- Eleven components so far; Astryx has many more.
 
 ## License
 

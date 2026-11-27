@@ -527,10 +527,20 @@ fn compare_shadow(
     }
 }
 
-/// Reading order: lines top to bottom, then left to right. Glyphs whose
-/// vertical extents overlap a line's belong to it.
+/// Reading order: text lines top to bottom, each left to right, then icons
+/// and images the same way. Glyphs whose vertical extents overlap a line's
+/// belong to it. Lines come from glyphs alone: an icon beside a line would
+/// stretch it, and a glyph near the stretched edge (an underscore) could
+/// then fall on either side of it on the two sides.
 fn reading_order(ink: &[Ink]) -> Vec<&Ink> {
-    let mut by_top: Vec<&Ink> = ink.iter().collect();
+    let (glyphs, shapes): (Vec<&Ink>, Vec<&Ink>) = ink.iter().partition(|i| i.is_glyph());
+    let mut order = lines(glyphs);
+    order.extend(lines(shapes));
+    order
+}
+
+fn lines(ink: Vec<&Ink>) -> Vec<&Ink> {
+    let mut by_top = ink;
     by_top.sort_by(|a, b| a.rect[1].total_cmp(&b.rect[1]));
     let mut lines: Vec<(f32, Vec<&Ink>)> = Vec::new();
     for glyph in by_top {

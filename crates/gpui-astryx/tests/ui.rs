@@ -11,10 +11,10 @@ use std::{
 use gpui_astryx::{
     ActiveTheme as _, AnyElement, AstryxStyled as _, Badge, BadgeVariant, Button, ButtonVariant,
     Card, CardVariant, Checkbox, ColorExt as _, Context, ControlSize, Divider, DividerVariant,
-    Elevation, Heading, InteractiveElement as _, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke,
-    Modifiers, ParentElement as _, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
-    Render, SharedString, Styled as _, Switch, TestAppContext, Text, TextRole, Theme,
-    VisualTestContext, Window, div, point, px,
+    Elevation, Heading, InputStatus, InteractiveElement as _, IntoElement, KeyDownEvent,
+    KeyUpEvent, Keystroke, Modifiers, ParentElement as _, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, Render, SharedString, Styled as _, Switch, TestAppContext, Text,
+    TextInput, TextRole, Theme, VisualTestContext, Window, div, point, px,
     tokens::{Mode, themes},
 };
 /// One control at the window's top-left corner.
@@ -222,6 +222,126 @@ fn radio_list_reports_the_picked_value(cx: &mut TestAppContext) {
     assert_eq!(&*value.borrow(), "email");
     assert_eq!(changes.get(), 2);
 }
+/// A text input whose value lives in `value`; `accept` decides whether an
+/// edit is stored. Reports every edit to `reported`.
+fn text_input(
+    value: &Rc<RefCell<SharedString>>,
+    reported: &Rc<RefCell<Vec<SharedString>>>,
+    accept: bool,
+    configure: impl Fn(TextInput) -> TextInput + 'static,
+) -> impl Fn() -> AnyElement + 'static {
+    let (value, reported) = (value.clone(), reported.clone());
+    move || {
+        let (store, reported) = (value.clone(), reported.clone());
+        configure(
+            TextInput::new("name", "Name")
+                .value(value.borrow().clone())
+                .on_change(move |next, _, _| {
+                    reported.borrow_mut().push(next.clone());
+                    if accept {
+                        *store.borrow_mut() = next.clone();
+                    }
+                }),
+        )
+        .into_any_element()
+    }
+}
+
+// The label is one 20px line above the field.
+const FIELD: (f32, f32) = (40.0, 44.0);
+
+#[gpui::test]
+fn text_input_reports_typed_text(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("Ad")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, text_input(&value, &reported, true, |input| input));
+
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "end");
+    cx.simulate_input("a");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*value.borrow(), "Ada");
+    press(cx, "backspace");
+    assert_eq!(&*value.borrow(), "Ad");
+    assert_eq!(*reported.borrow(), ["Ada", "Ad"]);
+}
+
+#[gpui::test]
+fn text_input_is_controlled(cx: &mut TestAppContext) {
+    // The owner keeps "Ad": each edit is reported, then undone on the next
+    // render, so the second edit starts from "Ad" again.
+    let value = Rc::new(RefCell::new(SharedString::from("Ad")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, text_input(&value, &reported, false, |input| input));
+
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "end");
+    cx.simulate_input("a");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "end");
+    cx.simulate_input("m");
+    assert_eq!(*reported.borrow(), ["Ada", "Adm"]);
+
+    // A new value from the owner replaces the text without a report.
+    *value.borrow_mut() = "Grace".into();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "end");
+    cx.simulate_input("s");
+    assert_eq!(*reported.borrow(), ["Ada", "Adm", "Graces"]);
+}
+
+#[gpui::test]
+fn disabled_and_read_only_text_inputs_do_not_change(cx: &mut TestAppContext) {
+    for read_only in [false, true] {
+        let value = Rc::new(RefCell::new(SharedString::from("Ada")));
+        let reported = Rc::new(RefCell::new(Vec::new()));
+        let cx = mount(
+            cx,
+            text_input(&value, &reported, true, move |input| {
+                input.disabled(!read_only).read_only(read_only)
+            }),
+        );
+
+        click(cx, FIELD.0, FIELD.1);
+        press(cx, "end");
+        cx.simulate_input("x");
+        press(cx, "backspace");
+        assert_eq!(&*value.borrow(), "Ada", "read only: {read_only}");
+        assert!(reported.borrow().is_empty(), "read only: {read_only}");
+    }
+}
+#[gpui::test]
+fn text_input_reports_enter_unless_disabled(cx: &mut TestAppContext) {
+    for (disabled, read_only, expected) in [(false, false, 1), (false, true, 1), (true, false, 0)] {
+        let enters = Rc::new(Cell::new(0));
+        let cx = mount(cx, {
+            let enters = enters.clone();
+            move || {
+                let enters = enters.clone();
+                TextInput::new("name", "Name")
+                    .value("Ada")
+                    .disabled(disabled)
+                    .read_only(read_only)
+                    .on_enter(move |_, _| enters.set(enters.get() + 1))
+                    .into_any_element()
+            }
+        });
+
+        click(cx, FIELD.0, FIELD.1);
+        // A disabled field keeps its tab stop, so reach it by keyboard too.
+        cx.update(|window, cx| {
+            window.blur(cx);
+            window.focus_next(cx);
+        });
+        press(cx, "enter");
+        assert_eq!(
+            enters.get(),
+            expected,
+            "disabled: {disabled}, read only: {read_only}"
+        );
+    }
+}
+
 #[gpui::test]
 fn indeterminate_progress_bar_animates_and_respects_reduced_motion(cx: &mut TestAppContext) {
     let cx = mount(cx, || {
@@ -320,6 +440,23 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .variant(ProgressBarVariant::Warning),
             )
             .child(ProgressBar::new("q", "Canceled").value(30.0).disabled(true))
+            .child(
+                TextInput::new("t", "Name")
+                    .value("Ada")
+                    .optional(true)
+                    .status(InputStatus::success("Looks good")),
+            )
+            .child(
+                TextInput::new("u", "Email")
+                    .placeholder("you@example.com")
+                    .status(InputStatus::warning("Check this")),
+            )
+            .child(
+                TextInput::new("v", "Code")
+                    .masked(true)
+                    .disabled(true)
+                    .status(InputStatus::error("Wrong")),
+            )
             .into_any_element()
     });
 

@@ -49,7 +49,9 @@ top-left corner:
 - `boxes`: rect, background (gradients flattened), per-side border widths and
   color, corner radii.
 - `shadows`: the cast rect, radii, blur (as a CSS blur radius), color, inset.
-- `ink`: one rect and color per glyph or icon, in reading order. A glyph's
+  An inset shadow is cast inside the border, from the padding box.
+- `ink`: one rect and color per glyph or icon, in reading order (text lines,
+  found from glyphs alone, then icons). A glyph's
   rect is the device pixels its outline covers at the screenshot scale, as
   GPUI's glyph sprites are. An icon's rect is what its shapes paint: geometry
   grown by half the stroke on the web, the filled outline of each painted

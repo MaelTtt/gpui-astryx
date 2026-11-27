@@ -4,7 +4,8 @@
 use core::time::Duration;
 
 use crate::{
-    Color, ComponentRule, CubicBezier, Declaration, ShadowLayer, StyleValue, Theme, TypeStyle,
+    Color, ComponentRule, CubicBezier, Declaration, Icon, IconPaint, Icons, ShadowLayer, StrokeCap,
+    StrokeJoin, StyleValue, Theme, TypeStyle,
 };
 
 /// The `@astryxdesign/core` version these tokens were resolved from.
@@ -799,6 +800,29 @@ pub static DEFAULT: Theme = Theme {
     name: "astryx",
     package: "@astryxdesign/core",
     version: "0.7.17",
+    icons: Icons {
+        success: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Fill { even_odd: true },
+            paths: &[
+                "M12 3a9 9 0 100 18 9 9 0 000-18zm4.06 6.56a.75.75 0 00-1.12-1l-3.94 4.4-1.94-1.94a.75.75 0 00-1.06 1.06l2.5 2.5a.75.75 0 001.09-.03l4.47-5z",
+            ],
+        },
+        error: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Fill { even_odd: true },
+            paths: &[
+                "M12 3a9 9 0 100 18 9 9 0 000-18zm-2.47 5.47a.75.75 0 00-1.06 1.06L10.94 12l-2.47 2.47a.75.75 0 101.06 1.06L12 13.06l2.47 2.47a.75.75 0 101.06-1.06L13.06 12l2.47-2.47a.75.75 0 00-1.06-1.06L12 10.94l-2.47-2.47z",
+            ],
+        },
+        warning: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Fill { even_odd: true },
+            paths: &[
+                "M10.29 3.86L2.07 19.05A2 2 0 003.78 22h16.44a2 2 0 001.71-2.95L13.71 3.86a2 2 0 00-3.42 0zM12 9a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0112 9zm0 9a1 1 0 100-2 1 1 0 000 2z",
+            ],
+        },
+    },
     light: Tokens {
         components: &[],
         color: ColorTokens {
@@ -1738,6 +1762,43 @@ pub static BUTTER: Theme = Theme {
     name: "butter",
     package: "@astryxdesign/theme-butter",
     version: "0.7.17",
+    icons: Icons {
+        success: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &["M21.801 10A10 10 0 1 1 17 3.335", "m9 11 3 3L22 4"],
+        },
+        error: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z",
+                "m15 9-6 6",
+                "m9 9 6 6",
+            ],
+        },
+        warning: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+                "M12 9v4",
+                "M12 17h.01",
+            ],
+        },
+    },
     light: Tokens {
         components: &[
             ComponentRule {
@@ -7915,6 +7976,43 @@ pub static CHOCOLATE: Theme = Theme {
     name: "chocolate",
     package: "@astryxdesign/theme-chocolate",
     version: "0.7.17",
+    icons: Icons {
+        success: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &["M21.801 10A10 10 0 1 1 17 3.335", "m9 11 3 3L22 4"],
+        },
+        error: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z",
+                "m15 9-6 6",
+                "m9 9 6 6",
+            ],
+        },
+        warning: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+                "M12 9v4",
+                "M12 17h.01",
+            ],
+        },
+    },
     light: Tokens {
         components: &[
             ComponentRule {
@@ -10098,6 +10196,43 @@ pub static GOTHIC: Theme = Theme {
     name: "gothic",
     package: "@astryxdesign/theme-gothic",
     version: "0.7.17",
+    icons: Icons {
+        success: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &["M21.801 10A10 10 0 1 1 17 3.335", "m9 11 3 3L22 4"],
+        },
+        error: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z",
+                "m15 9-6 6",
+                "m9 9 6 6",
+            ],
+        },
+        warning: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+                "M12 9v4",
+                "M12 17h.01",
+            ],
+        },
+    },
     light: Tokens {
         components: &[
             ComponentRule {
@@ -14639,6 +14774,43 @@ pub static MATCHA: Theme = Theme {
     name: "matcha",
     package: "@astryxdesign/theme-matcha",
     version: "0.7.17",
+    icons: Icons {
+        success: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &["M21.801 10A10 10 0 1 1 17 3.335", "m9 11 3 3L22 4"],
+        },
+        error: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z",
+                "m15 9-6 6",
+                "m9 9 6 6",
+            ],
+        },
+        warning: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+                "M12 9v4",
+                "M12 17h.01",
+            ],
+        },
+    },
     light: Tokens {
         components: &[
             ComponentRule {
@@ -16788,6 +16960,43 @@ pub static NEUTRAL: Theme = Theme {
     name: "neutral",
     package: "@astryxdesign/theme-neutral",
     version: "0.7.17",
+    icons: Icons {
+        success: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &["M21.801 10A10 10 0 1 1 17 3.335", "m9 11 3 3L22 4"],
+        },
+        error: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z",
+                "m15 9-6 6",
+                "m9 9 6 6",
+            ],
+        },
+        warning: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+                "M12 9v4",
+                "M12 17h.01",
+            ],
+        },
+    },
     light: Tokens {
         components: &[
             ComponentRule {
@@ -19587,6 +19796,43 @@ pub static STONE: Theme = Theme {
     name: "stone",
     package: "@astryxdesign/theme-stone",
     version: "0.7.17",
+    icons: Icons {
+        success: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &["M21.801 10A10 10 0 1 1 17 3.335", "m9 11 3 3L22 4"],
+        },
+        error: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z",
+                "m15 9-6 6",
+                "m9 9 6 6",
+            ],
+        },
+        warning: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+                "M12 9v4",
+                "M12 17h.01",
+            ],
+        },
+    },
     light: Tokens {
         components: &[
             ComponentRule {
@@ -23342,6 +23588,43 @@ pub static Y2K: Theme = Theme {
     name: "y2k",
     package: "@astryxdesign/theme-y2k",
     version: "0.7.17",
+    icons: Icons {
+        success: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &["M21.801 10A10 10 0 1 1 17 3.335", "m9 11 3 3L22 4"],
+        },
+        error: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z",
+                "m15 9-6 6",
+                "m9 9 6 6",
+            ],
+        },
+        warning: Icon {
+            view_box: 24.0,
+            paint: IconPaint::Stroke {
+                width: 2.0,
+                cap: StrokeCap::Round,
+                join: StrokeJoin::Round,
+            },
+            paths: &[
+                "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+                "M12 9v4",
+                "M12 17h.01",
+            ],
+        },
+    },
     light: Tokens {
         components: &[
             ComponentRule {

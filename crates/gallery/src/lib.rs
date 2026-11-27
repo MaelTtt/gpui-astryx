@@ -15,6 +15,9 @@ pub struct Gallery {
     newsletter: bool,
     contact: SharedString,
     density: SharedString,
+    name: SharedString,
+    email: SharedString,
+    password: SharedString,
 }
 
 impl Default for Gallery {
@@ -34,6 +37,9 @@ impl Gallery {
             newsletter: false,
             contact: "email".into(),
             density: "comfortable".into(),
+            name: "Ada Lovelace".into(),
+            email: "ada@example".into(),
+            password: "hunter2".into(),
         }
     }
 
@@ -313,6 +319,55 @@ impl Render for Gallery {
                     .item(RadioListItem::new("off", "Other")),
             );
 
+        let inputs = div()
+            .flex()
+            .flex_col()
+            .gap_5()
+            .w(px(320.0))
+            .child(
+                TextInput::new("name", "Name")
+                    .description("As it appears on your card.")
+                    .required(true)
+                    .value(self.name.clone())
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.name = value.clone();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                TextInput::new("email", "Email")
+                    .optional(true)
+                    .placeholder("you@example.com")
+                    .status(InputStatus::error("Add the domain, like example.com."))
+                    .value(self.email.clone())
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.email = value.clone();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                TextInput::new("password", "Password (masked, small)")
+                    .size(TextInputSize::Sm)
+                    .masked(true)
+                    .status(InputStatus::new(InputStatusType::Success))
+                    .value(self.password.clone())
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.password = value.clone();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                TextInput::new("search", "Search")
+                    .label_hidden(true)
+                    .size(TextInputSize::Lg)
+                    .placeholder("Search (large, label hidden)"),
+            )
+            .child(
+                TextInput::new("locked-input", "Disabled")
+                    .disabled(true)
+                    .value("Can't touch this"),
+            );
+
         let progress = div()
             .flex()
             .flex_col()
@@ -427,6 +482,11 @@ impl Render for Gallery {
                                         "RadioList",
                                         "Controlled; one option of several.",
                                         radios,
+                                    ))
+                                    .child(section(
+                                        "TextInput",
+                                        "Controlled; labels, statuses, sizes and masking.",
+                                        inputs,
                                     ))
                                     .child(section(
                                         "ProgressBar",

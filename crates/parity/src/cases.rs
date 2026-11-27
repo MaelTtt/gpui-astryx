@@ -6,8 +6,9 @@ use std::collections::BTreeSet;
 
 use gpui_astryx::{
     AnyElement, AstryxValue, Axis, Badge, Button, Card, Checkbox, Divider, DividerVariant,
-    ElementId, Heading, IntoElement as _, ParentElement as _, ProgressBar, RadioList,
-    RadioListItem, Styled as _, Switch, Text, TextColor, TextRole, px,
+    ElementId, Heading, InputStatus, InputStatusType, IntoElement as _, ParentElement as _,
+    ProgressBar, RadioList, RadioListItem, Styled as _, Switch, Text, TextColor, TextInput,
+    TextRole, px,
 };
 use serde_json::{Map, Value};
 
@@ -41,6 +42,7 @@ fn node(
         "Divider" => divider(&mut props)?,
         "RadioList" => radio_list(&mut props, &mut children, id)?,
         "ProgressBar" => progress_bar(&mut props, id)?,
+        "TextInput" => text_input(&mut props, id)?,
         _ => {
             return Err(format!(
                 "no GPUI mapping for component `{component}` in crates/parity/src/cases.rs"
@@ -149,6 +151,49 @@ fn progress_bar(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, Stri
         bar = bar.max(max);
     }
     Ok(bar.into_any_element())
+}
+
+fn text_input(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
+    let masked = match props.str("type")? {
+        None | Some("text") => false,
+        Some("password") => true,
+        Some(other) => return Err(format!("TextInput type `{other}` has no GPUI equivalent")),
+    };
+    let mut input = TextInput::new(id, props.required_str("label")?.to_owned())
+        .value(props.required_str("value")?.to_owned())
+        .masked(masked)
+        .size(props.choice("size")?.unwrap_or_default())
+        .disabled(props.bool("isDisabled")?.unwrap_or(false))
+        .read_only(props.bool("isReadOnly")?.unwrap_or(false))
+        .optional(props.bool("isOptional")?.unwrap_or(false))
+        .required(props.bool("isRequired")?.unwrap_or(false))
+        .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false));
+    if let Some(placeholder) = props.str("placeholder")? {
+        input = input.placeholder(placeholder.to_owned());
+    }
+    if let Some(description) = props.str("description")? {
+        input = input.description(description.to_owned());
+    }
+    if let Some(width) = props.number("width")? {
+        input = input.width(px(width));
+    }
+    match props.get("status") {
+        None => {}
+        Some(Value::Object(status)) => {
+            let mut status = Props::new(status);
+            let kind = status
+                .choice::<InputStatusType>("type")?
+                .ok_or("status needs a `type`")?;
+            let mut value = InputStatus::new(kind);
+            if let Some(message) = status.str("message")? {
+                value = value.message(message.to_owned());
+            }
+            status.finish("TextInput status")?;
+            input = input.status(value);
+        }
+        Some(other) => return Err(format!("prop `status` must be an object, got {other}")),
+    }
+    Ok(input.into_any_element())
 }
 
 fn radio_list(
@@ -391,7 +436,8 @@ mod tests {
 
     use gpui_astryx::{
         AstryxValue, Axis, BadgeVariant, ButtonSize, ButtonVariant, CardVariant, ControlSize,
-        DividerVariant, Elevation, ProgressBarVariant, TextColor, TextRole,
+        DividerVariant, Elevation, InputStatusType, ProgressBarVariant, TextColor, TextInputSize,
+        TextRole,
     };
     use serde_json::Value;
 
@@ -428,6 +474,7 @@ mod tests {
             ("RadioList", "size", names::<ControlSize>()),
             ("RadioList", "orientation", names::<Axis>()),
             ("ProgressBar", "variant", names::<ProgressBarVariant>()),
+            ("TextInput", "size", names::<TextInputSize>()),
         ];
         let mut problems = Vec::new();
         for (component, prop, ours) in checks {
@@ -445,5 +492,26 @@ mod tests {
             }
         }
         assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
+
+    /// Astryx documents a status as an object type; its `type` literals are
+    /// the status types.
+    #[test]
+    fn input_status_types_match_astryx() {
+        let contracts: Value =
+            serde_json::from_str(include_str!("../../../parity/contracts.json")).expect("json");
+        let ty = contracts["components"]["TextInput"]["props"]
+            .as_array()
+            .and_then(|props| props.iter().find(|p| p["name"] == "status"))
+            .and_then(|p| p["type"].as_str())
+            .expect("Astryx documents TextInput `status`");
+        let inner = ty
+            .split("type:")
+            .nth(1)
+            .and_then(|rest| rest.split(',').next())
+            .expect("status has a `type` field");
+        let astryx: BTreeSet<&str> = literals(inner).into_iter().collect();
+        let ours: BTreeSet<&str> = names::<InputStatusType>().into_iter().collect();
+        assert_eq!(astryx, ours);
     }
 }

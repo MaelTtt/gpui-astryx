@@ -28,6 +28,11 @@ const THEMES = {
   y2k: y2kTheme,
 };
 
+// A caret blinks, so a screenshot catches it or not; neither side draws one.
+const noCaret = document.createElement('style');
+noCaret.textContent = '* { caret-color: transparent !important; }';
+document.head.appendChild(noCaret);
+
 const root = createRoot(document.getElementById('root'));
 
 function coreComponent(component) {

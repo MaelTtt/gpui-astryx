@@ -123,7 +123,13 @@ pub(crate) fn render(
         Arc::new(()),
         gpui_astryx::platform::current_headless_renderer,
     );
-    cx.update(gpui_astryx::init);
+    cx.update(|cx| {
+        gpui_astryx::init(cx);
+        // The web side hides its caret; a blinking one would make captures
+        // depend on timing.
+        gpui_astryx::base::Theme::global_mut(cx).cursor_blink =
+            gpui_astryx::base::input::CursorBlink::steady();
+    });
     let bounds = Rc::new(RefCell::new(Vec::new()));
     let slots = Rc::new(RefCell::new(Vec::new()));
     let show = Rc::new(Cell::new(Show::All));
@@ -595,7 +601,8 @@ fn extract(window: &Window, case: Bounds<Pixels>) -> CasePaint {
     let mut ink = |bounds: &Bounds<ScaledPixels>,
                    mask: &ContentMask<ScaledPixels>,
                    c: Option<String>,
-                   what: String| {
+                   what: String,
+                   glyph: bool| {
         if within(bounds)
             && shown(bounds, mask)
             && let Some(color) = c
@@ -605,6 +612,7 @@ fn extract(window: &Window, case: Bounds<Pixels>) -> CasePaint {
                 color,
                 what,
                 text: None,
+                glyph,
             });
         }
     };
@@ -614,6 +622,7 @@ fn extract(window: &Window, case: Bounds<Pixels>) -> CasePaint {
             &s.content_mask,
             color(s.color),
             format!("sprite #{n}"),
+            true,
         );
     }
     for (n, s) in scene.subpixel_sprites.iter().enumerate() {
@@ -622,6 +631,7 @@ fn extract(window: &Window, case: Bounds<Pixels>) -> CasePaint {
             &s.content_mask,
             color(s.color),
             format!("subpixel sprite #{n}"),
+            true,
         );
     }
     for (n, s) in scene.polychrome_sprites.iter().enumerate() {
@@ -630,6 +640,7 @@ fn extract(window: &Window, case: Bounds<Pixels>) -> CasePaint {
             &s.content_mask,
             Some("#FFFFFFFF".into()),
             format!("image #{n}"),
+            false,
         );
     }
     for (n, path) in scene.paths.iter().enumerate() {
@@ -641,6 +652,7 @@ fn extract(window: &Window, case: Bounds<Pixels>) -> CasePaint {
                 &p.content_mask,
                 p.color.as_solid().and_then(color),
                 format!("path #{n}"),
+                false,
             );
         }
     }
