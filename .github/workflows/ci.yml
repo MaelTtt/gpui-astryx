@@ -80,7 +80,7 @@ jobs:
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Cache the pinned Chrome
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: target/parity-chrome
           key: parity-chrome-${{ hashFiles('tools/parity-web/run.mjs') }}
@@ -92,7 +92,7 @@ jobs:
       # The xtask checks each restored capture's web.key and recaptures only
       # what changed, so a partial match still helps.
       - name: Cache web captures
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: target/parity/*/*/web*
           key: parity-web-${{ steps.fonts.outputs.hash }}-${{ hashFiles('parity/cases/**', 'tools/parity-web/**', 'tools/pnpm-*.yaml') }}
