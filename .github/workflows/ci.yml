@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check
@@ -51,7 +51,7 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: tools/pnpm-lock.yaml
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo xtask export-tokens --check
@@ -83,7 +83,7 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: tools/pnpm-lock.yaml
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Cache the pinned Chrome
@@ -147,7 +147,7 @@ jobs:
           if ! xcrun -sdk macosx metal --version; then
             xcodebuild -downloadComponent MetalToolchain
           fi
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
           # The action's default RUSTFLAGS ("-D warnings") would override
