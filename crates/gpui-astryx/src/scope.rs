@@ -8,7 +8,7 @@
 
 use std::{cell::RefCell, collections::HashMap};
 
-use astryx_tokens::Tokens;
+use astryx_tokens::{Component, Tokens};
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
     LayoutId, Pixels, Window,
@@ -17,10 +17,10 @@ use gpui::{
 #[derive(Default)]
 pub(crate) struct TokenScope {
     stack: RefCell<Vec<&'static Tokens>>,
-    /// Scoped token sets by base tokens and component props. Themes and
-    /// their rules are static, so the set of distinct scopes is small and
-    /// bounded; each is leaked once and reused.
-    cache: RefCell<HashMap<(usize, String), Option<&'static Tokens>>>,
+    /// Scoped token sets by base tokens, component and the component rules
+    /// that apply. Themes and their rules are static, so the set of distinct
+    /// scopes is small and bounded; each is leaked once and reused.
+    cache: RefCell<HashMap<(usize, Component, u64), Option<&'static Tokens>>>,
 }
 
 impl gpui::Global for TokenScope {}
@@ -39,20 +39,25 @@ pub(crate) fn current(cx: &App) -> Option<&'static Tokens> {
 /// overrides the theme scopes to it, or `None` when it scopes none.
 pub(crate) fn scoped_tokens(
     base: &'static Tokens,
-    component: &str,
+    component: Component,
     props: &[(&str, &str)],
     cx: &App,
 ) -> Option<&'static Tokens> {
-    let scope = cx.global::<TokenScope>();
+    let style = base.component(component, props);
     let key = (
         core::ptr::from_ref(base) as usize,
-        format!("{component}{props:?}"),
+        component,
+        style.applying(),
     );
-    *scope.cache.borrow_mut().entry(key).or_insert_with(|| {
-        base.component(component, props)
-            .scoped_tokens(base)
-            .map(|tokens| &*Box::leak(Box::new(tokens)))
-    })
+    *cx.global::<TokenScope>()
+        .cache
+        .borrow_mut()
+        .entry(key)
+        .or_insert_with(|| {
+            style
+                .scoped_tokens(base)
+                .map(|tokens| &*Box::leak(Box::new(tokens)))
+        })
 }
 
 /// Wraps `element` so its subtree reads `tokens`, or returns it as is.

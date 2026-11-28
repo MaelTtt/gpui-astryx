@@ -1,0 +1,151 @@
+//! Token values as Rust literals.
+
+use std::fmt::Write as _;
+
+use serde_json::Value;
+
+use super::Result;
+
+fn float(v: &Value) -> Result<String> {
+    let n = v.as_f64().ok_or_else(|| format!("{v} is not a number"))?;
+    // f32 has about seven significant digits; more would be noise.
+    let n = n as f32;
+    let s = format!("{n:?}");
+    Ok(if s.contains('.') || s.contains('e') {
+        s
+    } else {
+        format!("{s}.0")
+    })
+}
+
+fn color(v: &Value) -> Result<String> {
+    let hex = v
+        .as_str()
+        .and_then(|s| s.strip_prefix('#'))
+        .filter(|h| h.len() == 8)
+        .ok_or_else(|| format!("{v} is not #RRGGBBAA"))?;
+    Ok(format!("Color::rgba(0x{})", hex.to_ascii_uppercase()))
+}
+
+pub(super) fn value(kind: &str, v: &Value) -> Result<String> {
+    Ok(match kind {
+        "color" => color(v)?,
+        "length" | "weight" | "leading" => float(v)?,
+        "families" => {
+            let names: Vec<String> = v
+                .as_array()
+                .ok_or("families is not a list")?
+                .iter()
+                .map(|n| format!("{:?}", n.as_str().unwrap_or_default()))
+                .collect();
+            format!("&[{}]", names.join(", "))
+        }
+        "shadow" => {
+            let mut layers = Vec::new();
+            for l in v.as_array().ok_or("shadow is not a list")? {
+                layers.push(format!(
+                    "ShadowLayer {{ x: {}, y: {}, blur: {}, spread: {}, inset: {}, color: {} }}",
+                    float(&l["x"])?,
+                    float(&l["y"])?,
+                    float(&l["blur"])?,
+                    float(&l["spread"])?,
+                    l["isInset"].as_bool().unwrap_or(false),
+                    color(&l["color"])?,
+                ));
+            }
+            format!("&[{}]", layers.join(", "))
+        }
+        "duration" => {
+            let ms = v.as_f64().ok_or("duration is not a number")?;
+            if ms.fract() == 0.0 && ms >= 0.0 {
+                format!("Duration::from_millis({})", ms as u64)
+            } else {
+                format!("Duration::from_micros({})", (ms * 1000.0).round() as u64)
+            }
+        }
+        "easing" => {
+            let p = v.as_array().ok_or("easing is not a list")?;
+            format!(
+                "CubicBezier {{ x1: {}, y1: {}, x2: {}, y2: {} }}",
+                float(&p[0])?,
+                float(&p[1])?,
+                float(&p[2])?,
+                float(&p[3])?
+            )
+        }
+        other => return Err(format!("unknown token kind {other}")),
+    })
+}
+
+/// A theme's status icons as a Rust `Icons` value.
+pub(super) fn render_icons(name: &str, icons: &Value) -> Result<String> {
+    let mut out = String::from("Icons { ");
+    for which in ["success", "error", "warning"] {
+        let icon = &icons[which];
+        let missing = || format!("{name} has no {which} icon");
+        let paint = &icon["paint"];
+        let paint = match paint["kind"].as_str() {
+            Some("fill") => format!(
+                "IconPaint::Fill {{ even_odd: {} }}",
+                paint["evenOdd"].as_bool().ok_or_else(missing)?
+            ),
+            Some("stroke") => {
+                let cap = match paint["cap"].as_str() {
+                    Some("butt") => "Butt",
+                    Some("round") => "Round",
+                    Some("square") => "Square",
+                    other => return Err(format!("{name} {which} icon: stroke cap {other:?}")),
+                };
+                let join = match paint["join"].as_str() {
+                    Some("miter") => "Miter",
+                    Some("round") => "Round",
+                    Some("bevel") => "Bevel",
+                    other => return Err(format!("{name} {which} icon: stroke join {other:?}")),
+                };
+                format!(
+                    "IconPaint::Stroke {{ width: {}, cap: StrokeCap::{cap}, join: StrokeJoin::{join} }}",
+                    float(&paint["width"])?
+                )
+            }
+            other => return Err(format!("{name} {which} icon: paint {other:?}")),
+        };
+        let paths = icon["paths"]
+            .as_array()
+            .ok_or_else(missing)?
+            .iter()
+            .map(|p| p.as_str().map(|p| format!("{p:?}")).ok_or_else(missing))
+            .collect::<Result<Vec<_>>>()?;
+        write!(
+            out,
+            "{which}: Icon {{ view_box: {}, paint: {paint}, paths: &[{}] }}, ",
+            float(&icon["viewBox"])?,
+            paths.join(", ")
+        )
+        .unwrap();
+    }
+    out.push('}');
+    Ok(out)
+}
+
+/// A component rule declaration's value as a Rust `StyleValue`.
+pub(super) fn style_value(d: &Value) -> Result<String> {
+    let v = &d["value"];
+    Ok(match d["kind"].as_str().unwrap_or_default() {
+        "color" => format!("StyleValue::Color({})", color(v)?),
+        "currentColor" => format!("StyleValue::CurrentColor({})", float(v)?),
+        "length" => format!("StyleValue::Length({})", float(v)?),
+        "number" => format!("StyleValue::Number({})", float(v)?),
+        "lengths" => format!(
+            "StyleValue::Lengths(&[{}])",
+            v.as_array()
+                .ok_or("lengths are not a list")?
+                .iter()
+                .map(float)
+                .collect::<Result<Vec<_>>>()?
+                .join(", ")
+        ),
+        "keyword" => format!("StyleValue::Keyword({:?})", v.as_str().unwrap_or_default()),
+        "families" => format!("StyleValue::Families({})", value("families", v)?),
+        other => return Err(format!("unknown component value kind {other}")),
+    })
+}

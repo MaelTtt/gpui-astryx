@@ -2,16 +2,12 @@
 //! rule no component asks for restyles nothing, and parity cannot catch
 //! that when the web side paints the rule nowhere visible either.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    path::PathBuf,
-};
+use std::{collections::BTreeMap, fs, path::PathBuf};
 
 use gpui_astryx::{
     AnyElement, AstryxStyled as _, Context, IntoElement, ParentElement as _, Render,
     TestAppContext, Theme, Window, div,
-    tokens::{Mode, audit, themes},
+    tokens::{Component, Mode, audit, themes},
 };
 
 use crate::{cases, format::CaseFile};
@@ -35,10 +31,6 @@ const IGNORED: &[(&str, &str, &str)] = &[
         "a one-line field's height is fixed by its size and its line is centered (Astryx Field/inputStyles.stylex.ts), so block padding moves nothing",
     ),
 ];
-
-/// Astryx components a ported component renders inside, whose theme
-/// targets count as ported: TextInput and TextArea sit in a Field.
-const COMPOSED: &[&str] = &["Field", "FieldStatus"];
 
 /// Every parity case, side by side.
 struct Page {
@@ -65,32 +57,6 @@ fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The theme targets of the ported components (those with parity cases,
-/// plus `COMPOSED`), from `parity/contracts.json`.
-fn ported_targets(cases: &[(String, crate::format::Case)]) -> BTreeSet<String> {
-    let contracts: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(repo().join("parity/contracts.json")).expect("parity/contracts.json"),
-    )
-    .expect("json");
-    let ported: BTreeSet<&str> = cases
-        .iter()
-        .map(|(component, _)| component.as_str())
-        .chain(COMPOSED.iter().copied())
-        .collect();
-    ported
-        .iter()
-        .flat_map(|component| {
-            contracts["components"][component]["themeTargets"]
-                .as_array()
-                .unwrap_or_else(|| {
-                    panic!("parity/contracts.json: no theme targets for {component}")
-                })
-                .iter()
-                .map(|target| target["name"].as_str().expect("target name").to_owned())
-        })
-        .collect()
-}
-
 fn all_cases() -> Vec<(String, crate::format::Case)> {
     let mut paths: Vec<PathBuf> = fs::read_dir(repo().join("parity/cases"))
         .expect("parity/cases")
@@ -115,7 +81,6 @@ fn all_cases() -> Vec<(String, crate::format::Case)> {
 fn every_theme_rule_is_read(cx: &mut TestAppContext) {
     cx.update(gpui_astryx::init);
     let cases = all_cases();
-    let targets = ported_targets(&cases);
     let (_, cx) = cx.add_window_view(|_, _| Page { cases });
     // Reads from setting up the window are not part of the audit.
     let _ = audit::take();
@@ -136,24 +101,23 @@ fn every_theme_rule_is_read(cx: &mut TestAppContext) {
         } else {
             property
         };
-        reads.contains(&(component.into(), property.into()))
+        reads.contains(&(component, property))
     };
 
-    // Unread rule properties, with the themes that set them.
+    // Unread rule properties, with the themes that set them. The generated
+    // rules cover exactly the ported theme targets (`Component`).
     let mut unread = BTreeMap::<(&str, &str), Vec<&str>>::new();
     for theme in themes::ALL {
-        for mode in [Mode::Light, Mode::Dark] {
-            for rule in theme.tokens(mode).components {
-                if !targets.contains(rule.component) {
-                    continue;
-                }
-                for declaration in rule.declarations {
-                    if !read(rule.component, declaration.property) {
-                        let themes = unread
-                            .entry((rule.component, declaration.property))
-                            .or_default();
-                        if !themes.contains(&theme.name) {
-                            themes.push(theme.name);
+        for mode in Mode::ALL {
+            for component in Component::ALL {
+                for rule in theme.tokens(mode).components[component as usize] {
+                    for declaration in rule.declarations {
+                        let key = (component.name(), declaration.property.name());
+                        if !read(key.0, key.1) {
+                            let themes = unread.entry(key).or_default();
+                            if !themes.contains(&theme.name) {
+                                themes.push(theme.name);
+                            }
                         }
                     }
                 }
@@ -185,15 +149,15 @@ fn every_theme_rule_is_read(cx: &mut TestAppContext) {
     // Per ported theme target, what is read and what is deliberately not,
     // for `cargo xtask astryx`.
     let mut report = serde_json::Map::new();
-    for target in &targets {
+    for target in Component::ALL.map(Component::name) {
         let read: Vec<&str> = reads
             .iter()
-            .filter(|(component, _)| component == target)
-            .map(|(_, property)| property.as_str())
+            .filter(|(component, _)| *component == target)
+            .map(|(_, property)| *property)
             .collect();
         let unread: serde_json::Map<String, serde_json::Value> = IGNORED
             .iter()
-            .filter(|(component, _, _)| component == target)
+            .filter(|(component, _, _)| *component == target)
             .map(|(_, property, reason)| ((*property).to_owned(), (*reason).into()))
             .collect();
         let mut entry = serde_json::Map::new();
@@ -201,7 +165,7 @@ fn every_theme_rule_is_read(cx: &mut TestAppContext) {
         if !unread.is_empty() {
             entry.insert("unread".into(), unread.into());
         }
-        report.insert(target.clone(), entry.into());
+        report.insert(target.to_owned(), entry.into());
     }
     let json = serde_json::to_string_pretty(&serde_json::json!({
         "about": "For each ported Astryx theme target: the theme rule properties gpui-astryx reads (`--*` is every scoped token), and exported ones it deliberately leaves unread. Written by the every_theme_rule_is_read test in crates/parity.",

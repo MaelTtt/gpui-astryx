@@ -1,0 +1,5 @@
+# Generated from Astryx's packages; collapsed in diffs and left out of language stats.
+crates/astryx-tokens/src/generated.rs linguist-generated
+crates/astryx-tokens/data/tokens.json linguist-generated
+parity/contracts.json linguist-generated
+parity/theme-reads.json linguist-generated

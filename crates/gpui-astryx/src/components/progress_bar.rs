@@ -1,3 +1,4 @@
+use astryx_tokens::{Component, Property};
 use std::{rc::Rc, time::Duration};
 
 use gpui::{
@@ -163,7 +164,8 @@ impl RenderOnce for ProgressBar {
         let base = cx.tokens();
         let variant = self.variant.astryx_name();
         // A theme can scope tokens to the whole bar (neutral's track color).
-        let t = scoped_tokens(base, "progress-bar", &[("variant", variant)], cx).unwrap_or(base);
+        let t = scoped_tokens(base, Component::ProgressBar, &[("variant", variant)], cx)
+            .unwrap_or(base);
         let c = &t.color;
         let (value, share) = self.share();
         let show_value = self.value_label && !self.indeterminate;
@@ -182,12 +184,12 @@ impl RenderOnce for ProgressBar {
             ProgressBarVariant::Neutral => c.text_secondary,
         };
         let fill = t
-            .component("progress-bar-fill", &[("variant", fill_variant)])
-            .color("background-color", fill)
+            .component(Component::ProgressBarFill, &[("variant", fill_variant)])
+            .color(Property::BackgroundColor, fill)
             .unwrap_or(fill);
         let track = t
-            .component("progress-bar-track", &[])
-            .color("background-color", c.background_muted)
+            .component(Component::ProgressBarTrack, &[])
+            .color(Property::BackgroundColor, c.background_muted)
             .unwrap_or(c.background_muted);
         let (label_color, value_color) = if self.disabled {
             (c.text_disabled, c.text_disabled)

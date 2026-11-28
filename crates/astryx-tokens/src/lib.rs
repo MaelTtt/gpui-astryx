@@ -17,6 +17,8 @@
 //!
 //! Themes also restyle single components (a pill-shaped button, a bordered
 //! badge). [`Tokens::component`] looks those rules up for a component's props.
+//! Only the components gpui-astryx ports have rules here ([`Component`]);
+//! `data/tokens.json` keeps every theme's full set.
 //!
 //! The generated part lives in `generated.rs`; regenerate it with
 //! `cargo xtask export-tokens`.
@@ -36,28 +38,27 @@ mod generated;
 /// every exported rule should be read by the component it restyles.
 #[cfg(feature = "audit")]
 pub mod audit {
-    use std::{cell::RefCell, collections::BTreeSet, string::String};
+    use std::{cell::RefCell, collections::BTreeSet};
 
     /// What `ComponentStyle::scoped_tokens` reads: every token a theme scopes
     /// to the component (the properties starting with `--`).
     pub const SCOPED_TOKENS: &str = "--*";
 
     std::thread_local! {
-        static READS: RefCell<BTreeSet<(String, String)>> = const { RefCell::new(BTreeSet::new()) };
+        static READS: RefCell<BTreeSet<(&'static str, &'static str)>> =
+            const { RefCell::new(BTreeSet::new()) };
     }
 
-    pub(crate) fn record(component: &str, property: &str) {
+    pub(crate) fn record(component: &'static str, property: &'static str) {
         READS.with(|reads| {
-            reads
-                .borrow_mut()
-                .insert((component.into(), property.into()));
+            reads.borrow_mut().insert((component, property));
         });
     }
 
-    /// The (component, property) pairs asked for on this thread since the
+    /// The (component, property) names asked for on this thread since the
     /// last call.
     #[must_use]
-    pub fn take() -> BTreeSet<(String, String)> {
+    pub fn take() -> BTreeSet<(&'static str, &'static str)> {
         READS.with(|reads| core::mem::take(&mut *reads.borrow_mut()))
     }
 }
@@ -66,9 +67,7 @@ pub use generated::*;
 
 /// The bundled themes, by name.
 pub mod themes {
-    pub use crate::generated::{
-        ALL, BUTTER, CHOCOLATE, DEFAULT, GOTHIC, MATCHA, NEUTRAL, STONE, Y2K,
-    };
+    pub use crate::generated::bundled::*;
 
     /// A bundled theme by its Astryx name, such as `"neutral"`.
     /// Core's default theme is `"astryx"`.
@@ -298,8 +297,6 @@ const fn coefficients(p1: f32, p2: f32) -> (f32, f32, f32) {
 /// [`Tokens::component`] rather than reading them directly.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ComponentRule {
-    /// The Astryx component, such as `"button"`.
-    pub component: &'static str,
     /// Props the component must have, such as `("variant", "secondary")`.
     /// Empty for the component's `base` style.
     pub when: &'static [(&'static str, &'static str)],
@@ -308,12 +305,17 @@ pub struct ComponentRule {
     pub declarations: &'static [Declaration],
 }
 
-/// A CSS property and its resolved value.
+impl ComponentRule {
+    /// How specific the rule's selector is: more conditions win.
+    fn specificity(&self) -> usize {
+        self.when.len() + usize::from(self.state.is_some())
+    }
+}
+
+/// A property and its resolved value.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Declaration {
-    /// The CSS property name, such as `"background-color"`, or a token
-    /// scoped to the component, such as `"--color-text-primary"`.
-    pub property: &'static str,
+    pub property: Property,
     pub value: StyleValue,
 }
 
@@ -345,11 +347,12 @@ impl Tokens {
     #[must_use]
     pub fn component<'a>(
         &self,
-        component: &'a str,
+        component: Component,
         props: &'a [(&'a str, &'a str)],
     ) -> ComponentStyle<'a> {
         ComponentStyle {
-            rules: self.components,
+            rules: self.components[component as usize],
+            #[cfg(feature = "audit")]
             component,
             props,
             state: None,
@@ -361,7 +364,8 @@ impl Tokens {
 #[derive(Clone, Copy, Debug)]
 pub struct ComponentStyle<'a> {
     rules: &'static [ComponentRule],
-    component: &'a str,
+    #[cfg(feature = "audit")]
+    component: Component,
     props: &'a [(&'a str, &'a str)],
     state: Option<&'a str>,
 }
@@ -379,26 +383,43 @@ impl<'a> ComponentStyle<'a> {
 
     /// The winning value of a property, if the theme sets it.
     #[must_use]
-    pub fn get(&self, property: &str) -> Option<StyleValue> {
+    pub fn get(&self, property: Property) -> Option<StyleValue> {
         #[cfg(feature = "audit")]
-        audit::record(self.component, property);
-        self.resolve(property)
-    }
-
-    fn resolve(&self, property: &str) -> Option<StyleValue> {
+        audit::record(self.component.name(), property.name());
         let mut best: Option<(usize, StyleValue)> = None;
         for rule in self.rules {
             if !self.applies(rule) {
                 continue;
             }
-            let specificity = rule.when.len() + usize::from(rule.state.is_some());
             for declaration in rule.declarations {
-                if declaration.property == property && best.is_none_or(|(b, _)| specificity >= b) {
-                    best = Some((specificity, declaration.value));
+                if declaration.property == property
+                    && best.is_none_or(|(b, _)| rule.specificity() >= b)
+                {
+                    best = Some((rule.specificity(), declaration.value));
                 }
             }
         }
         best.map(|(_, value)| value)
+    }
+
+    /// Which of the component's rules apply, one bit each in rule order.
+    /// Equal masks mean equal styles, so it keys a cache without allocating.
+    ///
+    /// # Panics
+    ///
+    /// If the component has more than 64 rules in one mode, which the
+    /// tokens test rules out for the bundled themes.
+    #[must_use]
+    pub fn applying(&self) -> u64 {
+        assert!(
+            self.rules.len() <= 64,
+            "more component rules than mask bits"
+        );
+        self.rules
+            .iter()
+            .enumerate()
+            .filter(|(_, rule)| self.applies(rule))
+            .fold(0, |mask, (i, _)| mask | 1 << i)
     }
 
     /// The tokens inside the component: `base` with the token overrides the
@@ -407,43 +428,47 @@ impl<'a> ComponentStyle<'a> {
     ///
     /// # Panics
     ///
-    /// If a scoped token is not a color token, which the token exporter
-    /// rules out.
+    /// If a scoped token is not a plain color token, which the token
+    /// exporter rules out.
     #[must_use]
     pub fn scoped_tokens(&self, base: &Tokens) -> Option<Tokens> {
         #[cfg(feature = "audit")]
-        audit::record(self.component, audit::SCOPED_TOKENS);
+        audit::record(self.component.name(), audit::SCOPED_TOKENS);
         let mut scoped: Option<Tokens> = None;
-        for rule in self.rules {
-            if !self.applies(rule) {
-                continue;
-            }
-            for declaration in rule.declarations {
-                if !declaration.property.starts_with("--") {
+        // Less specific rules first, in order within each specificity, so the
+        // declaration that wins is written last.
+        let most = self.rules.iter().map(ComponentRule::specificity).max();
+        for level in 0..=most.unwrap_or(0) {
+            for rule in self.rules {
+                if rule.specificity() != level || !self.applies(rule) {
                     continue;
                 }
-                let tokens = scoped.get_or_insert(*base);
-                let color = match self.resolve(declaration.property) {
-                    Some(StyleValue::Color(color)) => color,
-                    _ => panic!("scoped tokens are plain colors"),
-                };
-                *tokens
-                    .color_mut(declaration.property)
-                    .expect("scoped tokens name color tokens") = color;
+                for declaration in rule.declarations {
+                    let Property::Token(name) = declaration.property else {
+                        continue;
+                    };
+                    let StyleValue::Color(color) = declaration.value else {
+                        panic!("scoped token {name} is not a plain color");
+                    };
+                    *scoped
+                        .get_or_insert(*base)
+                        .color_mut(name)
+                        .expect("scoped tokens name color tokens") = color;
+                }
             }
         }
         scoped
     }
 
     fn applies(&self, rule: &ComponentRule) -> bool {
-        rule.component == self.component
-            && rule.when.iter().all(|c| self.props.contains(c))
+        rule.when.iter().all(|c| self.props.contains(c))
             && rule.state.is_none_or(|s| self.state == Some(s))
     }
+
     /// A color property. `current` is the element's text color, for
     /// `currentColor` values.
     #[must_use]
-    pub fn color(&self, property: &str, current: Color) -> Option<Color> {
+    pub fn color(&self, property: Property, current: Color) -> Option<Color> {
         match self.get(property)? {
             StyleValue::Color(color) => Some(color),
             StyleValue::CurrentColor(factor) => Some(current.with_alpha_factor(factor)),
@@ -453,7 +478,7 @@ impl<'a> ComponentStyle<'a> {
 
     /// A single length in CSS pixels.
     #[must_use]
-    pub fn length(&self, property: &str) -> Option<f32> {
+    pub fn length(&self, property: Property) -> Option<f32> {
         match self.get(property)? {
             StyleValue::Length(px) => Some(px),
             StyleValue::Lengths([px]) => Some(*px),
@@ -465,7 +490,7 @@ impl<'a> ComponentStyle<'a> {
     /// sides or corners in CSS order: top, right, bottom, left (or top-left,
     /// top-right, bottom-right, bottom-left).
     #[must_use]
-    pub fn edges(&self, property: &str) -> Option<[f32; 4]> {
+    pub fn edges(&self, property: Property) -> Option<[f32; 4]> {
         match self.get(property)? {
             StyleValue::Length(a) => Some([a; 4]),
             StyleValue::Lengths([a]) => Some([*a; 4]),
@@ -478,7 +503,7 @@ impl<'a> ComponentStyle<'a> {
 
     /// A logical pair (`padding-inline`, `padding-block`): start and end.
     #[must_use]
-    pub fn pair(&self, property: &str) -> Option<[f32; 2]> {
+    pub fn pair(&self, property: Property) -> Option<[f32; 2]> {
         match self.get(property)? {
             StyleValue::Length(a) => Some([a; 2]),
             StyleValue::Lengths([a]) => Some([*a; 2]),
@@ -489,7 +514,7 @@ impl<'a> ComponentStyle<'a> {
 
     /// A unitless number.
     #[must_use]
-    pub fn number(&self, property: &str) -> Option<f32> {
+    pub fn number(&self, property: Property) -> Option<f32> {
         match self.get(property)? {
             StyleValue::Number(n) => Some(n),
             _ => None,
@@ -498,7 +523,7 @@ impl<'a> ComponentStyle<'a> {
 
     /// A keyword, such as a `border-style`.
     #[must_use]
-    pub fn keyword(&self, property: &str) -> Option<&'static str> {
+    pub fn keyword(&self, property: Property) -> Option<&'static str> {
         match self.get(property)? {
             StyleValue::Keyword(k) => Some(k),
             _ => None,
@@ -507,14 +532,13 @@ impl<'a> ComponentStyle<'a> {
 
     /// A font family list.
     #[must_use]
-    pub fn families(&self, property: &str) -> Option<&'static [&'static str]> {
+    pub fn families(&self, property: Property) -> Option<&'static [&'static str]> {
         match self.get(property)? {
             StyleValue::Families(f) => Some(f),
             _ => None,
         }
     }
 }
-
 /// A type style: font size in pixels, numeric weight, and line height as a
 /// multiple of the size.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -585,73 +609,105 @@ mod tests {
 
     #[test]
     fn component_rules_cascade() {
+        use Property::{BackgroundColor, BorderColor, BorderRadius, BorderWidth};
         let neutral = themes::NEUTRAL.tokens(Mode::Light);
-        let destructive =
-            neutral.component("button", &[("variant", "destructive"), ("size", "md")]);
+        let destructive = neutral.component(
+            Component::Button,
+            &[("variant", "destructive"), ("size", "md")],
+        );
         assert_eq!(
-            destructive.color("background-color", Color::rgba(0)),
+            destructive.color(BackgroundColor, Color::rgba(0)),
             Some(neutral.color.error_muted)
         );
         assert_eq!(
             neutral
-                .component("button", &[("variant", "primary")])
-                .get("background-color"),
+                .component(Component::Button, &[("variant", "primary")])
+                .get(BackgroundColor),
             None
         );
-        assert_eq!(themes::DEFAULT.light.components.len(), 0);
+        assert!(
+            themes::DEFAULT
+                .light
+                .components
+                .iter()
+                .all(|r| r.is_empty())
+        );
 
         // Y2K: a variant rule beats the base rule; currentColor follows the text.
         let y2k = themes::Y2K.tokens(Mode::Light);
-        let ghost = y2k.component("button", &[("variant", "ghost")]);
+        let ghost = y2k.component(Component::Button, &[("variant", "ghost")]);
         assert_eq!(
-            ghost.color("border-color", Color::rgba(0x1111_11FF)),
+            ghost.color(BorderColor, Color::rgba(0x1111_11FF)),
             Some(Color::rgba(0))
         );
-        assert_eq!(ghost.length("border-width"), Some(1.0));
-        assert_eq!(ghost.edges("border-radius"), Some([0.0; 4]));
-        let badge = y2k.component("badge", &[]);
+        assert_eq!(ghost.length(BorderWidth), Some(1.0));
+        assert_eq!(ghost.edges(BorderRadius), Some([0.0; 4]));
+        let badge = y2k.component(Component::Badge, &[]);
         let text = Color::rgba(0x1020_30FF);
         assert_eq!(
-            badge.color("border-color", text),
+            badge.color(BorderColor, text),
             Some(text.with_alpha_factor(0.3))
         );
 
         // Gothic: ghost hover only applies in the hover state.
         let gothic = themes::GOTHIC.tokens(Mode::Dark);
-        let ghost = gothic.component("button", &[("variant", "ghost")]);
-        assert_eq!(ghost.get("background-color"), None);
+        let ghost = gothic.component(Component::Button, &[("variant", "ghost")]);
+        assert_eq!(ghost.get(BackgroundColor), None);
         assert_eq!(
-            ghost
-                .state(":hover")
-                .color("background-color", Color::rgba(0)),
+            ghost.state(":hover").color(BackgroundColor, Color::rgba(0)),
             Some(gothic.color.overlay_hover)
         );
+        assert_ne!(ghost.applying(), ghost.state(":hover").applying());
+    }
+
+    #[test]
+    fn component_rules_fit_the_cache_mask() {
+        for theme in themes::ALL {
+            for mode in Mode::ALL {
+                for rules in theme.tokens(mode).components {
+                    assert!(rules.len() <= 64, "{} has over 64 rules", theme.name);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn component_names_are_astryx_targets() {
+        assert_eq!(Component::Button.name(), "button");
+        assert_eq!(Component::ProgressBarFill.name(), "progress-bar-fill");
+        assert_eq!(Property::PaddingInline.name(), "padding-inline");
+        assert_eq!(
+            Property::Token("--color-text-primary").name(),
+            "--color-text-primary"
+        );
+        for (i, component) in Component::ALL.into_iter().enumerate() {
+            assert_eq!(component as usize, i, "ALL is in declaration order");
+        }
     }
 
     #[test]
     fn scoped_tokens_override_colors_only_inside() {
         let y2k = themes::Y2K.tokens(Mode::Light);
         let blue = y2k
-            .component("card", &[("variant", "blue")])
+            .component(Component::Card, &[("variant", "blue")])
             .scoped_tokens(y2k)
             .expect("y2k scopes text colors to blue cards");
         assert_eq!(blue.color.text_primary, Color::rgba(0x2D24_1BFF));
         assert_eq!(blue.color.text_secondary, Color::rgba(0x5A51_46FF));
         assert_eq!(blue.color.background_card, y2k.color.background_card);
         assert_eq!(
-            y2k.component("card", &[("variant", "transparent")])
+            y2k.component(Component::Card, &[("variant", "transparent")])
                 .scoped_tokens(y2k),
             None
         );
         let astryx = themes::DEFAULT.tokens(Mode::Dark);
         assert_eq!(
             astryx
-                .component("card", &[("variant", "blue")])
+                .component(Component::Card, &[("variant", "blue")])
                 .scoped_tokens(astryx),
             None
         );
     }
-
     #[test]
     fn cubic_bezier_matches_endpoints_and_linear() {
         let linear = CubicBezier {

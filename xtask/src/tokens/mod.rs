@@ -1,0 +1,226 @@
+//! `cargo xtask tokens` and `export-tokens`: Astryx's packages to
+//! `data/tokens.json` (the Node exporter), and that to `generated.rs`.
+
+mod names;
+mod rules;
+mod shared;
+mod tree;
+mod values;
+
+use std::{
+    collections::BTreeSet,
+    fmt::Write as _,
+    io::Write as _,
+    path::Path,
+    process::{Command, Stdio},
+};
+
+use serde_json::Value;
+
+use self::shared::Shared;
+use crate::util::{self, install_node_tools, read_json, repo_root};
+
+/// The generator's own errors: a message.
+type Result<T, E = String> = std::result::Result<T, E>;
+
+/// Astryx components a ported component renders inside, whose theme
+/// targets count as ported: TextInput and TextArea sit in a Field.
+const COMPOSED: &[&str] = &["Field", "FieldStatus"];
+
+/// Theme targets a ported component renders that no contract lists:
+/// RadioList's rows are Astryx `Item`s, which carry the radio's props.
+const UNLISTED_TARGETS: &[&str] = &["item"];
+
+pub(crate) fn export(check: bool) -> util::Result<()> {
+    let root = repo_root();
+    install_node_tools(&root)?;
+    let mut node = Command::new("node");
+    node.arg("export.mjs")
+        .current_dir(root.join("tools/token-export"));
+    if check {
+        node.arg("--check");
+    }
+    util::run(&mut node)
+}
+
+pub(crate) fn run(check: bool) -> util::Result<()> {
+    let root = repo_root();
+    let json = read_json(&root.join("crates/astryx-tokens/data/tokens.json"))?;
+    let source = rustfmt(&generate(&json, &ported_targets(&root)?)?)?;
+    let output = root.join("crates/astryx-tokens/src/generated.rs");
+    let current = std::fs::read_to_string(&output).unwrap_or_default();
+    let relative = output.strip_prefix(&root).unwrap_or(&output).display();
+    if current == source {
+        println!("{relative} is up to date");
+    } else if check {
+        return Err(format!("{relative} is out of date; run `cargo xtask tokens`").into());
+    } else {
+        std::fs::write(&output, source).map_err(|e| format!("{relative}: {e}"))?;
+        println!("wrote {relative}");
+    }
+    Ok(())
+}
+
+/// The theme targets of the components gpui-astryx ports: the components
+/// with parity cases and what they render inside (`COMPOSED`), from
+/// `parity/contracts.json`, and `UNLISTED_TARGETS`. Only their rules are
+/// generated; `tokens.json` keeps every rule.
+fn ported_targets(root: &Path) -> util::Result<Vec<String>> {
+    let contracts = read_json(&root.join("parity/contracts.json"))?;
+    let mut components: Vec<String> = COMPOSED.iter().map(|c| (*c).to_owned()).collect();
+    let dir = root.join("parity/cases");
+    for entry in std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+        let path = entry.map_err(|e| format!("{}: {e}", dir.display()))?.path();
+        if path.extension().is_some_and(|e| e == "json") {
+            let component = read_json(&path)?["component"]
+                .as_str()
+                .ok_or_else(|| format!("{}: no component", path.display()))?
+                .to_owned();
+            components.push(component);
+        }
+    }
+    let mut targets: BTreeSet<String> = UNLISTED_TARGETS.iter().map(|t| (*t).to_owned()).collect();
+    for component in &components {
+        let list = contracts["components"][component]["themeTargets"]
+            .as_array()
+            .ok_or_else(|| format!("parity/contracts.json: no theme targets for {component}"))?;
+        for target in list {
+            let name = target["name"]
+                .as_str()
+                .ok_or("a theme target without a name")?;
+            targets.insert(name.to_owned());
+        }
+    }
+    Ok(targets.into_iter().collect())
+}
+
+fn rustfmt(source: &str) -> util::Result<String> {
+    let mut child = Command::new("rustfmt")
+        .args(["--edition", "2024", "--emit", "stdout"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("could not run rustfmt: {e}"))?;
+    child
+        .stdin
+        .take()
+        .ok_or("rustfmt has no stdin")?
+        .write_all(source.as_bytes())?;
+    let out = child.wait_with_output()?;
+    if !out.status.success() {
+        return Err("rustfmt rejected the generated source".into());
+    }
+    Ok(String::from_utf8(out.stdout)?)
+}
+
+fn generate(json: &Value, ported: &[String]) -> Result<String> {
+    let version = json["astryx"]
+        .as_str()
+        .ok_or("tokens.json has no Astryx version")?;
+    let themes = json["themes"]
+        .as_array()
+        .ok_or("tokens.json has no themes")?;
+    let reference = themes
+        .first()
+        .and_then(|theme| theme["light"].as_object())
+        .ok_or("tokens.json has no light tokens")?;
+    let properties = json["properties"]
+        .as_array()
+        .ok_or("tokens.json lists no properties")?
+        .iter()
+        .map(|p| p.as_str().ok_or("a property is not a string"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let root = tree::build(reference)?;
+
+    let mut out = format!(
+        "// @generated by `cargo xtask tokens` from data/tokens.json (Astryx {version}).\n\
+         // Do not edit. Run `cargo xtask export-tokens` after an Astryx version bump.\n\n\
+         use core::time::Duration;\n\n\
+         use crate::{{Color, ComponentRule, CubicBezier, Declaration, Icon, IconPaint, Icons, \
+         ShadowLayer, StrokeCap, StrokeJoin, StyleValue, Theme, TypeStyle}};\n\n\
+         /// The `@astryxdesign/core` version these tokens were resolved from.\n\
+         pub const ASTRYX_VERSION: &str = {version:?};\n\n"
+    );
+    rules::render_enums(ported, &properties, &mut out);
+    tree::render_tokens_struct(&root, &mut out)?;
+    tree::render_structs(&root, &mut Vec::new(), &mut out)?;
+    tree::render_color_lookup(reference, &mut out)?;
+
+    // Each distinct value is one const named after its first user, so what
+    // both modes or several themes share is written once.
+    let mut shared = Shared::default();
+    let mut idents = Vec::new();
+    for theme in themes {
+        let name = theme["name"].as_str().ok_or("a theme without a name")?;
+        let package = theme["package"].as_str().unwrap_or_default();
+        let theme_version = theme["version"].as_str().unwrap_or_default();
+        let ident = names::theme_const(name);
+        let icons = shared.intern(
+            "Icons",
+            &values::render_icons(name, &theme["icons"])?,
+            format!("{ident}_ICONS"),
+        )?;
+        let mut tokens = Vec::new();
+        let mut rules = Vec::new();
+        for mode in ["light", "dark"] {
+            let values = theme[mode]
+                .as_object()
+                .ok_or_else(|| format!("{name} has no {mode} tokens"))?;
+            if values.len() != reference.len() {
+                return Err(format!("{name} {mode} has a different token set"));
+            }
+            tokens.push(values);
+            rules.push(
+                theme["components"][mode]
+                    .as_array()
+                    .ok_or_else(|| format!("{name} has no {mode} component rules"))?,
+            );
+        }
+        let components = rules::components(&rules, ported, &properties, &ident, &mut shared)?;
+        let mut fields = vec![("components".to_owned(), components)];
+        for (group, node) in &root.children {
+            let mut both = Vec::new();
+            for values in &tokens {
+                let mut literal = String::new();
+                tree::render_value(node, &mut vec![group.clone()], values, &mut literal)?;
+                both.push(literal);
+            }
+            let ty = tree::struct_name(std::slice::from_ref(group))?;
+            let slot = group.to_ascii_uppercase();
+            fields.push((
+                group.clone(),
+                shared.intern_modes(&ty, &both, &ident, &slot)?,
+            ));
+        }
+        out.push_str(&shared.take_consts());
+        let mode_value = |m: usize| {
+            let fields: Vec<String> = fields
+                .iter()
+                .map(|(field, values)| format!("{field}: {}", values[m]))
+                .collect();
+            format!("Tokens {{ {} }}", fields.join(", "))
+        };
+        writeln!(
+            out,
+            "/// The `{name}` theme from `{package}` {theme_version}, in light and dark.\n\
+             pub static {ident}: Theme = Theme {{ name: {name:?}, package: {package:?}, \
+             version: {theme_version:?}, icons: {icons}, light: {}, dark: {} }};\n",
+            mode_value(0),
+            mode_value(1)
+        )
+        .map_err(|e| e.to_string())?;
+        idents.push(ident);
+    }
+    let all: Vec<String> = idents.iter().map(|n| format!("&{n}")).collect();
+    writeln!(
+        out,
+        "/// Every bundled theme: core's default first, then the published theme packages.\n\
+         pub static ALL: &[&Theme] = &[{}];\n\n\
+         /// The bundled themes, re-exported as `crate::themes`.\n\
+         pub(crate) mod bundled {{\n    pub use super::{{ALL, {}}};\n}}",
+        all.join(", "),
+        idents.join(", ")
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(out)
+}

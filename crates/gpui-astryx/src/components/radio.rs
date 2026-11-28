@@ -1,3 +1,4 @@
+use astryx_tokens::Component;
 use std::rc::Rc;
 
 use gpui::{
@@ -188,7 +189,7 @@ impl RenderOnce for RadioList {
                 if disabled {
                     props.push(("disabled", "disabled"));
                 }
-                let row_t = scoped_tokens(t, "item", &props, cx).unwrap_or(t);
+                let row_t = scoped_tokens(t, Component::Item, &props, cx).unwrap_or(t);
                 let value = item.value;
                 gpui::base::Radio::new(id)
                     .group(group.clone())

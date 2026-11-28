@@ -425,7 +425,10 @@ async function main(argv) {
     }
   }
 
-  const json = `${JSON.stringify({astryx: coreVersion, themes, warnings}, null, 2)}\n`;
+  // `properties` is what a rule can set besides scoped color tokens: Rust
+  // generates its `Property` enum from it.
+  const properties = Object.keys(PROPERTY_KINDS).map(kebab).sort();
+  const json = `${JSON.stringify({astryx: coreVersion, properties, themes, warnings}, null, 2)}\n`;
   const components = await contracts(path.join(HERE, 'node_modules', '@astryxdesign', 'core'));
   const contractsJson = `${JSON.stringify({astryx: coreVersion, components}, null, 1)}\n`;
   const outputs = [

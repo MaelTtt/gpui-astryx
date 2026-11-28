@@ -163,8 +163,12 @@ on a wrapper with no fill), so parity cannot show that gpui-astryx ignores
 it. The `every_theme_rule_is_read` test in `crates/parity/src/audit.rs`
 renders every case in every theme and mode with the tokens crate's `audit`
 feature recording each rule property a component asks for. It fails when a
-ported component's theme target (from `contracts.json`) has an exported rule
-nobody reads, unless `IGNORED` there lists it with the reason. It writes
+ported theme target has an exported rule nobody reads, unless `IGNORED`
+there lists it with the reason. The ported targets are the generated
+`Component` enum: `cargo xtask tokens` takes them from `contracts.json` for
+the components with cases, plus the ones they render inside (`COMPOSED` and
+`UNLISTED_TARGETS` in `xtask/src/tokens/mod.rs`), and generates rules for
+those alone. It writes
 `parity/theme-reads.json`, which `cargo xtask astryx <Component>` prints
 under the theme targets; after a change, refresh it with
 `UPDATE_THEME_READS=1 cargo test -p astryx-parity every_theme_rule_is_read`.

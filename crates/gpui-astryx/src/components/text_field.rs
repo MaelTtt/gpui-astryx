@@ -4,7 +4,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use astryx_tokens::{Color, ComponentStyle, Icons, Tokens};
+use astryx_tokens::{Color, ComponentStyle, Icons, Property, Tokens};
 use gpui::{
     App, AppContext as _, BoxShadow, Context, Div, Edges, Entity, EventEmitter, FocusHandle,
     Focusable, Hsla, InteractiveElement as _, ParentElement as _, Pixels, SharedString,
@@ -279,12 +279,12 @@ impl FieldFrame {
         Self {
             border_width: t.size.border_width,
             corners: themed
-                .edges("border-radius")
+                .edges(Property::BorderRadius)
                 .unwrap_or([t.radius.element; 4]),
             // A theme's border color is unconditional in Astryx's theme
             // layer, which outranks the component's focus and status colors.
             border: themed
-                .color("border-color", c.text_primary)
+                .color(Property::BorderColor, c.text_primary)
                 .unwrap_or(border),
             ring: focused.then(|| vec![ring(c.accent_muted)]),
             hover_ring: match status {

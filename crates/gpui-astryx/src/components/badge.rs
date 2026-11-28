@@ -1,4 +1,4 @@
-use astryx_tokens::TypeStyle;
+use astryx_tokens::{Component, Property, TypeStyle};
 use gpui::{
     App, IntoElement, ParentElement as _, Refineable as _, RenderOnce, SharedString,
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
@@ -85,14 +85,16 @@ impl RenderOnce for Badge {
             BadgeVariant::Yellow => (c.background_yellow, c.text_yellow),
         };
         let props = [("variant", self.variant.astryx_name())];
-        let themed = t.component("badge", &props);
-        let fg = themed.color("color", fg).unwrap_or(fg);
-        let bg = themed.color("background-color", fg).unwrap_or(bg);
+        let themed = t.component(Component::Badge, &props);
+        let fg = themed.color(Property::Color, fg).unwrap_or(fg);
+        let bg = themed.color(Property::BackgroundColor, fg).unwrap_or(bg);
         let frame = ThemedBox::new(&themed, t.radius.full, fg);
         let [pad_start, pad_end] = themed_padding_inline(&themed).unwrap_or([t.space.s2; 2]);
-        let [pad_top, pad_bottom] = themed.pair("padding-block").unwrap_or([0.0; 2]);
-        let height = themed.length("height").unwrap_or(t.space.s5);
-        let weight = themed.number("font-weight").unwrap_or(t.font.weight.medium);
+        let [pad_top, pad_bottom] = themed.pair(Property::PaddingBlock).unwrap_or([0.0; 2]);
+        let height = themed.length(Property::Height).unwrap_or(t.space.s5);
+        let weight = themed
+            .number(Property::FontWeight)
+            .unwrap_or(t.font.weight.medium);
         let style = self.style;
         div()
             .flex()

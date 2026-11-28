@@ -91,7 +91,8 @@ foundation pieces match.
 Themes also restyle single components (Astryx's `theme.components`): a
 square Button in y2k, its own Badge and Card hues, a heading font. These rules
 are exported with the tokens (`Tokens::component`) and each component applies
-its own. A rule that sets color tokens, such as a Card's ink colors, applies
+its own. The Rust crate carries the rules of ported components only;
+`data/tokens.json` keeps every theme's full set. A rule that sets color tokens, such as a Card's ink colors, applies
 to everything inside that component. Each theme's status icons (core's solid
 icons, Lucide's outlines in the published themes) are exported the same way,
 as path data in each tokens theme's `icons`.

@@ -1,3 +1,4 @@
+use astryx_tokens::Component;
 use std::rc::Rc;
 
 use gpui::{
@@ -258,10 +259,10 @@ impl RenderOnce for TextInput {
         if self.read_only {
             props.push(("readonly", "readonly"));
         }
-        let scoped = scoped_tokens(base, "text-input", &props, cx);
+        let scoped = scoped_tokens(base, Component::TextInput, &props, cx);
         let t = scoped.unwrap_or(base);
         let icons = &cx.theme().astryx().icons;
-        let themed = base.component("text-input", &props);
+        let themed = base.component(Component::TextInput, &props);
 
         let slot = window.use_keyed_state(self.id.clone(), cx, EditorSlot::<InputState>::new);
         let editor = slot.read(cx).editor.clone();

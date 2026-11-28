@@ -30,7 +30,7 @@ pub use text::{Heading, Text, TextColor, TextRole};
 pub use text_area::{TextArea, TextAreaSize};
 pub use text_input::{InputStatus, InputStatusType, TextInput, TextInputSize};
 
-use astryx_tokens::{Color, ComponentStyle, ShadowLayer, Tokens};
+use astryx_tokens::{Color, ComponentStyle, Property, ShadowLayer, Tokens};
 use gpui::{
     Bounds, BoxShadow, ContentMask, Corners, IntoElement, Pixels, Styled, Window, canvas, point, px,
 };
@@ -111,19 +111,21 @@ impl ThemedBox {
         // As in CSS, a border needs a style; Astryx components set the width
         // to zero and the style to none.
         let drawn = !matches!(
-            style.keyword("border-style"),
+            style.keyword(Property::BorderStyle),
             None | Some("none" | "hidden")
         );
         let width = if drawn {
-            snap_border_width(style.length("border-width").unwrap_or(0.0))
+            snap_border_width(style.length(Property::BorderWidth).unwrap_or(0.0))
         } else {
             0.0
         };
         Self {
-            corners: style.edges("border-radius").unwrap_or([radius; 4]),
+            corners: style.edges(Property::BorderRadius).unwrap_or([radius; 4]),
             border: (
                 width,
-                style.color("border-color", current).unwrap_or(current),
+                style
+                    .color(Property::BorderColor, current)
+                    .unwrap_or(current),
             ),
         }
     }
@@ -294,9 +296,9 @@ fn paint_outside(
 /// A theme's inline padding (start, end), from `padding-inline` or the
 /// `padding` shorthand.
 pub(crate) fn themed_padding_inline(style: &ComponentStyle<'_>) -> Option<[f32; 2]> {
-    style.pair("padding-inline").or_else(|| {
+    style.pair(Property::PaddingInline).or_else(|| {
         style
-            .edges("padding")
+            .edges(Property::Padding)
             .map(|[_, right, _, left]| [left, right])
     })
 }

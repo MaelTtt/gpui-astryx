@@ -1,3 +1,4 @@
+use astryx_tokens::{Component, Property};
 use gpui::{
     AnyElement, App, IntoElement, ParentElement, Refineable as _, RenderOnce, StyleRefinement,
     Styled, Window, div, prelude::FluentBuilder as _, px,
@@ -99,7 +100,7 @@ impl RenderOnce for Card {
             ("variant", self.variant.astryx_name()),
             ("elevation", self.elevation.astryx_name()),
         ];
-        let themed = t.component("card", &props);
+        let themed = t.component(Component::Card, &props);
         let bg = match self.variant {
             CardVariant::Default => Some(c.background_card),
             CardVariant::Transparent => None,
@@ -115,25 +116,31 @@ impl RenderOnce for Card {
             CardVariant::Teal => Some(c.background_teal),
             CardVariant::Yellow => Some(c.background_yellow),
         };
-        let bg = themed.color("background-color", c.text_primary).or(bg);
+        let bg = themed
+            .color(Property::BackgroundColor, c.text_primary)
+            .or(bg);
         // Only the default variant draws a border, inside the padding: the
         // border and padding together inset the content by the padding.
         let border = (self.variant == CardVariant::Default).then(|| {
             (
-                snap_border_width(themed.length("border-width").unwrap_or(t.size.border_width)),
+                snap_border_width(
+                    themed
+                        .length(Property::BorderWidth)
+                        .unwrap_or(t.size.border_width),
+                ),
                 themed
-                    .color("border-color", c.text_primary)
+                    .color(Property::BorderColor, c.text_primary)
                     .unwrap_or(c.border),
             )
         });
         let border_width = border.map_or(0.0, |(width, _)| width);
         let [top, right, bottom, left] = match self.padding {
             Some(padding) => [padding; 4],
-            None => themed.edges("padding").unwrap_or([t.space.s4; 4]),
+            None => themed.edges(Property::Padding).unwrap_or([t.space.s4; 4]),
         }
         .map(|p| (p - border_width).max(0.0));
         let [tl, tr, br, bl] = themed
-            .edges("border-radius")
+            .edges(Property::BorderRadius)
             .unwrap_or([t.radius.container; 4]);
         let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))
             .into_iter()
@@ -167,7 +174,7 @@ impl RenderOnce for Card {
                 this.style().refine(&style);
                 this
             });
-        scope(scoped_tokens(t, "card", &props, cx), card)
+        scope(scoped_tokens(t, Component::Card, &props, cx), card)
     }
 }
 #[cfg(test)]

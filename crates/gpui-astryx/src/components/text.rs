@@ -1,4 +1,4 @@
-use astryx_tokens::{ComponentStyle, Tokens, TypeStyle};
+use astryx_tokens::{Component, ComponentStyle, Property, Tokens, TypeStyle};
 use gpui::{
     App, FontWeight, IntoElement, ParentElement as _, Refineable as _, RenderOnce, SharedString,
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
@@ -70,12 +70,12 @@ fn themed_type(
     base: TypeStyle,
 ) -> (FontStack, TypeStyle) {
     let font = style
-        .families("font-family")
+        .families(Property::FontFamily)
         .map_or_else(|| font.clone(), |families| theme.font_stack(families));
     let type_style = TypeStyle {
-        size: style.length("font-size").unwrap_or(base.size),
-        weight: style.number("font-weight").unwrap_or(base.weight),
-        leading: style.number("line-height").unwrap_or(base.leading),
+        size: style.length(Property::FontSize).unwrap_or(base.size),
+        weight: style.number(Property::FontWeight).unwrap_or(base.weight),
+        leading: style.number(Property::LineHeight).unwrap_or(base.leading),
     };
     (font, type_style)
 }
@@ -149,7 +149,7 @@ impl RenderOnce for Text {
             ("type", self.role.astryx_name()),
             ("color", color.astryx_name()),
         ];
-        let themed = t.component("text", &props);
+        let themed = t.component(Component::Text, &props);
         let typed = self
             .role
             .style(t)
@@ -214,7 +214,7 @@ impl RenderOnce for Heading {
             _ => ("6", t.text.heading_6),
         };
         let props = [("level", level)];
-        let themed = t.component("heading", &props);
+        let themed = t.component(Component::Heading, &props);
         let (font, type_style) = themed_type(&themed, theme, theme.heading_font(), type_style);
         let style = self.style;
         div()

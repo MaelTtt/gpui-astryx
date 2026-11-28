@@ -1,3 +1,4 @@
+use astryx_tokens::{Component, Property};
 use std::rc::Rc;
 
 use gpui::{
@@ -104,15 +105,15 @@ impl RenderOnce for Switch {
         if self.disabled {
             props.push(("disabled", "disabled"));
         }
-        let track_tokens = scoped_tokens(t, "switch", &props, cx).unwrap_or(t);
+        let track_tokens = scoped_tokens(t, Component::Switch, &props, cx).unwrap_or(t);
         let (track, hover_tint) = if self.checked {
             (track_tokens.color.accent, 0.15)
         } else {
             (track_tokens.color.background_gray, 0.05)
         };
         let track = track_tokens
-            .component("switch", &props)
-            .color("background-color", c.text_primary)
+            .component(Component::Switch, &props)
+            .color(Property::BackgroundColor, c.text_primary)
             .unwrap_or(track);
         let track_hover = track.mix(track_tokens.color.tint_hover, hover_tint).hsla();
         let group = SharedString::from(format!("astryx-switch-{}", self.id));

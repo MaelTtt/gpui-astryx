@@ -85,6 +85,11 @@
     "input-status-icon": {
       "reads": []
     },
+    "item": {
+      "reads": [
+        "--*"
+      ]
+    },
     "progress-bar": {
       "reads": [
         "--*"

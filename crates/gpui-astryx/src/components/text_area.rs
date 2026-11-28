@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use astryx_tokens::TypeStyle;
+use astryx_tokens::{Component, Property, TypeStyle};
 use gpui::{
     App, Edges, ElementId, Focusable as _, Font, FontWeight, Hsla, InteractiveElement as _,
     IntoElement, MouseButton, ParentElement as _, Pixels, RenderOnce, SharedString, Styled as _,
@@ -269,11 +269,11 @@ impl RenderOnce for TextArea {
         if self.read_only {
             props.push(("readonly", "readonly"));
         }
-        let scoped = scoped_tokens(base, "text-area", &props, cx);
+        let scoped = scoped_tokens(base, Component::TextArea, &props, cx);
         let t = scoped.unwrap_or(base);
         let s = &t.space;
         let icons = &cx.theme().astryx().icons;
-        let themed = base.component("text-area", &props);
+        let themed = base.component(Component::TextArea, &props);
         let status = self.status.as_ref().map(InputStatus::status_type);
 
         // The <textarea> carries its own padding, with room for the status
@@ -284,7 +284,7 @@ impl RenderOnce for TextArea {
             TextAreaSize::Sm | TextAreaSize::Md => s.s1,
             TextAreaSize::Lg => s.s2,
         };
-        let [pad_start, pad_inline] = themed.pair("padding-inline").unwrap_or([s.s2; 2]);
+        let [pad_start, pad_inline] = themed.pair(Property::PaddingInline).unwrap_or([s.s2; 2]);
         let pad_end = pad_inline + if status.is_some() { s.s6 } else { 0.0 };
         let pad_bottom = if self.max_length.is_some() {
             s.s7
@@ -337,9 +337,9 @@ impl RenderOnce for TextArea {
         // Astryx zeroes the wrapper's own padding; a theme's other padding
         // on `text-area` still lands on it, around the <textarea>.
         let [wrap_top, wrap_end, wrap_bottom, wrap_start] =
-            themed.edges("padding").unwrap_or_default();
+            themed.edges(Property::Padding).unwrap_or_default();
         let [wrap_top, wrap_bottom] = themed
-            .pair("padding-block")
+            .pair(Property::PaddingBlock)
             .unwrap_or([wrap_top, wrap_bottom]);
         let weight = t.font.weight.normal;
         let counter = self.max_length.map(|limit| {

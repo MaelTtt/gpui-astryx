@@ -1,4 +1,4 @@
-use astryx_tokens::Tokens;
+use astryx_tokens::{Component, Property, Tokens};
 use gpui::{
     App, Div, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _, div,
     prelude::FluentBuilder as _, px,
@@ -184,9 +184,11 @@ fn attached_status(status: AttachedStatus, cx: &App) -> Div {
         ("type", status.status.astryx_name()),
         ("variant", "attached"),
     ];
-    let themed = t.component("field-status", &props);
-    let on_fill = themed.color("color", on_fill).unwrap_or(on_fill);
-    let fill = themed.color("background-color", on_fill).unwrap_or(fill);
+    let themed = t.component(Component::FieldStatus, &props);
+    let on_fill = themed.color(Property::Color, on_fill).unwrap_or(on_fill);
+    let fill = themed
+        .color(Property::BackgroundColor, on_fill)
+        .unwrap_or(fill);
     let radius = t.radius.element;
     div()
         .mt(px(-status.overlap))

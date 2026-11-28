@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use astryx_tokens::{Color, TypeStyle};
+use astryx_tokens::{Color, Component, Property, TypeStyle};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement,
     Refineable as _, RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement,
@@ -170,11 +170,13 @@ impl RenderOnce for Button {
             ("variant", self.variant.astryx_name()),
             ("size", self.size.astryx_name()),
         ];
-        let themed = t.component("button", &props);
-        let on_fill = themed.color("color", on_fill).unwrap_or(on_fill);
+        let themed = t.component(Component::Button, &props);
+        let on_fill = themed.color(Property::Color, on_fill).unwrap_or(on_fill);
         let fill_in = |state: Option<&str>| {
             let style = state.map_or(themed, |s| themed.state(s));
-            style.color("background-color", on_fill).unwrap_or(fill)
+            style
+                .color(Property::BackgroundColor, on_fill)
+                .unwrap_or(fill)
         };
         let fill = fill_in(None);
         // Astryx layers its hover and pressed overlays over the fill.
