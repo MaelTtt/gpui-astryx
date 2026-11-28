@@ -64,10 +64,14 @@ glyphs and colors across all themes and modes (details in
    default) and theme targets, and which props existing cases exercise.
    Add or extend `parity/cases/<component>.json` with Astryx props covering
    each variant, size and state (`hover`, `pressed`, `focus`).
-2. Map any new props in `crates/parity/src/cases.rs`. Option enums implement
-   `AstryxValue` (`astryx_values!`) with Astryx's names, so `props.choice`
-   maps them; add each one to the contract test there, which fails when
-   Astryx documents a value the enum lacks.
+2. Map any new props in `crates/parity/src/cases.rs`: each component has a
+   props struct with Astryx's web names, which rejects unknown props, and an
+   entry in `MAPPINGS`. Option enums implement `AstryxValue`
+   (`astryx_values!`) with Astryx's names, so an `Astryx<T>` field reads
+   them; add each one to the contract test there, which fails when Astryx
+   documents a value the enum lacks. The README's coverage table comes from
+   these structs; refresh it with
+   `UPDATE_README=1 cargo test -p astryx-parity readme_coverage`.
 3. Run `cargo xtask parity <Component>` (narrow with `--theme`/`--mode`/`--case` while
    iterating).
 4. Fix the component until it exits 0. Read `target/parity/<component>/report.md`

@@ -10,7 +10,7 @@ use gpui::{
 use super::{
     AstryxValue as _, ControlSize,
     field::{Field, supporting_text},
-    focus::{focus_handle, focus_ring, is_focus_visible},
+    focus::{ControlFocus, hover_group},
     indicator::IndicatorColors,
 };
 use crate::{
@@ -171,9 +171,8 @@ impl RenderOnce for RadioList {
                 let checked = self.value.as_ref() == Some(&item.value);
                 let disabled = self.disabled || item.disabled;
                 let id = ElementId::Name(format!("{}-{}", self.id, item.value).into());
-                let focus = focus_handle(&id, window, cx);
-                let show_focus = !disabled && is_focus_visible(&focus, window);
-                let group = SharedString::from(format!("astryx-radio-{id}"));
+                let focus = ControlFocus::new(&id, disabled, window, cx);
+                let group = hover_group("radio", &id);
                 let on_change = self.on_change.clone();
                 // Astryx's row is an `Item` carrying the radio's theme
                 // props, so a theme's item rules (a selected row's
@@ -195,7 +194,7 @@ impl RenderOnce for RadioList {
                     .group(group.clone())
                     .checked(checked)
                     .disabled(disabled)
-                    .track_focus(&focus)
+                    .track_focus(&focus.handle)
                     .accessibility_label(item.label.clone())
                     .set_position(i + 1, count)
                     .relative()
@@ -205,9 +204,7 @@ impl RenderOnce for RadioList {
                     .when_some(on_change, |this, on_change| {
                         this.on_change(move |_, _, window, cx| on_change(&value, window, cx))
                     })
-                    .child(indicator(
-                        self.size, checked, disabled, show_focus, group, cx,
-                    ))
+                    .child(indicator(self.size, checked, disabled, &focus, group, cx))
                     // Astryx's `Item` content: the label in body type, the
                     // description in supporting type, faded together when
                     // disabled.
@@ -232,9 +229,7 @@ impl RenderOnce for RadioList {
                     )
                     // Astryx rings the row too, square, around the circle's
                     // own ring.
-                    .when(show_focus, |this| {
-                        this.child(focus_ring(t, t.focus.outline_color, 0.0, 0.0))
-                    })
+                    .children(focus.ring(t, t.focus.outline_color, 0.0, 0.0))
             })
             .collect();
 
@@ -262,7 +257,7 @@ fn indicator(
     size: ControlSize,
     checked: bool,
     disabled: bool,
-    show_focus: bool,
+    focus: &ControlFocus,
     group: SharedString,
     cx: &App,
 ) -> Div {
@@ -297,9 +292,7 @@ fn indicator(
                     .bg(c.on_accent.hsla()),
             )
         })
-        .when(show_focus, |this| {
-            this.child(focus_ring(t, t.focus.outline_color, radius, border_width))
-        })
+        .children(focus.ring(t, t.focus.outline_color, radius, border_width))
 }
 
 #[cfg(test)]

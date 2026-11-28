@@ -20,6 +20,8 @@ mod audit;
 mod cases;
 mod combos;
 mod compare;
+#[cfg(test)]
+mod coverage;
 mod fonts;
 mod format;
 mod render;

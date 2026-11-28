@@ -1,18 +1,84 @@
-//! Astryx web props to gpui-astryx builders. Each component maps the web
-//! props it supports; any other prop is an error, so a case can never pass
-//! by silently dropping what Astryx draws.
+//! Astryx web props to gpui-astryx builders. Each component's props are a
+//! struct that rejects unknown fields, so a case can never pass by silently
+//! dropping what Astryx draws, and its fields are the props gpui-astryx
+//! supports (`supported_props`, listed in the README).
 
-use std::collections::BTreeSet;
-
-use gpui_astryx::{
-    AnyElement, AstryxValue, Axis, Badge, Button, Card, Checkbox, Divider, DividerVariant,
-    ElementId, Heading, InputStatus, InputStatusType, IntoElement as _, ParentElement as _,
-    ProgressBar, RadioList, RadioListItem, Styled as _, Switch, Text, TextArea, TextColor,
-    TextInput, TextRole, px,
+use serde::{
+    Deserialize, Deserializer,
+    de::{DeserializeOwned, Error as _, Visitor},
 };
 use serde_json::{Map, Value};
 
+use gpui_astryx::{
+    AnyElement, AstryxValue, Axis, Badge, BadgeVariant, Button, ButtonVariant, Card, CardVariant,
+    Checkbox, ControlSize, Divider, DividerVariant, ElementId, ElementSize, Elevation, Heading,
+    InputStatus, InputStatusType, IntoElement as _, ParentElement as _, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, Styled as _, Switch, Text, TextArea, TextColor,
+    TextInput, TextRole, prelude::FluentBuilder as _, px,
+};
+
 use crate::format::Case;
+
+/// How one Astryx component maps to GPUI.
+struct Mapping {
+    /// The Astryx export name, such as `Button`.
+    component: &'static str,
+    /// The web props the mapping reads: its props struct's fields.
+    #[cfg_attr(not(test), expect(dead_code, reason = "read by the coverage test"))]
+    props: fn() -> &'static [&'static str],
+    /// Whether it draws a case's `children`.
+    #[cfg_attr(not(test), expect(dead_code, reason = "read by the coverage test"))]
+    children: bool,
+    build: fn(&Map<String, Value>, &mut Children<'_>, ElementId) -> Result<AnyElement, String>,
+}
+
+/// Every mapped component.
+const MAPPINGS: &[Mapping] = &[
+    mapping::<ButtonProps>("Button", false, button),
+    mapping::<BadgeProps>("Badge", false, badge),
+    mapping::<CardProps>("Card", true, card),
+    mapping::<TextProps>("Text", true, text),
+    mapping::<HeadingProps>("Heading", true, heading),
+    mapping::<SwitchProps>("Switch", false, switch),
+    mapping::<CheckboxProps>("CheckboxInput", false, checkbox),
+    mapping::<DividerProps>("Divider", false, divider),
+    mapping::<RadioListProps>("RadioList", true, radio_list),
+    mapping::<ProgressBarProps>("ProgressBar", false, progress_bar),
+    mapping::<TextInputProps>("TextInput", false, text_input),
+    mapping::<TextAreaProps>("TextArea", false, text_area),
+];
+
+const fn mapping<T: DeserializeOwned>(
+    component: &'static str,
+    children: bool,
+    build: fn(&Map<String, Value>, &mut Children<'_>, ElementId) -> Result<AnyElement, String>,
+) -> Mapping {
+    Mapping {
+        component,
+        props: fields::<T>,
+        children,
+        build,
+    }
+}
+
+/// Each mapped component with the web props it supports (`children`
+/// included when it draws them), and RadioList's items, which it reads as
+/// data.
+#[cfg(test)]
+pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
+    let mut supported: Vec<_> = MAPPINGS
+        .iter()
+        .map(|m| {
+            let mut props = (m.props)().to_vec();
+            if m.children {
+                props.push("children");
+            }
+            (m.component, props)
+        })
+        .collect();
+    supported.push(("RadioListItem", fields::<RadioListItemProps>().to_vec()));
+    supported
+}
 
 /// Builds the GPUI element for one case.
 pub(crate) fn build(component: &str, case: &Case, id: ElementId) -> Result<AnyElement, String> {
@@ -26,290 +92,527 @@ fn node(
     children: Option<&Value>,
     id: ElementId,
 ) -> Result<AnyElement, String> {
-    let mut props = Props::new(props);
+    let mapping = MAPPINGS
+        .iter()
+        .find(|m| m.component == component)
+        .ok_or_else(|| {
+            format!("no GPUI mapping for component `{component}` in crates/parity/src/cases.rs")
+        })?;
     let mut children = Children {
         value: children,
         used: false,
     };
-    let element = match component {
-        "Button" => button(&mut props, id)?,
-        "Badge" => badge(&mut props)?,
-        "Card" => card(&mut props, children.elements(&id)?)?,
-        "Text" => text(&mut props, children.text()?)?,
-        "Heading" => heading(&mut props, children.text()?)?,
-        "Switch" => switch(&mut props, id)?,
-        "CheckboxInput" => checkbox(&mut props, id)?,
-        "Divider" => divider(&mut props)?,
-        "RadioList" => radio_list(&mut props, &mut children, id)?,
-        "ProgressBar" => progress_bar(&mut props, id)?,
-        "TextInput" => text_input(&mut props, id)?,
-        "TextArea" => text_area(&mut props, id)?,
-        _ => {
-            return Err(format!(
-                "no GPUI mapping for component `{component}` in crates/parity/src/cases.rs"
-            ));
-        }
-    };
+    let element =
+        (mapping.build)(props, &mut children, id).map_err(|e| format!("{component}: {e}"))?;
     if children.value.is_some() && !children.used {
         return Err(format!("{component} does not take children"));
     }
-    props.finish(component)?;
     Ok(element)
 }
 
-fn button(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
-    Ok(Button::new(id, props.required_str("label")?.to_owned())
-        .variant(props.choice("variant")?.unwrap_or_default())
-        .size(props.choice("size")?.unwrap_or_default())
-        .elevation(props.choice("elevation")?.unwrap_or_default())
-        .disabled(props.bool("isDisabled")?.unwrap_or(false))
-        .into_any_element())
+/// A component's props, by their web names.
+fn parse<T: DeserializeOwned>(props: &Map<String, Value>) -> Result<T, String> {
+    T::deserialize(Value::Object(props.clone()))
+        .map_err(|e| format!("{e} (props are mapped in crates/parity/src/cases.rs)"))
 }
 
-fn badge(props: &mut Props<'_>) -> Result<AnyElement, String> {
-    Ok(Badge::new(props.required_str("label")?.to_owned())
-        .variant(props.choice("variant")?.unwrap_or_default())
-        .into_any_element())
-}
+/// An option prop, by its Astryx name.
+#[derive(Clone, Copy, Debug, Default)]
+struct Astryx<T>(T);
 
-fn card(props: &mut Props<'_>, children: Vec<AnyElement>) -> Result<AnyElement, String> {
-    let mut card = Card::new()
-        .variant(props.choice("variant")?.unwrap_or_default())
-        .elevation(props.choice("elevation")?.unwrap_or_default())
-        .children(children);
-    if let Some(width) = props.number("width")? {
-        card = card.w(px(width));
+impl<'de, T: AstryxValue> Deserialize<'de> for Astryx<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let name = String::deserialize(deserializer)?;
+        T::from_astryx_name(&name).map(Self).ok_or_else(|| {
+            let known: Vec<_> = T::ALL.iter().map(|v| v.astryx_name()).collect();
+            D::Error::custom(format!(
+                "value `{name}` has no GPUI equivalent (GPUI has {})",
+                known.join(", ")
+            ))
+        })
     }
-    Ok(card.into_any_element())
 }
 
-fn text(props: &mut Props<'_>, content: String) -> Result<AnyElement, String> {
-    // GPUI text is always its own box; Astryx draws the same with `block`.
-    match props.str("display")? {
-        None | Some("block") => {}
-        Some(other) => return Err(format!("Text display `{other}` has no GPUI equivalent")),
-    }
-    let mut text = Text::new(content).role(props.choice::<TextRole>("type")?.unwrap_or_default());
-    if let Some(color) = props.choice::<TextColor>("color")? {
-        text = text.color(color);
-    }
-    Ok(text.into_any_element())
-}
+/// The fields a props struct accepts, read from its `Deserialize`
+/// implementation, which hands them to `deserialize_struct`.
+fn fields<T: DeserializeOwned>() -> &'static [&'static str] {
+    struct Introspect<'a>(&'a mut &'static [&'static str]);
 
-fn heading(props: &mut Props<'_>, content: String) -> Result<AnyElement, String> {
-    let level = props.number("level")?.ok_or("prop `level` is required")?;
-    if !(1.0..=6.0).contains(&level) || level.fract() != 0.0 {
-        return Err(format!("Heading level {level} is not 1 to 6"));
-    }
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "checked above"
-    )]
-    Ok(Heading::new(level as u8, content).into_any_element())
-}
+    impl<'de> Deserializer<'de> for Introspect<'_> {
+        type Error = serde::de::value::Error;
 
-fn switch(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
-    let value = props.bool("value")?.ok_or("prop `value` is required")?;
-    Ok(Switch::new(id, props.required_str("label")?.to_owned())
-        .checked(value)
-        .size(props.choice("size")?.unwrap_or_default())
-        .disabled(props.bool("isDisabled")?.unwrap_or(false))
-        .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false))
-        .into_any_element())
-}
-
-fn checkbox(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
-    let (checked, indeterminate) = match props.get("value") {
-        Some(Value::Bool(value)) => (*value, false),
-        Some(Value::String(s)) if s == "indeterminate" => (false, true),
-        Some(other) => {
-            return Err(format!(
-                "CheckboxInput value {other} has no GPUI equivalent"
-            ));
+        fn deserialize_any<V: Visitor<'de>>(self, _: V) -> Result<V::Value, Self::Error> {
+            Err(Self::Error::custom("props are a struct"))
         }
-        None => return Err("prop `value` is required".into()),
-    };
-    Ok(Checkbox::new(id, props.required_str("label")?.to_owned())
-        .checked(checked)
-        .indeterminate(indeterminate)
-        .size(props.choice("size")?.unwrap_or_default())
-        .disabled(props.bool("isDisabled")?.unwrap_or(false))
-        .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false))
+
+        fn deserialize_struct<V: Visitor<'de>>(
+            self,
+            _: &'static str,
+            fields: &'static [&'static str],
+            _: V,
+        ) -> Result<V::Value, Self::Error> {
+            *self.0 = fields;
+            Err(Self::Error::custom("only the fields were wanted"))
+        }
+
+        serde::forward_to_deserialize_any! {
+            bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes
+            byte_buf option unit unit_struct newtype_struct seq tuple tuple_struct map enum
+            identifier ignored_any
+        }
+    }
+
+    let mut fields: &'static [&'static str] = &[];
+    let _ = T::deserialize(Introspect(&mut fields));
+    fields
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ButtonProps {
+    label: String,
+    #[serde(default)]
+    variant: Astryx<ButtonVariant>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    #[serde(default)]
+    elevation: Astryx<Elevation>,
+    #[serde(default)]
+    is_disabled: bool,
+}
+
+fn button(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ButtonProps = parse(props)?;
+    Ok(Button::new(id, p.label)
+        .variant(p.variant.0)
+        .size(p.size.0)
+        .elevation(p.elevation.0)
+        .disabled(p.is_disabled)
         .into_any_element())
 }
 
-fn progress_bar(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
-    let mut bar = ProgressBar::new(id, props.required_str("label")?.to_owned())
-        .variant(props.choice("variant")?.unwrap_or_default())
-        .value_label(props.bool("hasValueLabel")?.unwrap_or(false))
-        .indeterminate(props.bool("isIndeterminate")?.unwrap_or(false))
-        .disabled(props.bool("isDisabled")?.unwrap_or(false))
-        .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false));
-    if let Some(value) = props.number("value")? {
-        bar = bar.value(value);
-    }
-    if let Some(max) = props.number("max")? {
-        bar = bar.max(max);
-    }
-    Ok(bar.into_any_element())
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct BadgeProps {
+    label: String,
+    #[serde(default)]
+    variant: Astryx<BadgeVariant>,
 }
 
-fn text_input(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
-    let masked = match props.str("type")? {
-        None | Some("text") => false,
-        Some("password") => true,
-        Some(other) => return Err(format!("TextInput type `{other}` has no GPUI equivalent")),
-    };
-    let mut input = TextInput::new(id, props.required_str("label")?.to_owned())
-        .value(props.required_str("value")?.to_owned())
-        .masked(masked)
-        .size(props.choice("size")?.unwrap_or_default())
-        .disabled(props.bool("isDisabled")?.unwrap_or(false))
-        .read_only(props.bool("isReadOnly")?.unwrap_or(false))
-        .optional(props.bool("isOptional")?.unwrap_or(false))
-        .required(props.bool("isRequired")?.unwrap_or(false))
-        .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false));
-    if let Some(placeholder) = props.str("placeholder")? {
-        input = input.placeholder(placeholder.to_owned());
-    }
-    if let Some(description) = props.str("description")? {
-        input = input.description(description.to_owned());
-    }
-    if let Some(width) = props.number("width")? {
-        input = input.width(px(width));
-    }
-    if let Some(status) = input_status(props, "TextInput")? {
-        input = input.status(status);
-    }
-    Ok(input.into_any_element())
+fn badge(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    _: ElementId,
+) -> Result<AnyElement, String> {
+    let p: BadgeProps = parse(props)?;
+    Ok(Badge::new(p.label).variant(p.variant.0).into_any_element())
 }
 
-fn text_area(props: &mut Props<'_>, id: ElementId) -> Result<AnyElement, String> {
-    let mut area = TextArea::new(id, props.required_str("label")?.to_owned())
-        .value(props.required_str("value")?.to_owned())
-        .size(props.choice("size")?.unwrap_or_default())
-        .disabled(props.bool("isDisabled")?.unwrap_or(false))
-        .read_only(props.bool("isReadOnly")?.unwrap_or(false))
-        .optional(props.bool("isOptional")?.unwrap_or(false))
-        .required(props.bool("isRequired")?.unwrap_or(false))
-        .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false));
-    if let Some(rows) = props.count("rows")? {
-        area = area.rows(rows);
-    }
-    if let Some(max_length) = props.count("maxLength")? {
-        area = area.max_length(max_length);
-    }
-    if let Some(placeholder) = props.str("placeholder")? {
-        area = area.placeholder(placeholder.to_owned());
-    }
-    if let Some(description) = props.str("description")? {
-        area = area.description(description.to_owned());
-    }
-    if let Some(width) = props.number("width")? {
-        area = area.width(px(width));
-    }
-    if let Some(status) = input_status(props, "TextArea")? {
-        area = area.status(status);
-    }
-    Ok(area.into_any_element())
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CardProps {
+    #[serde(default)]
+    variant: Astryx<CardVariant>,
+    #[serde(default)]
+    elevation: Astryx<Elevation>,
+    width: Option<f32>,
 }
 
-/// An Astryx `status` object, `{type, message?}`.
-fn input_status(props: &mut Props<'_>, component: &str) -> Result<Option<InputStatus>, String> {
-    match props.get("status") {
-        None => Ok(None),
-        Some(Value::Object(status)) => {
-            let mut status = Props::new(status);
-            let kind = status
-                .choice::<InputStatusType>("type")?
-                .ok_or("status needs a `type`")?;
-            let mut value = InputStatus::new(kind);
-            if let Some(message) = status.str("message")? {
-                value = value.message(message.to_owned());
-            }
-            status.finish(&format!("{component} status"))?;
-            Ok(Some(value))
-        }
-        Some(other) => Err(format!("prop `status` must be an object, got {other}")),
-    }
-}
-
-fn radio_list(
-    props: &mut Props<'_>,
+fn card(
+    props: &Map<String, Value>,
     children: &mut Children<'_>,
     id: ElementId,
 ) -> Result<AnyElement, String> {
-    let mut list = RadioList::new(id, props.required_str("label")?.to_owned())
-        .value(props.required_str("value")?.to_owned())
-        .orientation(props.choice("orientation")?.unwrap_or(Axis::Vertical))
-        .size(props.choice("size")?.unwrap_or_default())
-        .disabled(props.bool("isDisabled")?.unwrap_or(false))
-        .label_hidden(props.bool("isLabelHidden")?.unwrap_or(false));
-    if let Some(description) = props.str("description")? {
-        list = list.description(description.to_owned());
+    let p: CardProps = parse(props)?;
+    Ok(Card::new()
+        .variant(p.variant.0)
+        .elevation(p.elevation.0)
+        .children(children.elements(&id)?)
+        .when_some(p.width, |card, width| card.w(px(width)))
+        .into_any_element())
+}
+
+/// GPUI text is always its own box; Astryx draws the same with `block`.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Display {
+    Block,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TextProps {
+    #[expect(dead_code, reason = "only `block`, which GPUI text always is")]
+    display: Option<Display>,
+    #[serde(default, rename = "type")]
+    role: Astryx<TextRole>,
+    color: Option<Astryx<TextColor>>,
+}
+
+fn text(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    _: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TextProps = parse(props)?;
+    Ok(Text::new(children.text()?)
+        .role(p.role.0)
+        .when_some(p.color, |text, color| text.color(color.0))
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct HeadingProps {
+    level: u8,
+}
+
+fn heading(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    _: ElementId,
+) -> Result<AnyElement, String> {
+    let p: HeadingProps = parse(props)?;
+    if !(1..=6).contains(&p.level) {
+        return Err(format!("level {} is not 1 to 6", p.level));
     }
+    Ok(Heading::new(p.level, children.text()?).into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SwitchProps {
+    label: String,
+    value: bool,
+    #[serde(default)]
+    size: Astryx<ControlSize>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+}
+
+fn switch(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SwitchProps = parse(props)?;
+    Ok(Switch::new(id, p.label)
+        .checked(p.value)
+        .size(p.size.0)
+        .disabled(p.is_disabled)
+        .label_hidden(p.is_label_hidden)
+        .into_any_element())
+}
+
+/// A checkbox's `value`: checked or not, or `"indeterminate"`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CheckboxValue {
+    Checked(bool),
+    Mixed(Indeterminate),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Indeterminate {
+    Indeterminate,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CheckboxProps {
+    label: String,
+    value: CheckboxValue,
+    #[serde(default)]
+    size: Astryx<ControlSize>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+}
+
+fn checkbox(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CheckboxProps = parse(props)?;
+    let (checked, indeterminate) = match p.value {
+        CheckboxValue::Checked(checked) => (checked, false),
+        CheckboxValue::Mixed(Indeterminate::Indeterminate) => (false, true),
+    };
+    Ok(Checkbox::new(id, p.label)
+        .checked(checked)
+        .indeterminate(indeterminate)
+        .size(p.size.0)
+        .disabled(p.is_disabled)
+        .label_hidden(p.is_label_hidden)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ProgressBarProps {
+    label: String,
+    value: Option<f32>,
+    max: Option<f32>,
+    #[serde(default)]
+    variant: Astryx<ProgressBarVariant>,
+    #[serde(default)]
+    has_value_label: bool,
+    #[serde(default)]
+    is_indeterminate: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+}
+
+fn progress_bar(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ProgressBarProps = parse(props)?;
+    Ok(ProgressBar::new(id, p.label)
+        .variant(p.variant.0)
+        .value_label(p.has_value_label)
+        .indeterminate(p.is_indeterminate)
+        .disabled(p.is_disabled)
+        .label_hidden(p.is_label_hidden)
+        .when_some(p.value, ProgressBar::value)
+        .when_some(p.max, ProgressBar::max)
+        .into_any_element())
+}
+
+/// A TextInput's `type`: GPUI masks a password and has no other kinds.
+#[derive(Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+enum InputType {
+    #[default]
+    Text,
+    Password,
+}
+
+/// An Astryx `status` object.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StatusProps {
+    #[serde(rename = "type")]
+    kind: Astryx<InputStatusType>,
+    message: Option<String>,
+}
+
+impl StatusProps {
+    fn status(self) -> InputStatus {
+        let status = InputStatus::new(self.kind.0);
+        match self.message {
+            Some(message) => status.message(message),
+            None => status,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TextInputProps {
+    label: String,
+    value: String,
+    #[serde(default, rename = "type")]
+    kind: InputType,
+    placeholder: Option<String>,
+    description: Option<String>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    status: Option<StatusProps>,
+    width: Option<f32>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_read_only: bool,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+}
+
+fn text_input(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TextInputProps = parse(props)?;
+    Ok(TextInput::new(id, p.label)
+        .value(p.value)
+        .masked(p.kind == InputType::Password)
+        .size(p.size.0)
+        .disabled(p.is_disabled)
+        .read_only(p.is_read_only)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .label_hidden(p.is_label_hidden)
+        .when_some(p.placeholder, TextInput::placeholder)
+        .when_some(p.description, TextInput::description)
+        .when_some(p.width, |input, width| input.width(px(width)))
+        .when_some(p.status, |input, status| input.status(status.status()))
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TextAreaProps {
+    label: String,
+    value: String,
+    rows: Option<usize>,
+    max_length: Option<usize>,
+    placeholder: Option<String>,
+    description: Option<String>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    status: Option<StatusProps>,
+    width: Option<f32>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_read_only: bool,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+}
+
+fn text_area(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TextAreaProps = parse(props)?;
+    Ok(TextArea::new(id, p.label)
+        .value(p.value)
+        .size(p.size.0)
+        .disabled(p.is_disabled)
+        .read_only(p.is_read_only)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .label_hidden(p.is_label_hidden)
+        .when_some(p.rows, TextArea::rows)
+        .when_some(p.max_length, TextArea::max_length)
+        .when_some(p.placeholder, TextArea::placeholder)
+        .when_some(p.description, TextArea::description)
+        .when_some(p.width, |area, width| area.width(px(width)))
+        .when_some(p.status, |area, status| area.status(status.status()))
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct RadioListProps {
+    label: String,
+    value: String,
+    description: Option<String>,
+    orientation: Option<Astryx<Axis>>,
+    #[serde(default)]
+    size: Astryx<ControlSize>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct RadioListItemProps {
+    value: String,
+    label: String,
+    description: Option<String>,
+    #[serde(default)]
+    is_disabled: bool,
+}
+
+fn radio_list(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: RadioListProps = parse(props)?;
+    let mut list = RadioList::new(id, p.label)
+        .value(p.value)
+        .orientation(p.orientation.map_or(Axis::Vertical, |o| o.0))
+        .size(p.size.0)
+        .disabled(p.is_disabled)
+        .label_hidden(p.is_label_hidden)
+        .when_some(p.description, RadioList::description);
     for child in children.components()? {
         if child.component != "RadioListItem" {
             return Err(format!(
-                "a RadioList child must be a RadioListItem, got {}",
+                "a child must be a RadioListItem, got {}",
                 child.component
             ));
         }
         if child.children.is_some() {
             return Err("RadioListItem does not take children".into());
         }
-        let mut props = Props::new(child.props);
-        let mut item = RadioListItem::new(
-            props.required_str("value")?.to_owned(),
-            props.required_str("label")?.to_owned(),
-        )
-        .disabled(props.bool("isDisabled")?.unwrap_or(false));
-        if let Some(description) = props.str("description")? {
-            item = item.description(description.to_owned());
+        let item: RadioListItemProps =
+            parse(child.props).map_err(|e| format!("RadioListItem: {e}"))?;
+        let mut row = RadioListItem::new(item.value, item.label).disabled(item.is_disabled);
+        if let Some(description) = item.description {
+            row = row.description(description);
         }
-        props.finish("RadioListItem")?;
-        list = list.item(item);
+        list = list.item(row);
     }
     Ok(list.into_any_element())
 }
 
-fn divider(props: &mut Props<'_>) -> Result<AnyElement, String> {
-    let mut divider = match props.choice("orientation")?.unwrap_or(Axis::Horizontal) {
+/// A divider fills its parent, which a case shrinks to fit; `style` gives
+/// it a size, as a page would.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DividerStyle {
+    width: Option<f32>,
+    height: Option<f32>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DividerProps {
+    orientation: Option<Astryx<Axis>>,
+    #[serde(default)]
+    variant: Astryx<DividerVariant>,
+    label: Option<String>,
+    style: Option<DividerStyle>,
+}
+
+fn divider(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    _: ElementId,
+) -> Result<AnyElement, String> {
+    let p: DividerProps = parse(props)?;
+    let divider = match p.orientation.map_or(Axis::Horizontal, |o| o.0) {
         Axis::Horizontal => Divider::horizontal(),
         Axis::Vertical => Divider::vertical(),
     };
-    divider = divider.variant(
-        props
-            .choice::<DividerVariant>("variant")?
-            .unwrap_or_default(),
-    );
-    if let Some(label) = props.str("label")? {
-        divider = divider.label(label.to_owned());
-    }
-    // A divider fills its parent, which a case shrinks to fit; `style` gives
-    // it a size, as a page would.
-    match props.get("style") {
-        None => {}
-        Some(Value::Object(style)) => {
-            for (key, value) in style {
-                let length = value
-                    .as_f64()
-                    .ok_or_else(|| format!("Divider style `{key}` must be a number"))?;
-                #[expect(clippy::cast_possible_truncation, reason = "CSS pixels fit an f32")]
-                let length = px(length as f32);
-                divider = match key.as_str() {
-                    "width" => divider.w(length),
-                    "height" => divider.h(length),
-                    other => return Err(format!("Divider style `{other}` is not mapped")),
-                };
-            }
-        }
-        Some(other) => return Err(format!("prop `style` must be an object, got {other}")),
-    }
-    Ok(divider.into_any_element())
+    let style = p.style.unwrap_or(DividerStyle {
+        width: None,
+        height: None,
+    });
+    Ok(divider
+        .variant(p.variant.0)
+        .when_some(p.label, Divider::label)
+        .when_some(style.width, |d, width| d.w(px(width)))
+        .when_some(style.height, |d, height| d.h(px(height)))
+        .into_any_element())
 }
-
 /// A case's `children`: text, one child component, or a list of them.
 struct Children<'a> {
     value: Option<&'a Value>,
@@ -388,111 +691,63 @@ struct Child<'a> {
     children: Option<&'a Value>,
 }
 
-/// Web props, tracking which ones a mapping read.
-struct Props<'a> {
-    map: &'a Map<String, Value>,
-    used: BTreeSet<&'a str>,
-}
-
-impl<'a> Props<'a> {
-    fn new(map: &'a Map<String, Value>) -> Self {
-        Self {
-            map,
-            used: BTreeSet::new(),
-        }
-    }
-
-    fn get(&mut self, key: &'a str) -> Option<&'a Value> {
-        self.used.insert(key);
-        self.map.get(key)
-    }
-
-    fn str(&mut self, key: &'a str) -> Result<Option<&'a str>, String> {
-        match self.get(key) {
-            None => Ok(None),
-            Some(Value::String(s)) => Ok(Some(s)),
-            Some(other) => Err(format!("prop `{key}` must be a string, got {other}")),
-        }
-    }
-
-    fn required_str(&mut self, key: &'a str) -> Result<&'a str, String> {
-        self.str(key)?
-            .ok_or_else(|| format!("prop `{key}` is required"))
-    }
-
-    fn bool(&mut self, key: &'a str) -> Result<Option<bool>, String> {
-        match self.get(key) {
-            None => Ok(None),
-            Some(Value::Bool(b)) => Ok(Some(*b)),
-            Some(other) => Err(format!("prop `{key}` must be a boolean, got {other}")),
-        }
-    }
-
-    /// An option prop, by its Astryx name.
-    fn choice<T: AstryxValue>(&mut self, key: &'a str) -> Result<Option<T>, String> {
-        let Some(name) = self.str(key)? else {
-            return Ok(None);
-        };
-        T::from_astryx_name(name).map(Some).ok_or_else(|| {
-            let known: Vec<_> = T::ALL.iter().map(|v| v.astryx_name()).collect();
-            format!(
-                "prop `{key}` value `{name}` has no GPUI equivalent (GPUI has {})",
-                known.join(", ")
-            )
-        })
-    }
-
-    #[expect(clippy::cast_possible_truncation, reason = "CSS pixels fit an f32")]
-    fn number(&mut self, key: &'a str) -> Result<Option<f32>, String> {
-        match self.get(key) {
-            None => Ok(None),
-            Some(Value::Number(n)) => Ok(n.as_f64().map(|n| n as f32)),
-            Some(other) => Err(format!("prop `{key}` must be a number, got {other}")),
-        }
-    }
-
-    /// A non-negative whole number prop.
-    fn count(&mut self, key: &'a str) -> Result<Option<usize>, String> {
-        match self.get(key) {
-            None => Ok(None),
-            Some(Value::Number(n)) => n
-                .as_u64()
-                .and_then(|n| usize::try_from(n).ok())
-                .map(Some)
-                .ok_or_else(|| format!("prop `{key}` must be a whole number, got {n}")),
-            Some(other) => Err(format!("prop `{key}` must be a number, got {other}")),
-        }
-    }
-
-    fn finish(self, component: &str) -> Result<(), String> {
-        let unused: Vec<_> = self
-            .map
-            .keys()
-            .filter(|k| !self.used.contains(k.as_str()))
-            .map(String::as_str)
-            .collect();
-        if unused.is_empty() {
-            Ok(())
-        } else {
-            Err(format!(
-                "{component} props with no GPUI mapping: {} (add them to crates/parity/src/cases.rs)",
-                unused.join(", ")
-            ))
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
 
     use gpui_astryx::{
-        AstryxValue, Axis, BadgeVariant, ButtonSize, ButtonVariant, CardVariant, ControlSize,
-        DividerVariant, Elevation, InputStatusType, ProgressBarVariant, TextAreaSize, TextColor,
-        TextInputSize, TextRole,
+        AstryxValue, Axis, BadgeVariant, ButtonVariant, CardVariant, ControlSize, DividerVariant,
+        ElementSize, Elevation, InputStatusType, ProgressBarVariant, TextColor, TextRole,
     };
-    use serde_json::Value;
+    use serde_json::{Map, Value, json};
 
+    use super::{ButtonProps, TextInputProps, fields, parse};
+
+    fn props(value: Value) -> Map<String, Value> {
+        match value {
+            Value::Object(map) => map,
+            _ => unreachable!(),
+        }
+    }
+
+    #[test]
+    fn props_reject_what_gpui_does_not_map() {
+        let unknown = parse::<ButtonProps>(&props(json!({"label": "Go", "isLoading": true})));
+        let error = unknown.err().expect("an unmapped prop fails");
+        assert!(error.contains("unknown field `isLoading`"), "{error}");
+
+        let value = parse::<ButtonProps>(&props(json!({"label": "Go", "size": "xl"})));
+        let error = value.err().expect("an unmapped option value fails");
+        assert!(
+            error.contains("`xl` has no GPUI equivalent (GPUI has sm, md, lg)"),
+            "{error}"
+        );
+
+        let missing = parse::<ButtonProps>(&props(json!({"variant": "primary"})));
+        assert!(
+            missing
+                .err()
+                .expect("label is required")
+                .contains("missing field `label`")
+        );
+
+        let status = json!({"label": "L", "value": "", "status": {"type": "error", "tone": 1}});
+        let nested = parse::<TextInputProps>(&props(status));
+        assert!(
+            nested
+                .err()
+                .expect("status fields are checked")
+                .contains("`tone`")
+        );
+    }
+
+    #[test]
+    fn supported_props_are_the_struct_fields() {
+        assert_eq!(
+            fields::<ButtonProps>(),
+            ["label", "variant", "size", "elevation", "isDisabled"]
+        );
+    }
     fn names<T: AstryxValue>() -> Vec<&'static str> {
         T::ALL.iter().map(|v| v.astryx_name()).collect()
     }
@@ -512,7 +767,7 @@ mod tests {
             serde_json::from_str(include_str!("../../../parity/contracts.json")).expect("json");
         let checks = [
             ("Button", "variant", names::<ButtonVariant>()),
-            ("Button", "size", names::<ButtonSize>()),
+            ("Button", "size", names::<ElementSize>()),
             ("Button", "elevation", names::<Elevation>()),
             ("Badge", "variant", names::<BadgeVariant>()),
             ("Card", "variant", names::<CardVariant>()),
@@ -526,8 +781,8 @@ mod tests {
             ("RadioList", "size", names::<ControlSize>()),
             ("RadioList", "orientation", names::<Axis>()),
             ("ProgressBar", "variant", names::<ProgressBarVariant>()),
-            ("TextInput", "size", names::<TextInputSize>()),
-            ("TextArea", "size", names::<TextAreaSize>()),
+            ("TextInput", "size", names::<ElementSize>()),
+            ("TextArea", "size", names::<ElementSize>()),
         ];
         let mut problems = Vec::new();
         for (component, prop, ours) in checks {

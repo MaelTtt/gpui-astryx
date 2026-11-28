@@ -19,7 +19,7 @@ mod text_field;
 mod text_input;
 
 pub use badge::{Badge, BadgeVariant};
-pub use button::{Button, ButtonSize, ButtonVariant};
+pub use button::{Button, ButtonVariant};
 pub use card::{Card, CardVariant};
 pub use checkbox::Checkbox;
 pub use divider::{Divider, DividerVariant};
@@ -27,8 +27,8 @@ pub use progress_bar::{ProgressBar, ProgressBarVariant};
 pub use radio::{RadioList, RadioListItem};
 pub use switch::Switch;
 pub use text::{Heading, Text, TextColor, TextRole};
-pub use text_area::{TextArea, TextAreaSize};
-pub use text_input::{InputStatus, InputStatusType, TextInput, TextInputSize};
+pub use text_area::TextArea;
+pub use text_input::{InputStatus, InputStatusType, TextInput};
 
 use astryx_tokens::{Color, ComponentStyle, Property, ShadowLayer, Tokens};
 use gpui::{
@@ -71,9 +71,74 @@ macro_rules! astryx_values {
 use astryx_values;
 
 astryx_values!(Elevation { None => "none", Low => "low", Med => "med", High => "high" });
+astryx_values!(ElementSize { Sm => "sm", Md => "md", Lg => "lg" });
 astryx_values!(ControlSize { Sm => "sm", Md => "md" });
 astryx_values!(gpui::Axis { Vertical => "vertical", Horizontal => "horizontal" });
 
+/// The size of a [`Button`], [`TextInput`] or [`TextArea`]: Astryx's `sm`,
+/// `md` and `lg`, which follow the theme's element sizes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ElementSize {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+
+impl ElementSize {
+    /// The theme's element size: a button's or a one-line field's height.
+    pub(crate) fn element(self, t: &Tokens) -> f32 {
+        match self {
+            Self::Sm => t.size.element_sm,
+            Self::Md => t.size.element_md,
+            Self::Lg => t.size.element_lg,
+        }
+    }
+}
+
+/// The setters a labeled on/off control ([`Checkbox`], [`Switch`]) has, on
+/// its `checked`, `disabled`, `size`, `label_hidden` and `on_change` fields.
+macro_rules! toggle_setters {
+    ($ty:ident) => {
+        impl $ty {
+            #[must_use]
+            pub fn checked(mut self, checked: bool) -> Self {
+                self.checked = checked;
+                self
+            }
+
+            #[must_use]
+            pub fn disabled(mut self, disabled: bool) -> Self {
+                self.disabled = disabled;
+                self
+            }
+
+            #[must_use]
+            pub fn size(mut self, size: $crate::components::ControlSize) -> Self {
+                self.size = size;
+                self
+            }
+
+            /// Keep the label as the accessible name without drawing it.
+            #[must_use]
+            pub fn label_hidden(mut self, hidden: bool) -> Self {
+                self.label_hidden = hidden;
+                self
+            }
+
+            /// Called with the next value, by reference so `cx.listener` fits.
+            #[must_use]
+            pub fn on_change(
+                mut self,
+                handler: impl Fn(&bool, &mut ::gpui::Window, &mut ::gpui::App) + 'static,
+            ) -> Self {
+                self.on_change = Some(::std::rc::Rc::new(handler));
+                self
+            }
+        }
+    };
+}
+use toggle_setters;
 /// Resting shadow depth, from Astryx's shadow scale.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Elevation {
@@ -302,6 +367,7 @@ pub(crate) fn themed_padding_inline(style: &ComponentStyle<'_>) -> Option<[f32; 
             .map(|[_, right, _, left]| [left, right])
     })
 }
+
 /// The size of a compact control such as [`Switch`] or [`Checkbox`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ControlSize {

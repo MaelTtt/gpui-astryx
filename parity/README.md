@@ -40,8 +40,10 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
    packages in headless Chrome and walks the DOM into `web.json`.
 3. `crates/parity` (`astryx-parity`) renders the same cases with gpui-astryx
    in a headless GPUI window and reads GPUI's painted scene into `gpui.json`.
-   `crates/parity/src/cases.rs` maps web props to builders. A prop it does not
-   map is an error, so a case never passes by dropping something.
+   `crates/parity/src/cases.rs` maps web props to builders through one props
+   struct per component. A prop the struct does not have is an error, so a
+   case never passes by dropping something, and the structs' fields are the
+   README's coverage table (`readme_coverage_is_current`).
 4. The two captures are compared within the tolerances in
    `crates/parity/src/compare.rs`, and so are the two screenshots (below).
 

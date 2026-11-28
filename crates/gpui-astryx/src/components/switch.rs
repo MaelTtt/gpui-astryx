@@ -9,7 +9,8 @@ use gpui::{
 use super::{
     AstryxValue as _, ControlSize,
     field::field_label,
-    focus::{focus_handle, focus_ring, is_focus_visible},
+    focus::{ControlFocus, hover_group},
+    toggle_setters,
 };
 use crate::{
     scope::scoped_tokens,
@@ -46,44 +47,13 @@ impl Switch {
             on_change: None,
         }
     }
-
-    #[must_use]
-    pub fn checked(mut self, checked: bool) -> Self {
-        self.checked = checked;
-        self
-    }
-
-    #[must_use]
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
-        self
-    }
-
-    #[must_use]
-    pub fn size(mut self, size: ControlSize) -> Self {
-        self.size = size;
-        self
-    }
-
-    /// Keep the label as the accessible name without drawing it.
-    #[must_use]
-    pub fn label_hidden(mut self, hidden: bool) -> Self {
-        self.label_hidden = hidden;
-        self
-    }
-
-    /// Called with the next value, by reference so `cx.listener` fits.
-    #[must_use]
-    pub fn on_change(mut self, handler: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
-        self.on_change = Some(Rc::new(handler));
-        self
-    }
 }
+
+toggle_setters!(Switch);
 
 impl RenderOnce for Switch {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let focus = focus_handle(&self.id, window, cx);
-        let show_focus = !self.disabled && is_focus_visible(&focus, window);
+        let focus = ControlFocus::new(&self.id, self.disabled, window, cx);
         let t = cx.tokens();
         let c = &t.color;
         // Track and thumb sizes from Astryx's `Switch.tsx` (`THUMB_SIZE` and
@@ -116,14 +86,14 @@ impl RenderOnce for Switch {
             .color(Property::BackgroundColor, c.text_primary)
             .unwrap_or(track);
         let track_hover = track.mix(track_tokens.color.tint_hover, hover_tint).hsla();
-        let group = SharedString::from(format!("astryx-switch-{}", self.id));
+        let group = hover_group("switch", &self.id);
         let disabled = self.disabled;
 
         gpui::base::Switch::new(self.id)
             .group(group.clone())
             .checked(self.checked)
             .disabled(disabled)
-            .track_focus(&focus)
+            .track_focus(&focus.handle)
             .accessibility_label(self.label.clone())
             .flex()
             .items_center()
@@ -154,9 +124,7 @@ impl RenderOnce for Switch {
                             .rounded(px(thumb / 2.0))
                             .bg(c.background_surface.hsla()),
                     )
-                    .when(show_focus, |this| {
-                        this.child(focus_ring(t, t.focus.outline_color, t.radius.full, 0.0))
-                    }),
+                    .children(focus.ring(t, t.focus.outline_color, t.radius.full, 0.0)),
             )
             .when(!self.label_hidden, |this| {
                 this.child(field_label(self.label, disabled, cx))

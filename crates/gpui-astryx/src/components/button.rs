@@ -8,9 +8,8 @@ use gpui::{
 };
 
 use super::{
-    Elevation, ThemedBox, drop_shadows,
-    focus::{focus_handle, focus_ring, is_focus_visible},
-    padding_box, themed_padding_inline,
+    ElementSize, Elevation, ThemedBox, drop_shadows, focus::ControlFocus, padding_box,
+    themed_padding_inline,
 };
 use crate::{
     AstryxStyled as _,
@@ -32,18 +31,7 @@ pub enum ButtonVariant {
     Destructive,
 }
 
-/// Height of a [`Button`], from Astryx's element sizes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum ButtonSize {
-    Sm,
-    #[default]
-    Md,
-    Lg,
-}
-
 astryx_values!(ButtonVariant { Primary => "primary", Secondary => "secondary", Ghost => "ghost", Destructive => "destructive" });
-
-astryx_values!(ButtonSize { Sm => "sm", Md => "md", Lg => "lg" });
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
@@ -63,7 +51,7 @@ pub struct Button {
     id: ElementId,
     label: SharedString,
     variant: ButtonVariant,
-    size: ButtonSize,
+    size: ElementSize,
     elevation: Elevation,
     disabled: bool,
     selected: bool,
@@ -79,7 +67,7 @@ impl Button {
             id: id.into(),
             label: label.into(),
             variant: ButtonVariant::default(),
-            size: ButtonSize::default(),
+            size: ElementSize::default(),
             elevation: Elevation::None,
             disabled: false,
             selected: false,
@@ -97,7 +85,7 @@ impl Button {
     }
 
     #[must_use]
-    pub fn size(mut self, size: ButtonSize) -> Self {
+    pub fn size(mut self, size: ElementSize) -> Self {
         self.size = size;
         self
     }
@@ -155,8 +143,7 @@ impl ParentElement for Button {
 
 impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let focus = focus_handle(&self.id, window, cx);
-        let show_focus = !self.disabled && is_focus_visible(&focus, window);
+        let focus = ControlFocus::new(&self.id, self.disabled, window, cx);
         let theme = cx.theme();
         let t = cx.tokens();
         let c = &t.color;
@@ -184,11 +171,7 @@ impl RenderOnce for Button {
         let pressed = c.overlay_pressed.over(fill_in(Some(":active"))).hsla();
         let frame = ThemedBox::new(&themed, t.radius.element, on_fill);
         let [pad_start, pad_end] = themed_padding_inline(&themed).unwrap_or([t.space.s3; 2]);
-        let height = px(match self.size {
-            ButtonSize::Sm => t.size.element_sm,
-            ButtonSize::Md => t.size.element_md,
-            ButtonSize::Lg => t.size.element_lg,
-        });
+        let height = px(self.size.element(t));
         let label_style = TypeStyle {
             weight: t.font.weight.medium,
             ..t.text.label
@@ -221,7 +204,7 @@ impl RenderOnce for Button {
                 this.hover(move |s| s.bg(hover))
                     .active(move |s| s.bg(pressed))
             })
-            .track_focus(&focus)
+            .track_focus(&focus.handle)
             .disabled(disabled)
             .selected(self.selected)
             .styles(move |s| {
@@ -240,9 +223,7 @@ impl RenderOnce for Button {
             })
             .when(!self.icon_only, |this| this.child(self.label))
             .children(self.children)
-            .when(show_focus, |this| {
-                this.child(focus_ring(t, ring_color, frame.corners[0], frame.border.0))
-            })
+            .children(focus.ring(t, ring_color, frame.corners[0], frame.border.0))
             .map(|mut this| {
                 this.style().refine(&style);
                 this
@@ -258,7 +239,7 @@ mod tests {
     fn button_builder() {
         let button = Button::new("save", "Save")
             .variant(ButtonVariant::Primary)
-            .size(ButtonSize::Lg)
+            .size(ElementSize::Lg)
             .elevation(Elevation::Med)
             .disabled(true)
             .selected(true)
@@ -266,7 +247,7 @@ mod tests {
             .on_click(|_, _, _| {});
         assert_eq!(button.label.as_ref(), "Save");
         assert_eq!(button.variant, ButtonVariant::Primary);
-        assert_eq!(button.size, ButtonSize::Lg);
+        assert_eq!(button.size, ElementSize::Lg);
         assert_eq!(button.elevation, Elevation::Med);
         assert!(button.disabled && button.selected && button.icon_only);
         assert!(button.on_click.is_some());

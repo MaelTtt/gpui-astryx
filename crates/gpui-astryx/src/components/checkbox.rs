@@ -9,8 +9,9 @@ use gpui::{
 use super::{
     ControlSize,
     field::field_label,
-    focus::{focus_handle, focus_ring, is_focus_visible},
+    focus::{ControlFocus, hover_group},
     indicator::IndicatorColors,
+    toggle_setters,
 };
 use crate::theme::{ActiveTheme as _, ColorExt as _};
 
@@ -47,12 +48,6 @@ impl Checkbox {
         }
     }
 
-    #[must_use]
-    pub fn checked(mut self, checked: bool) -> Self {
-        self.checked = checked;
-        self
-    }
-
     /// Show the mixed state (a dash), as for a parent of partly selected
     /// items. It wins over [`Checkbox::checked`]; activating it reports
     /// `true`.
@@ -61,38 +56,13 @@ impl Checkbox {
         self.indeterminate = indeterminate;
         self
     }
-
-    #[must_use]
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
-        self
-    }
-
-    #[must_use]
-    pub fn size(mut self, size: ControlSize) -> Self {
-        self.size = size;
-        self
-    }
-
-    /// Keep the label as the accessible name without drawing it.
-    #[must_use]
-    pub fn label_hidden(mut self, hidden: bool) -> Self {
-        self.label_hidden = hidden;
-        self
-    }
-
-    /// Called with the next value, by reference so `cx.listener` fits.
-    #[must_use]
-    pub fn on_change(mut self, handler: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
-        self.on_change = Some(Rc::new(handler));
-        self
-    }
 }
+
+toggle_setters!(Checkbox);
 
 impl RenderOnce for Checkbox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let focus = focus_handle(&self.id, window, cx);
-        let show_focus = !self.disabled && is_focus_visible(&focus, window);
+        let focus = ControlFocus::new(&self.id, self.disabled, window, cx);
         let t = cx.tokens();
         let c = &t.color;
         // Box and mark sizes from Astryx's `CheckboxIndicator.tsx`.
@@ -111,13 +81,13 @@ impl RenderOnce for Checkbox {
         let disabled = self.disabled;
         let colors = IndicatorColors::new(filled, disabled, c);
         let border_width = t.size.border_width;
-        let group = SharedString::from(format!("astryx-checkbox-{}", self.id));
+        let group = hover_group("checkbox", &self.id);
 
         gpui::base::Checkbox::new(self.id)
             .group(group.clone())
             .state(state)
             .disabled(disabled)
-            .track_focus(&focus)
+            .track_focus(&focus.handle)
             .accessibility_label(self.label.clone())
             .flex()
             .items_center()
@@ -148,14 +118,7 @@ impl RenderOnce for Checkbox {
                         ),
                         CheckboxState::Unchecked => this,
                     })
-                    .when(show_focus, |this| {
-                        this.child(focus_ring(
-                            t,
-                            t.focus.outline_color,
-                            t.radius.inner,
-                            border_width,
-                        ))
-                    }),
+                    .children(focus.ring(t, t.focus.outline_color, t.radius.inner, border_width)),
             )
             .when(!self.label_hidden, |this| {
                 this.child(field_label(self.label, disabled, cx))

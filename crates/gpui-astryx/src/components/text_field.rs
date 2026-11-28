@@ -6,9 +6,9 @@ use std::{cell::RefCell, rc::Rc};
 
 use astryx_tokens::{Color, ComponentStyle, Icons, Property, Tokens};
 use gpui::{
-    App, AppContext as _, BoxShadow, Context, Div, Edges, Entity, EventEmitter, FocusHandle,
-    Focusable, Hsla, InteractiveElement as _, ParentElement as _, Pixels, SharedString,
-    Styled as _, Subscription, Window,
+    App, AppContext as _, BoxShadow, Context, Div, Edges, ElementId, Entity, EventEmitter,
+    FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
+    SharedString, Styled as _, Subscription, Window,
     base::input::{InputAccessibility, InputEditorStyle, InputEvent, InputState, TextareaState},
     div, point,
     prelude::FluentBuilder as _,
@@ -16,6 +16,8 @@ use gpui::{
 };
 
 use super::{
+    AstryxValue as _, ElementSize, InputStatus,
+    field::{Field, Optionality},
     focus::is_focus_visible,
     icon::{Glyph, icon},
     text_input::InputStatusType,
@@ -39,6 +41,195 @@ pub(super) struct EngineConfig {
     pub(super) rows: usize,
 }
 
+/// The props Astryx's text fields share, and what a field builds from them.
+pub(super) struct FieldProps {
+    pub(super) id: ElementId,
+    pub(super) label: SharedString,
+    pub(super) label_hidden: bool,
+    pub(super) description: Option<SharedString>,
+    pub(super) value: SharedString,
+    pub(super) placeholder: SharedString,
+    pub(super) size: ElementSize,
+    pub(super) disabled: bool,
+    pub(super) read_only: bool,
+    pub(super) optional: bool,
+    pub(super) required: bool,
+    pub(super) status: Option<InputStatus>,
+    pub(super) width: Option<Pixels>,
+    pub(super) on_change: Option<ChangeHandler>,
+}
+
+impl FieldProps {
+    pub(super) fn new(id: ElementId, label: SharedString) -> Self {
+        Self {
+            id,
+            label,
+            label_hidden: false,
+            description: None,
+            value: SharedString::default(),
+            placeholder: SharedString::default(),
+            size: ElementSize::default(),
+            disabled: false,
+            read_only: false,
+            optional: false,
+            required: false,
+            status: None,
+            width: None,
+            on_change: None,
+        }
+    }
+
+    /// The props the field's theme rules match on.
+    pub(super) fn theme_props(&self) -> Vec<(&'static str, &'static str)> {
+        let mut props = vec![("size", self.size.astryx_name())];
+        if let Some(status) = self.status_type() {
+            props.push(("status", status.astryx_name()));
+        }
+        if self.disabled {
+            props.push(("disabled", "disabled"));
+        }
+        if self.read_only {
+            props.push(("readonly", "readonly"));
+        }
+        props
+    }
+
+    pub(super) fn status_type(&self) -> Option<InputStatusType> {
+        self.status.as_ref().map(InputStatus::status_type)
+    }
+
+    /// The engine settings; `masked` is a one-line field's, `rows` a
+    /// multi-line field's.
+    pub(super) fn engine_config(&self, masked: bool, rows: usize) -> EngineConfig {
+        EngineConfig {
+            placeholder: self.placeholder.clone(),
+            label: self.label.clone(),
+            disabled: self.disabled,
+            read_only: self.read_only,
+            masked,
+            rows,
+        }
+    }
+
+    /// The label and description above `control` and the status attached
+    /// under it (Astryx's `Field`), at the field's width.
+    pub(super) fn wrap(self, control: impl IntoElement, t: &Tokens, cx: &App) -> Div {
+        let overlap = self.size.element(t) / 2.0;
+        Field {
+            description: self.description,
+            label_hidden: self.label_hidden,
+            disabled: self.disabled,
+            optionality: Optionality::new(self.optional, self.required),
+            status: self.status.and_then(|status| status.attached(overlap)),
+            ..Field::new(self.label)
+        }
+        .render(control, cx)
+        .when_some(self.width, |this, width| this.w(width))
+    }
+}
+
+/// The setters every text field has, on its `field: FieldProps`.
+macro_rules! field_setters {
+    ($ty:ident) => {
+        impl $ty {
+            /// The text in the field.
+            #[must_use]
+            pub fn value(mut self, value: impl Into<::gpui::SharedString>) -> Self {
+                self.field.value = value.into();
+                self
+            }
+
+            /// Text shown while the field is empty.
+            #[must_use]
+            pub fn placeholder(mut self, placeholder: impl Into<::gpui::SharedString>) -> Self {
+                self.field.placeholder = placeholder.into();
+                self
+            }
+
+            /// Supporting text between the label and the field.
+            #[must_use]
+            pub fn description(mut self, description: impl Into<::gpui::SharedString>) -> Self {
+                self.field.description = Some(description.into());
+                self
+            }
+
+            #[must_use]
+            pub fn size(mut self, size: $crate::components::ElementSize) -> Self {
+                self.field.size = size;
+                self
+            }
+
+            /// Dim the field and refuse edits.
+            #[must_use]
+            pub fn disabled(mut self, disabled: bool) -> Self {
+                self.field.disabled = disabled;
+                self
+            }
+
+            /// Refuse edits but keep the full look, focus, selection and copy.
+            #[must_use]
+            pub fn read_only(mut self, read_only: bool) -> Self {
+                self.field.read_only = read_only;
+                self
+            }
+
+            #[doc = concat!(
+                "Mark the label \" ∙ Optional\". Takes precedence over\n[`",
+                stringify!($ty),
+                "::required`]."
+            )]
+            #[must_use]
+            pub fn optional(mut self, optional: bool) -> Self {
+                self.field.optional = optional;
+                self
+            }
+
+            /// Mark the label " ∙ Required".
+            #[must_use]
+            pub fn required(mut self, required: bool) -> Self {
+                self.field.required = required;
+                self
+            }
+
+            #[must_use]
+            pub fn status(mut self, status: $crate::components::InputStatus) -> Self {
+                self.field.status = Some(status);
+                self
+            }
+
+            /// The width of the whole field: label, control and status together.
+            #[must_use]
+            pub fn width(mut self, width: ::gpui::Pixels) -> Self {
+                self.field.width = Some(width);
+                self
+            }
+
+            /// Keep the label as the accessible name without drawing it (or the
+            /// description).
+            #[must_use]
+            pub fn label_hidden(mut self, hidden: bool) -> Self {
+                self.field.label_hidden = hidden;
+                self
+            }
+
+            #[doc = concat!(
+                "Called with the text after each edit, by reference so `cx.listener`\nfits. Setting [`",
+                stringify!($ty),
+                "::value`] does not call it."
+            )]
+            #[must_use]
+            pub fn on_change(
+                mut self,
+                handler: impl Fn(&::gpui::SharedString, &mut ::gpui::Window, &mut ::gpui::App)
+                + 'static,
+            ) -> Self {
+                self.field.on_change = Some(::std::rc::Rc::new(handler));
+                self
+            }
+        }
+    };
+}
+pub(super) use field_setters;
 /// The `gpui-base` editing states a field can keep.
 pub(super) trait Engine: EventEmitter<InputEvent> + Focusable + Sized + 'static {
     fn create(window: &mut Window, cx: &mut Context<'_, Self>) -> Self;

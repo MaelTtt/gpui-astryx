@@ -79,7 +79,7 @@ impl Gallery {
                     theme.name,
                 )
                 .variant(ButtonVariant::Ghost)
-                .size(ButtonSize::Sm)
+                .size(ElementSize::Sm)
                 .selected(theme.name == active)
                 .justify_start()
                 .on_click(move |_, _, cx| Theme::set_theme(theme, cx))
@@ -157,9 +157,9 @@ impl Render for Gallery {
             )
             .child(
                 row()
-                    .child(Button::new("sm", "Small").size(ButtonSize::Sm))
+                    .child(Button::new("sm", "Small").size(ElementSize::Sm))
                     .child(Button::new("md", "Medium"))
-                    .child(Button::new("lg", "Large").size(ButtonSize::Lg))
+                    .child(Button::new("lg", "Large").size(ElementSize::Lg))
                     .child(
                         Button::new("elevated", "Elevated")
                             .variant(ButtonVariant::Primary)
@@ -351,7 +351,7 @@ impl Render for Gallery {
             )
             .child(
                 TextInput::new("password", "Password (masked, small)")
-                    .size(TextInputSize::Sm)
+                    .size(ElementSize::Sm)
                     .masked(true)
                     .status(InputStatus::new(InputStatusType::Success))
                     .value(self.password.clone())
@@ -363,7 +363,7 @@ impl Render for Gallery {
             .child(
                 TextInput::new("search", "Search")
                     .label_hidden(true)
-                    .size(TextInputSize::Lg)
+                    .size(ElementSize::Lg)
                     .placeholder("Search (large, label hidden)"),
             )
             .child(
@@ -389,7 +389,7 @@ impl Render for Gallery {
             )
             .child(
                 TextArea::new("note", "Note (small, over its limit)")
-                    .size(TextAreaSize::Sm)
+                    .size(ElementSize::Sm)
                     .rows(2)
                     .max_length(40)
                     .status(InputStatus::warning("Keep it under 40 characters."))
@@ -402,7 +402,7 @@ impl Render for Gallery {
             .child(
                 TextArea::new("feedback", "Feedback")
                     .optional(true)
-                    .size(TextAreaSize::Lg)
+                    .size(ElementSize::Lg)
                     .placeholder("Tell us anything (large)"),
             )
             .child(
