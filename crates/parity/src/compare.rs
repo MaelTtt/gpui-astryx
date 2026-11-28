@@ -8,7 +8,7 @@ use image::{Rgba, RgbaImage};
 use serde::Serialize;
 
 use crate::{
-    format::{Capture, Case, CasePaint, Ink, PaintBox, PaintShadow, RunWidth, parse_hex},
+    format::{Capture, Case, CasePaint, Fuzzy, Ink, PaintBox, PaintShadow, RunWidth, parse_hex},
     render::SCALE,
 };
 
@@ -51,6 +51,12 @@ pub(crate) struct CaseResult {
     pub notes: Vec<String>,
     /// Screenshot pixels that differ beyond rasterizer noise (`pixel_diff`).
     pub differing_pixels: u32,
+    /// The largest channel difference among them.
+    pub max_delta: u8,
+    /// Where they lie: `[x, y, width, height]` in CSS pixels from the case's
+    /// top-left corner, as a case's `fuzzy.rect`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diff_bounds: Option<[f32; 4]>,
     pub diff_image: String,
 }
 
@@ -92,28 +98,19 @@ pub(crate) fn compare(
                 (area, SHIFT.max((by * SCALE).ceil() as i64))
             })
             .collect::<Vec<_>>();
+        let fuzzy = cases[i].fuzzy.as_ref();
         let diff = pixel_diff(
             &dir.join(&w.shot),
             &dir.join(&g.shot),
             &dir.join(&diff_image),
             &glyphs,
             &moved,
+            fuzzy.map(|f| {
+                let [x, y, width, height] = f.rect;
+                [x, y, x + width, y + height].map(|v| (v + web.margin) * SCALE)
+            }),
         )?;
-        let allowed = cases[i]
-            .fuzzy
-            .as_ref()
-            .map_or(TOLERANCE.differing_pixels, |f| f.pixels);
-        if diff.pixels > allowed {
-            findings.push(format!(
-                "pixels: {} screenshot pixels differ by up to {} (allowed {allowed}); see the diff image",
-                diff.pixels, diff.max_delta
-            ));
-        } else if let Some(fuzzy) = &cases[i].fuzzy {
-            notes.push(format!(
-                "{} screenshot pixels differ, within the case's declared {}: {}",
-                diff.pixels, fuzzy.pixels, fuzzy.reason
-            ));
-        }
+        judge_pixels(&diff, fuzzy, &mut findings, &mut notes);
         results.push(CaseResult {
             theme: web.theme.clone(),
             mode: web.mode.clone(),
@@ -122,6 +119,12 @@ pub(crate) fn compare(
             findings,
             notes,
             differing_pixels: diff.pixels,
+            max_delta: diff.max_delta,
+            diff_bounds: diff.bounds.map(|[l, t, r, b]| {
+                #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
+                let css = |v: u32| v as f32 / SCALE - web.margin;
+                [css(l), css(t), css(r) - css(l), css(b) - css(t)]
+            }),
             diff_image: dir.join(diff_image).display().to_string(),
         });
     }
@@ -814,6 +817,25 @@ pub(crate) struct PixelDiff {
     pub pixels: u32,
     /// The largest channel difference among those pixels.
     pub max_delta: u8,
+    /// The screenshot pixels they span: left, top, right, bottom (exclusive).
+    pub bounds: Option<[u32; 4]>,
+    /// Those inside the case's fuzzy rect, and the rest.
+    pub inside: Tally,
+    pub outside: Tally,
+}
+
+/// Some differing pixels: how many, and the largest channel difference.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Tally {
+    pub pixels: u32,
+    pub max_delta: u8,
+}
+
+impl Tally {
+    fn add(&mut self, delta: u8) {
+        self.pixels += 1;
+        self.max_delta = self.max_delta.max(delta);
+    }
 }
 
 /// How far, in screenshot pixels, a pixel may move and still match outside
@@ -823,15 +845,17 @@ pub(crate) struct PixelDiff {
 const SHIFT: i64 = 1;
 
 /// Writes web | GPUI | difference side by side; the difference shows the
-/// pixels `PixelDiff` counts in red and the skipped `glyphs` (left, top,
-/// right, bottom in screenshot pixels) in gray. Within each `moved` area
-/// (the same edges), a pixel may move right or left by the area's shift.
+/// pixels `PixelDiff` counts in red, the skipped `glyphs` (left, top,
+/// right, bottom in screenshot pixels) in gray and the `fuzzy` rect (the
+/// same edges) in blue. Within each `moved` area, a pixel may move right or
+/// left by the area's shift.
 fn pixel_diff(
     web: &Path,
     gpui: &Path,
     out: &Path,
     glyphs: &[[f32; 4]],
     moved: &[([f32; 4], i64)],
+    fuzzy: Option<[f32; 4]>,
 ) -> Result<PixelDiff, String> {
     let load = |p: &Path| {
         image::open(p)
@@ -875,6 +899,9 @@ fn pixel_diff(
     let mut diff = PixelDiff {
         pixels: 0,
         max_delta: 0,
+        bounds: None,
+        inside: Tally::default(),
+        outside: Tally::default(),
     };
     for y in 0..i64::from(h) {
         for x in 0..i64::from(w) {
@@ -883,6 +910,7 @@ fn pixel_diff(
             let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
             let inside = |[l, t, r, b]: &[f32; 4]| cx >= *l && cx < *r && cy >= *t && cy < *b;
             let skipped = glyphs.iter().any(inside);
+            let allowed = fuzzy.as_ref().is_some_and(inside);
             let shift_x = moved
                 .iter()
                 .filter(|(area, _)| inside(area))
@@ -894,22 +922,35 @@ fn pixel_diff(
                 nearest(pa, &b, x, y, shift_x).max(nearest(pb, &a, x, y, shift_x))
             };
             let differs = worst > TOLERANCE.pixel;
-            if differs {
-                diff.pixels += 1;
-                diff.max_delta = diff.max_delta.max(worst);
-            }
             #[expect(
                 clippy::cast_possible_truncation,
                 clippy::cast_sign_loss,
                 reason = "within the sheet"
             )]
             let (sx, sy) = (x as u32, y as u32);
+            if differs {
+                diff.pixels += 1;
+                diff.max_delta = diff.max_delta.max(worst);
+                if allowed {
+                    diff.inside.add(worst);
+                } else {
+                    diff.outside.add(worst);
+                }
+                let [l, t, r, b] = diff.bounds.get_or_insert([sx, sy, sx + 1, sy + 1]);
+                (*l, *t, *r, *b) = (
+                    (*l).min(sx),
+                    (*t).min(sy),
+                    (*r).max(sx + 1),
+                    (*b).max(sy + 1),
+                );
+            }
             sheet.put_pixel(sx, sy, pa);
             sheet.put_pixel(w + sx, sy, pb);
-            let shown = match (differs, skipped) {
-                (true, _) => Rgba([255, 255 - worst, 255 - worst, 255]),
-                (false, true) => Rgba([228, 228, 228, 255]),
-                (false, false) => Rgba([255, 255, 255, 255]),
+            let shown = match (differs, skipped, allowed) {
+                (true, ..) => Rgba([255, 255 - worst, 255 - worst, 255]),
+                (false, true, _) => Rgba([228, 228, 228, 255]),
+                (false, false, true) => Rgba([224, 236, 255, 255]),
+                (false, false, false) => Rgba([255, 255, 255, 255]),
             };
             sheet.put_pixel(2 * w + sx, sy, shown);
         }
@@ -920,6 +961,53 @@ fn pixel_diff(
     Ok(diff)
 }
 
+/// Findings and notes for a case's screenshot difference. Undeclared, it
+/// may have `TOLERANCE.differing_pixels`. A `fuzzy` case may also have
+/// its declared pixels, each within its `maxDelta`, inside its `rect`; outside
+/// the rect the undeclared budget holds.
+fn judge_pixels(
+    diff: &PixelDiff,
+    fuzzy: Option<&Fuzzy>,
+    findings: &mut Vec<String>,
+    notes: &mut Vec<String>,
+) {
+    let budget = TOLERANCE.differing_pixels;
+    let (inside, outside) = (diff.inside, diff.outside);
+    let Some(f) = fuzzy else {
+        if outside.pixels > budget {
+            findings.push(format!(
+                "pixels: {} screenshot pixels differ by up to {} (allowed {budget}); see the diff image",
+                outside.pixels, outside.max_delta
+            ));
+        }
+        return;
+    };
+    let rect = format!("{:?}", f.rect);
+    if outside.pixels > budget {
+        findings.push(format!(
+            "pixels: {} screenshot pixels outside the fuzzy rect {rect} differ by up to {} (allowed {budget}); see the diff image",
+            outside.pixels, outside.max_delta
+        ));
+    }
+    if inside.pixels > f.pixels {
+        findings.push(format!(
+            "pixels: {} screenshot pixels in the fuzzy rect {rect} differ (allowed {}); see the diff image",
+            inside.pixels, f.pixels
+        ));
+    }
+    if inside.max_delta > f.max_delta {
+        findings.push(format!(
+            "pixels: a screenshot pixel in the fuzzy rect {rect} differs by {} (allowed maxDelta {}); see the diff image",
+            inside.max_delta, f.max_delta
+        ));
+    }
+    if inside.pixels <= f.pixels && inside.max_delta <= f.max_delta {
+        notes.push(format!(
+            "{} screenshot pixels in {rect} differ by up to {}, within the case's declared {} by up to {}: {}",
+            inside.pixels, inside.max_delta, f.pixels, f.max_delta, f.reason
+        ));
+    }
+}
 /// Failing findings grouped by case and kind (the text before the first
 /// `: `), most widespread first, each with one example and where it shows.
 pub(crate) fn grouped(results: &[CaseResult]) -> Vec<String> {
@@ -1013,4 +1101,59 @@ pub(crate) fn write_summary(
     let json = serde_json::to_string_pretty(&summary).map_err(|e| e.to_string())?;
     fs::write(dir.join("summary.json"), json + "\n").map_err(|e| e.to_string())?;
     fs::write(dir.join("report.md"), report(component, results)).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn diff(inside: (u32, u8), outside: (u32, u8)) -> PixelDiff {
+        let tally = |(pixels, max_delta)| Tally { pixels, max_delta };
+        let (inside, outside) = (tally(inside), tally(outside));
+        PixelDiff {
+            pixels: inside.pixels + outside.pixels,
+            max_delta: inside.max_delta.max(outside.max_delta),
+            bounds: None,
+            inside,
+            outside,
+        }
+    }
+
+    fn judge(diff: &PixelDiff, fuzzy: Option<&Fuzzy>) -> (Vec<String>, Vec<String>) {
+        let (mut findings, mut notes) = (Vec::new(), Vec::new());
+        judge_pixels(diff, fuzzy, &mut findings, &mut notes);
+        (findings, notes)
+    }
+
+    const FUZZY: Fuzzy = Fuzzy {
+        pixels: 150,
+        max_delta: 80,
+        rect: [0.0, 0.0, 24.0, 24.0],
+        reason: String::new(),
+    };
+
+    #[test]
+    fn undeclared_cases_have_the_default_budget() {
+        let budget = TOLERANCE.differing_pixels;
+        assert!(judge(&diff((0, 0), (budget, 255)), None).0.is_empty());
+        let (findings, _) = judge(&diff((0, 0), (budget + 1, 40)), None);
+        assert_eq!(findings.len(), 1);
+        assert!(findings[0].contains("allowed 100"), "{findings:?}");
+    }
+
+    #[test]
+    fn fuzzy_allows_its_pixels_in_its_rect_only() {
+        let (findings, notes) = judge(&diff((150, 80), (100, 200)), Some(&FUZZY));
+        assert!(findings.is_empty(), "{findings:?}");
+        assert_eq!(notes.len(), 1);
+
+        let outside = judge(&diff((0, 0), (101, 40)), Some(&FUZZY)).0;
+        assert!(outside[0].contains("outside the fuzzy rect"), "{outside:?}");
+
+        let many = judge(&diff((151, 40), (0, 0)), Some(&FUZZY)).0;
+        assert!(many[0].contains("allowed 150"), "{many:?}");
+
+        let strong = judge(&diff((10, 81), (0, 0)), Some(&FUZZY)).0;
+        assert!(strong[0].contains("allowed maxDelta 80"), "{strong:?}");
+    }
 }

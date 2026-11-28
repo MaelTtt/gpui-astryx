@@ -42,11 +42,17 @@ pub(crate) struct Case {
 }
 
 /// A case's declared screenshot difference, as a web-platform-tests reftest
-/// declares `fuzzy`.
+/// declares `fuzzy` (`maxDifference`, `totalPixels`), and where it lies.
 #[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(crate) struct Fuzzy {
+    /// Differing screenshot pixels allowed inside `rect`.
     pub pixels: u32,
+    /// The largest channel difference each of them may have.
+    pub max_delta: u8,
+    /// `[x, y, width, height]` in CSS pixels from the case's top-left
+    /// corner. Outside it the undeclared budget holds.
+    pub rect: [f32; 4],
     pub reason: String,
 }
 

@@ -137,13 +137,22 @@ case's slot up to a whole pixel), because both renderers snap paint to the
 pixel grid by page position.
 
 A case whose difference is a known limit declares it, as WPT reftests do,
-with a `fuzzy` allowance and the reason. The report lists the reason
-whenever the case relies on it:
+with a `fuzzy` allowance and the reason: how many pixels may differ
+(`pixels`), by how much at most (`maxDelta`, the largest channel
+difference), and where (`rect`: `[x, y, width, height]` in CSS pixels
+from the case's top-left corner). Outside the rect the case keeps the
+undeclared budget. The diff image tints the rect blue, and the report lists
+the reason whenever the case relies on it:
 
 ```json
 {"name": "disabled-on", "props": {"isDisabled": true, "value": true},
- "fuzzy": {"pixels": 1300, "reason": "GPUI has no group opacity: ..."}}
+ "fuzzy": {"pixels": 1300, "maxDelta": 68, "rect": [17, 1, 22, 22],
+           "reason": "GPUI has no group opacity: ..."}}
 ```
+
+`summary.json` records each capture's `max_delta` and `diff_bounds` (the
+area its differing pixels cover, in the same units as `rect`), so an
+allowance is fitted to what was measured in every theme and mode.
 
 Captures are only comparable with the same fonts on both sides. The web side
 uses whatever Chrome resolves on this machine; gpui-astryx resolves the same
