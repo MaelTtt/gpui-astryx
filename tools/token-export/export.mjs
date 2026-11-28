@@ -34,16 +34,16 @@ const REPO = path.resolve(HERE, '..', '..');
 const DEFAULT_OUT = path.join(REPO, 'crates', 'astryx-tokens', 'data', 'tokens.json');
 const CONTRACTS_OUT = path.join(REPO, 'parity', 'contracts.json');
 
-// Core's defaults first, then every published theme package, sorted.
-const THEME_PACKAGES = [
-  'butter',
-  'chocolate',
-  'gothic',
-  'matcha',
-  'neutral',
-  'stone',
-  'y2k',
-];
+// Core's defaults first, then every theme package this exporter depends
+// on, sorted: the workspace catalog (tools/pnpm-workspace.yaml) is the one
+// list of themes.
+const THEME_PREFIX = '@astryxdesign/theme-';
+const THEME_PACKAGES = Object.keys(
+  JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).dependencies,
+)
+  .filter(name => name.startsWith(THEME_PREFIX))
+  .map(name => name.slice(THEME_PREFIX.length))
+  .sort();
 
 // The token groups Rust keeps. Breakpoints, layout and focus style keywords
 // stay out until a component needs them.
@@ -389,7 +389,7 @@ async function main(argv) {
   const coreVersion = packageVersion('@astryxdesign/core');
   const sources = [{name: 'astryx', theme: null, package: '@astryxdesign/core'}];
   for (const dir of THEME_PACKAGES) {
-    const pkg = `@astryxdesign/theme-${dir}`;
+    const pkg = `${THEME_PREFIX}${dir}`;
     const module = await import(pkg);
     const theme = module[`${dir}Theme`];
     if (!theme) throw new Error(`${pkg} does not export ${dir}Theme`);
@@ -432,6 +432,7 @@ async function main(argv) {
     [out, json, `${themes.length} themes, ${Object.keys(themes[0].light).length} tokens each, ${warnings.length} warnings`],
     [CONTRACTS_OUT, contractsJson, `${Object.keys(components).length} component contracts`],
   ];
+  printWarnings(warnings);
   for (const [file, content, summary] of outputs) {
     const name = path.relative(REPO, file);
     if (check) {
@@ -447,6 +448,21 @@ async function main(argv) {
       fs.writeFileSync(file, content);
       console.log(`wrote ${name}: ${summary}`);
     }
+  }
+}
+
+// Each warning starts with its theme and mode ("butter light: ..."); the
+// same rule usually warns in several, so each message prints once.
+function printWarnings(warnings) {
+  const where = new Map();
+  for (const warning of warnings) {
+    const at = warning.indexOf(': ');
+    const message = warning.slice(at + 2);
+    if (!where.has(message)) where.set(message, new Set());
+    where.get(message).add(warning.slice(0, at));
+  }
+  for (const [message, places] of where) {
+    console.error(`warning: ${message} (${[...places].join(', ')})`);
   }
 }
 

@@ -18,14 +18,13 @@ extern crate gpui_kit as gpui;
 #[cfg(test)]
 mod audit;
 mod cases;
+mod combos;
 mod compare;
 mod fonts;
 mod format;
 mod render;
 
 use std::{fs, path::Path, process::ExitCode};
-
-use gpui_astryx::tokens::Mode;
 
 use crate::format::{Capture, CaseFile};
 
@@ -54,18 +53,7 @@ fn run() -> Result<bool, String> {
     let file: CaseFile =
         serde_json::from_str(&fs::read_to_string(cases).map_err(|e| format!("{cases}: {e}"))?)
             .map_err(|e| format!("{cases}: {e}"))?;
-    let combos = combos
-        .split(',')
-        .map(|combo| {
-            let (theme, mode) = combo.split_once(':').ok_or("combos are theme:mode")?;
-            let mode = match mode {
-                "light" => Mode::Light,
-                "dark" => Mode::Dark,
-                other => return Err(format!("unknown mode `{other}`")),
-            };
-            Ok((theme.to_owned(), mode))
-        })
-        .collect::<Result<Vec<_>, String>>()?;
+    let combos = combos::parse(combos)?;
     let out = Path::new(out);
     let selected: Vec<usize> = match only {
         None => (0..file.cases.len()).collect(),
@@ -85,7 +73,7 @@ fn run() -> Result<bool, String> {
 
     let mut results = Vec::new();
     for (theme, mode) in &combos {
-        let dir = out.join(format!("{theme}-{}", render::mode_name(*mode)));
+        let dir = out.join(combos::stem(theme, *mode));
         let read = |name: &str| -> Result<Capture, String> {
             let path = dir.join(name);
             serde_json::from_str(

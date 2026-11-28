@@ -86,6 +86,24 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// Both modes, light first.
+    pub const ALL: [Self; 2] = [Self::Light, Self::Dark];
+
+    /// The mode's name: `"light"` or `"dark"`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+
+    /// The mode with the given [`name`](Self::name).
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|mode| mode.name() == name)
+    }
+
     /// The other mode.
     #[must_use]
     pub const fn toggled(self) -> Self {

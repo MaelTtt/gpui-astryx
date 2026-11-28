@@ -29,11 +29,11 @@ fn main() {
                 None => eprintln!("unknown theme {name:?}; bundled themes: {}", theme_names()),
             }
         }
-        match mode.as_deref() {
-            Some("light") => Theme::set_mode(Mode::Light, cx),
-            Some("dark") => Theme::set_mode(Mode::Dark, cx),
-            Some(other) => eprintln!("unknown mode {other:?}; use light or dark"),
-            None => {}
+        if let Some(name) = mode {
+            match Mode::from_name(&name) {
+                Some(mode) => Theme::set_mode(mode, cx),
+                None => eprintln!("unknown mode {name:?}; use light or dark"),
+            }
         }
 
         let bounds = Bounds::centered(None, size(px(1180.0), px(860.0)), cx);

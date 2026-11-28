@@ -3,13 +3,8 @@
 import * as Core from '@astryxdesign/core';
 import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
-import {butterTheme} from '@astryxdesign/theme-butter';
-import {chocolateTheme} from '@astryxdesign/theme-chocolate';
-import {gothicTheme} from '@astryxdesign/theme-gothic';
-import {matchaTheme} from '@astryxdesign/theme-matcha';
-import {neutralTheme} from '@astryxdesign/theme-neutral';
-import {stoneTheme} from '@astryxdesign/theme-stone';
-import {y2kTheme} from '@astryxdesign/theme-y2k';
+// Every theme package in package.json, by name (run.mjs generates it).
+import themeModules from 'parity:themes';
 import {createElement as h} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
@@ -17,21 +12,11 @@ import {createRoot} from 'react-dom/client';
 import {extractCase} from './extract.js';
 
 // `astryx` is core's defaults: no theme object, as in the Rust token export.
-const THEMES = {
-  astryx: undefined,
-  butter: butterTheme,
-  chocolate: chocolateTheme,
-  gothic: gothicTheme,
-  matcha: matchaTheme,
-  neutral: neutralTheme,
-  stone: stoneTheme,
-  y2k: y2kTheme,
-};
-
-// A caret blinks, so a screenshot catches it or not; neither side draws one.
-const noCaret = document.createElement('style');
-noCaret.textContent = '* { caret-color: transparent !important; }';
-document.head.appendChild(noCaret);
+const THEMES = {astryx: undefined};
+for (const [name, module] of Object.entries(themeModules)) {
+  THEMES[name] = module[`${name}Theme`];
+  if (!THEMES[name]) throw new Error(`@astryxdesign/theme-${name} does not export ${name}Theme`);
+}
 
 const root = createRoot(document.getElementById('root'));
 

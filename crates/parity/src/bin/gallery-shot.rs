@@ -11,11 +11,12 @@
 
 use std::{path::Path, process::ExitCode, sync::Arc};
 
+#[path = "../combos.rs"]
+mod combos;
+
 use gpui_astryx::{
     AppContext as _, Bounds, HeadlessAppContext, Point, Theme, WindowBounds, WindowOptions, px,
-    size,
-    test::TestWindowExt as _,
-    tokens::{Mode, themes},
+    size, test::TestWindowExt as _,
 };
 
 fn main() -> ExitCode {
@@ -67,14 +68,7 @@ fn run() -> Result<(), String> {
         })
         .map_err(|e| format!("could not open a headless window: {e}"))?;
 
-    for combo in combos.split(',') {
-        let (name, mode) = combo.split_once(':').ok_or("combos are theme:mode")?;
-        let theme = themes::by_name(name).ok_or_else(|| format!("unknown theme `{name}`"))?;
-        let mode = match mode {
-            "light" => Mode::Light,
-            "dark" => Mode::Dark,
-            other => return Err(format!("unknown mode `{other}`")),
-        };
+    for (theme, mode) in combos::parse(combos)? {
         cx.update(|cx| {
             Theme::set_theme(theme, cx);
             Theme::set_mode(mode, cx);
@@ -84,7 +78,7 @@ fn run() -> Result<(), String> {
         let shot = cx
             .capture_screenshot(handle)
             .map_err(|e| format!("GPUI's offscreen renderer is unavailable: {e}"))?;
-        let path = out.join(format!("gallery-{}.png", combo.replace(':', "-")));
+        let path = out.join(format!("gallery-{}.png", combos::stem(theme, mode)));
         shot.save(&path)
             .map_err(|e| format!("{}: {e}", path.display()))?;
         println!("{}", path.display());

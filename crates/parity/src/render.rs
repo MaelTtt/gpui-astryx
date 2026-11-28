@@ -17,7 +17,7 @@ use gpui_astryx::{
     prelude::FluentBuilder as _,
     px, size,
     test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _},
-    tokens::{Mode, themes},
+    tokens::Mode,
 };
 use image::{RgbaImage, imageops};
 
@@ -108,7 +108,7 @@ pub(crate) fn render(
     file: &CaseFile,
     selected: &[usize],
     out: &Path,
-    combos: &[(String, Mode)],
+    combos: &[(&'static gpui_astryx::tokens::Theme, Mode)],
 ) -> Result<(), String> {
     for (i, case) in file.cases.iter().enumerate() {
         cases::build(&file.component, case, ("parity", i).into())
@@ -163,12 +163,10 @@ pub(crate) fn render(
             .map_err(|e| e.to_string())
     };
 
-    for (theme_name, mode) in combos {
-        let theme =
-            themes::by_name(theme_name).ok_or_else(|| format!("unknown theme `{theme_name}`"))?;
+    for &(theme, mode) in combos {
         cx.update(|cx| {
             Theme::set_theme(theme, cx);
-            Theme::set_mode(*mode, cx);
+            Theme::set_mode(mode, cx);
         });
         // Each case alone, after a frame without it, so that every line it
         // draws is shaped anew and its fonts recorded.
@@ -193,7 +191,7 @@ pub(crate) fn render(
         cx.update_window(handle, |_, window, _| window.refresh())
             .map_err(|e| e.to_string())?;
         frame(&mut cx)?;
-        let dir = out.join(format!("{theme_name}-{}", mode_name(*mode)));
+        let dir = out.join(crate::combos::stem(theme, mode));
         fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
 
         let mut paints = Vec::new();
@@ -232,8 +230,8 @@ pub(crate) fn render(
         }
         let capture = Capture {
             component: file.component.clone(),
-            theme: theme_name.clone(),
-            mode: mode_name(*mode).into(),
+            theme: theme.name.into(),
+            mode: mode.name().into(),
             margin: MARGIN,
             cases: paints,
         };
@@ -241,13 +239,6 @@ pub(crate) fn render(
         fs::write(dir.join("gpui.json"), json + "\n").map_err(|e| e.to_string())?;
     }
     Ok(())
-}
-
-pub(crate) fn mode_name(mode: Mode) -> &'static str {
-    match mode {
-        Mode::Light => "light",
-        Mode::Dark => "dark",
-    }
 }
 
 fn center(b: Bounds<Pixels>) -> Point<Pixels> {

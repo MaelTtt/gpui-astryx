@@ -384,6 +384,5 @@ mod tests {
         );
         assert_eq!(input.width, Some(px(320.0)));
         assert!(input.on_change.is_some() && input.on_enter.is_some());
-        assert!(input.on_change.is_some());
     }
 }

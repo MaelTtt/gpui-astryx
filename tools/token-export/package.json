@@ -19,7 +19,7 @@
     "@astryxdesign/theme-matcha": "catalog:",
     "@astryxdesign/theme-neutral": "catalog:",
     "@astryxdesign/theme-stone": "catalog:",
-    "@astryxdesign/theme-y2k": "0.7.17",
+    "@astryxdesign/theme-y2k": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   }

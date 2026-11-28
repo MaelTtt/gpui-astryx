@@ -17,9 +17,9 @@ import puppeteer from 'puppeteer-core';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // Room around a case in its screenshot, for shadows and focus rings.
-export const MARGIN = 12;
+const MARGIN = 12;
 // Device pixels per CSS pixel in screenshots, as GPUI's headless renderer.
-export const SCALE = 2;
+const SCALE = 2;
 
 function arg(argv, name) {
   const at = argv.indexOf(name);
@@ -30,7 +30,7 @@ function arg(argv, name) {
 // Chrome for Testing build every capture uses. Layout rounding and text
 // rasterization move between Chrome releases, so a capture is only
 // comparable with one from the same build.
-export const CHROME_BUILD = '158.0.8127.88';
+const CHROME_BUILD = '158.0.8127.88';
 
 async function chrome() {
   if (process.env.CHROME) {
@@ -52,6 +52,30 @@ async function chrome() {
   return {executablePath, headless: true};
 }
 
+// `parity:themes` for the harness: every theme package in package.json, so
+// the workspace catalog stays the one list of themes.
+const THEME_PREFIX = '@astryxdesign/theme-';
+const themesModule = {
+  name: 'parity-themes',
+  setup(build) {
+    build.onResolve({filter: /^parity:themes$/}, args => ({path: args.path, namespace: 'parity-themes'}));
+    build.onLoad({filter: /.*/, namespace: 'parity-themes'}, () => {
+      const packages = Object.keys(
+        JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).dependencies,
+      )
+        .filter(name => name.startsWith(THEME_PREFIX))
+        .sort();
+      const imports = packages.map((pkg, i) => `import * as theme${i} from '${pkg}';`);
+      const entries = packages.map((pkg, i) => `'${pkg.slice(THEME_PREFIX.length)}': theme${i}`);
+      return {
+        contents: `${imports.join('\n')}\nexport default {${entries.join(', ')}};\n`,
+        resolveDir: HERE,
+        loader: 'js',
+      };
+    });
+  },
+};
+
 async function bundle(dir) {
   fs.mkdirSync(dir, {recursive: true});
   await esbuild.build({
@@ -63,6 +87,7 @@ async function bundle(dir) {
     define: {'process.env.NODE_ENV': '"production"'},
     logLevel: 'error',
     absWorkingDir: HERE,
+    plugins: [themesModule],
   });
   // Headless Chrome reports no hover and no pointer, so hover styles never
   // match. GPUI targets desktops: a mouse that hovers, a fine pointer.
@@ -76,6 +101,7 @@ async function bundle(dir) {
     .replaceAll(/\((any-)?pointer:\s*fine\)/g, ALWAYS)
     .replaceAll(/\((any-)?pointer:\s*(coarse|none)\)/g, NEVER);
   fs.writeFileSync(cssPath, css);
+  // A caret blinks, so a screenshot catches it or not; neither side draws one.
   const html = `<!doctype html>
 <html><head><meta charset="utf-8">
 <link rel="stylesheet" href="bundle.css">

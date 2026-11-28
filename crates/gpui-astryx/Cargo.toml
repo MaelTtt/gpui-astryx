@@ -34,7 +34,7 @@ fontconfig.workspace = true
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }
 # `Window::rendered_scene`, for tests that read what an animation painted.
-gpui-pre = { version = "=0.3.14", features = ["bench-support"] }
+gpui-pre = { workspace = true, features = ["bench-support"] }
 
 [lints]
 workspace = true

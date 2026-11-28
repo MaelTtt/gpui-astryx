@@ -20,26 +20,33 @@ env:
 
 jobs:
   checks:
-    name: Format and generated code
+    name: Format and packaging
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check
-      - name: generated.rs matches tokens.json
-        run: cargo xtask tokens --check
+      # The tokens job checks generated.rs against tokens.json and Astryx.
+      - name: The publishable crates package their licenses and README
+        run: |
+          for crate in astryx-tokens gpui-astryx; do
+            cargo package --list --locked --package "$crate" > files.txt
+            for file in Cargo.toml LICENSE-APACHE LICENSE-MIT NOTICE README.md src/lib.rs; do
+              grep -qx "$file" files.txt || { echo "$crate's package lacks $file"; cat files.txt; exit 1; }
+            done
+          done
 
   tokens:
     name: Tokens match the pinned Astryx packages
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: tools/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -53,7 +60,7 @@ jobs:
     name: Parity with Astryx web
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # No GPU on the runner: GPUI renders on lavapipe (software Vulkan).
       # The fonts are the ones the theme font stacks resolve to.
       - name: Install build dependencies, lavapipe and fonts
@@ -68,10 +75,10 @@ jobs:
       # needs for a Chrome outside /opt (Puppeteer's troubleshooting guide).
       - name: Allow Chrome's sandbox
         run: echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: tools/package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -80,7 +87,7 @@ jobs:
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Cache the pinned Chrome
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: target/parity-chrome
           key: parity-chrome-${{ hashFiles('tools/parity-web/run.mjs') }}
@@ -92,7 +99,7 @@ jobs:
       # The xtask checks each restored capture's web.key and recaptures only
       # what changed, so a partial match still helps.
       - name: Cache web captures
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: target/parity/*/*/web*
           key: parity-web-${{ steps.fonts.outputs.hash }}-${{ hashFiles('parity/cases/**', 'tools/parity-web/**', 'tools/pnpm-*.yaml') }}
@@ -100,7 +107,7 @@ jobs:
       - run: cargo xtask parity all
       - name: Upload reports and diff images
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: parity
           path: |
@@ -111,7 +118,7 @@ jobs:
     name: Dependencies (cargo-deny)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
 
   test:
@@ -125,7 +132,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
@@ -156,8 +163,15 @@ jobs:
           cargo rustc --package xtask --bin xtask --verbose -- --cfg stack_check > rustc.log 2>&1 || { cat rustc.log; exit 1; }
           grep -q 'link-arg=/STACK:8000000' rustc.log || {
             echo "link-arg=/STACK:8000000 does not reach rustc (RUSTFLAGS='${RUSTFLAGS-}')"; exit 1; }
-      # One feature set for clippy and tests, so the GPUI build is shared.
+      # Lints and docs read the same code on every platform (only a few
+      # cfg(target_os) lines differ), so they run once, on Linux.
       - name: Clippy
+        if: runner.os == 'Linux'
         run: cargo clippy --workspace --all-targets --locked -- --deny warnings
+      - name: Docs
+        if: runner.os == 'Linux'
+        run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: --deny warnings
       - name: Test (unit, headless UI, doc)
         run: cargo test --workspace --locked
