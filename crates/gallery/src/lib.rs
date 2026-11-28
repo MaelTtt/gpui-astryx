@@ -15,6 +15,8 @@ pub struct Gallery {
     newsletter: bool,
     contact: SharedString,
     density: SharedString,
+    view: SharedString,
+    range: SharedString,
     name: SharedString,
     email: SharedString,
     password: SharedString,
@@ -39,6 +41,8 @@ impl Gallery {
             newsletter: false,
             contact: "email".into(),
             density: "comfortable".into(),
+            view: "week".into(),
+            range: "30d".into(),
             name: "Ada Lovelace".into(),
             email: "ada@example".into(),
             password: "hunter2".into(),
@@ -323,6 +327,47 @@ impl Render for Gallery {
                     .item(RadioListItem::new("off", "Other")),
             );
 
+        let segmented = div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap_5()
+            .w(px(320.0))
+            .child(
+                SegmentedControl::new("view", "View")
+                    .value(self.view.clone())
+                    .item(SegmentedControlItem::new("day", "Day"))
+                    .item(SegmentedControlItem::new("week", "Week"))
+                    .item(SegmentedControlItem::new("month", "Month"))
+                    .item(SegmentedControlItem::new("year", "Year").disabled(true))
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.view = value.clone();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                SegmentedControl::new("range", "Range")
+                    .size(ElementSize::Sm)
+                    .layout(SegmentedControlLayout::Fill)
+                    .w_full()
+                    .value(self.range.clone())
+                    .item(SegmentedControlItem::new("7d", "7 days"))
+                    .item(SegmentedControlItem::new("30d", "30 days"))
+                    .item(SegmentedControlItem::new("90d", "90 days"))
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.range = value.clone();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                SegmentedControl::new("locked-segments", "Disabled")
+                    .size(ElementSize::Lg)
+                    .disabled(true)
+                    .value("on")
+                    .item(SegmentedControlItem::new("on", "On"))
+                    .item(SegmentedControlItem::new("off", "Off")),
+            );
+
         let inputs = div()
             .flex()
             .flex_col()
@@ -526,6 +571,11 @@ impl Render for Gallery {
                                         "RadioList",
                                         "Controlled; one option of several.",
                                         radios,
+                                    ))
+                                    .child(section(
+                                        "SegmentedControl",
+                                        "Controlled; the selection slides between segments.",
+                                        segmented,
                                     ))
                                     .child(section(
                                         "TextInput",

@@ -13,8 +13,9 @@ use gpui_astryx::{
     AnyElement, AstryxValue, Axis, Badge, BadgeVariant, Button, ButtonVariant, Card, CardVariant,
     Checkbox, ControlSize, Divider, DividerVariant, ElementId, ElementSize, Elevation, Heading,
     InputStatus, InputStatusType, IntoElement as _, ParentElement as _, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, Styled as _, Switch, Text, TextArea, TextColor,
-    TextInput, TextRole, prelude::FluentBuilder as _, px,
+    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, Styled as _, Switch, Text, TextArea, TextColor, TextInput, TextRole,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -44,6 +45,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<DividerProps>("Divider", false, divider),
     mapping::<RadioListProps>("RadioList", true, radio_list),
     mapping::<ProgressBarProps>("ProgressBar", false, progress_bar),
+    mapping::<SegmentedControlProps>("SegmentedControl", true, segmented_control),
     mapping::<TextInputProps>("TextInput", false, text_input),
     mapping::<TextAreaProps>("TextArea", false, text_area),
 ];
@@ -62,8 +64,8 @@ const fn mapping<T: DeserializeOwned>(
 }
 
 /// Each mapped component with the web props it supports (`children`
-/// included when it draws them), and RadioList's items, which it reads as
-/// data.
+/// included when it draws them), and RadioList's and SegmentedControl's
+/// items, which they read as data.
 #[cfg(test)]
 pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     let mut supported: Vec<_> = MAPPINGS
@@ -77,6 +79,10 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
         })
         .collect();
     supported.push(("RadioListItem", fields::<RadioListItemProps>().to_vec()));
+    supported.push((
+        "SegmentedControlItem",
+        fields::<SegmentedControlItemProps>().to_vec(),
+    ));
     supported
 }
 
@@ -573,6 +579,62 @@ fn radio_list(
     Ok(list.into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SegmentedControlProps {
+    label: String,
+    value: String,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    #[serde(default)]
+    layout: Astryx<SegmentedControlLayout>,
+    #[serde(default)]
+    is_disabled: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SegmentedControlItemProps {
+    value: String,
+    label: String,
+    #[serde(default)]
+    is_label_hidden: bool,
+    #[serde(default)]
+    is_disabled: bool,
+}
+
+fn segmented_control(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SegmentedControlProps = parse(props)?;
+    let mut control = SegmentedControl::new(id, p.label)
+        .value(p.value)
+        .size(p.size.0)
+        .layout(p.layout.0)
+        .disabled(p.is_disabled);
+    for child in children.components()? {
+        if child.component != "SegmentedControlItem" {
+            return Err(format!(
+                "a child must be a SegmentedControlItem, got {}",
+                child.component
+            ));
+        }
+        if child.children.is_some() {
+            return Err("SegmentedControlItem does not take children".into());
+        }
+        let item: SegmentedControlItemProps =
+            parse(child.props).map_err(|e| format!("SegmentedControlItem: {e}"))?;
+        control = control.item(
+            SegmentedControlItem::new(item.value, item.label)
+                .label_hidden(item.is_label_hidden)
+                .disabled(item.is_disabled),
+        );
+    }
+    Ok(control.into_any_element())
+}
+
 /// A divider fills its parent, which a case shrinks to fit; `style` gives
 /// it a size, as a page would.
 #[derive(Deserialize)]
@@ -697,7 +759,8 @@ mod tests {
 
     use gpui_astryx::{
         AstryxValue, Axis, BadgeVariant, ButtonVariant, CardVariant, ControlSize, DividerVariant,
-        ElementSize, Elevation, InputStatusType, ProgressBarVariant, TextColor, TextRole,
+        ElementSize, Elevation, InputStatusType, ProgressBarVariant, SegmentedControlLayout,
+        TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -781,6 +844,12 @@ mod tests {
             ("RadioList", "size", names::<ControlSize>()),
             ("RadioList", "orientation", names::<Axis>()),
             ("ProgressBar", "variant", names::<ProgressBarVariant>()),
+            ("SegmentedControl", "size", names::<ElementSize>()),
+            (
+                "SegmentedControl",
+                "layout",
+                names::<SegmentedControlLayout>(),
+            ),
             ("TextInput", "size", names::<ElementSize>()),
             ("TextArea", "size", names::<ElementSize>()),
         ];

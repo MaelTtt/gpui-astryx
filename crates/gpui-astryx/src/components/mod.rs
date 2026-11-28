@@ -12,6 +12,7 @@ mod icon;
 mod indicator;
 mod progress_bar;
 mod radio;
+mod segmented;
 mod switch;
 mod text;
 mod text_area;
@@ -25,6 +26,7 @@ pub use checkbox::Checkbox;
 pub use divider::{Divider, DividerVariant};
 pub use progress_bar::{ProgressBar, ProgressBarVariant};
 pub use radio::{RadioList, RadioListItem};
+pub use segmented::{SegmentedControl, SegmentedControlItem, SegmentedControlLayout};
 pub use switch::Switch;
 pub use text::{Heading, Text, TextColor, TextRole};
 pub use text_area::TextArea;
@@ -257,7 +259,7 @@ pub(crate) fn drop_shadows(
     .left(outset)
 }
 
-fn paint_outside(
+pub(crate) fn paint_outside(
     bounds: Bounds<Pixels>,
     corners: [f32; 4],
     shadows: &[BoxShadow],

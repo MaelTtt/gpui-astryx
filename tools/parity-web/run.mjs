@@ -129,9 +129,9 @@ async function platformFonts(client, i) {
   return Object.fromEntries(families);
 }
 
-async function applyState(page, i, state) {
+async function applyState(page, i, state, keys = []) {
   const target = `[data-parity-case="${i}"] > *`;
-  if (!state) return;
+  if (!state && keys.length === 0) return;
   if (state === 'hover') {
     await page.hover(target);
   } else if (state === 'pressed') {
@@ -145,9 +145,10 @@ async function applyState(page, i, state) {
       const focusable = el.matches(selector) ? el : el.querySelector(selector);
       (focusable ?? el).focus();
     }, target);
-  } else {
+  } else if (state) {
     throw new Error(`unknown state ${state}`);
   }
+  for (const key of keys) await page.keyboard.press(key);
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
@@ -185,7 +186,7 @@ async function capture(browser, url, spec, out, combos) {
     const cases = [];
     for (const [i, c] of spec.cases.entries()) {
       if (c.reducedMotion) await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
-      await applyState(page, i, c.state);
+      await applyState(page, i, c.state, c.keys);
       const paint = await page.evaluate(i => window.__parityExtract(i), i);
       const box = await page.evaluate(i => {
         const r = document.querySelector(`[data-parity-case="${i}"]`).getBoundingClientRect();

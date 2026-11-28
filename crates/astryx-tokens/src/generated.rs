@@ -63,6 +63,10 @@ pub enum Component {
     RadioList,
     /// `radio-list-item`
     RadioListItem,
+    /// `segmented-control`
+    SegmentedControl,
+    /// `segmented-control-item`
+    SegmentedControlItem,
     /// `switch`
     Switch,
     /// `switch-field`
@@ -85,7 +89,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 33;
+    pub const COUNT: usize = 35;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -113,6 +117,8 @@ impl Component {
         Self::RadioIndicatorDot,
         Self::RadioList,
         Self::RadioListItem,
+        Self::SegmentedControl,
+        Self::SegmentedControlItem,
         Self::Switch,
         Self::SwitchField,
         Self::SwitchLabel,
@@ -152,6 +158,8 @@ impl Component {
             Self::RadioIndicatorDot => "radio-indicator-dot",
             Self::RadioList => "radio-list",
             Self::RadioListItem => "radio-list-item",
+            Self::SegmentedControl => "segmented-control",
+            Self::SegmentedControlItem => "segmented-control-item",
             Self::Switch => "switch",
             Self::SwitchField => "switch-field",
             Self::SwitchLabel => "switch-label",
@@ -179,6 +187,8 @@ pub enum Property {
     BorderStyle,
     /// `border-width`
     BorderWidth,
+    /// `box-shadow`
+    BoxShadow,
     /// `color`
     Color,
     /// `font-family`
@@ -211,6 +221,7 @@ impl Property {
             Self::BorderRadius => "border-radius",
             Self::BorderStyle => "border-style",
             Self::BorderWidth => "border-width",
+            Self::BoxShadow => "box-shadow",
             Self::Color => "color",
             Self::FontFamily => "font-family",
             Self::FontSize => "font-size",
@@ -1034,6 +1045,8 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -2821,6 +2834,16 @@ const BUTTER_DARK_PROGRESS_BAR_TRACK_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: PROGRESS_BAR_TRACK_1,
 }];
+const BUTTER_LIGHT_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("selected", "selected")],
+    state: None,
+    declarations: CARD_3,
+}];
+const BUTTER_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("selected", "selected")],
+    state: None,
+    declarations: CARD_4,
+}];
 const TEXT_0: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
@@ -3166,6 +3189,8 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    BUTTER_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -3200,6 +3225,8 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    BUTTER_DARK_SEGMENTED_CONTROL_ITEM_RULES,
     &[],
     &[],
     &[],
@@ -4417,6 +4444,8 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     CHOCOLATE_TEXT_RULES,
     &[],
     &[],
@@ -4436,6 +4465,8 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_HEADING_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -5718,6 +5749,25 @@ const GOTHIC_HEADING_RULES: &[ComponentRule] = &[
         declarations: HEADING_26,
     },
 ];
+const SEGMENTED_CONTROL_ITEM_0: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+    },
+];
+const GOTHIC_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("selected", "selected")],
+    state: None,
+    declarations: SEGMENTED_CONTROL_ITEM_0,
+}];
 const TEXT_10: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
@@ -5906,24 +5956,10 @@ const GOTHIC_TEXT_RULES: &[ComponentRule] = &[
         declarations: TEXT_16,
     },
 ];
-const TEXT_AREA_7: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
-    },
-];
 const GOTHIC_TEXT_AREA_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
     state: None,
-    declarations: TEXT_AREA_7,
+    declarations: SEGMENTED_CONTROL_ITEM_0,
 }];
 const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     GOTHIC_BADGE_RULES,
@@ -5950,6 +5986,8 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    GOTHIC_SEGMENTED_CONTROL_ITEM_RULES,
     &[],
     &[],
     &[],
@@ -7181,6 +7219,8 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     MATCHA_TEXT_RULES,
     &[],
     &[],
@@ -7200,6 +7240,8 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_HEADING_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -8650,6 +8692,85 @@ const NEUTRAL_DARK_PROGRESS_BAR_FILL_RULES: &[ComponentRule] = &[
         declarations: PROGRESS_BAR_FILL_9,
     },
 ];
+const SEGMENTED_CONTROL_0: &[Declaration] = &[Declaration {
+    property: Property::Padding,
+    value: StyleValue::Lengths(&[4.0]),
+}];
+const NEUTRAL_SEGMENTED_CONTROL_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: SEGMENTED_CONTROL_0,
+}];
+const SEGMENTED_CONTROL_ITEM_1: &[Declaration] = &[Declaration {
+    property: Property::Height,
+    value: StyleValue::Length(20.0),
+}];
+const SEGMENTED_CONTROL_ITEM_2: &[Declaration] = &[Declaration {
+    property: Property::Height,
+    value: StyleValue::Length(24.0),
+}];
+const SEGMENTED_CONTROL_ITEM_3: &[Declaration] = &[Declaration {
+    property: Property::Height,
+    value: StyleValue::Length(28.0),
+}];
+const SEGMENTED_CONTROL_ITEM_4: &[Declaration] = &[Declaration {
+    property: Property::BoxShadow,
+    value: StyleValue::Shadow(&[]),
+}];
+const NEUTRAL_LIGHT_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: CARD_33,
+    },
+    ComponentRule {
+        when: &[("size", "sm")],
+        state: None,
+        declarations: SEGMENTED_CONTROL_ITEM_1,
+    },
+    ComponentRule {
+        when: &[("size", "md")],
+        state: None,
+        declarations: SEGMENTED_CONTROL_ITEM_2,
+    },
+    ComponentRule {
+        when: &[("size", "lg")],
+        state: None,
+        declarations: SEGMENTED_CONTROL_ITEM_3,
+    },
+    ComponentRule {
+        when: &[("selected", "selected")],
+        state: None,
+        declarations: SEGMENTED_CONTROL_ITEM_4,
+    },
+];
+const NEUTRAL_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: ITEM_2,
+    },
+    ComponentRule {
+        when: &[("size", "sm")],
+        state: None,
+        declarations: SEGMENTED_CONTROL_ITEM_1,
+    },
+    ComponentRule {
+        when: &[("size", "md")],
+        state: None,
+        declarations: SEGMENTED_CONTROL_ITEM_2,
+    },
+    ComponentRule {
+        when: &[("size", "lg")],
+        state: None,
+        declarations: SEGMENTED_CONTROL_ITEM_3,
+    },
+    ComponentRule {
+        when: &[("selected", "selected")],
+        state: None,
+        declarations: SEGMENTED_CONTROL_ITEM_4,
+    },
+];
 const SWITCH_0: &[Declaration] = &[Declaration {
     property: Property::Token("--color-background-gray"),
     value: StyleValue::Color(Color::rgba(0xD4D4D4FF)),
@@ -8826,6 +8947,8 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    NEUTRAL_SEGMENTED_CONTROL_RULES,
+    NEUTRAL_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
     NEUTRAL_LIGHT_SWITCH_RULES,
     &[],
     &[],
@@ -8861,6 +8984,8 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    NEUTRAL_SEGMENTED_CONTROL_RULES,
+    NEUTRAL_DARK_SEGMENTED_CONTROL_ITEM_RULES,
     NEUTRAL_DARK_SWITCH_RULES,
     &[],
     &[],
@@ -10552,7 +10677,7 @@ const STONE_TEXT_RULES: &[ComponentRule] = &[
         declarations: HEADING_53,
     },
 ];
-const TEXT_AREA_8: &[Declaration] = &[
+const TEXT_AREA_7: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-border-success"),
         value: StyleValue::Color(Color::rgba(0x609757FF)),
@@ -10562,7 +10687,7 @@ const TEXT_AREA_8: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0x609757FF)),
     },
 ];
-const TEXT_AREA_9: &[Declaration] = &[
+const TEXT_AREA_8: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-border-warning"),
         value: StyleValue::Color(Color::rgba(0xA08C36FF)),
@@ -10572,7 +10697,7 @@ const TEXT_AREA_9: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xA08C36FF)),
     },
 ];
-const TEXT_AREA_10: &[Declaration] = &[
+const TEXT_AREA_9: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-border-error"),
         value: StyleValue::Color(Color::rgba(0xA98984FF)),
@@ -10582,7 +10707,7 @@ const TEXT_AREA_10: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xA98984FF)),
     },
 ];
-const TEXT_AREA_11: &[Declaration] = &[
+const TEXT_AREA_10: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-border-success"),
         value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
@@ -10592,7 +10717,7 @@ const TEXT_AREA_11: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
     },
 ];
-const TEXT_AREA_12: &[Declaration] = &[
+const TEXT_AREA_11: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-border-warning"),
         value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
@@ -10602,7 +10727,7 @@ const TEXT_AREA_12: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
     },
 ];
-const TEXT_AREA_13: &[Declaration] = &[
+const TEXT_AREA_12: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-border-error"),
         value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
@@ -10616,34 +10741,34 @@ const STONE_LIGHT_TEXT_AREA_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: TEXT_AREA_8,
+        declarations: TEXT_AREA_7,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: TEXT_AREA_9,
+        declarations: TEXT_AREA_8,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: TEXT_AREA_10,
+        declarations: TEXT_AREA_9,
     },
 ];
 const STONE_DARK_TEXT_AREA_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: TEXT_AREA_11,
+        declarations: TEXT_AREA_10,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: TEXT_AREA_12,
+        declarations: TEXT_AREA_11,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: TEXT_AREA_13,
+        declarations: TEXT_AREA_12,
     },
 ];
 const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
@@ -10667,6 +10792,8 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     STONE_LIGHT_PROGRESS_BAR_FILL_RULES,
     STONE_LIGHT_PROGRESS_BAR_MARK_RULES,
     STONE_LIGHT_PROGRESS_BAR_TRACK_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -10702,6 +10829,8 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     STONE_DARK_PROGRESS_BAR_FILL_RULES,
     STONE_DARK_PROGRESS_BAR_MARK_RULES,
     STONE_DARK_PROGRESS_BAR_TRACK_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -12161,6 +12290,16 @@ const Y2K_DARK_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: ITEM_4,
 }];
+const Y2K_LIGHT_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("selected", "selected")],
+    state: None,
+    declarations: CARD_41,
+}];
+const Y2K_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("selected", "selected")],
+    state: None,
+    declarations: CARD_43,
+}];
 const TEXT_26: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
@@ -12368,6 +12507,8 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -12402,6 +12543,8 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    Y2K_DARK_SEGMENTED_CONTROL_ITEM_RULES,
     &[],
     &[],
     &[],

@@ -13,8 +13,9 @@ use gpui_astryx::{
     ButtonVariant, Card, CardVariant, Checkbox, ColorExt as _, Context, ControlSize, Divider,
     DividerVariant, Elevation, Heading, InputStatus, InteractiveElement as _, IntoElement,
     KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ParentElement as _, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, Render, SharedString, Styled as _, Switch,
-    TestAppContext, Text, TextArea, TextInput, TextRole, Theme, VisualTestContext, Window,
+    ProgressBarVariant, RadioList, RadioListItem, Render, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, SharedString, Styled as _, Switch, TestAppContext, Text, TextArea,
+    TextInput, TextRole, Theme, VisualTestContext, Window,
     base::Root,
     div, point, px,
     tokens::{Mode, themes},
@@ -223,6 +224,126 @@ fn radio_list_reports_the_picked_value(cx: &mut TestAppContext) {
     press(cx, "space");
     assert_eq!(&*value.borrow(), "email");
     assert_eq!(changes.get(), 2);
+}
+
+/// A fill-layout segmented control across the 300px harness: Day, Week,
+/// Month (disabled), each about 97px wide, whose value lives in `value`.
+fn segmented(
+    value: &Rc<RefCell<SharedString>>,
+    changes: &Rc<Cell<usize>>,
+    disabled: bool,
+) -> impl Fn() -> AnyElement + 'static {
+    let (value, changes) = (value.clone(), changes.clone());
+    move || {
+        let (store, changes) = (value.clone(), changes.clone());
+        SegmentedControl::new("view", "View")
+            .layout(SegmentedControlLayout::Fill)
+            .disabled(disabled)
+            .value(value.borrow().clone())
+            .item(SegmentedControlItem::new("day", "Day"))
+            .item(SegmentedControlItem::new("week", "Week"))
+            .item(SegmentedControlItem::new("month", "Month").disabled(true))
+            .on_change(move |picked, _, _| {
+                *store.borrow_mut() = picked.clone();
+                changes.set(changes.get() + 1);
+            })
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn segmented_control_reports_the_picked_value(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("week")));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount(cx, segmented(&value, &changes, false));
+
+    click(cx, 50.0, 16.0);
+    assert_eq!(&*value.borrow(), "day");
+    // Picking the selected segment, or a disabled one, reports nothing.
+    click(cx, 50.0, 16.0);
+    click(cx, 250.0, 16.0);
+    assert_eq!(changes.get(), 1);
+
+    // Every enabled segment is a tab stop; Space picks the focused one.
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.focus_next(cx);
+        window.focus_next(cx);
+    });
+    press(cx, "space");
+    assert_eq!(&*value.borrow(), "week");
+    assert_eq!(changes.get(), 2);
+}
+
+#[gpui::test]
+fn disabled_segmented_control_does_not_change(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("week")));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount(cx, segmented(&value, &changes, true));
+
+    click(cx, 50.0, 16.0);
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.focus_next(cx);
+    });
+    press(cx, "space");
+    assert_eq!(changes.get(), 0);
+    assert_eq!(&*value.borrow(), "week");
+}
+
+#[gpui::test]
+fn segmented_selection_slides_and_respects_reduced_motion(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("week")));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount(cx, segmented(&value, &changes, false));
+    // The left edges of the selected surface: quads in the surface color as
+    // tall as a segment. The scene splits a rounded quad into clipped tiles
+    // that share its bounds.
+    let surface_x = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let t = cx.tokens();
+            let surface = gpui::Background::from(t.color.background_surface.hsla());
+            let height = (t.size.element_md - 4.0) * window.scale_factor();
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .filter(|q| {
+                    q.background == surface && (q.bounds.size.height.0 - height).abs() < 0.5
+                })
+                .map(|q| q.bounds.origin.x.0 / window.scale_factor())
+                .fold(Vec::<f32>::new(), |mut xs, x| {
+                    if !xs.contains(&x) {
+                        xs.push(x);
+                    }
+                    xs
+                })
+        })
+    };
+    let at_rest = surface_x(cx);
+    assert_eq!(at_rest.len(), 1, "{at_rest:?}");
+    let week = at_rest[0];
+
+    click(cx, 50.0, 16.0);
+    let start = surface_x(cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(40));
+    let moving = surface_x(cx);
+    assert_eq!(moving.len(), 1, "one lens while sliding: {moving:?}");
+    assert!(
+        moving[0] < start[0] + 0.01 && moving[0] < week && moving[0] > 2.5,
+        "the lens should be between Week and Day: {start:?} {moving:?}"
+    );
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(400));
+    let day = surface_x(cx);
+    assert!((day[0] - 2.0).abs() < 0.01, "at rest on Day: {day:?}");
+
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    click(cx, 150.0, 16.0);
+    let jumped = surface_x(cx);
+    assert!((jumped[0] - week).abs() < 0.01, "moved at once: {jumped:?}");
 }
 /// A text input whose value lives in `value`; `accept` decides whether an
 /// edit is stored. Reports every edit to `reported`.
@@ -589,6 +710,13 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .variant(ProgressBarVariant::Warning),
             )
             .child(ProgressBar::new("q", "Canceled").value(30.0).disabled(true))
+            .child(
+                SegmentedControl::new("v", "View")
+                    .value("a")
+                    .item(SegmentedControlItem::new("a", "A"))
+                    .item(SegmentedControlItem::new("b", "B").disabled(true))
+                    .item(SegmentedControlItem::new("c", "C").label_hidden(true)),
+            )
             .child(
                 TextInput::new("t", "Name")
                     .value("Ada")

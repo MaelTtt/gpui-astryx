@@ -215,6 +215,15 @@ pub(crate) fn render(
                 })
                 .map_err(|e| e.to_string())?;
             }
+            for key in &case.keys {
+                let key = gpui_key(key)?;
+                cx.update_window(handle, |_, window, cx| {
+                    window.key_down(key, false, cx);
+                    window.key_up(key, cx);
+                    window.render_frame(cx);
+                })
+                .map_err(|e| e.to_string())?;
+            }
             let case_bounds = laid_out(&bounds, k)?;
             let mut paint = cx
                 .update_window(handle, |_, window, _| extract(window, case_bounds))
@@ -274,6 +283,16 @@ fn apply_state(
         }
     }
     window.render_frame(cx);
+}
+
+/// GPUI's name for a key a case presses, given by its web name.
+fn gpui_key(web: &str) -> Result<&'static str, String> {
+    match web {
+        "Escape" => Ok("escape"),
+        _ => Err(format!(
+            "keys: no GPUI name for `{web}` in crates/parity/src/render.rs"
+        )),
+    }
 }
 
 fn set_motion(reduce: bool, cx: &mut gpui_astryx::App) {

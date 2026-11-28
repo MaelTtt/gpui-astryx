@@ -947,8 +947,10 @@ fn ink_bounds(img: &RgbaImage, areas: &[[f32; 4]]) -> ShotInk {
 /// recorded but drawn wrong (twice, clipped, faded, under something) still
 /// fails: its bounds, with GPUI's moved onto Chrome's baseline as
 /// `compare_ink` does, within the glyph tolerance and a device pixel, and
-/// its contrast, within `TOLERANCE.pixel` like any screenshot pixel. A text element inside the case's `fuzzy` rect may
-/// differ in contrast by up to its `maxDelta`.
+/// its contrast, within `TOLERANCE.pixel` like any screenshot pixel. Text
+/// so faint that only one side clears the noise floor is judged by contrast
+/// alone. A text element inside the case's `fuzzy` rect may differ in
+/// contrast by up to its `maxDelta`.
 #[allow(clippy::too_many_arguments)]
 fn text_ink(
     findings: &mut Vec<String>,
@@ -974,6 +976,16 @@ fn text_ink(
         let (ea, eb) = match (a.bounds, b.bounds) {
             (None, None) => continue,
             (Some(a), Some(b)) => (to_css(a), to_css(b)),
+            // Text faint enough that one side falls under the noise floor
+            // while the other barely clears it has no edges to compare; its
+            // contrast still has to match like any screenshot pixel.
+            _ if a.strongest.abs_diff(b.strongest) <= TOLERANCE.pixel => {
+                notes.push(format!(
+                    "{what}: faint on both sides (strongest {} and {} from the background), contrast within tolerance",
+                    a.strongest, b.strongest
+                ));
+                continue;
+            }
             _ => {
                 let side = |s: &ShotInk| {
                     let ink = if s.bounds.is_some() { "ink" } else { "none" };
@@ -1436,6 +1448,20 @@ mod tests {
             missing[0].contains("web ink") && missing[0].contains("gpui none"),
             "{missing:?}"
         );
+
+        let faint = text_check(&shot(Some((GLYPH, 255 - 16))), &shot(None), None);
+        assert!(faint.0.is_empty(), "{faint:?}");
+        let faint = text_check(
+            &shot(Some((GLYPH, 255 - 22))),
+            &shot(Some((GLYPH, 255 - 16))),
+            None,
+        );
+        assert!(
+            faint.0.is_empty() && faint.1[0].contains("faint"),
+            "{faint:?}"
+        );
+        let gone = text_check(&shot(Some((GLYPH, 255 - 40))), &shot(None), None).0;
+        assert!(gone[0].contains("gpui none"), "{gone:?}");
 
         let faded = shot(Some((GLYPH, 128)));
         let found = text_check(&web, &faded, None).0;

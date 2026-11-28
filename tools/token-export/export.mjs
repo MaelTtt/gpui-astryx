@@ -181,6 +181,7 @@ const PROPERTY_KINDS = {
   fontSize: 'length',
   fontWeight: 'weight',
   lineHeight: 'leading',
+  boxShadow: 'shadow',
 };
 const STATES = new Set([':hover', ':active', ':focus-visible']);
 
@@ -223,6 +224,10 @@ function convertDeclaration(prop, raw, block, tokens, mode, notes, where) {
       return {kind: 'keyword', value: value.trim()};
     case 'families':
       return {kind: 'families', value: toFamilies(value)};
+    case 'shadow': {
+      const layers = value.trim() === 'none' ? [] : toShadow(value, notes);
+      return {kind: 'shadow', value: layers.map(l => ({...l, color: srgbHex(l.color, notes)}))};
+    }
     case 'weight':
       return {kind: 'number', value: toWeight(value, notes)};
     case 'leading': {

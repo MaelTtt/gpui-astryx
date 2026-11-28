@@ -33,9 +33,10 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
 ## How it works
 
 1. `parity/cases/<component>.json` lists cases: Astryx props, an optional
-   `state` (`hover`, `pressed`, `focus`), `"reducedMotion": true` to
-   capture it with reduced motion (both sides allow motion otherwise), and
-   optional `children`: text, a nested component
+   `state` (`hover`, `pressed`, `focus`), `keys` pressed after the state
+   (by web name; `Escape` dismisses a hint that focus opens),
+   `"reducedMotion": true` to capture it with reduced motion (both sides
+   allow motion otherwise), and optional `children`: text, a nested component
    (`{"component", "props", "children"}`), or a list of them.
 
    `hover` and `pressed` move the pointer to the case's center (and press

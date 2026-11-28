@@ -335,6 +335,8 @@ pub enum StyleValue {
     Number(f32),
     Keyword(&'static str),
     Families(&'static [&'static str]),
+    /// Shadow layers; none for `box-shadow: none`.
+    Shadow(&'static [ShadowLayer]),
 }
 
 impl Tokens {
@@ -544,6 +546,15 @@ impl<'a> ComponentStyle<'a> {
     pub fn families(&self, property: Property) -> Option<&'static [&'static str]> {
         match self.get(property)? {
             StyleValue::Families(f) => Some(f),
+            _ => None,
+        }
+    }
+
+    /// Shadow layers, empty for `none`.
+    #[must_use]
+    pub fn shadow(&self, property: Property) -> Option<&'static [ShadowLayer]> {
+        match self.get(property)? {
+            StyleValue::Shadow(layers) => Some(layers),
             _ => None,
         }
     }

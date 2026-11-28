@@ -32,6 +32,10 @@ pub(crate) struct Case {
     pub width: Option<f32>,
     #[serde(default)]
     pub state: Option<State>,
+    /// Keys pressed after the state is applied, by their web names (only
+    /// `Escape` for now), such as to dismiss a hint focus opens.
+    #[serde(default)]
+    pub keys: Vec<String>,
     /// Captured with `prefers-reduced-motion: reduce` (GPUI: Base's reduced
     /// motion); otherwise both sides allow motion.
     #[serde(default, rename = "reducedMotion")]

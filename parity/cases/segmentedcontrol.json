@@ -1,0 +1,72 @@
+{
+  "component": "SegmentedControl",
+  "cases": [
+    {"name": "default", "props": {"label": "View", "value": "week"},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Month", "value": "month"}}
+     ]},
+    {"name": "sm", "props": {"label": "View", "value": "week", "size": "sm"},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Month", "value": "month"}}
+     ]},
+    {"name": "lg", "props": {"label": "View", "value": "week", "size": "lg"},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Month", "value": "month"}}
+     ]},
+    {"name": "fill", "props": {"label": "Layout", "value": "grid", "layout": "fill"}, "width": 320,
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Grid", "value": "grid"}},
+       {"component": "SegmentedControlItem", "props": {"label": "List", "value": "list"}}
+     ]},
+    {"name": "no-selection", "props": {"label": "Sort", "value": ""},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Newest", "value": "new"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Oldest", "value": "old"}}
+     ]},
+    {"name": "item-disabled", "props": {"label": "Plan", "value": "free"},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Free", "value": "free"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Pro", "value": "pro"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Team", "value": "team", "isDisabled": true}}
+     ]},
+    {"name": "disabled", "props": {"label": "Locked", "value": "on", "isDisabled": true},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "On", "value": "on"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Off", "value": "off"}}
+     ]},
+    {"name": "label-hidden", "props": {"label": "Format", "value": "text"},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Text", "value": "text"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Blank", "value": "blank", "isLabelHidden": true}}
+     ]},
+    {"name": "hover", "props": {"label": "View", "value": "day"}, "state": "hover",
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Month", "value": "month"}}
+     ]},
+    {"name": "hover-selected", "props": {"label": "View", "value": "week"}, "state": "hover",
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Month", "value": "month"}}
+     ]},
+    {"name": "pressed", "props": {"label": "View", "value": "day"}, "state": "pressed",
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Month", "value": "month"}}
+     ]},
+    {"name": "focus", "props": {"label": "View", "value": "day"}, "state": "focus", "keys": ["Escape"],
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week"}}
+     ]}
+  ]
+}

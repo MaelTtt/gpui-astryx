@@ -146,6 +146,7 @@ pub(super) fn style_value(d: &Value) -> Result<String> {
         ),
         "keyword" => format!("StyleValue::Keyword({:?})", v.as_str().unwrap_or_default()),
         "families" => format!("StyleValue::Families({})", value("families", v)?),
+        "shadow" => format!("StyleValue::Shadow({})", value("shadow", v)?),
         other => return Err(format!("unknown component value kind {other}")),
     })
 }

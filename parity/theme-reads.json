@@ -123,6 +123,19 @@
     "radio-list-item": {
       "reads": []
     },
+    "segmented-control": {
+      "reads": [
+        "border-radius",
+        "padding"
+      ]
+    },
+    "segmented-control-item": {
+      "reads": [
+        "--*",
+        "box-shadow",
+        "height"
+      ]
+    },
     "switch": {
       "reads": [
         "--*",
