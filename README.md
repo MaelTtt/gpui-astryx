@@ -141,8 +141,9 @@ the pinned packages.
   stacks prefer families that ship static faces. With only a variable family
   installed, every weight draws as regular.
 - GPUI has no group opacity. A disabled Switch's thumb, a disabled
-  checkbox's checkmark and a disabled radio's dot blend with the faded fill
-  under them, so their tone differs a little from Astryx web.
+  checkbox's checkmark, a disabled radio's dot and a disabled Button's label
+  blend with the faded fill under them, so their tone differs from Astryx
+  web (the label shows half the contrast).
 - GPUI cannot transform an element, so a pressed `Button` does not shrink
   to 98% as on Astryx web; it looks as Astryx's does under reduced motion
   (the pressed overlay alone). Its parity cases press it with reduced motion.

@@ -69,7 +69,8 @@ top-left corner:
   grown by half the stroke on the web, the filled outline of each painted
   path in GPUI.
 - `fonts`: the font families each side drew the case's text with, and how
-  many characters each. A case whose two sides used different fonts fails.
+  many characters each. A case whose two sides used different fonts fails,
+  and so does a side that drew glyphs but recorded no font.
 - `warnings`: paint the extractor cannot measure, such as pseudo-element
   content. A case with a warning fails.
 
@@ -124,6 +125,16 @@ each case's screenshots are compared too, at 2 device pixels per CSS pixel:
   glyph differently, so each glyph's area (from the web glyph ink and the
   GPUI ink paired with it, grown by a CSS pixel) is skipped. It shows gray in
   the diff image.
+- Instead, each text element's areas (its mask) are measured in both
+  screenshots, from their most common color, the background the text sits
+  on. The ink's bounds (the pixels at least half as far from it as the
+  strongest) must match within the glyph tolerance and a device pixel
+  (1.25 CSS pixels: Chrome places glyphs at fractional positions, GPUI on
+  whole device pixels), with GPUI moved onto Chrome's baseline and the text
+  width allowance as for glyphs; its contrast (the strongest pixel's
+  distance) within 32 per channel, or a `fuzzy` case's `maxDelta` for text
+  inside its rect. So a glyph that is recorded right but painted wrong,
+  twice, clipped, covered or faded, still fails.
 - Where a note accepts GPUI's text width rounding, the screenshots get the
   same sideways allowance (the move accepted, rounded up) inside the moved
   box or glyph's area only (a shadow's area includes its blur), and along

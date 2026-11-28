@@ -80,10 +80,23 @@ pub(crate) fn compare(
         let runs = TextRuns::new(&w.ink, &w.runs);
         compare_case(w, g, &runs, web.margin, &mut findings, &mut notes);
         let diff_image = w.shot.replacen("web-", "diff-", 1);
-        let glyphs = glyph_areas(w, g)
-            .into_iter()
+        let (web_shot, gpui_shot) = (load(&dir.join(&w.shot))?, load(&dir.join(&g.shot))?);
+        let masks = text_masks(w, g, font_metrics(g));
+        text_ink(
+            &mut findings,
+            &mut notes,
+            &runs,
+            &masks,
+            &web_shot,
+            &gpui_shot,
+            web.margin,
+            cases[i].fuzzy.as_ref(),
+        );
+        let glyphs = masks
+            .iter()
+            .flat_map(|m| &m.areas)
             .map(|[x, y, width, height]| {
-                [x, y, x + width, y + height].map(|v| (v + web.margin) * SCALE)
+                [*x, *y, x + width, y + height].map(|v| (v + web.margin) * SCALE)
             })
             .collect::<Vec<_>>();
         // What text rounding moved may move as far in the screenshots,
@@ -100,8 +113,8 @@ pub(crate) fn compare(
             .collect::<Vec<_>>();
         let fuzzy = cases[i].fuzzy.as_ref();
         let diff = pixel_diff(
-            &dir.join(&w.shot),
-            &dir.join(&g.shot),
+            &web_shot,
+            &gpui_shot,
             &dir.join(&diff_image),
             &glyphs,
             &moved,
@@ -203,7 +216,16 @@ fn compare_case(
         ));
     }
 
-    // Glyph positions only mean something when both draw the same faces.
+    // Glyph positions only mean something when both draw the same faces, so
+    // a side that draws glyphs must say with which.
+    for (side, paint) in [("web", w), ("gpui", g)] {
+        let glyphs = paint.ink.iter().filter(|i| i.is_glyph()).count();
+        if glyphs > 0 && paint.fonts.is_empty() {
+            findings.push(format!(
+                "fonts: {side} drew {glyphs} glyphs but recorded no font"
+            ));
+        }
+    }
     if !w.fonts.is_empty() && !g.fonts.is_empty() && !w.fonts.keys().eq(g.fonts.keys()) {
         findings.push(format!(
             "fonts: web {:?}, gpui {:?}",
@@ -212,12 +234,22 @@ fn compare_case(
         ));
     }
 
-    // With one font, every GPUI glyph has its metrics.
-    let metrics = match g.font_metrics.values().collect::<Vec<_>>().as_slice() {
+    compare_ink(findings, notes, runs, &w.ink, &g.ink, font_metrics(g));
+}
+
+/// GPUI's font metrics (ascent and descent per em) when it drew the case
+/// with one font: then every glyph has them.
+fn font_metrics(g: &CasePaint) -> Option<[f32; 2]> {
+    match g.font_metrics.values().collect::<Vec<_>>().as_slice() {
         [only] => Some(**only),
         _ => None,
-    };
-    compare_ink(findings, notes, runs, &w.ink, &g.ink, metrics);
+    }
+}
+
+fn load(path: &Path) -> Result<RgbaImage, String> {
+    image::open(path)
+        .map(|i| i.to_rgba8())
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 fn num(findings: &mut Vec<String>, what: &str, web: f32, gpui: f32, tolerance: f32) {
@@ -787,27 +819,209 @@ fn describe_shadow(s: &PaintShadow) -> String {
     )
 }
 
-/// Where glyphs are drawn, on either side, grown by a CSS pixel for their
-/// antialiasing: each web glyph and the GPUI ink paired with it. Two text
-/// rasterizers never agree pixel for pixel, so glyphs are compared by their
-/// measured ink and color instead, and the screenshot comparison skips them.
-fn glyph_areas(w: &CasePaint, g: &CasePaint) -> Vec<[f32; 4]> {
+/// A text element's glyphs: where each side draws them, grown by a CSS pixel
+/// for their antialiasing (its mask), in CSS pixels.
+struct TextMask {
+    run: u32,
+    /// The characters, to name it in findings.
+    text: String,
+    /// The web glyphs' bounds.
+    bounds: [f32; 4],
+    /// Each web glyph and the GPUI ink paired with it.
+    areas: Vec<[f32; 4]>,
+    /// `baseline_shift` of its first glyph.
+    shift: f32,
+}
+
+/// Each text element's mask. Two text rasterizers never agree pixel for
+/// pixel, so the screenshot comparison skips the masks; glyphs are compared
+/// by their recorded ink and color, and each mask by the ink its pixels show
+/// (`text_ink`).
+fn text_masks(w: &CasePaint, g: &CasePaint, metrics: Option<[f32; 2]>) -> Vec<TextMask> {
     let (web, gpui) = (reading_order(&w.ink), reading_order(&g.ink));
     let paired = web.len() == gpui.len();
-    let mut areas = Vec::new();
+    let grow = |[x, y, width, height]: [f32; 4]| [x - 1.0, y - 1.0, width + 2.0, height + 2.0];
+    let mut masks: Vec<TextMask> = Vec::new();
     for (k, ink) in web.iter().enumerate() {
-        if ink.text.is_none() {
-            continue;
-        }
-        areas.push(ink.rect);
+        let Some(line) = ink.text else { continue };
+        let index = match masks.iter().position(|m| m.run == line.run) {
+            Some(index) => index,
+            None => {
+                masks.push(TextMask {
+                    run: line.run,
+                    text: String::new(),
+                    bounds: ink.rect,
+                    areas: Vec::new(),
+                    shift: baseline_shift(ink, metrics).unwrap_or(0.0),
+                });
+                masks.len() - 1
+            }
+        };
+        let mask = &mut masks[index];
+        let ch = ink
+            .what
+            .strip_prefix("glyph '")
+            .and_then(|s| s.strip_suffix('\''));
+        mask.text.push_str(ch.unwrap_or("?"));
+        mask.bounds = union(mask.bounds, ink.rect);
+        mask.areas.push(grow(ink.rect));
         if paired {
-            areas.push(gpui[k].rect);
+            mask.areas.push(grow(gpui[k].rect));
         }
     }
-    areas
-        .into_iter()
-        .map(|[x, y, width, height]| [x - 1.0, y - 1.0, width + 2.0, height + 2.0])
-        .collect()
+    masks
+}
+
+fn union(a: [f32; 4], b: [f32; 4]) -> [f32; 4] {
+    let (left, top) = (a[0].min(b[0]), a[1].min(b[1]));
+    let (right, bottom) = (
+        (a[0] + a[2]).max(b[0] + b[2]),
+        (a[1] + a[3]).max(b[1] + b[3]),
+    );
+    [left, top, right - left, bottom - top]
+}
+
+/// The ink a screenshot shows inside `areas` (left, top, right, bottom in
+/// screenshot pixels), measured from their most common color, the
+/// background the text is drawn on.
+struct ShotInk {
+    /// The bounds of the pixels at least half as far from the background as
+    /// the strongest, so they do not depend on the text's contrast; the same
+    /// edges. `None` when nothing is further than half of
+    /// `TOLERANCE.pixel`, which is noise.
+    bounds: Option<[u32; 4]>,
+    /// The largest channel difference from the background: the text's
+    /// contrast.
+    strongest: u8,
+}
+
+fn ink_bounds(img: &RgbaImage, areas: &[[f32; 4]]) -> ShotInk {
+    let inside = |x: u32, y: u32| {
+        #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
+        let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+        areas
+            .iter()
+            .any(|[l, t, r, b]| cx >= *l && cx < *r && cy >= *t && cy < *b)
+    };
+    let pixels = || {
+        (0..img.height())
+            .flat_map(|y| (0..img.width()).map(move |x| (x, y)))
+            .filter(|&(x, y)| inside(x, y))
+    };
+    let mut counts = BTreeMap::<[u8; 4], u32>::new();
+    for (x, y) in pixels() {
+        *counts.entry(img.get_pixel(x, y).0).or_default() += 1;
+    }
+    let mut ink = ShotInk {
+        bounds: None,
+        strongest: 0,
+    };
+    let Some((background, _)) = counts.into_iter().max_by_key(|&(_, n)| n) else {
+        return ink;
+    };
+    let delta = |x, y| {
+        let p: [u8; 4] = img.get_pixel(x, y).0;
+        p.iter()
+            .zip(background)
+            .map(|(p, q)| p.abs_diff(q))
+            .max()
+            .unwrap_or(0)
+    };
+    ink.strongest = pixels().map(|(x, y)| delta(x, y)).max().unwrap_or(0);
+    if ink.strongest <= TOLERANCE.pixel / 2 {
+        return ink;
+    }
+    let half = ink.strongest.div_ceil(2);
+    let bounds = &mut ink.bounds;
+    for (x, y) in pixels() {
+        if delta(x, y) >= half {
+            let [l, t, r, b] = bounds.get_or_insert([x, y, x + 1, y + 1]);
+            (*l, *t, *r, *b) = ((*l).min(x), (*t).min(y), (*r).max(x + 1), (*b).max(y + 1));
+        }
+    }
+    ink
+}
+
+/// Compares the ink each text element's pixels show, so a glyph that is
+/// recorded but drawn wrong (twice, clipped, faded, under something) still
+/// fails: its bounds, with GPUI's moved onto Chrome's baseline as
+/// `compare_ink` does, within the glyph tolerance and a device pixel, and
+/// its contrast, within `TOLERANCE.pixel` like any screenshot pixel. A text element inside the case's `fuzzy` rect may
+/// differ in contrast by up to its `maxDelta`.
+#[allow(clippy::too_many_arguments)]
+fn text_ink(
+    findings: &mut Vec<String>,
+    notes: &mut Vec<String>,
+    runs: &TextRuns,
+    masks: &[TextMask],
+    web: &RgbaImage,
+    gpui: &RgbaImage,
+    margin: f32,
+    fuzzy: Option<&Fuzzy>,
+) {
+    let to_shot =
+        |r: [f32; 4]| [r[0], r[1], r[0] + r[2], r[1] + r[3]].map(|v| (v + margin) * SCALE);
+    #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
+    let to_css = |b: [u32; 4]| b.map(|v| v as f32 / SCALE - margin);
+    // Chrome places glyphs at fractional positions, GPUI on whole device
+    // pixels; bounds read from pixels round each to a device pixel.
+    let tolerance = TOLERANCE.glyph + 1.0 / SCALE;
+    for mask in masks {
+        let areas: Vec<[f32; 4]> = mask.areas.iter().map(|&r| to_shot(r)).collect();
+        let what = format!("text {:?} screenshot ink", mask.text);
+        let (a, b) = (ink_bounds(web, &areas), ink_bounds(gpui, &areas));
+        let (ea, eb) = match (a.bounds, b.bounds) {
+            (None, None) => continue,
+            (Some(a), Some(b)) => (to_css(a), to_css(b)),
+            _ => {
+                let side = |s: &ShotInk| {
+                    let ink = if s.bounds.is_some() { "ink" } else { "none" };
+                    format!("{ink} (strongest {} from the background)", s.strongest)
+                };
+                findings.push(format!("{what}: web {}, gpui {}", side(&a), side(&b)));
+                continue;
+            }
+        };
+        let contrast = a.strongest.abs_diff(b.strongest);
+        if contrast > TOLERANCE.pixel {
+            let covered = fuzzy.filter(|f| {
+                let ([fx, fy, fw, fh], [x, y, w, h]) = (f.rect, mask.bounds);
+                x >= fx && y >= fy && x + w <= fx + fw && y + h <= fy + fh
+            });
+            let message = format!(
+                "{what} contrast: web {}, gpui {} from the background",
+                a.strongest, b.strongest
+            );
+            match covered {
+                Some(f) if contrast <= f.max_delta => {
+                    notes.push(format!(
+                        "{message}, within the case's declared maxDelta {}: {}",
+                        f.max_delta, f.reason
+                    ));
+                }
+                _ => findings.push(message),
+            }
+        }
+        let [x, y, _, height] = mask.bounds;
+        let before = runs.before(x, y, y + height, Some(mask.run));
+        for (k, edge) in ["left", "top", "right", "bottom"].iter().enumerate() {
+            let what = format!("{what} {edge}");
+            if k % 2 == 0 {
+                runs.check(
+                    findings,
+                    notes,
+                    &what,
+                    ea[k],
+                    eb[k],
+                    tolerance,
+                    before,
+                    Some(mask.bounds),
+                );
+            } else {
+                num(findings, &what, ea[k], eb[k] + mask.shift, tolerance);
+            }
+        }
+    }
 }
 
 /// How two screenshots differ once rasterizer noise is set aside.
@@ -850,19 +1064,13 @@ const SHIFT: i64 = 1;
 /// same edges) in blue. Within each `moved` area, a pixel may move right or
 /// left by the area's shift.
 fn pixel_diff(
-    web: &Path,
-    gpui: &Path,
+    a: &RgbaImage,
+    b: &RgbaImage,
     out: &Path,
     glyphs: &[[f32; 4]],
     moved: &[([f32; 4], i64)],
     fuzzy: Option<[f32; 4]>,
 ) -> Result<PixelDiff, String> {
-    let load = |p: &Path| {
-        image::open(p)
-            .map(|i| i.to_rgba8())
-            .map_err(|e| format!("{}: {e}", p.display()))
-    };
-    let (a, b) = (load(web)?, load(gpui)?);
     let (w, h) = (a.width().max(b.width()), a.height().max(b.height()));
     // Outside a smaller screenshot, a color no component paints.
     let px = |img: &RgbaImage, x: i64, y: i64| {
@@ -905,7 +1113,7 @@ fn pixel_diff(
     };
     for y in 0..i64::from(h) {
         for x in 0..i64::from(w) {
-            let (pa, pb) = (px(&a, x, y), px(&b, x, y));
+            let (pa, pb) = (px(a, x, y), px(b, x, y));
             #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
             let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
             let inside = |[l, t, r, b]: &[f32; 4]| cx >= *l && cx < *r && cy >= *t && cy < *b;
@@ -919,7 +1127,7 @@ fn pixel_diff(
             let worst = if skipped {
                 0
             } else {
-                nearest(pa, &b, x, y, shift_x).max(nearest(pb, &a, x, y, shift_x))
+                nearest(pa, b, x, y, shift_x).max(nearest(pb, a, x, y, shift_x))
             };
             let differs = worst > TOLERANCE.pixel;
             #[expect(
@@ -1106,6 +1314,7 @@ pub(crate) fn write_summary(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::format::TextLine;
 
     fn diff(inside: (u32, u8), outside: (u32, u8)) -> PixelDiff {
         let tally = |(pixels, max_delta)| Tally { pixels, max_delta };
@@ -1155,5 +1364,137 @@ mod tests {
 
         let strong = judge(&diff((10, 81), (0, 0)), Some(&FUZZY)).0;
         assert!(strong[0].contains("allowed maxDelta 80"), "{strong:?}");
+    }
+
+    /// A 20 by 12 CSS pixel screenshot, white, with a gray block in device
+    /// pixels (left, top, right, bottom) standing in for a glyph.
+    fn shot(glyph: Option<([u32; 4], u8)>) -> RgbaImage {
+        let mut img = RgbaImage::from_pixel(40, 24, Rgba([255; 4]));
+        if let Some(([l, t, r, b], gray)) = glyph {
+            for y in t..b {
+                for x in l..r {
+                    img.put_pixel(x, y, Rgba([gray, gray, gray, 255]));
+                }
+            }
+        }
+        img
+    }
+
+    const GLYPH: [u32; 4] = [10, 6, 18, 14];
+
+    fn down(by: u32) -> [u32; 4] {
+        let [l, t, r, b] = GLYPH;
+        [l, t + by, r, b + by]
+    }
+
+    fn text_check(
+        web: &RgbaImage,
+        gpui: &RgbaImage,
+        fuzzy: Option<&Fuzzy>,
+    ) -> (Vec<String>, Vec<String>) {
+        let mask = TextMask {
+            run: 0,
+            text: "x".into(),
+            bounds: [5.0, 3.0, 4.0, 4.0],
+            areas: vec![[3.0, 1.0, 8.0, 10.0]],
+            shift: 0.0,
+        };
+        let (mut findings, mut notes) = (Vec::new(), Vec::new());
+        let runs = TextRuns::new(&[], &[]);
+        text_ink(
+            &mut findings,
+            &mut notes,
+            &runs,
+            &[mask],
+            web,
+            gpui,
+            0.0,
+            fuzzy,
+        );
+        (findings, notes)
+    }
+
+    #[test]
+    fn text_ink_matches_the_same_glyph_and_a_device_pixel_off() {
+        let web = shot(Some((GLYPH, 0)));
+        assert!(text_check(&web, &web, None).0.is_empty());
+        let (findings, _) = text_check(&web, &shot(Some((down(2), 0))), None);
+        assert!(findings.is_empty(), "{findings:?}");
+    }
+
+    #[test]
+    fn text_ink_finds_moved_missing_and_faded_glyphs() {
+        let web = shot(Some((GLYPH, 0)));
+
+        let moved = text_check(&web, &shot(Some((down(4), 0))), None).0;
+        assert!(moved.iter().any(|f| f.contains("ink top")), "{moved:?}");
+        assert!(moved.iter().any(|f| f.contains("ink bottom")), "{moved:?}");
+
+        let missing = text_check(&web, &shot(None), None).0;
+        assert!(
+            missing[0].contains("web ink") && missing[0].contains("gpui none"),
+            "{missing:?}"
+        );
+
+        let faded = shot(Some((GLYPH, 128)));
+        let found = text_check(&web, &faded, None).0;
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].contains("contrast: web 255, gpui 127"),
+            "{found:?}"
+        );
+
+        let mut fuzzy = Fuzzy {
+            pixels: 0,
+            max_delta: 128,
+            rect: [4.0, 2.0, 6.0, 6.0],
+            reason: "faded".into(),
+        };
+        let (findings, notes) = text_check(&web, &faded, Some(&fuzzy));
+        assert!(findings.is_empty(), "{findings:?}");
+        assert!(
+            notes[0].contains("declared maxDelta 128: faded"),
+            "{notes:?}"
+        );
+        fuzzy.max_delta = 127;
+        assert_eq!(text_check(&web, &faded, Some(&fuzzy)).0.len(), 1);
+        fuzzy.max_delta = 128;
+        fuzzy.rect = [6.0, 2.0, 6.0, 6.0];
+        assert_eq!(
+            text_check(&web, &faded, Some(&fuzzy)).0.len(),
+            1,
+            "the rect must hold the text"
+        );
+    }
+
+    #[test]
+    fn glyphs_without_fonts_fail() {
+        let line = TextLine {
+            size: 12.0,
+            line_height: None,
+            ascent: 11.0,
+            descent: 3.0,
+            run: 0,
+        };
+        let ink = |text, glyph| Ink {
+            rect: [0.0, 0.0, 4.0, 4.0],
+            color: "#000000FF".into(),
+            what: "glyph 'x'".into(),
+            text,
+            glyph,
+        };
+        let w = CasePaint {
+            ink: vec![ink(Some(line), false)],
+            fonts: BTreeMap::from([("Liberation Sans".into(), 1)]),
+            ..CasePaint::default()
+        };
+        let g = CasePaint {
+            ink: vec![ink(None, true)],
+            ..CasePaint::default()
+        };
+        let runs = TextRuns::new(&w.ink, &w.runs);
+        let (mut findings, mut notes) = (Vec::new(), Vec::new());
+        compare_case(&w, &g, &runs, 0.0, &mut findings, &mut notes);
+        assert_eq!(findings, ["fonts: gpui drew 1 glyphs but recorded no font"]);
     }
 }
