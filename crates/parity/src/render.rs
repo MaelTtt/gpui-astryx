@@ -721,3 +721,95 @@ fn extract(window: &Window, case: Bounds<Pixels>) -> CasePaint {
     }
     paint
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui_astryx::{Hsla, black, transparent_black, white};
+
+    use super::*;
+
+    fn bounds(x: f32, y: f32, w: f32, h: f32) -> Bounds<ScaledPixels> {
+        Bounds {
+            origin: point(ScaledPixels(x), ScaledPixels(y)),
+            size: size(ScaledPixels(w), ScaledPixels(h)),
+        }
+    }
+
+    fn quad(b: Bounds<ScaledPixels>, background: Hsla) -> Quad {
+        Quad {
+            bounds: b,
+            content_mask: ContentMask { bounds: b },
+            background: background.into(),
+            ..Quad::default()
+        }
+    }
+
+    fn border(b: Bounds<ScaledPixels>, width: f32, radius: f32) -> Quad {
+        Quad {
+            border_color: black(),
+            border_widths: Edges::all(ScaledPixels(width)),
+            corner_radii: Corners::all(ScaledPixels(radius)),
+            ..quad(b, transparent_black())
+        }
+    }
+
+    #[test]
+    fn a_border_folds_into_its_background() {
+        let b = bounds(0.0, 0.0, 20.0, 20.0);
+        let fill = Quad {
+            corner_radii: Corners::all(ScaledPixels(6.0)),
+            ..quad(b, white())
+        };
+        let merged = merge_borders(vec![(0, fill), (1, border(b, 2.0, 6.0))]);
+        assert_eq!(merged.len(), 1);
+        let (n, q) = merged[0];
+        assert_eq!(n, 0);
+        assert_eq!(q.border_widths, Edges::all(ScaledPixels(2.0)));
+        assert_eq!(q.background.as_solid(), Some(white()));
+    }
+
+    #[test]
+    fn a_fill_inside_the_border_with_inner_radii_is_one_box() {
+        let outer = bounds(0.0, 0.0, 20.0, 20.0);
+        let fill = |radius| Quad {
+            corner_radii: Corners::all(ScaledPixels(radius)),
+            ..quad(bounds(2.0, 2.0, 16.0, 16.0), white())
+        };
+        let merged = merge_borders(vec![(0, fill(4.0)), (1, border(outer, 2.0, 6.0))]);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].1.bounds, outer);
+        // Other radii are another shape: two boxes.
+        assert_eq!(
+            merge_borders(vec![(0, fill(5.0)), (1, border(outer, 2.0, 6.0))]).len(),
+            2
+        );
+        // A border alone stays.
+        let alone = merge_borders(vec![(0, border(outer, 2.0, 6.0))]);
+        assert_eq!(alone.len(), 1);
+        assert_eq!(alone[0].1.background.as_solid().map(|c| c.a), Some(0.0));
+    }
+
+    #[test]
+    fn a_quad_painted_as_strips_is_put_back_together() {
+        let outer = bounds(0.0, 0.0, 20.0, 20.0);
+        let piece = |mask, background| Quad {
+            content_mask: ContentMask { bounds: mask },
+            ..quad(outer, background)
+        };
+        let quads = [
+            piece(bounds(0.0, 0.0, 20.0, 2.0), black()),
+            piece(bounds(0.0, 18.0, 20.0, 2.0), black()),
+            piece(bounds(0.0, 2.0, 2.0, 16.0), black()),
+            piece(bounds(18.0, 2.0, 2.0, 16.0), black()),
+            piece(bounds(2.0, 2.0, 16.0, 16.0), white()),
+        ];
+        let whole = logical_quads(&quads);
+        assert_eq!(whole.len(), 1);
+        let (n, q) = whole[0];
+        assert_eq!(n, 0);
+        assert_eq!(q.background.as_solid(), Some(white()));
+        assert_eq!(q.border_color, black());
+        assert_eq!(q.border_widths, Edges::all(ScaledPixels(2.0)));
+        assert_eq!(q.content_mask.bounds, outer);
+    }
+}

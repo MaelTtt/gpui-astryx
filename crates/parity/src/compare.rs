@@ -421,7 +421,8 @@ fn color(findings: &mut Vec<String>, what: &str, web: Option<&str>, gpui: Option
 /// background and faded, as a hex color.
 fn group_border(border: Option<&str>, background: Option<&str>, opacity: f32) -> Option<String> {
     let (b, f) = (parse_hex(border?)?, parse_hex(background?)?);
-    let alpha = |c: [u8; 4]| f32::from(c[3]) / 255.0 / opacity;
+    // An 8-bit alpha faded by half can unfade to a little over 1.
+    let alpha = |c: [u8; 4]| (f32::from(c[3]) / 255.0 / opacity).min(1.0);
     let (ba, fa) = (alpha(b), alpha(f));
     let out = ba + fa * (1.0 - ba);
     if out <= 0.0 {
@@ -1496,5 +1497,397 @@ mod tests {
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
         compare_case(&w, &g, &runs, 0.0, &mut findings, &mut notes);
         assert_eq!(findings, ["fonts: gpui drew 1 glyphs but recorded no font"]);
+    }
+
+    fn close(a: f32, b: f32) -> bool {
+        (a - b).abs() < 1e-3
+    }
+
+    fn line(run: u32) -> TextLine {
+        TextLine {
+            size: 14.0,
+            line_height: Some(20.0004),
+            ascent: 13.0,
+            descent: 3.0,
+            run,
+        }
+    }
+
+    fn web_glyph(rect: [f32; 4], run: u32) -> Ink {
+        Ink {
+            rect,
+            color: "#000000FF".into(),
+            what: "glyph 'x'".into(),
+            text: Some(line(run)),
+            glyph: false,
+        }
+    }
+
+    fn gpui_glyph(rect: [f32; 4]) -> Ink {
+        Ink {
+            rect,
+            color: "#000000FF".into(),
+            what: "sprite".into(),
+            text: None,
+            glyph: true,
+        }
+    }
+
+    fn no_runs() -> TextRuns {
+        TextRuns::new(&[], &[])
+    }
+
+    #[test]
+    fn match_by_pairs_closest_rects_then_least_unlike() {
+        let rect = |t: &([f32; 4], f32)| t.0;
+        let unlike = |a: &([f32; 4], f32), b: &([f32; 4], f32)| (a.1 - b.1).abs();
+        let web = [
+            ([0.0, 0.0, 10.0, 10.0], 0.0),
+            ([20.0, 0.0, 10.0, 10.0], 0.0),
+        ];
+        let gpui = [
+            ([21.0, 0.0, 10.0, 10.0], 0.0),
+            ([0.0, 0.0, 10.0, 10.0], 0.0),
+            ([100.0, 0.0, 10.0, 10.0], 0.0),
+        ];
+        let pairs = match_by(&web, &gpui, rect, unlike);
+        assert_eq!(pairs.matched, [(0, 1), (1, 0)]);
+        assert!(pairs.web_only.is_empty());
+        assert_eq!(pairs.gpui_only, [2]);
+
+        // Same rectangle: a press layer over its box, listed in either order.
+        let same = [0.0, 0.0, 10.0, 10.0];
+        let pairs = match_by(
+            &[(same, 1.0), (same, 2.0)],
+            &[(same, 2.0), (same, 1.0)],
+            rect,
+            unlike,
+        );
+        assert_eq!(pairs.matched, [(0, 1), (1, 0)]);
+    }
+
+    #[test]
+    fn text_rounding_allowance_is_what_ceil_adds() {
+        assert!(close(rounding(None), 1.0));
+        assert!(close(rounding(Some(9.5)), 0.5));
+        // Just under a whole pixel, GPUI's shaping can round past it.
+        assert!(close(rounding(Some(9.99)), 1.01));
+
+        let ink = [
+            web_glyph([0.0, 0.0, 10.0, 10.0], 0),
+            web_glyph([12.0, 0.0, 10.0, 10.0], 1),
+        ];
+        let widths = [
+            RunWidth { run: 0, width: 9.5 },
+            RunWidth {
+                run: 1,
+                width: 10.25,
+            },
+        ];
+        let runs = TextRuns::new(&ink, &widths);
+        assert!(close(runs.before(12.0, 0.0, 10.0, None), 0.5));
+        assert!(
+            close(runs.before(12.0, 0.0, 10.0, Some(0)), 0.0),
+            "not its own"
+        );
+        assert!(
+            close(runs.before(12.0, 20.0, 30.0, None), 0.0),
+            "another row"
+        );
+        assert!(close(runs.across([0.0, 0.0, 30.0, 10.0]), 1.25));
+
+        let (mut findings, mut notes) = (Vec::new(), Vec::new());
+        runs.check(
+            &mut findings,
+            &mut notes,
+            "x",
+            12.0,
+            12.9,
+            0.5,
+            0.5,
+            Some([12.0, 0.0, 10.0, 10.0]),
+        );
+        assert!(findings.is_empty() && notes.len() == 1, "{findings:?}");
+        assert_eq!(runs.moved.borrow().len(), 1);
+        runs.check(&mut findings, &mut notes, "x", 12.0, 13.1, 0.5, 0.5, None);
+        assert_eq!(findings.len(), 1, "beyond the allowance");
+        runs.check(&mut findings, &mut notes, "x", 12.0, 11.4, 0.5, 0.5, None);
+        assert_eq!(findings.len(), 2, "rounding only moves right");
+    }
+
+    #[test]
+    fn baseline_shift_uses_chromes_rounded_metrics() {
+        // Liberation Sans at 14px on a 20px line: Chrome's baseline at 15,
+        // GPUI's at 14.851.
+        let shift = baseline_shift(&web_glyph([0.0; 4], 0), Some([0.905, 0.212]));
+        assert!(close(shift.unwrap(), 0.149), "{shift:?}");
+        // Chrome truncates a 35.999px line to 35.984 (its 1/64px unit).
+        let mut glyph = web_glyph([0.0; 4], 0);
+        glyph.text = Some(TextLine {
+            size: 27.0,
+            line_height: Some(35.9991),
+            ascent: 27.0,
+            descent: 0.0,
+            run: 0,
+        });
+        assert!(close(
+            baseline_shift(&glyph, Some([1.0, 0.0])).unwrap(),
+            -0.4922
+        ));
+        assert!(baseline_shift(&glyph, None).is_none());
+        assert!(baseline_shift(&gpui_glyph([0.0; 4]), Some([1.0, 0.0])).is_none());
+    }
+
+    #[test]
+    fn reading_order_is_lines_then_icons() {
+        let mut icon = gpui_glyph([50.0, 0.0, 10.0, 10.0]);
+        icon.glyph = false;
+        icon.what = "icon".into();
+        let mut ink = vec![
+            icon,
+            web_glyph([0.0, 20.0, 5.0, 8.0], 0),
+            web_glyph([10.0, 1.0, 5.0, 8.0], 0),
+            web_glyph([0.0, 0.0, 5.0, 10.0], 0),
+        ];
+        for (k, i) in ink.iter_mut().enumerate() {
+            i.what = format!("{k}");
+        }
+        let order: Vec<&str> = reading_order(&ink)
+            .iter()
+            .map(|i| i.what.as_str())
+            .collect();
+        assert_eq!(order, ["3", "2", "1", "0"]);
+    }
+
+    #[test]
+    fn colors_compare_premultiplied() {
+        let differs = |web: Option<&str>, gpui: Option<&str>| {
+            let mut findings = Vec::new();
+            color(&mut findings, "c", web, gpui);
+            !findings.is_empty()
+        };
+        assert!(!differs(Some("#FF000001"), Some("#0000FF01")), "faint");
+        assert!(!differs(Some("#FF0000FF"), Some("#FE0000FF")));
+        assert!(differs(Some("#FF0000FF"), Some("#FC0000FF")));
+        assert!(differs(Some("#FF0000FF"), None));
+        assert!(!differs(None, None));
+    }
+
+    #[test]
+    fn group_border_blends_over_the_background_then_fades() {
+        let blended = |border| group_border(Some(border), Some("#FFFFFF80"), 0.5);
+        assert_eq!(blended("#00000080").as_deref(), Some("#00000080"));
+        // 0x40 is 0.251: half of it shows black, the rest white.
+        assert_eq!(blended("#00000040").as_deref(), Some("#7F7F7F80"));
+        assert_eq!(group_border(None, Some("#FFFFFF80"), 0.5), None);
+    }
+
+    fn paint_box() -> PaintBox {
+        PaintBox {
+            rect: [0.0, 0.0, 40.0, 20.0],
+            background: Some("#FFFFFFFF".into()),
+            gradient: None,
+            border: [1.0; 4],
+            border_color: Some("#000000FF".into()),
+            radii: [4.0; 4],
+            what: "<div>".into(),
+            opacity: None,
+        }
+    }
+
+    type Change<T> = (&'static str, fn(&mut T));
+
+    #[test]
+    fn compare_box_finds_each_difference() {
+        let same = paint_box();
+        let (mut findings, mut notes) = (Vec::new(), Vec::new());
+        let mut near = same.clone();
+        near.rect[0] += 0.4;
+        compare_box(&mut findings, &mut notes, &no_runs(), &same, &near);
+        assert!(findings.is_empty(), "{findings:?}");
+        let changes: [Change<PaintBox>; 9] = [
+            ("box <div> x", |b| b.rect[0] += 1.0),
+            ("box <div> y", |b| b.rect[1] += 1.0),
+            ("box <div> width", |b| b.rect[2] += 1.0),
+            ("box <div> height", |b| b.rect[3] += 1.0),
+            ("box <div> background", |b| {
+                b.background = Some("#FF0000FF".into())
+            }),
+            ("box <div> gradient", |b| b.gradient = Some("linear".into())),
+            ("box <div> border-top width", |b| b.border[0] = 2.0),
+            ("box <div> border color", |b| {
+                b.border_color = Some("#FF0000FF".into())
+            }),
+            ("box <div> top-left radius", |b| b.radii[0] = 6.0),
+        ];
+        for (what, change) in changes {
+            let mut gpui = same.clone();
+            change(&mut gpui);
+            let mut findings = Vec::new();
+            compare_box(&mut findings, &mut Vec::new(), &no_runs(), &same, &gpui);
+            assert_eq!(findings.len(), 1, "{what}: {findings:?}");
+            assert!(findings[0].starts_with(what), "{what}: {findings:?}");
+        }
+    }
+
+    #[test]
+    fn a_faded_border_may_come_pre_blended() {
+        let web = PaintBox {
+            background: Some("#FFFFFF80".into()),
+            border_color: Some("#00000040".into()),
+            opacity: Some(0.5),
+            ..paint_box()
+        };
+        let gpui = PaintBox {
+            border_color: Some("#80808080".into()),
+            ..web.clone()
+        };
+        let (mut findings, mut notes) = (Vec::new(), Vec::new());
+        compare_box(&mut findings, &mut notes, &no_runs(), &web, &gpui);
+        assert!(findings.is_empty(), "{findings:?}");
+        assert!(notes[0].contains("pre-blended"), "{notes:?}");
+    }
+
+    fn shadow() -> PaintShadow {
+        PaintShadow {
+            cast: [0.0, 0.0, 40.0, 20.0],
+            radii: [4.0; 4],
+            element_radii: None,
+            blur: 8.0,
+            color: "#00000040".into(),
+            inset: false,
+            what: "<div>".into(),
+        }
+    }
+
+    #[test]
+    fn compare_shadow_finds_each_difference() {
+        let same = shadow();
+        let mut findings = Vec::new();
+        compare_shadow(
+            &mut findings,
+            &mut Vec::new(),
+            &no_runs(),
+            &same,
+            &same.clone(),
+        );
+        assert!(findings.is_empty(), "{findings:?}");
+        let changes: [Change<PaintShadow>; 8] = [
+            ("shadow <div> cast shape x", |s| s.cast[0] += 1.0),
+            ("shadow <div> cast shape y", |s| s.cast[1] += 1.0),
+            ("shadow <div> cast shape width", |s| s.cast[2] += 1.0),
+            ("shadow <div> cast shape height", |s| s.cast[3] += 1.0),
+            ("shadow <div> blur", |s| s.blur += 1.0),
+            ("shadow <div> color", |s| s.color = "#FF000040".into()),
+            ("shadow <div> inset", |s| s.inset = true),
+            ("shadow <div> radii", |s| s.radii = [6.0; 4]),
+        ];
+        for (what, change) in changes {
+            let mut gpui = same.clone();
+            change(&mut gpui);
+            let mut findings = Vec::new();
+            compare_shadow(&mut findings, &mut Vec::new(), &no_runs(), &same, &gpui);
+            assert_eq!(findings.len(), 1, "{what}: {findings:?}");
+            assert!(findings[0].starts_with(what), "{what}: {findings:?}");
+        }
+        // GPUI keeps the box's radii where CSS grows them by the spread.
+        let web = PaintShadow {
+            radii: [6.0; 4],
+            element_radii: Some([4.0; 4]),
+            ..shadow()
+        };
+        let (mut findings, mut notes) = (Vec::new(), Vec::new());
+        compare_shadow(&mut findings, &mut notes, &no_runs(), &web, &shadow());
+        assert!(findings.is_empty() && notes.len() == 1, "{findings:?}");
+    }
+
+    #[test]
+    fn compare_ink_finds_each_difference() {
+        let web = [
+            web_glyph([0.0, 0.0, 6.0, 8.0], 0),
+            web_glyph([7.0, 0.0, 6.0, 8.0], 0),
+        ];
+        let gpui = [
+            gpui_glyph([0.0, 0.0, 6.0, 8.0]),
+            gpui_glyph([7.0, 0.0, 6.0, 8.0]),
+        ];
+        let check = |gpui: &[Ink]| {
+            let mut findings = Vec::new();
+            compare_ink(&mut findings, &mut Vec::new(), &no_runs(), &web, gpui, None);
+            findings
+        };
+        assert!(check(&gpui).is_empty());
+        let changes: [Change<Vec<Ink>>; 6] = [
+            ("glyph 'x' ink left", |g| {
+                g[1].rect[0] -= 1.0;
+                g[1].rect[2] += 1.0;
+            }),
+            ("glyph 'x' ink top", |g| {
+                g[1].rect[1] += 1.0;
+                g[1].rect[3] -= 1.0;
+            }),
+            ("glyph 'x' ink right", |g| g[1].rect[2] += 1.0),
+            ("glyph 'x' ink bottom", |g| g[1].rect[3] += 1.0),
+            ("glyph 'x' color", |g| g[1].color = "#FF0000FF".into()),
+            ("ink count", |g| g.push(gpui_glyph([20.0, 0.0, 6.0, 8.0]))),
+        ];
+        for (what, change) in changes {
+            let mut changed = gpui.to_vec();
+            change(&mut changed);
+            let findings = check(&changed);
+            assert_eq!(findings.len(), 1, "{what}: {findings:?}");
+            assert!(findings[0].starts_with(what), "{what}: {findings:?}");
+        }
+    }
+
+    /// A white 20 by 20 screenshot with a black square from `left`.
+    fn square(left: u32) -> RgbaImage {
+        let mut img = RgbaImage::from_pixel(20, 20, Rgba([255; 4]));
+        for y in 5..15 {
+            for x in left..left + 10 {
+                img.put_pixel(x, y, Rgba([0, 0, 0, 255]));
+            }
+        }
+        img
+    }
+
+    fn pixels(
+        gpui: &RgbaImage,
+        glyphs: &[[f32; 4]],
+        moved: &[([f32; 4], i64)],
+        fuzzy: Option<[f32; 4]>,
+    ) -> PixelDiff {
+        let out =
+            std::env::temp_dir().join(format!("astryx-parity-diff-{}.png", std::process::id()));
+        let diff = pixel_diff(&square(5), gpui, &out, glyphs, moved, fuzzy).unwrap();
+        let _ = fs::remove_file(out);
+        diff
+    }
+
+    #[test]
+    fn pixel_diff_counts_what_moves_beyond_a_device_pixel() {
+        assert_eq!(pixels(&square(5), &[], &[], None).pixels, 0);
+        assert_eq!(pixels(&square(6), &[], &[], None).pixels, 0, "antialiasing");
+        let moved = pixels(&square(7), &[], &[], None);
+        // Each edge's column and the one beside it, but for the corners a
+        // device pixel up or down matches.
+        assert_eq!((moved.pixels, moved.max_delta), (36, 255));
+        assert_eq!(moved.bounds, Some([5, 5, 17, 15]));
+
+        let whole = [0.0, 0.0, 20.0, 20.0];
+        assert_eq!(pixels(&square(7), &[whole], &[], None).pixels, 0, "glyphs");
+        assert_eq!(
+            pixels(&square(7), &[], &[(whole, 2)], None).pixels,
+            0,
+            "text rounding"
+        );
+        let fuzzy = pixels(&square(7), &[], &[], Some([0.0, 0.0, 10.0, 20.0]));
+        assert_eq!((fuzzy.inside.pixels, fuzzy.outside.pixels), (18, 18));
+
+        let mut blank = square(5);
+        for p in blank.pixels_mut() {
+            *p = Rgba([255; 4]);
+        }
+        assert_eq!(pixels(&blank, &[], &[], None).pixels, 100);
     }
 }
