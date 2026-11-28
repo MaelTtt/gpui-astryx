@@ -1,8 +1,11 @@
 //! What Astryx's checkbox and radio indicators share: their colors in each
-//! state, and how a disabled one fades.
+//! state, how a disabled one fades, and the layer a press paints.
 
 use astryx_tokens::{Color, ColorTokens};
-use gpui::{Div, InteractiveElement as _, ParentElement as _, SharedString, Styled as _, div, px};
+use gpui::{
+    Div, InteractiveElement as _, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+};
 
 use crate::theme::ColorExt as _;
 
@@ -85,4 +88,40 @@ impl IndicatorColors {
                 })
         }
     }
+}
+
+/// Astryx's press layer over an indicator (`indicatorPressOverlay` with
+/// `indicatorPressPaintStyles.activeFill`): the pressed overlay over the
+/// whole box, border included, while `group` is pressed. Like Astryx's
+/// `::after` on the indicator's slot, it is a sibling after the box, so it
+/// paints over the box's border.
+pub(crate) fn with_press_overlay(
+    indicator: Div,
+    disabled: bool,
+    group: SharedString,
+    tint: Color,
+    radius: f32,
+) -> Div {
+    div()
+        .relative()
+        .flex()
+        .flex_none()
+        .child(indicator)
+        .when(!disabled, |this| {
+            this.child(
+                div()
+                    .id("astryx-press")
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .rounded(px(radius))
+                    // GPUI reads `group_active` only on an element with a
+                    // hitbox, and inserts one for `group_hover` but not for
+                    // `group_active` alone.
+                    .group_hover(group.clone(), |s| s)
+                    .group_active(group, move |s| s.bg(tint.hsla())),
+            )
+        })
 }

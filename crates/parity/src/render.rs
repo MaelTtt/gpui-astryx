@@ -129,6 +129,8 @@ pub(crate) fn render(
         // depend on timing.
         gpui_astryx::base::Theme::global_mut(cx).cursor_blink =
             gpui_astryx::base::input::CursorBlink::steady();
+        // Headless Chrome allows motion; the system's setting must not leak in.
+        set_motion(false, cx);
     });
     let bounds = Rc::new(RefCell::new(Vec::new()));
     let slots = Rc::new(RefCell::new(Vec::new()));
@@ -197,18 +199,23 @@ pub(crate) fn render(
         let mut paints = Vec::new();
         for (k, &i) in selected.iter().enumerate() {
             let case = &file.cases[i];
-            let case_bounds = *bounds
-                .borrow()
-                .get(k)
-                .ok_or("the page did not lay out every case")?;
-            if case.state == Some(State::Focus) {
-                tab_to(&mut cx, handle, case_bounds)?;
+            let focus = case.state == Some(State::Focus);
+            if case.reduced_motion {
+                cx.update(|cx| set_motion(true, cx));
+            }
+            if focus {
+                // Alone, so the case's control is the first tab stop.
+                show.set(Show::One(k));
+                frame(&mut cx)?;
+                tab_once(&mut cx, handle, &bounds, k)?;
             } else {
+                let case_bounds = laid_out(&bounds, k)?;
                 cx.update_window(handle, |_, window, cx| {
                     apply_state(window, case.state, case_bounds, cx)
                 })
                 .map_err(|e| e.to_string())?;
             }
+            let case_bounds = laid_out(&bounds, k)?;
             let mut paint = cx
                 .update_window(handle, |_, window, _| extract(window, case_bounds))
                 .map_err(|e| e.to_string())?;
@@ -226,6 +233,13 @@ pub(crate) fn render(
                 .map_err(|e| e.to_string())?;
             cx.update_window(handle, |_, window, cx| reset_state(window, case.state, cx))
                 .map_err(|e| e.to_string())?;
+            if case.reduced_motion {
+                cx.update(|cx| set_motion(false, cx));
+            }
+            if focus {
+                show.set(Show::All);
+                frame(&mut cx)?;
+            }
             paints.push(paint);
         }
         let capture = Capture {
@@ -262,36 +276,55 @@ fn apply_state(
     window.render_frame(cx);
 }
 
-/// Keyboard focus, as a user tabbing in: focus rings show only then. Each
-/// press is its own update, as real key events are, so that effects a press
-/// defers (a control handing Tab to the window root) run before the next.
-fn tab_to(
+fn set_motion(reduce: bool, cx: &mut gpui_astryx::App) {
+    use gpui_astryx::base::{ReduceMotionPreference, set_reduce_motion_preference};
+    let preference = if reduce {
+        ReduceMotionPreference::Reduce
+    } else {
+        ReduceMotionPreference::Allow
+    };
+    set_reduce_motion_preference(preference, cx);
+}
+
+/// Where the page last laid out its `k`th case.
+fn laid_out(bounds: &RefCell<Vec<Bounds<Pixels>>>, k: usize) -> Result<Bounds<Pixels>, String> {
+    bounds
+        .borrow()
+        .get(k)
+        .copied()
+        .ok_or_else(|| "the page did not lay out every case".into())
+}
+
+/// Keyboard focus, as a user tabbing in: focus rings show only then. The
+/// case is alone on the page, so one Tab must land in it.
+fn tab_once(
     cx: &mut HeadlessAppContext,
     handle: gpui_astryx::AnyWindowHandle,
-    case: Bounds<Pixels>,
+    bounds: &RefCell<Vec<Bounds<Pixels>>>,
+    k: usize,
 ) -> Result<(), String> {
-    for _ in 0..64 {
-        cx.update_window(handle, |_, window, cx| {
-            window.key_down("tab", false, cx);
-            window.key_up("tab", cx);
+    cx.update_window(handle, |_, window, cx| {
+        window.key_down("tab", false, cx);
+        window.key_up("tab", cx);
+    })
+    .map_err(|e| e.to_string())?;
+    cx.update_window(handle, |_, window, cx| window.render_frame(cx))
+        .map_err(|e| e.to_string())?;
+    let case = laid_out(bounds, k)?;
+    let reached = cx
+        .update_window(handle, |_, window, _| {
+            window
+                .elements()
+                .iter()
+                .any(|e| e.focused() == Some(true) && case.contains(&e.bounds().center()))
         })
         .map_err(|e| e.to_string())?;
-        let reached = cx
-            .update_window(handle, |_, window, cx| {
-                window.render_frame(cx);
-                window
-                    .elements()
-                    .iter()
-                    .any(|e| e.focused() == Some(true) && case.contains(&e.bounds().center()))
-            })
-            .map_err(|e| e.to_string())?;
-        if reached {
-            cx.update_window(handle, |_, window, cx| window.render_frame(cx))
-                .map_err(|e| e.to_string())?;
-            return Ok(());
-        }
+    if !reached {
+        return Err("focus state: one Tab from the window did not focus the case".into());
     }
-    Err("focus state: Tab never reached the case".into())
+    // A frame after focus lands, for styles that read it a frame late.
+    cx.update_window(handle, |_, window, cx| window.render_frame(cx))
+        .map_err(|e| e.to_string())
 }
 
 fn reset_state(window: &mut Window, state: Option<State>, cx: &mut gpui_astryx::App) {

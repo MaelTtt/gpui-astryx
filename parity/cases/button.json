@@ -13,6 +13,8 @@
     {"name": "elevation-hover", "props": {"label": "Save", "variant": "secondary", "elevation": "high"}, "state": "hover"},
     {"name": "disabled", "props": {"label": "Save", "variant": "primary", "isDisabled": true}},
     {"name": "hover", "props": {"label": "Save", "variant": "secondary"}, "state": "hover"},
+    {"name": "pressed", "props": {"label": "Save", "variant": "secondary"}, "state": "pressed", "reducedMotion": true},
+    {"name": "pressed-primary", "props": {"label": "Save", "variant": "primary"}, "state": "pressed", "reducedMotion": true},
     {"name": "focus", "props": {"label": "Save", "variant": "primary"}, "state": "focus"}
   ]
 }

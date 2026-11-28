@@ -3,7 +3,8 @@ use std::rc::Rc;
 
 use gpui::{
     App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce,
-    SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -85,7 +86,12 @@ impl RenderOnce for Switch {
             .component(Component::Switch, &props)
             .color(Property::BackgroundColor, c.text_primary)
             .unwrap_or(track);
-        let track_hover = track.mix(track_tokens.color.tint_hover, hover_tint).hsla();
+        let track_hover = track.mix(track_tokens.color.tint_hover, hover_tint);
+        // Pressed with a mouse, the overlay covers the track and the thumb
+        // alike (Switch.tsx's `pressedImage` on both).
+        let track_pressed = c.overlay_pressed.over(track_hover).hsla();
+        let thumb_pressed = c.overlay_pressed.over(c.background_surface).hsla();
+        let track_hover = track_hover.hsla();
         let group = hover_group("switch", &self.id);
         let disabled = self.disabled;
 
@@ -103,6 +109,7 @@ impl RenderOnce for Switch {
             })
             .child(
                 div()
+                    .id("track")
                     .flex()
                     .flex_none()
                     .items_center()
@@ -114,15 +121,23 @@ impl RenderOnce for Switch {
                     .bg(track.hsla())
                     .when(disabled, |this| this.opacity(0.5))
                     .when(!disabled, |this| {
-                        this.group_hover(group, move |s| s.bg(track_hover))
+                        this.group_hover(group.clone(), move |s| s.bg(track_hover))
+                            .group_active(group.clone(), move |s| s.bg(track_pressed))
                     })
                     .child(
                         // Astryx rounds the thumb by 50%, not `--radius-full`,
                         // so it stays a circle when a theme squares pills.
                         div()
+                            .id("thumb")
                             .size(px(thumb))
                             .rounded(px(thumb / 2.0))
-                            .bg(c.background_surface.hsla()),
+                            .bg(c.background_surface.hsla())
+                            .when(!disabled, |this| {
+                                // A hitbox, which `group_active` needs (see
+                                // `indicator::with_press_overlay`).
+                                this.group_hover(group.clone(), |s| s)
+                                    .group_active(group, move |s| s.bg(thumb_pressed))
+                            }),
                     )
                     .children(focus.ring(t, t.focus.outline_color, t.radius.full, 0.0)),
             )

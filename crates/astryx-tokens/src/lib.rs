@@ -355,7 +355,7 @@ impl Tokens {
             #[cfg(feature = "audit")]
             component,
             props,
-            state: None,
+            states: [None; 2],
         }
     }
 }
@@ -367,18 +367,27 @@ pub struct ComponentStyle<'a> {
     #[cfg(feature = "audit")]
     component: Component,
     props: &'a [(&'a str, &'a str)],
-    state: Option<&'a str>,
+    states: [Option<&'a str>; 2],
 }
 
 impl<'a> ComponentStyle<'a> {
     /// The same styles in an interaction state, such as `":hover"`: rules
-    /// for that state apply on top of the resting ones.
+    /// for that state apply on top of the resting ones. Calling it again
+    /// adds a second state that holds at the same time, as a pressed control
+    /// is also hovered: `.state(":hover").state(":active")`.
+    ///
+    /// # Panics
+    ///
+    /// On a third state.
     #[must_use]
-    pub fn state(self, state: &'a str) -> Self {
-        Self {
-            state: Some(state),
-            ..self
-        }
+    pub fn state(mut self, state: &'a str) -> Self {
+        let free = self
+            .states
+            .iter_mut()
+            .find(|s| s.is_none())
+            .expect("at most two interaction states at once");
+        *free = Some(state);
+        self
     }
 
     /// The winning value of a property, if the theme sets it.
@@ -462,7 +471,7 @@ impl<'a> ComponentStyle<'a> {
 
     fn applies(&self, rule: &ComponentRule) -> bool {
         rule.when.iter().all(|c| self.props.contains(c))
-            && rule.state.is_none_or(|s| self.state == Some(s))
+            && rule.state.is_none_or(|s| self.states.contains(&Some(s)))
     }
 
     /// A color property. `current` is the element's text color, for
@@ -658,6 +667,21 @@ mod tests {
             Some(gothic.color.overlay_hover)
         );
         assert_ne!(ghost.applying(), ghost.state(":hover").applying());
+
+        // Butter: a pressed secondary button is hovered too, and no
+        // `:active` rule replaces its hover fill.
+        let butter = themes::BUTTER.tokens(Mode::Light);
+        let secondary = butter.component(Component::Button, &[("variant", "secondary")]);
+        let hover = secondary.state(":hover").get(BackgroundColor);
+        assert!(hover.is_some());
+        assert_ne!(secondary.state(":active").get(BackgroundColor), hover);
+        assert_eq!(
+            secondary
+                .state(":hover")
+                .state(":active")
+                .get(BackgroundColor),
+            hover
+        );
     }
 
     #[test]

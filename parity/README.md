@@ -33,9 +33,15 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
 ## How it works
 
 1. `parity/cases/<component>.json` lists cases: Astryx props, an optional
-   `state` (`hover`, `pressed`, `focus`), and optional `children`: text, a
-   nested component (`{"component", "props", "children"}`), or a list of
-   them.
+   `state` (`hover`, `pressed`, `focus`), `"reducedMotion": true` to
+   capture it with reduced motion (both sides allow motion otherwise), and
+   optional `children`: text, a nested component
+   (`{"component", "props", "children"}`), or a list of them.
+
+   `hover` and `pressed` move the pointer to the case's center (and press
+   there); both sides release away from the case, so no click fires. `focus`
+   draws the case alone and presses Tab once, as a user tabbing in; the case
+   fails if that does not focus it.
 2. `tools/parity-web` renders each case with the pinned `@astryxdesign/*`
    packages in headless Chrome and walks the DOM into `web.json`.
 3. `crates/parity` (`astryx-parity`) renders the same cases with gpui-astryx
@@ -51,7 +57,9 @@ Both sides record the same things in CSS pixels, relative to the case's
 top-left corner:
 
 - `boxes`: rect, background (gradients flattened), per-side border widths and
-  color, corner radii.
+  color, corner radii, in paint order. An empty `::before` or `::after`
+  placed absolutely in its element is a box too, before or after the
+  element's children.
 - `shadows`: the cast rect, radii, blur (as a CSS blur radius), color, inset.
   An inset shadow is cast inside the border, from the padding box.
 - `ink`: one rect and color per glyph or icon, in reading order (text lines,
@@ -63,7 +71,7 @@ top-left corner:
 - `fonts`: the font families each side drew the case's text with, and how
   many characters each. A case whose two sides used different fonts fails.
 - `warnings`: paint the extractor cannot measure, such as pseudo-element
-  content. A warning does not fail a case, but read it.
+  content. A case with a warning fails.
 
 Output goes to `target/parity/<component>/`:
 

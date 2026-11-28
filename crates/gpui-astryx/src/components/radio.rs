@@ -11,7 +11,7 @@ use super::{
     AstryxValue as _, ControlSize,
     field::{Field, supporting_text},
     focus::{ControlFocus, hover_group},
-    indicator::IndicatorColors,
+    indicator::{IndicatorColors, with_press_overlay},
 };
 use crate::{
     AstryxStyled as _,
@@ -283,7 +283,7 @@ fn indicator(
         .size(px(side))
         .rounded(px(radius))
         .border(px(border_width))
-        .map(|this| colors.paint(this, disabled, radius, border_width, group))
+        .map(|this| colors.paint(this, disabled, radius, border_width, group.clone()))
         .when(checked, |this| {
             this.child(
                 div()
@@ -293,6 +293,7 @@ fn indicator(
             )
         })
         .children(focus.ring(t, t.focus.outline_color, radius, border_width))
+        .map(|this| with_press_overlay(this, disabled, group, c.overlay_pressed, radius))
 }
 
 #[cfg(test)]

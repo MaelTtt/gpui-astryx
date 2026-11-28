@@ -143,6 +143,9 @@ the pinned packages.
 - GPUI has no group opacity. A disabled Switch's thumb, a disabled
   checkbox's checkmark and a disabled radio's dot blend with the faded fill
   under them, so their tone differs a little from Astryx web.
+- GPUI cannot transform an element, so a pressed `Button` does not shrink
+  to 98% as on Astryx web; it looks as Astryx's does under reduced motion
+  (the pressed overlay alone). Its parity cases press it with reduced motion.
 - `RadioList` makes every enabled option a Tab stop. Astryx web gives the
   group one Tab stop and moves between options with the arrow keys;
   `gpui-base` has no arrow-key navigation for radio groups yet.

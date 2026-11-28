@@ -32,6 +32,10 @@ pub(crate) struct Case {
     pub width: Option<f32>,
     #[serde(default)]
     pub state: Option<State>,
+    /// Captured with `prefers-reduced-motion: reduce` (GPUI: Base's reduced
+    /// motion); otherwise both sides allow motion.
+    #[serde(default, rename = "reducedMotion")]
+    pub reduced_motion: bool,
     /// More differing screenshot pixels than the default allows, and why.
     #[serde(default)]
     pub fuzzy: Option<Fuzzy>,

@@ -11,6 +11,8 @@
      "fuzzy": {"pixels": 1300, "reason": "GPUI has no group opacity: Astryx fades the whole control by 0.5, GPUI fades each layer, so the thumb blends with the faded fill under it"}},
     {"name": "label-hidden", "props": {"label": "Hidden label", "value": true, "isLabelHidden": true}},
     {"name": "hover-off", "props": {"label": "Hover me", "value": false}, "state": "hover"},
+    {"name": "pressed-off", "props": {"label": "Press me", "value": false}, "state": "pressed"},
+    {"name": "pressed-on", "props": {"label": "Press me", "value": true}, "state": "pressed"},
     {"name": "focus-on", "props": {"label": "Focused", "value": true}, "state": "focus"}
   ]
 }

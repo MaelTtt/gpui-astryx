@@ -161,7 +161,7 @@ fn compare_case(
         TOLERANCE.geometry,
     );
 
-    let pairs = match_by(&w.boxes, &g.boxes, |b| b.rect);
+    let pairs = match_by(&w.boxes, &g.boxes, |b| b.rect, box_unlike);
     for (wi, gi) in &pairs.matched {
         compare_box(findings, notes, runs, &w.boxes[*wi], &g.boxes[*gi]);
     }
@@ -178,7 +178,12 @@ fn compare_case(
         ));
     }
 
-    let pairs = match_by(&w.shadows, &g.shadows, |s| s.cast);
+    let pairs = match_by(
+        &w.shadows,
+        &g.shadows,
+        |s| s.cast,
+        |a, b| (a.blur - b.blur).abs(),
+    );
     for (wi, gi) in &pairs.matched {
         compare_shadow(findings, notes, runs, &w.shadows[*wi], &g.shadows[*gi]);
     }
@@ -714,20 +719,27 @@ struct Pairs {
     gpui_only: Vec<usize>,
 }
 
-/// Pairs items by the closest rectangles, greedily.
-fn match_by<T>(web: &[T], gpui: &[T], rect: impl Fn(&T) -> [f32; 4]) -> Pairs {
+/// Pairs items by the closest rectangles, greedily. Items on the same
+/// rectangle (a press layer over its box) pair by `unlike`, how different
+/// they look, as the two sides may list them in different orders.
+fn match_by<T>(
+    web: &[T],
+    gpui: &[T],
+    rect: impl Fn(&T) -> [f32; 4],
+    unlike: impl Fn(&T, &T) -> f32,
+) -> Pairs {
     let mut costs = Vec::new();
     for (i, a) in web.iter().enumerate() {
         for (j, b) in gpui.iter().enumerate() {
             let (ra, rb) = (rect(a), rect(b));
             let cost: f32 = ra.iter().zip(rb).map(|(x, y)| (x - y).abs()).sum();
-            costs.push((cost, i, j));
+            costs.push((cost, unlike(a, b), i, j));
         }
     }
-    costs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    costs.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
     let (mut used_w, mut used_g) = (vec![false; web.len()], vec![false; gpui.len()]);
     let mut matched = Vec::new();
-    for (_, i, j) in costs {
+    for (_, _, i, j) in costs {
         if !used_w[i] && !used_g[j] {
             used_w[i] = true;
             used_g[j] = true;
@@ -742,6 +754,12 @@ fn match_by<T>(web: &[T], gpui: &[T], rect: impl Fn(&T) -> [f32; 4]) -> Pairs {
     }
 }
 
+/// How different two boxes on the same rectangle look: their border widths
+/// and corner radii apart.
+fn box_unlike(a: &PaintBox, b: &PaintBox) -> f32 {
+    let apart = |x: &[f32], y: &[f32]| -> f32 { x.iter().zip(y).map(|(p, q)| (p - q).abs()).sum() };
+    apart(&a.border, &b.border) + apart(&a.radii, &b.radii)
+}
 fn describe_box(b: &PaintBox) -> String {
     format!(
         "{} {:?} background {} border {:?} {} radii {:?}",

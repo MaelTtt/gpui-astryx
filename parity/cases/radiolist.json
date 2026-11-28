@@ -54,6 +54,10 @@
     {"name": "hover-checked", "props": {"label": "Hover", "value": "x", "isLabelHidden": true}, "state": "hover",
      "fuzzy": {"pixels": 150, "reason": "Chrome antialiases a circle's edge softer than GPUI, and an accent circle alone on the page shows it all around its rim"},
      "children": [{"component": "RadioListItem", "props": {"label": "Hover me", "value": "x"}}]},
+    {"name": "pressed-unchecked", "props": {"label": "Press", "value": "", "isLabelHidden": true}, "state": "pressed",
+     "children": [{"component": "RadioListItem", "props": {"label": "Press me", "value": "x"}}]},
+    {"name": "pressed-checked", "props": {"label": "Press", "value": "x", "isLabelHidden": true}, "state": "pressed",
+     "children": [{"component": "RadioListItem", "props": {"label": "Press me", "value": "x"}}]},
     {"name": "focus-checked", "props": {"label": "Focus", "value": "x", "isLabelHidden": true}, "state": "focus",
      "fuzzy": {"pixels": 150, "reason": "Chrome antialiases a circle's edge softer than GPUI, and an accent circle alone on the page shows it all around its rim"},
      "children": [{"component": "RadioListItem", "props": {"label": "Focused", "value": "x"}}]}

@@ -153,9 +153,14 @@ async function applyState(page, i, state) {
 
 async function resetState(page, state) {
   if (!state) return;
-  if (state === 'pressed') await page.mouse.up();
+  // Released away from the case, as the GPUI side does, so no click fires.
+  // Moving with the button down selects text, which a later case would show.
   await page.mouse.move(0, 0);
-  await page.evaluate(() => document.activeElement?.blur());
+  if (state === 'pressed') await page.mouse.up();
+  await page.evaluate(() => {
+    document.activeElement?.blur();
+    getSelection()?.removeAllRanges();
+  });
 }
 
 async function capture(browser, url, spec, out, combos) {
@@ -179,6 +184,7 @@ async function capture(browser, url, spec, out, combos) {
     fs.mkdirSync(dir, {recursive: true});
     const cases = [];
     for (const [i, c] of spec.cases.entries()) {
+      if (c.reducedMotion) await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
       await applyState(page, i, c.state);
       const paint = await page.evaluate(i => window.__parityExtract(i), i);
       const box = await page.evaluate(i => {
@@ -199,6 +205,7 @@ async function capture(browser, url, spec, out, combos) {
       });
       const fonts = await platformFonts(client, i);
       await resetState(page, c.state);
+      if (c.reducedMotion) await page.emulateMediaFeatures([]);
       cases.push({name: c.name, ...paint, fonts, shot});
     }
     fs.writeFileSync(

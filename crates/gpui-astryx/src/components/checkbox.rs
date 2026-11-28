@@ -10,7 +10,7 @@ use super::{
     ControlSize,
     field::field_label,
     focus::{ControlFocus, hover_group},
-    indicator::IndicatorColors,
+    indicator::{IndicatorColors, with_press_overlay},
     toggle_setters,
 };
 use crate::theme::{ActiveTheme as _, ColorExt as _};
@@ -97,7 +97,7 @@ impl RenderOnce for Checkbox {
                     on_change(&(state == CheckboxState::Checked), window, cx);
                 })
             })
-            .child(
+            .child(with_press_overlay(
                 div()
                     .flex()
                     .flex_none()
@@ -106,7 +106,9 @@ impl RenderOnce for Checkbox {
                     .size(px(side))
                     .rounded(px(t.radius.inner))
                     .border(px(border_width))
-                    .map(|this| colors.paint(this, disabled, t.radius.inner, border_width, group))
+                    .map(|this| {
+                        colors.paint(this, disabled, t.radius.inner, border_width, group.clone())
+                    })
                     .map(|this| match state {
                         CheckboxState::Checked => this.child(checkmark(check, c.on_accent.hsla())),
                         CheckboxState::Indeterminate => this.child(
@@ -119,7 +121,11 @@ impl RenderOnce for Checkbox {
                         CheckboxState::Unchecked => this,
                     })
                     .children(focus.ring(t, t.focus.outline_color, t.radius.inner, border_width)),
-            )
+                disabled,
+                group,
+                c.overlay_pressed,
+                t.radius.inner,
+            ))
             .when(!self.label_hidden, |this| {
                 this.child(field_label(self.label, disabled, cx))
             })

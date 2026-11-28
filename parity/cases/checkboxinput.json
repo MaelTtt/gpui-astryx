@@ -13,6 +13,8 @@
     {"name": "label-hidden", "props": {"label": "Hidden label", "value": true, "isLabelHidden": true}},
     {"name": "hover-unchecked", "props": {"label": "Hover me", "value": false}, "state": "hover"},
     {"name": "hover-checked", "props": {"label": "Hover me", "value": true}, "state": "hover"},
+    {"name": "pressed-unchecked", "props": {"label": "Press me", "value": false}, "state": "pressed"},
+    {"name": "pressed-checked", "props": {"label": "Press me", "value": true}, "state": "pressed"},
     {"name": "focus-checked", "props": {"label": "Focused", "value": true}, "state": "focus"}
   ]
 }

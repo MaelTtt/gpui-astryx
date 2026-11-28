@@ -340,7 +340,113 @@ export function extractCase(root) {
       mirror.remove();
     }
   }
-  function visit(el, parentOpacity, clip) {
+  // A box's background, border, shadows and outline. `r` is its border box
+  // on the page.
+  function paintBox(cs, r, opacity, clip, what) {
+    const flat = flatBackground(cs);
+    const background = withOpacity(flat.color, opacity);
+    const gradient = flat.gradient;
+    const widths = [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map(px);
+    const styles = [cs.borderTopStyle, cs.borderRightStyle, cs.borderBottomStyle, cs.borderLeftStyle];
+    const sideColors = [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor].map(v => color(v, opacity));
+    const border = widths.map((w, s) => (styles[s] === 'none' || styles[s] === 'hidden' || !sideColors[s] ? 0 : w));
+    const borderColors = [...new Set(sideColors.filter((_, s) => border[s] > 0))];
+    if (borderColors.length > 1) out.warnings.push(`${what} has different border colors per side: ${borderColors.join(', ')}`);
+    const rad = radii(cs, r.width, r.height);
+    if (background || gradient || border.some(w => w > 0)) {
+      // An ancestor's overflow clip cuts a box down to what shows; GPUI
+      // reports a clipped quad the same way.
+      const shown = intersect({left: r.left, top: r.top, right: r.right, bottom: r.bottom}, clip);
+      out.boxes.push({
+        rect: rectOf({left: shown.left, top: shown.top, width: shown.right - shown.left, height: shown.bottom - shown.top}, origin),
+        background,
+        ...(gradient ? {gradient} : {}),
+        border,
+        borderColor: borderColors[0] ?? null,
+        radii: rad,
+        what,
+        ...(opacity < 1 ? {opacity} : {}),
+      });
+    }
+    for (const layer of shadowLayers(cs.boxShadow)) {
+      const c = color(layer.colorText === 'currentcolor' ? cs.color : layer.colorText, opacity);
+      if (!c) continue;
+      // The shape the shadow is cast from: the border box moved by the
+      // offset, grown by the spread. An inset shadow fills the padding box,
+      // inside the border, around a hole: the padding box shrunk by the
+      // spread.
+      const grow = layer.inset ? -layer.spread : layer.spread;
+      const [bt, br, bb, bl] = layer.inset ? widths : [0, 0, 0, 0];
+      const box = {left: r.left + bl, top: r.top + bt, width: r.width - bl - br, height: r.height - bt - bb};
+      const boxRadii = layer.inset
+        ? [rad[0] - Math.max(bt, bl), rad[1] - Math.max(bt, br), rad[2] - Math.max(bb, br), rad[3] - Math.max(bb, bl)].map(v => Math.max(0, v))
+        : rad;
+      out.shadows.push({
+        cast: [
+          round(box.left - origin.x + layer.x - grow),
+          round(box.top - origin.y + layer.y - grow),
+          round(box.width + 2 * grow),
+          round(box.height + 2 * grow),
+        ],
+        radii: boxRadii.map(v => (v > 0 ? round(Math.max(0, v + grow)) : 0)),
+        elementRadii: boxRadii.map(round),
+        blur: layer.blur,
+        color: c,
+        inset: layer.inset,
+        what: `${what} ${layer.x}px ${layer.y}px ${layer.blur}px ${layer.spread}px`,
+      });
+    }
+    const ow = px(cs.outlineWidth);
+    const oc = color(cs.outlineColor, opacity);
+    if (cs.outlineStyle !== 'none' && ow > 0 && oc) {
+      const off = px(cs.outlineOffset);
+      const grow = off + ow;
+      out.boxes.push({
+        rect: [round(r.left - origin.x - grow), round(r.top - origin.y - grow), round(r.width + 2 * grow), round(r.height + 2 * grow)],
+        background: null,
+        border: [ow, ow, ow, ow],
+        borderColor: oc,
+        radii: rad.map(v => (v > 0 ? round(v + grow) : 0)),
+        what: `${what} outline`,
+      });
+    }
+  }
+  // Where an absolutely positioned pseudo-element of `el` paints, when `el`
+  // is its containing block; null when that cannot be read off the styles.
+  function pseudoRect(cs, r, ps) {
+    if (ps.position !== 'absolute' || cs.position === 'static') return null;
+    const flat = t => t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)';
+    if (!flat(cs.transform) || !flat(ps.transform)) return null;
+    const sides = [ps.left, ps.top, ps.width, ps.height];
+    if (sides.some(v => !v.endsWith('px'))) return null;
+    const content = ps.boxSizing === 'border-box';
+    const extra = (a, b) => (content ? 0 : px(ps[`padding${a}`]) + px(ps[`padding${b}`]) + px(ps[`border${a}Width`]) + px(ps[`border${b}Width`]));
+    const left = r.left + px(cs.borderLeftWidth) + px(ps.left);
+    const top = r.top + px(cs.borderTopWidth) + px(ps.top);
+    const width = px(ps.width) + extra('Left', 'Right');
+    const height = px(ps.height) + extra('Top', 'Bottom');
+    return {left, top, width, height, right: left + width, bottom: top + height};
+  }
+  // An empty-content pseudo-element's box, in paint order: `::before` under
+  // the element's children, `::after` over them.
+  function visitPseudo(el, cs, r, pseudo, opacity, clip, what) {
+    const ps = getComputedStyle(el, pseudo);
+    if (ps.content === 'none' || ps.content === 'normal' || ps.display === 'none') return;
+    const paints =
+      color(ps.backgroundColor, opacity) ||
+      (ps.backgroundImage && ps.backgroundImage !== 'none') ||
+      (ps.boxShadow && ps.boxShadow !== 'none') ||
+      ([ps.borderTopWidth, ps.borderRightWidth, ps.borderBottomWidth, ps.borderLeftWidth].some(w => px(w) > 0) && ps.borderTopStyle !== 'none') ||
+      (ps.content !== '""' && ps.content !== "''");
+    if (!paints) return;
+    const pr = pseudoRect(cs, r, ps);
+    if (!pr || (ps.content !== '""' && ps.content !== "''")) {
+      out.warnings.push(`${what}${pseudo} paints (content ${ps.content}) but its box cannot be measured`);
+      return;
+    }
+    const po = opacity * (parseFloat(ps.opacity) || 0);
+    if (po > 0 && ps.visibility === 'visible' && pr.width > 0 && pr.height > 0) paintBox(ps, pr, po, clip, `${what}${pseudo}`);
+  }  function visit(el, parentOpacity, clip) {
     const cs = getComputedStyle(el);
     if (cs.display === 'none') return;
     if (fullyClipped(cs)) return;
@@ -357,85 +463,10 @@ export function extractCase(root) {
       return;
     }
 
-    if (visible && r.width > 0 && r.height > 0) {
-      const flat = flatBackground(cs);
-      const background = withOpacity(flat.color, opacity);
-      const gradient = flat.gradient;
-      const widths = [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map(px);
-      const styles = [cs.borderTopStyle, cs.borderRightStyle, cs.borderBottomStyle, cs.borderLeftStyle];
-      const sideColors = [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor].map(v => color(v, opacity));
-      const border = widths.map((w, s) => (styles[s] === 'none' || styles[s] === 'hidden' || !sideColors[s] ? 0 : w));
-      const borderColors = [...new Set(sideColors.filter((_, s) => border[s] > 0))];
-      if (borderColors.length > 1) out.warnings.push(`${what} has different border colors per side: ${borderColors.join(', ')}`);
-      const rad = radii(cs, r.width, r.height);
-      if (background || gradient || border.some(w => w > 0)) {
-        // An ancestor's overflow clip cuts a box down to what shows; GPUI
-        // reports a clipped quad the same way.
-        const shown = intersect({left: r.left, top: r.top, right: r.right, bottom: r.bottom}, clip);
-        out.boxes.push({
-          rect: rectOf({left: shown.left, top: shown.top, width: shown.right - shown.left, height: shown.bottom - shown.top}, origin),
-          background,
-          ...(gradient ? {gradient} : {}),
-          border,
-          borderColor: borderColors[0] ?? null,
-          radii: rad,
-          what,
-          ...(opacity < 1 ? {opacity} : {}),
-        });
-      }
-      for (const layer of shadowLayers(cs.boxShadow)) {
-        const c = color(layer.colorText === 'currentcolor' ? cs.color : layer.colorText, opacity);
-        if (!c) continue;
-        // The shape the shadow is cast from: the border box moved by the
-        // offset, grown by the spread. An inset shadow fills the padding box,
-        // inside the border, around a hole: the padding box shrunk by the
-        // spread.
-        const grow = layer.inset ? -layer.spread : layer.spread;
-        const [bt, br, bb, bl] = layer.inset ? widths : [0, 0, 0, 0];
-        const box = {left: r.left + bl, top: r.top + bt, width: r.width - bl - br, height: r.height - bt - bb};
-        const boxRadii = layer.inset
-          ? [rad[0] - Math.max(bt, bl), rad[1] - Math.max(bt, br), rad[2] - Math.max(bb, br), rad[3] - Math.max(bb, bl)].map(v => Math.max(0, v))
-          : rad;
-        out.shadows.push({
-          cast: [
-            round(box.left - origin.x + layer.x - grow),
-            round(box.top - origin.y + layer.y - grow),
-            round(box.width + 2 * grow),
-            round(box.height + 2 * grow),
-          ],
-          radii: boxRadii.map(v => (v > 0 ? round(Math.max(0, v + grow)) : 0)),
-          elementRadii: boxRadii.map(round),
-          blur: layer.blur,
-          color: c,
-          inset: layer.inset,
-          what: `${what} ${layer.x}px ${layer.y}px ${layer.blur}px ${layer.spread}px`,
-        });
-      }
-      const ow = px(cs.outlineWidth);
-      const oc = color(cs.outlineColor, opacity);
-      if (cs.outlineStyle !== 'none' && ow > 0 && oc) {
-        const off = px(cs.outlineOffset);
-        const grow = off + ow;
-        out.boxes.push({
-          rect: [round(r.left - origin.x - grow), round(r.top - origin.y - grow), round(r.width + 2 * grow), round(r.height + 2 * grow)],
-          background: null,
-          border: [ow, ow, ow, ow],
-          borderColor: oc,
-          radii: rad.map(v => (v > 0 ? round(v + grow) : 0)),
-          what: `${what} outline`,
-        });
-      }
-      for (const pseudo of ['::before', '::after']) {
-        const ps = getComputedStyle(el, pseudo);
-        if (ps.content === 'none' || ps.content === 'normal' || ps.display === 'none') continue;
-        const paints =
-          color(ps.backgroundColor, opacity) ||
-          (ps.backgroundImage && ps.backgroundImage !== 'none') ||
-          (ps.boxShadow && ps.boxShadow !== 'none') ||
-          ([ps.borderTopWidth, ps.borderRightWidth, ps.borderBottomWidth, ps.borderLeftWidth].some(w => px(w) > 0) && ps.borderTopStyle !== 'none') ||
-          (ps.content !== '""' && ps.content !== "''");
-        if (paints) out.warnings.push(`${what}${pseudo} paints (content ${ps.content}) but its box cannot be measured`);
-      }
+    const boxed = visible && r.width > 0 && r.height > 0;
+    if (boxed) {
+      paintBox(cs, r, opacity, clip, what);
+      visitPseudo(el, cs, r, '::before', opacity, clip, what);
     }
 
     if (el instanceof HTMLInputElement && visible) visitInput(el, cs, opacity, clip);
@@ -456,6 +487,7 @@ export function extractCase(root) {
         visit(child, opacity, childClip);
       }
     }
+    if (boxed) visitPseudo(el, cs, r, '::after', opacity, clip, what);
   }
 
   let opacity = 1;

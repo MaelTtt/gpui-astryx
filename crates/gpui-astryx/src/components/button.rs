@@ -159,16 +159,23 @@ impl RenderOnce for Button {
         ];
         let themed = t.component(Component::Button, &props);
         let on_fill = themed.color(Property::Color, on_fill).unwrap_or(on_fill);
-        let fill_in = |state: Option<&str>| {
-            let style = state.map_or(themed, |s| themed.state(s));
-            style
+        let fill_in = |states: &[&'static str]| {
+            states
+                .iter()
+                .fold(themed, |style, s| style.state(s))
                 .color(Property::BackgroundColor, on_fill)
                 .unwrap_or(fill)
         };
-        let fill = fill_in(None);
-        // Astryx layers its hover and pressed overlays over the fill.
-        let hover = c.overlay_hover.over(fill_in(Some(":hover"))).hsla();
-        let pressed = c.overlay_pressed.over(fill_in(Some(":active"))).hsla();
+        let fill = fill_in(&[]);
+        // Astryx layers its hover and pressed overlays over the fill. A
+        // pressed button is hovered too, so a theme's hover fill shows under
+        // the pressed overlay; a selected one need not be hovered.
+        let hover = c.overlay_hover.over(fill_in(&[":hover"])).hsla();
+        let pressed = c
+            .overlay_pressed
+            .over(fill_in(&[":hover", ":active"]))
+            .hsla();
+        let selected = c.overlay_pressed.over(fill_in(&[":active"])).hsla();
         let frame = ThemedBox::new(&themed, t.radius.element, on_fill);
         let [pad_start, pad_end] = themed_padding_inline(&themed).unwrap_or([t.space.s3; 2]);
         let height = px(self.size.element(t));
@@ -208,7 +215,7 @@ impl RenderOnce for Button {
             .disabled(disabled)
             .selected(self.selected)
             .styles(move |s| {
-                s.selected(move |s| s.bg(pressed))
+                s.selected(move |s| s.bg(selected))
                     .disabled(|s| s.opacity(0.5))
             })
             .when(!outset.is_empty(), |this| {
