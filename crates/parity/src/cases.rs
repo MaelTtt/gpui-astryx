@@ -14,8 +14,8 @@ use gpui_astryx::{
     Checkbox, ControlSize, Divider, DividerVariant, ElementId, ElementSize, Elevation, Heading,
     InputStatus, InputStatusType, IntoElement as _, Kbd, ParentElement as _, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Styled as _, Switch, Text, TextArea, TextColor, TextInput, TextRole,
-    prelude::FluentBuilder as _, px,
+    SegmentedControlLayout, Styled as _, Switch, Tab, TabList, TabListLayout, Text, TextArea,
+    TextColor, TextInput, TextRole, prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -47,6 +47,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<RadioListProps>("RadioList", true, radio_list),
     mapping::<ProgressBarProps>("ProgressBar", false, progress_bar),
     mapping::<SegmentedControlProps>("SegmentedControl", true, segmented_control),
+    mapping::<TabListProps>("TabList", true, tab_list),
     mapping::<TextInputProps>("TextInput", false, text_input),
     mapping::<TextAreaProps>("TextArea", false, text_area),
 ];
@@ -65,8 +66,8 @@ const fn mapping<T: DeserializeOwned>(
 }
 
 /// Each mapped component with the web props it supports (`children`
-/// included when it draws them), and RadioList's and SegmentedControl's
-/// items, which they read as data.
+/// included when it draws them), and the items of RadioList,
+/// SegmentedControl and TabList, which they read as data.
 #[cfg(test)]
 pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     let mut supported: Vec<_> = MAPPINGS
@@ -84,6 +85,7 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
         "SegmentedControlItem",
         fields::<SegmentedControlItemProps>().to_vec(),
     ));
+    supported.push(("Tab", fields::<TabProps>().to_vec()));
     supported
 }
 
@@ -651,6 +653,53 @@ fn segmented_control(
     Ok(control.into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TabListProps {
+    value: String,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    #[serde(default)]
+    layout: Astryx<TabListLayout>,
+    #[serde(default)]
+    has_divider: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TabProps {
+    value: String,
+    label: String,
+    /// Astryx's Tab has no `isDisabled`: it reads `aria-disabled` from the
+    /// props it passes on.
+    #[serde(default, rename = "aria-disabled")]
+    aria_disabled: bool,
+}
+
+fn tab_list(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TabListProps = parse(props)?;
+    let mut list = TabList::new(id)
+        .value(p.value)
+        .size(p.size.0)
+        .layout(p.layout.0)
+        .divider(p.has_divider);
+    for child in children.components()? {
+        if child.component != "Tab" {
+            return Err(format!("a child must be a Tab, got {}", child.component));
+        }
+        if child.children.is_some() {
+            return Err("Tab does not take children".into());
+        }
+        let tab: TabProps = parse(child.props).map_err(|e| format!("Tab: {e}"))?;
+        list = list.tab(Tab::new(tab.value, tab.label).disabled(tab.aria_disabled));
+    }
+    Ok(list.into_any_element())
+}
+
 /// A divider fills its parent, which a case shrinks to fit; `style` gives
 /// it a size, as a page would.
 #[derive(Deserialize)]
@@ -776,7 +825,7 @@ mod tests {
     use gpui_astryx::{
         AstryxValue, Axis, BadgeVariant, ButtonVariant, CardVariant, ControlSize, DividerVariant,
         ElementSize, Elevation, InputStatusType, ProgressBarVariant, SegmentedControlLayout,
-        TextColor, TextRole,
+        TabListLayout, TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -866,6 +915,8 @@ mod tests {
                 "layout",
                 names::<SegmentedControlLayout>(),
             ),
+            ("TabList", "size", names::<ElementSize>()),
+            ("TabList", "layout", names::<TabListLayout>()),
             ("TextInput", "size", names::<ElementSize>()),
             ("TextArea", "size", names::<ElementSize>()),
         ];

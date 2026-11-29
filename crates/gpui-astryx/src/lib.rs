@@ -55,8 +55,8 @@ pub use components::{
     AstryxValue, Badge, BadgeVariant, Button, ButtonVariant, Card, CardVariant, Checkbox,
     ControlSize, Divider, DividerVariant, ElementSize, Elevation, Heading, InputStatus,
     InputStatusType, Kbd, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Switch, Text, TextArea,
-    TextColor, TextInput, TextRole,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Switch, Tab, TabList,
+    TabListLayout, Text, TextArea, TextColor, TextInput, TextRole,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

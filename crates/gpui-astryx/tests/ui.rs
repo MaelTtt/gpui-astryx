@@ -14,8 +14,8 @@ use gpui_astryx::{
     DividerVariant, Elevation, Heading, InputStatus, InteractiveElement as _, IntoElement, Kbd,
     KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ParentElement as _, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, Render, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, SharedString, Styled as _, Switch, TestAppContext, Text, TextArea,
-    TextInput, TextRole, Theme, VisualTestContext, Window,
+    SegmentedControlLayout, SharedString, Styled as _, Switch, Tab, TabList, TestAppContext, Text,
+    TextArea, TextInput, TextRole, Theme, VisualTestContext, Window,
     base::Root,
     div, point, px,
     tokens::{Mode, themes},
@@ -344,6 +344,124 @@ fn segmented_selection_slides_and_respects_reduced_motion(cx: &mut TestAppContex
     click(cx, 150.0, 16.0);
     let jumped = surface_x(cx);
     assert!((jumped[0] - week).abs() < 0.01, "moved at once: {jumped:?}");
+}
+
+/// A tab list whose value lives in `value`: Home, Activity, and Team
+/// (disabled). Reports every pick to `picks`.
+fn tab_list(
+    value: &Rc<RefCell<SharedString>>,
+    picks: &Rc<RefCell<Vec<SharedString>>>,
+) -> impl Fn() -> AnyElement + 'static {
+    let (value, picks) = (value.clone(), picks.clone());
+    move || {
+        let (store, picks) = (value.clone(), picks.clone());
+        TabList::new("sections")
+            .value(value.borrow().clone())
+            .tab(Tab::new("home", "Home"))
+            .tab(Tab::new("activity", "Activity"))
+            .tab(Tab::new("team", "Team").disabled(true))
+            .on_change(move |picked, _, _| {
+                *store.borrow_mut() = picked.clone();
+                picks.borrow_mut().push(picked.clone());
+            })
+            .into_any_element()
+    }
+}
+
+/// The quads with a border in the focus outline color: the focus ring's.
+fn focus_ring_quads(cx: &mut VisualTestContext) -> Vec<gpui::Bounds<gpui::ScaledPixels>> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let ring = cx.tokens().focus.outline_color.hsla();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter(|q| q.border_color == ring && q.border_widths != Default::default())
+            .map(|q| q.bounds)
+            .collect()
+    })
+}
+
+#[gpui::test]
+fn tab_list_picks_by_pointer_and_keyboard(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("activity")));
+    let picks = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, tab_list(&value, &picks));
+
+    click(cx, 20.0, 16.0);
+    assert_eq!(&*value.borrow(), "home");
+    // The disabled tab, at the right, reports nothing.
+    click(cx, 180.0, 16.0);
+    assert_eq!(*picks.borrow(), ["home"]);
+    assert!(focus_ring_quads(cx).is_empty(), "no ring after a click");
+
+    // The list is one tab stop, on the selected tab; the arrows move focus
+    // and skip the disabled tab, and Space picks the focused tab.
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.focus_next(cx);
+    });
+    press(cx, "right");
+    assert!(
+        !focus_ring_quads(cx).is_empty(),
+        "the focused tab shows its ring"
+    );
+    press(cx, "space");
+    assert_eq!(&*value.borrow(), "activity");
+    press(cx, "right");
+    press(cx, "enter");
+    assert_eq!(
+        &*value.borrow(),
+        "home",
+        "Right wraps past the disabled tab"
+    );
+    assert_eq!(*picks.borrow(), ["home", "activity", "home"]);
+}
+
+#[gpui::test]
+fn tab_indicator_fades_to_the_picked_tab(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("home")));
+    let picks = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, tab_list(&value, &picks));
+    // The indicators: quads in the accent's hue, 2px tall, with their alpha.
+    let indicators = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let accent = cx.tokens().color.accent.hsla();
+            let height = 2.0 * window.scale_factor();
+            let mut found: Vec<(f32, f32)> = window
+                .rendered_scene()
+                .quads
+                .iter()
+                .filter_map(|q| {
+                    let c = q.background.as_solid()?;
+                    ((q.bounds.size.height.0 - height).abs() < 0.01
+                        && (c.h - accent.h).abs() < 0.01
+                        && c.a > 0.0)
+                        .then(|| (q.bounds.origin.x.0 / window.scale_factor(), c.a))
+                })
+                .collect();
+            found.dedup_by(|a, b| a.0 == b.0);
+            found
+        })
+    };
+    let rest = indicators(cx);
+    assert_eq!(rest.len(), 1, "{rest:?}");
+    assert!((rest[0].1 - 1.0).abs() < 0.01);
+
+    click(cx, 100.0, 16.0);
+    assert_eq!(&*value.borrow(), "activity");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(40));
+    let fading = indicators(cx);
+    assert_eq!(fading.len(), 2, "both underlines while fading: {fading:?}");
+    assert!(fading.iter().all(|(_, a)| *a < 1.0), "{fading:?}");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(400));
+    let after = indicators(cx);
+    assert_eq!(after.len(), 1, "{after:?}");
+    assert!(after[0].0 > rest[0].0, "under Activity: {after:?}");
 }
 /// A text input whose value lives in `value`; `accept` decides whether an
 /// edit is stored. Reports every edit to `reported`.
@@ -717,6 +835,18 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .item(SegmentedControlItem::new("a", "A"))
                     .item(SegmentedControlItem::new("b", "B").disabled(true))
                     .item(SegmentedControlItem::new("c", "C").label_hidden(true)),
+            )
+            .child(
+                TabList::new("tabs")
+                    .value("a")
+                    .divider(true)
+                    .tab(Tab::new("a", "A").end_content(Badge::new("3")))
+                    .tab(Tab::new("b", "B").disabled(true))
+                    .tab(
+                        Tab::new("c", "C")
+                            .icon(div().size_full())
+                            .label_hidden(true),
+                    ),
             )
             .child(
                 TextInput::new("t", "Name")

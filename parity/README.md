@@ -146,7 +146,10 @@ each case's screenshots are compared too, at 2 device pixels per CSS pixel:
 
 Each case starts on a whole pixel on both sides (the harness rounds each
 case's slot up to a whole pixel), because both renderers snap paint to the
-pixel grid by page position.
+pixel grid by page position. Each screenshot spans the case's size snapped
+to device pixels, as GPUI lays it out, rounded up to a whole pixel, so a
+case 201.03px wide on the web and 201px in GPUI gets screenshots of one
+width.
 
 A case whose difference is a known limit declares it, as WPT reftests do,
 with a `fuzzy` allowance and the reason: how many pixels may differ

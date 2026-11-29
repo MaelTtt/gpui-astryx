@@ -1,0 +1,97 @@
+{
+  "component": "TabList",
+  "cases": [
+    {"name": "default", "props": {"value": "home"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Team", "value": "team"}}
+     ]},
+    {"name": "sm", "props": {"value": "activity", "size": "sm"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Team", "value": "team"}}
+     ]},
+    {"name": "lg", "props": {"value": "team", "size": "lg"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Team", "value": "team"}}
+     ]},
+    {"name": "fill", "props": {"value": "list", "layout": "fill"}, "width": 360,
+     "children": [
+       {"component": "Tab", "props": {"label": "Grid", "value": "grid"}},
+       {"component": "Tab", "props": {"label": "List", "value": "list"}},
+       {"component": "Tab", "props": {"label": "Calendar", "value": "calendar"}}
+     ]},
+    {"name": "divider", "props": {"value": "home", "hasDivider": true},
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Team", "value": "team"}}
+     ]},
+    {"name": "divider-fill-lg", "props": {"value": "grid", "hasDivider": true, "layout": "fill", "size": "lg"}, "width": 360,
+     "children": [
+       {"component": "Tab", "props": {"label": "Grid", "value": "grid"}},
+       {"component": "Tab", "props": {"label": "List", "value": "list"}}
+     ]},
+    {"name": "no-selection", "props": {"value": ""},
+     "children": [
+       {"component": "Tab", "props": {"label": "Newest", "value": "new"}},
+       {"component": "Tab", "props": {"label": "Oldest", "value": "old"}}
+     ]},
+    {"name": "tab-disabled", "props": {"value": "free"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Free", "value": "free"}},
+       {"component": "Tab", "props": {"label": "Pro", "value": "pro"}},
+       {"component": "Tab", "props": {"label": "Team", "value": "team", "aria-disabled": true}}
+     ]},
+    {"name": "hover", "props": {"value": "home"}, "state": "hover",
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Team", "value": "team"}}
+     ]},
+    {"name": "hover-selected", "props": {"value": "activity"}, "state": "hover",
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Team", "value": "team"}}
+     ]},
+    {"name": "hover-disabled", "props": {"value": "home"}, "state": "hover",
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity", "aria-disabled": true}},
+       {"component": "Tab", "props": {"label": "Team", "value": "team"}}
+     ]},
+    {"name": "pressed", "props": {"value": "home"}, "state": "pressed",
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Team", "value": "team"}}
+     ]},
+    {"name": "pressed-selected", "props": {"value": "activity", "hasDivider": true}, "state": "pressed",
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Team", "value": "team"}}
+     ]},
+    {"name": "focus", "props": {"value": "home"}, "state": "focus", "keys": ["Escape"],
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Team", "value": "team"}}
+     ]},
+    {"name": "focus-divider", "props": {"value": "home", "hasDivider": true}, "state": "focus", "keys": ["Escape"],
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}}
+     ]},
+    {"name": "focus-no-selection", "props": {"value": "", "size": "sm"}, "state": "focus", "keys": ["Escape"],
+     "children": [
+       {"component": "Tab", "props": {"label": "Newest", "value": "new"}},
+       {"component": "Tab", "props": {"label": "Oldest", "value": "old"}}
+     ]}
+  ]
+}

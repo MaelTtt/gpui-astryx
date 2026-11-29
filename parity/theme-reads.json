@@ -157,6 +157,30 @@
     "switch-thumb": {
       "reads": []
     },
+    "tab": {
+      "reads": []
+    },
+    "tab-indicator": {
+      "reads": []
+    },
+    "tab-list": {
+      "reads": []
+    },
+    "tab-menu": {
+      "reads": []
+    },
+    "tab-menu-dropdown": {
+      "reads": []
+    },
+    "tab-menu-item": {
+      "reads": []
+    },
+    "tab-scroll-button": {
+      "reads": []
+    },
+    "tab-strip": {
+      "reads": []
+    },
     "text": {
       "reads": [
         "font-family",

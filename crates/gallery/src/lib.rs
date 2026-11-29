@@ -17,6 +17,8 @@ pub struct Gallery {
     density: SharedString,
     view: SharedString,
     range: SharedString,
+    section: SharedString,
+    layout: SharedString,
     name: SharedString,
     email: SharedString,
     password: SharedString,
@@ -43,6 +45,8 @@ impl Gallery {
             density: "comfortable".into(),
             view: "week".into(),
             range: "30d".into(),
+            section: "overview".into(),
+            layout: "grid".into(),
             name: "Ada Lovelace".into(),
             email: "ada@example".into(),
             password: "hunter2".into(),
@@ -387,6 +391,43 @@ impl Render for Gallery {
                     .item(SegmentedControlItem::new("off", "Off")),
             );
 
+        let tabs = div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap_5()
+            .w(px(360.0))
+            .child(
+                TabList::new("sections")
+                    .divider(true)
+                    .value(self.section.clone())
+                    .tab(Tab::new("overview", "Overview"))
+                    .tab(
+                        Tab::new("activity", "Activity")
+                            .end_content(Badge::new("3").variant(BadgeVariant::Info)),
+                    )
+                    .tab(Tab::new("settings", "Settings"))
+                    .tab(Tab::new("billing", "Billing").disabled(true))
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.section = value.clone();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                TabList::new("layouts")
+                    .size(ElementSize::Sm)
+                    .layout(TabListLayout::Fill)
+                    .w_full()
+                    .value(self.layout.clone())
+                    .tab(Tab::new("grid", "Grid"))
+                    .tab(Tab::new("list", "List"))
+                    .tab(Tab::new("calendar", "Calendar"))
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.layout = value.clone();
+                        cx.notify();
+                    })),
+            );
+
         let inputs = div()
             .flex()
             .flex_col()
@@ -600,6 +641,11 @@ impl Render for Gallery {
                                         "SegmentedControl",
                                         "Controlled; the selection slides between segments.",
                                         segmented,
+                                    ))
+                                    .child(section(
+                                        "TabList",
+                                        "Controlled; arrows move between tabs, Enter picks.",
+                                        tabs,
                                     ))
                                     .child(section(
                                         "TextInput",

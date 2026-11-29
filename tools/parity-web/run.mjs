@@ -194,13 +194,16 @@ async function capture(browser, url, spec, out, combos) {
         return {x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height};
       }, i);
       const shot = `web-${i}.png`;
+      // The case's size on the device pixel grid, as GPUI lays it out, then
+      // rounded up to a whole pixel as in crates/parity/src/render.rs.
+      const snapped = v => Math.ceil(Math.round(v * SCALE) / SCALE);
       await page.screenshot({
         path: path.join(dir, shot),
         clip: {
           x: box.x - MARGIN,
           y: box.y - MARGIN,
-          width: Math.ceil(box.width) + 2 * MARGIN,
-          height: Math.ceil(box.height) + 2 * MARGIN,
+          width: snapped(box.width) + 2 * MARGIN,
+          height: snapped(box.height) + 2 * MARGIN,
         },
         captureBeyondViewport: true,
       });
