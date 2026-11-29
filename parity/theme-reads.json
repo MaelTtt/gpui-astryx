@@ -90,6 +90,12 @@
         "--*"
       ]
     },
+    "kbd": {
+      "reads": []
+    },
+    "kbd-key": {
+      "reads": []
+    },
     "progress-bar": {
       "reads": [
         "--*"

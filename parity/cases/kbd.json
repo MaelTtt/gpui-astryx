@@ -1,0 +1,17 @@
+{
+  "component": "Kbd",
+  "cases": [
+    {"name": "letter", "props": {"keys": "k"}},
+    {"name": "mod-k", "props": {"keys": "mod+k"}},
+    {"name": "mod-shift-p", "props": {"keys": "mod+shift+p"}},
+    {"name": "modifiers", "props": {"keys": "ctrl+alt+shift"}},
+    {"name": "meta", "props": {"keys": "meta"}},
+    {"name": "escape", "props": {"keys": "esc"}},
+    {"name": "plus", "props": {"keys": "shift+plus"}},
+    {"name": "function-key", "props": {"keys": "f12"}},
+    {"name": "enter", "props": {"keys": "enter"}},
+    {"name": "return-alias", "props": {"keys": "return"}},
+    {"name": "backspace", "props": {"keys": "backspace"}},
+    {"name": "tab", "props": {"keys": "tab"}}
+  ]
+}

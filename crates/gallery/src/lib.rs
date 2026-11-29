@@ -230,6 +230,25 @@ impl Render for Gallery {
                 ),
             );
 
+        let shortcuts = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                row()
+                    .child(Kbd::new("mod+k"))
+                    .child(Kbd::new("mod+shift+p"))
+                    .child(Kbd::new("alt+enter"))
+                    .child(Kbd::new("esc")),
+            )
+            .child(
+                row()
+                    .child(Kbd::new("up+down+left+right"))
+                    .child(Kbd::new("shift+plus"))
+                    .child(Kbd::new("ctrl+backspace"))
+                    .child(Kbd::new("tab")),
+            );
+
         let controls = div()
             .flex()
             .flex_col()
@@ -553,6 +572,11 @@ impl Render for Gallery {
                                         "Badge",
                                         "Status and decorative colors.",
                                         badges,
+                                    ))
+                                    .child(section(
+                                        "Kbd",
+                                        "Keyboard shortcuts; modifiers follow the platform.",
+                                        shortcuts,
                                     ))
                                     .child(section(
                                         "Switch and Checkbox",

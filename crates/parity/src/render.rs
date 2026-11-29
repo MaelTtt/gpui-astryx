@@ -398,6 +398,50 @@ fn logical_quads(quads: &[Quad]) -> Vec<(usize, Quad)> {
             && inner.bottom_right().y <= outer.bottom_right().y
     };
     let fragment = |q: &Quad| !contains(&q.content_mask.bounds, &q.bounds);
+    let plain =
+        |q: &Quad| q.corner_radii == Corners::default() && q.border_widths == Edges::default();
+    // GPUI draws a square box's border as plain rectangles of the border
+    // color, one per side that has one. A box with a border on a single side
+    // leaves one such strip, which looks like any plain quad clipped by an
+    // overflow. It is the box's border when the box's own background quad,
+    // painted before it, has the same bounds and the strip lies flush along
+    // one edge for that edge's whole length.
+    let lone_border = |n: usize| -> Option<Quad> {
+        let strip = &quads[n];
+        let color = strip.background.as_solid()?;
+        let outer = strip.bounds;
+        let shown = strip.content_mask.bounds.intersect(&outer);
+        let (full_width, full_height) = (
+            shown.size.width >= outer.size.width,
+            shown.size.height >= outer.size.height,
+        );
+        let mut widths = Edges::default();
+        match (full_width, full_height) {
+            (true, false) if shown.origin.y <= outer.origin.y => {
+                widths.top = shown.size.height;
+            }
+            (true, false) if shown.bottom_right().y >= outer.bottom_right().y => {
+                widths.bottom = shown.size.height;
+            }
+            (false, true) if shown.origin.x <= outer.origin.x => {
+                widths.left = shown.size.width;
+            }
+            (false, true) if shown.bottom_right().x >= outer.bottom_right().x => {
+                widths.right = shown.size.width;
+            }
+            _ => return None,
+        }
+        let owner = quads[..n]
+            .iter()
+            .any(|q| q.bounds == outer && plain(q) && !fragment(q));
+        (plain(strip) && owner).then(|| Quad {
+            background: gpui_astryx::Hsla { a: 0.0, ..color }.into(),
+            border_color: color,
+            border_widths: widths,
+            content_mask: ContentMask { bounds: outer },
+            ..*strip
+        })
+    };
 
     let mut out = Vec::new();
     let mut groups: Vec<(Bounds<ScaledPixels>, Vec<usize>)> = Vec::new();
@@ -413,7 +457,8 @@ fn logical_quads(quads: &[Quad]) -> Vec<(usize, Quad)> {
 
     for (outer, pieces) in groups {
         if pieces.len() == 1 {
-            out.push((pieces[0], quads[pieces[0]]));
+            let n = pieces[0];
+            out.push((n, lone_border(n).unwrap_or(quads[n])));
             continue;
         }
         let touches_edge = |m: &Bounds<ScaledPixels>| {
@@ -422,8 +467,6 @@ fn logical_quads(quads: &[Quad]) -> Vec<(usize, Quad)> {
                 || m.bottom_right().x >= outer.bottom_right().x
                 || m.bottom_right().y >= outer.bottom_right().y
         };
-        let plain =
-            |q: &Quad| q.corner_radii == Corners::default() && q.border_widths == Edges::default();
         let mut interiors = Vec::new();
         let mut plain_strips = Vec::new();
         // A rounded or translucent border's strips are each the whole quad.
@@ -830,5 +873,38 @@ mod tests {
         assert_eq!(q.border_color, black());
         assert_eq!(q.border_widths, Edges::all(ScaledPixels(2.0)));
         assert_eq!(q.content_mask.bounds, outer);
+    }
+
+    #[test]
+    fn a_border_on_one_side_of_a_square_box_is_its_border() {
+        let outer = bounds(0.0, 0.0, 20.0, 20.0);
+        let fill = quad(outer, white());
+        let strip = Quad {
+            content_mask: ContentMask {
+                bounds: bounds(0.0, 18.0, 20.0, 2.0),
+            },
+            ..quad(outer, black())
+        };
+        let merged = merge_borders(logical_quads(&[fill, strip]));
+        assert_eq!(merged.len(), 1);
+        let (n, q) = merged[0];
+        assert_eq!(n, 0);
+        assert_eq!(q.background.as_solid(), Some(white()));
+        assert_eq!(q.border_color, black());
+        assert_eq!(
+            q.border_widths,
+            Edges {
+                bottom: ScaledPixels(2.0),
+                ..Edges::default()
+            }
+        );
+        assert_eq!(q.bounds, outer);
+
+        // A box clipped by an overflow, with no quad of its own under it, is
+        // not a border.
+        let clipped = logical_quads(&[strip]);
+        assert_eq!(clipped.len(), 1);
+        assert_eq!(clipped[0].1.border_widths, Edges::default());
+        assert_eq!(clipped[0].1.background.as_solid(), Some(black()));
     }
 }

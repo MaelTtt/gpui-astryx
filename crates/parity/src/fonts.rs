@@ -1,5 +1,6 @@
 //! Which fonts GPUI really drew with. A pass-through platform text system
-//! records each font GPUI resolves and the fonts of each line it shapes.
+//! records each font GPUI resolves and the fonts the shaper used for each
+//! line, fallbacks included (a glyph the first family lacks).
 
 use std::{
     borrow::Cow,
@@ -10,12 +11,12 @@ use std::{
 use gpui_astryx::{
     Bounds, DevicePixels, Font, FontId, FontMetrics, FontRun, GlyphId, Hsla, LineLayout,
     MissingGlyphSink, Pixels, PlatformTextSystem, RenderGlyphParams, Result, Size,
-    TextRenderingMode,
+    TextRenderingMode, font,
 };
 
-/// A shaped line: its text and the fonts of its runs, each with its share of
-/// the text in bytes.
-type Shaped = (String, Vec<(FontId, usize)>);
+/// A shaped line: its text and the font of each glyph, by the glyph's byte
+/// offset in the text, in offset order.
+type Shaped = (String, Vec<(usize, FontId)>);
 
 pub(crate) struct RecordingTextSystem {
     inner: Arc<dyn PlatformTextSystem>,
@@ -45,23 +46,25 @@ impl RecordingTextSystem {
     /// em.
     pub(crate) fn recorded_fonts(&self) -> (BTreeMap<String, u32>, BTreeMap<String, [f32; 2]>) {
         let recorded = self.recorded.lock().expect("recorded");
-        let families = self.families.lock().expect("families");
+        let mut families = self.families.lock().expect("families");
         let mut counts = BTreeMap::new();
         let mut metrics = BTreeMap::new();
-        for (text, runs) in recorded.iter() {
-            let mut start = 0;
-            for &(id, len) in runs {
-                let run = text.get(start..start + len).unwrap_or_default();
-                start += len;
-                let visible = run.chars().filter(|c| !c.is_whitespace()).count();
-                if visible == 0 {
+        for (text, glyphs) in recorded.iter() {
+            for (offset, ch) in text.char_indices() {
+                if ch.is_whitespace() {
                     continue;
                 }
-                let family = families
-                    .get(&id)
-                    .cloned()
-                    .unwrap_or_else(|| format!("{id:?}"));
-                *counts.entry(family.clone()).or_insert(0) += visible as u32;
+                // A character without a glyph of its own (the tail of a
+                // ligature) is drawn by the font of the glyph before it.
+                let Some(&(_, id)) = glyphs
+                    .partition_point(|&(index, _)| index <= offset)
+                    .checked_sub(1)
+                    .and_then(|ix| glyphs.get(ix))
+                else {
+                    continue;
+                };
+                let family = self.family(&mut families, id);
+                *counts.entry(family.clone()).or_insert(0) += 1;
                 metrics.entry(family).or_insert_with(|| {
                     let m = self.inner.font_metrics(id);
                     let em = m.units_per_em as f32;
@@ -70,6 +73,24 @@ impl RecordingTextSystem {
             }
         }
         (counts, metrics)
+    }
+
+    /// The family of a font the shaper used. Fonts GPUI was asked for are
+    /// known; a fallback font was found by the shaper, and is named by
+    /// looking up every installed family (GPUI answers with the same font id
+    /// for the same face).
+    fn family(&self, families: &mut HashMap<FontId, String>, id: FontId) -> String {
+        if !families.contains_key(&id) {
+            for name in self.inner.all_font_names() {
+                if let Ok(found) = self.inner.font_id(&font(name.clone())) {
+                    families.entry(found).or_insert(name);
+                }
+            }
+        }
+        families
+            .get(&id)
+            .cloned()
+            .unwrap_or_else(|| format!("{id:?}"))
     }
 }
 impl PlatformTextSystem for RecordingTextSystem {
@@ -128,11 +149,18 @@ impl PlatformTextSystem for RecordingTextSystem {
     }
 
     fn layout_line(&self, text: &str, font_size: Pixels, runs: &[FontRun]) -> LineLayout {
-        self.recorded.lock().expect("recorded").push((
-            text.to_owned(),
-            runs.iter().map(|r| (r.font_id, r.len)).collect(),
-        ));
-        self.inner.layout_line(text, font_size, runs)
+        let layout = self.inner.layout_line(text, font_size, runs);
+        let mut glyphs: Vec<(usize, FontId)> = layout
+            .runs
+            .iter()
+            .flat_map(|run| run.glyphs.iter().map(|g| (g.index, run.font_id)))
+            .collect();
+        glyphs.sort_by_key(|&(index, _)| index);
+        self.recorded
+            .lock()
+            .expect("recorded")
+            .push((text.to_owned(), glyphs));
+        layout
     }
 
     fn recommended_rendering_mode(&self, font_id: FontId, font_size: Pixels) -> TextRenderingMode {

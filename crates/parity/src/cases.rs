@@ -12,7 +12,7 @@ use serde_json::{Map, Value};
 use gpui_astryx::{
     AnyElement, AstryxValue, Axis, Badge, BadgeVariant, Button, ButtonVariant, Card, CardVariant,
     Checkbox, ControlSize, Divider, DividerVariant, ElementId, ElementSize, Elevation, Heading,
-    InputStatus, InputStatusType, IntoElement as _, ParentElement as _, ProgressBar,
+    InputStatus, InputStatusType, IntoElement as _, Kbd, ParentElement as _, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
     SegmentedControlLayout, Styled as _, Switch, Text, TextArea, TextColor, TextInput, TextRole,
     prelude::FluentBuilder as _, px,
@@ -37,6 +37,7 @@ struct Mapping {
 const MAPPINGS: &[Mapping] = &[
     mapping::<ButtonProps>("Button", false, button),
     mapping::<BadgeProps>("Badge", false, badge),
+    mapping::<KbdProps>("Kbd", false, kbd),
     mapping::<CardProps>("Card", true, card),
     mapping::<TextProps>("Text", true, text),
     mapping::<HeadingProps>("Heading", true, heading),
@@ -216,6 +217,21 @@ fn badge(
 ) -> Result<AnyElement, String> {
     let p: BadgeProps = parse(props)?;
     Ok(Badge::new(p.label).variant(p.variant.0).into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct KbdProps {
+    keys: String,
+}
+
+fn kbd(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    _: ElementId,
+) -> Result<AnyElement, String> {
+    let p: KbdProps = parse(props)?;
+    Ok(Kbd::new(p.keys).into_any_element())
 }
 
 #[derive(Deserialize)]

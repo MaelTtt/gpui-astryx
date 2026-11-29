@@ -11,7 +11,7 @@ use std::{
 use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Badge, BadgeVariant, Button,
     ButtonVariant, Card, CardVariant, Checkbox, ColorExt as _, Context, ControlSize, Divider,
-    DividerVariant, Elevation, Heading, InputStatus, InteractiveElement as _, IntoElement,
+    DividerVariant, Elevation, Heading, InputStatus, InteractiveElement as _, IntoElement, Kbd,
     KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ParentElement as _, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, Render, SegmentedControl, SegmentedControlItem,
     SegmentedControlLayout, SharedString, Styled as _, Switch, TestAppContext, Text, TextArea,
@@ -687,6 +687,7 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .elevation(Elevation::High),
             )
             .child(Badge::new("New").variant(BadgeVariant::Success))
+            .child(Kbd::new("mod+shift+k"))
             .child(
                 Card::new()
                     .variant(CardVariant::Muted)
