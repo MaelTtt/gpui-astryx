@@ -128,12 +128,17 @@ pub struct Theme {
     pub dark: Tokens,
 }
 
-/// The status icons a theme draws (Astryx's `getIcon`).
+/// The icons components draw from a theme's registry (Astryx's `getIcon`).
 #[derive(Debug, PartialEq)]
 pub struct Icons {
     pub success: Icon,
     pub error: Icon,
     pub warning: Icon,
+    pub info: Icon,
+    /// A dismiss button's cross.
+    pub close: Icon,
+    /// A disclosure toggle's chevron, pointing down.
+    pub chevron_down: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current

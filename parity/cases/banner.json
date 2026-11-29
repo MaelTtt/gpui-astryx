@@ -1,0 +1,28 @@
+{
+  "component": "Banner",
+  "cases": [
+    {"name": "info", "props": {"style": {"width": 480}, "status": "info", "title": "New version available"}},
+    {"name": "warning", "props": {"style": {"width": 480}, "status": "warning", "title": "Storage almost full", "description": "You have used 90% of your storage."}},
+    {"name": "error", "props": {"style": {"width": 480}, "status": "error", "title": "Something went wrong", "description": "Please try again later."}},
+    {"name": "success", "props": {"style": {"width": 480}, "status": "success", "title": "Changes saved", "description": "Your profile is up to date."}},
+    {"name": "dismissable", "props": {"style": {"width": 480}, "status": "info", "title": "Welcome back", "isDismissable": true}},
+    {"name": "dismissable-description", "props": {"style": {"width": 480}, "status": "error", "title": "Upload failed", "description": "The file is larger than 10 MB.", "isDismissable": true}},
+    {"name": "dismiss-label", "props": {"style": {"width": 480}, "status": "success", "title": "Saved", "isDismissable": true, "dismissLabel": "Close"}},
+    {"name": "end-content", "width": 480, "props": {"status": "warning", "title": "Connection lost", "endContent": {"component": "Button", "props": {"label": "Retry", "size": "sm"}}}},
+    {"name": "end-content-ghost-dismissable", "width": 480, "props": {"status": "error", "title": "Sync paused", "description": "Your changes are stored on this device.", "isDismissable": true, "endContent": {"component": "Button", "props": {"label": "Resume", "variant": "ghost", "size": "sm"}}}},
+    {"name": "custom-icon", "props": {"style": {"width": 480}, "status": "info", "title": "Beta feature", "icon": {"component": "Badge", "props": {"label": "New"}}}},
+    {"name": "section", "props": {"style": {"width": 480}, "status": "warning", "container": "section", "title": "Scheduled maintenance", "description": "The service is unavailable on Sunday morning.", "isDismissable": true}},
+    {"name": "elevation-low", "props": {"style": {"width": 480}, "status": "info", "title": "Low elevation", "elevation": "low"}},
+    {"name": "elevation-med", "props": {"style": {"width": 480}, "status": "success", "title": "Medium elevation", "elevation": "med"}},
+    {"name": "elevation-high", "props": {"style": {"width": 480}, "status": "error", "title": "High elevation", "elevation": "high", "isDismissable": true}},
+    {"name": "section-elevation", "props": {"style": {"width": 480}, "status": "info", "container": "section", "title": "Section with elevation", "elevation": "med"}},
+    {"name": "collapsed", "props": {"style": {"width": 480}, "status": "error", "title": "Multiple errors found", "description": "Fix these issues to continue."}, "children": {"component": "Text", "children": "The email address is invalid."}},
+    {"name": "expanded", "props": {"style": {"width": 480}, "status": "error", "title": "Multiple errors found", "description": "Fix these issues to continue.", "isDismissable": true, "collapsible": {"defaultIsOpen": true}}, "children": [{"component": "Text", "props": {"display": "block"}, "children": "The email address is invalid."}, {"component": "Text", "props": {"display": "block"}, "children": "The password is too short."}]},
+    {"name": "not-collapsible", "props": {"style": {"width": 480}, "status": "warning", "title": "Configuration changes", "collapsible": false}, "children": {"component": "Text", "children": "Restart the server to apply them."}},
+    {"name": "section-expanded", "props": {"style": {"width": 480}, "status": "success", "container": "section", "title": "Deployed", "collapsible": {"isOpen": true}}, "children": {"component": "Text", "children": "All checks passed."}},
+    {"name": "expanded-elevation", "props": {"style": {"width": 480}, "status": "info", "title": "Details", "elevation": "low", "collapsible": {"defaultIsOpen": true}}, "children": {"component": "Text", "children": "More information about this message."}},
+    {"name": "narrow", "props": {"style": {"width": 280}, "status": "warning", "title": "Your trial ends in three days", "description": "Upgrade your plan to keep all your projects.", "isDismissable": true}},
+    {"name": "focus-dismiss", "state": "focus", "keys": ["Escape"], "props": {"style": {"width": 480}, "status": "info", "title": "Welcome back", "isDismissable": true}},
+    {"name": "focus-toggle", "state": "focus", "keys": ["Escape"], "props": {"style": {"width": 480}, "status": "success", "title": "Details"}, "children": {"component": "Text", "children": "Hidden content."}}
+  ]
+}

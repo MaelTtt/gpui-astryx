@@ -2,6 +2,7 @@
 //! screenshots (`cargo xtask shot`).
 
 use gpui_astryx::{
+    prelude::FluentBuilder as _,
     tokens::{Mode, themes},
     *,
 };
@@ -24,6 +25,8 @@ pub struct Gallery {
     password: SharedString,
     bio: SharedString,
     note: SharedString,
+    details_open: bool,
+    welcome_dismissed: bool,
 }
 
 impl Default for Gallery {
@@ -52,6 +55,8 @@ impl Gallery {
             password: "hunter2".into(),
             bio: "Mathematician and writer.\nFirst to publish an algorithm for a machine.".into(),
             note: "The engine weaves algebraic patterns as the loom weaves flowers.".into(),
+            details_open: true,
+            welcome_dismissed: false,
         }
     }
 
@@ -547,6 +552,46 @@ impl Render for Gallery {
                     .value_label(true)
                     .disabled(true),
             );
+        let banners = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .when(!self.welcome_dismissed, |this| {
+                this.child(
+                    Banner::new("welcome", BannerStatus::Info, "Welcome back")
+                        .dismissable(true)
+                        .on_dismiss(cx.listener(|this, _, _, cx| {
+                            this.welcome_dismissed = true;
+                            cx.notify();
+                        })),
+                )
+            })
+            .child(
+                Banner::new("storage", BannerStatus::Warning, "Storage almost full")
+                    .description("You have used 90% of your storage.")
+                    .end_content(
+                        Button::new("upgrade", "Upgrade")
+                            .variant(ButtonVariant::Ghost)
+                            .size(ElementSize::Sm),
+                    ),
+            )
+            .child(
+                Banner::new("errors", BannerStatus::Error, "Multiple errors found")
+                    .description("Fix these issues to continue.")
+                    .open(self.details_open)
+                    .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                        this.details_open = *open;
+                        cx.notify();
+                    }))
+                    .child(Text::new("The email address is invalid."))
+                    .child(Text::new("The password is too short.")),
+            )
+            .child(
+                Banner::new("deployed", BannerStatus::Success, "Deployed")
+                    .container(BannerContainer::Section)
+                    .elevation(Elevation::Med),
+            );
+
         let cards = row().items_start().children(
             [
                 ("Default", CardVariant::Default, Elevation::None),
@@ -623,6 +668,11 @@ impl Render for Gallery {
                                         "Switch and Checkbox",
                                         "Controlled; click or use Tab and Space.",
                                         controls,
+                                    ))
+                                    .child(section(
+                                        "Banner",
+                                        "Statuses, actions, dismissal and collapsible details.",
+                                        banners,
                                     )),
                             )
                             .child(

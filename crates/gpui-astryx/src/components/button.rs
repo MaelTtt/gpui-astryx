@@ -56,6 +56,7 @@ pub struct Button {
     disabled: bool,
     selected: bool,
     icon_only: bool,
+    text_primary: Option<Color>,
     on_click: Option<ClickHandler>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
@@ -72,6 +73,7 @@ impl Button {
             disabled: false,
             selected: false,
             icon_only: false,
+            text_primary: None,
             on_click: None,
             children: Vec::new(),
             style: StyleRefinement::default(),
@@ -118,6 +120,18 @@ impl Button {
         self
     }
 
+    pub(crate) fn is_ghost(&self) -> bool {
+        self.variant == ButtonVariant::Ghost
+    }
+
+    /// The primary text color this button alone sees, as a container that
+    /// sets `--color-text-primary` on it (Banner's built-in controls).
+    #[must_use]
+    pub(crate) fn text_primary(mut self, color: Color) -> Self {
+        self.text_primary = Some(color);
+        self
+    }
+
     #[must_use]
     pub fn on_click(
         mut self,
@@ -147,10 +161,11 @@ impl RenderOnce for Button {
         let theme = cx.theme();
         let t = cx.tokens();
         let c = &t.color;
+        let text_primary = self.text_primary.unwrap_or(c.text_primary);
         let (fill, on_fill) = match self.variant {
             ButtonVariant::Primary => (c.accent, c.on_accent),
-            ButtonVariant::Secondary => (c.neutral, c.text_primary),
-            ButtonVariant::Ghost => (Color::rgba(0), c.text_primary),
+            ButtonVariant::Secondary => (c.neutral, text_primary),
+            ButtonVariant::Ghost => (Color::rgba(0), text_primary),
             ButtonVariant::Destructive => (c.error, c.on_error),
         };
         let props = [

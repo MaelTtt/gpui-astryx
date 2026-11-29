@@ -2,6 +2,7 @@
 //! sizes and token usage; behavior comes from GPUI Kit's `gpui-base`.
 
 mod badge;
+mod banner;
 mod button;
 mod card;
 mod checkbox;
@@ -22,6 +23,7 @@ mod text_field;
 mod text_input;
 
 pub use badge::{Badge, BadgeVariant};
+pub use banner::{Banner, BannerContainer, BannerStatus};
 pub use button::{Button, ButtonVariant};
 pub use card::{Card, CardVariant};
 pub use checkbox::Checkbox;

@@ -14,6 +14,9 @@ pub(crate) enum Glyph {
     Success,
     Error,
     Warning,
+    Info,
+    Close,
+    ChevronDown,
 }
 
 impl Glyph {
@@ -23,6 +26,9 @@ impl Glyph {
             Self::Success => &icons.success,
             Self::Error => &icons.error,
             Self::Warning => &icons.warning,
+            Self::Info => &icons.info,
+            Self::Close => &icons.close,
+            Self::ChevronDown => &icons.chevron_down,
         }
     }
 }
@@ -30,15 +36,36 @@ impl Glyph {
 /// `icon` painted with `color` in a `size` pixel square, as an SVG at
 /// `width`/`height` `size` scales its view box.
 pub(crate) fn icon(icon: &'static Icon, size: f32, color: Hsla) -> impl IntoElement {
+    painted(icon, size, Some(color), false)
+}
+
+/// [`icon`] in the inherited text color, as Astryx's `color="inherit"`
+/// paints `currentColor`, turned half a turn about its center when
+/// `turned`, as CSS `rotate(180deg)` turns it.
+pub(crate) fn current_color_icon(icon: &'static Icon, size: f32, turned: bool) -> impl IntoElement {
+    painted(icon, size, None, turned)
+}
+
+fn painted(icon: &'static Icon, size: f32, color: Option<Hsla>, turned: bool) -> impl IntoElement {
     canvas(
         |_, _, _| {},
-        move |bounds, (), window, _| paint(icon, bounds, size, color, window),
+        move |bounds, (), window, _| {
+            let color = color.unwrap_or_else(|| window.text_style().color);
+            paint(icon, bounds, size, color, turned, window);
+        },
     )
     .flex_none()
     .size(px(size))
 }
 
-fn paint(icon: &Icon, bounds: Bounds<Pixels>, size: f32, color: Hsla, window: &mut Window) {
+fn paint(
+    icon: &Icon,
+    bounds: Bounds<Pixels>,
+    size: f32,
+    color: Hsla,
+    turned: bool,
+    window: &mut Window,
+) {
     let scale = size / icon.view_box;
     // `PathStyle` is not `Clone`; each path builds its own.
     let style = || match icon.paint {
@@ -66,7 +93,15 @@ fn paint(icon: &Icon, bounds: Bounds<Pixels>, size: f32, color: Hsla, window: &m
         }),
     };
     let origin = bounds.origin;
-    let at = |[x, y]: [f32; 2]| point(origin.x + px(x * scale), origin.y + px(y * scale));
+    // A half turn keeps an arc's sweep direction, so only points move.
+    let at = |[x, y]: [f32; 2]| {
+        let [x, y] = if turned {
+            [icon.view_box - x, icon.view_box - y]
+        } else {
+            [x, y]
+        };
+        point(origin.x + px(x * scale), origin.y + px(y * scale))
+    };
     let trace = |path: &mut PathBuilder, data: &str| {
         for command in parse(data) {
             match command {
@@ -309,7 +344,14 @@ mod tests {
     #[test]
     fn every_theme_icon_parses() {
         for theme in astryx_tokens::themes::ALL {
-            for glyph in [Glyph::Success, Glyph::Error, Glyph::Warning] {
+            for glyph in [
+                Glyph::Success,
+                Glyph::Error,
+                Glyph::Warning,
+                Glyph::Info,
+                Glyph::Close,
+                Glyph::ChevronDown,
+            ] {
                 for data in glyph.of(&theme.icons).paths {
                     let commands = parse(data);
                     assert!(matches!(commands.first(), Some(Command::Move(_))));

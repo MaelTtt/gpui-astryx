@@ -16,6 +16,45 @@
         "padding-inline"
       ]
     },
+    "banner": {
+      "reads": [
+        "--*",
+        "background-color",
+        "border-radius",
+        "color"
+      ]
+    },
+    "banner-close": {
+      "reads": []
+    },
+    "banner-content": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "banner-description": {
+      "reads": [
+        "color"
+      ]
+    },
+    "banner-frame": {
+      "reads": [
+        "border-radius"
+      ]
+    },
+    "banner-icon": {
+      "reads": [
+        "color"
+      ]
+    },
+    "banner-message": {
+      "reads": []
+    },
+    "banner-title": {
+      "reads": [
+        "color"
+      ]
+    },
     "button": {
       "reads": [
         "background-color",

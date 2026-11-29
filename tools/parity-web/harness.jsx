@@ -39,9 +39,16 @@ function child(value, key) {
   if (typeof value === 'string') return value;
   return h(
     coreComponent(value.component),
-    {...value.props, key},
+    {...elementProps(value.props), key},
     children(value.children),
   );
+}
+
+// A prop whose value is a {component, props, children} object is an element,
+// for ReactNode props such as Banner's `endContent`.
+function elementProps(props = {}) {
+  const isElement = v => v != null && typeof v === 'object' && typeof v.component === 'string';
+  return Object.fromEntries(Object.entries(props).map(([k, v]) => [k, isElement(v) ? child(v) : v]));
 }
 
 function caseElement(component, c, i) {
@@ -62,7 +69,7 @@ function caseElement(component, c, i) {
           width: c.width == null ? 'max-content' : `${c.width}px`,
         },
       },
-      h(Component, c.props ?? {}, children(c.children)),
+      h(Component, elementProps(c.props), children(c.children)),
     ),
   );
 }

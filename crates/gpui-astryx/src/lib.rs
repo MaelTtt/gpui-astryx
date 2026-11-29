@@ -52,11 +52,11 @@ pub use gpui_kit::*;
 pub use astryx_tokens as tokens;
 
 pub use components::{
-    AstryxValue, Badge, BadgeVariant, Button, ButtonVariant, Card, CardVariant, Checkbox,
-    ControlSize, Divider, DividerVariant, ElementSize, Elevation, Heading, InputStatus,
-    InputStatusType, Kbd, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Switch, Tab, TabList,
-    TabListLayout, Text, TextArea, TextColor, TextInput, TextRole,
+    AstryxValue, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus, Button, ButtonVariant,
+    Card, CardVariant, Checkbox, ControlSize, Divider, DividerVariant, ElementSize, Elevation,
+    Heading, InputStatus, InputStatusType, Kbd, ProgressBar, ProgressBarVariant, RadioList,
+    RadioListItem, SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Switch, Tab,
+    TabList, TabListLayout, Text, TextArea, TextColor, TextInput, TextRole,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

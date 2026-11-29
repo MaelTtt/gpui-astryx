@@ -11,6 +11,11 @@ use crate::cases;
 /// Props a case sets that Astryx does not document, and why.
 const UNDOCUMENTED: &[(&str, &str, &str)] = &[
     (
+        "Banner",
+        "style",
+        "a case widens the banner as a page would; Astryx passes it to the frame",
+    ),
+    (
         "Divider",
         "style",
         "a case sizes the divider as a page would; Astryx passes it to the element",

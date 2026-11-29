@@ -9,13 +9,13 @@ use std::{
 };
 
 use gpui_astryx::{
-    ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Badge, BadgeVariant, Button,
-    ButtonVariant, Card, CardVariant, Checkbox, ColorExt as _, Context, ControlSize, Divider,
-    DividerVariant, Elevation, Heading, InputStatus, InteractiveElement as _, IntoElement, Kbd,
-    KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ParentElement as _, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, Render, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, SharedString, Styled as _, Switch, Tab, TabList, TestAppContext, Text,
-    TextArea, TextInput, TextRole, Theme, VisualTestContext, Window,
+    ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Badge, BadgeVariant, Banner,
+    BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ColorExt as _, Context,
+    ControlSize, Divider, DividerVariant, Elevation, Heading, InputStatus, InteractiveElement as _,
+    IntoElement, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ParentElement as _,
+    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, SharedString, Styled as _, Switch, Tab, TabList,
+    TestAppContext, Text, TextArea, TextInput, TextRole, Theme, VisualTestContext, Window,
     base::Root,
     div, point, px,
     tokens::{Mode, themes},
@@ -42,6 +42,23 @@ fn mount(
     cx.update(gpui_astryx::init);
     let (_, cx) = cx.add_window_view(move |_, _| Harness {
         build: Box::new(build),
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx
+}
+
+/// [`mount`] under the window root `open_window` adds, which moves focus
+/// with Tab and Shift-Tab.
+fn mount_in_root(
+    cx: &mut TestAppContext,
+    build: impl Fn() -> AnyElement + 'static,
+) -> &mut VisualTestContext {
+    cx.update(gpui_astryx::init);
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let harness = cx.new(|_| Harness {
+            build: Box::new(build),
+        });
+        Root::new(harness, window, cx)
     });
     cx.update(|window, cx| window.draw(cx).clear(cx));
     cx
@@ -102,6 +119,37 @@ fn disabled_button_ignores_clicks(cx: &mut TestAppContext) {
     click(cx, 10.0, 10.0);
     press(cx, "space");
     assert_eq!(clicks.get(), 0);
+}
+
+#[gpui::test]
+fn banner_reports_toggle_and_dismiss(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let dismissed = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let (open, dismissed) = (open.clone(), dismissed.clone());
+        move || {
+            let (on_open, on_dismiss) = (open.clone(), dismissed.clone());
+            Banner::new("banner", BannerStatus::Error, "Failed")
+                .dismissable(true)
+                .open(open.get())
+                .on_open_change(move |next, _, _| on_open.set(*next))
+                .on_dismiss(move |_, _, _| on_dismiss.set(on_dismiss.get() + 1))
+                .child(Text::new("Details"))
+                .into_any_element()
+        }
+    });
+
+    // The toggle comes before the dismiss button.
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(open.get());
+    press(cx, "enter");
+    assert!(!open.get());
+
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(dismissed.get(), 1);
+    assert!(!open.get());
 }
 
 #[gpui::test]
@@ -702,15 +750,7 @@ fn tab_moves_focus_out_of_a_text_area(cx: &mut TestAppContext) {
             }
         };
         let cx = if in_root {
-            cx.update(gpui_astryx::init);
-            let (_, cx) = cx.add_window_view(move |window, cx| {
-                let harness = cx.new(|_| Harness {
-                    build: Box::new(build),
-                });
-                Root::new(harness, window, cx)
-            });
-            cx.update(|window, cx| window.draw(cx).clear(cx));
-            cx
+            mount_in_root(cx, build)
         } else {
             mount(cx, build)
         };
@@ -805,6 +845,15 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .elevation(Elevation::High),
             )
             .child(Badge::new("New").variant(BadgeVariant::Success))
+            .child(
+                Banner::new("n", BannerStatus::Warning, "Heads up")
+                    .description("Details below")
+                    .dismissable(true)
+                    .open(true)
+                    .elevation(Elevation::Low)
+                    .end_content(Button::new("e", "Act"))
+                    .child(Text::new("More")),
+            )
             .child(Kbd::new("mod+shift+k"))
             .child(
                 Card::new()

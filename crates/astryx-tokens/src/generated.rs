@@ -17,6 +17,22 @@ pub const ASTRYX_VERSION: &str = "0.7.17";
 pub enum Component {
     /// `badge`
     Badge,
+    /// `banner`
+    Banner,
+    /// `banner-close`
+    BannerClose,
+    /// `banner-content`
+    BannerContent,
+    /// `banner-description`
+    BannerDescription,
+    /// `banner-frame`
+    BannerFrame,
+    /// `banner-icon`
+    BannerIcon,
+    /// `banner-message`
+    BannerMessage,
+    /// `banner-title`
+    BannerTitle,
     /// `button`
     Button,
     /// `card`
@@ -109,11 +125,19 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 45;
+    pub const COUNT: usize = 53;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
         Self::Badge,
+        Self::Banner,
+        Self::BannerClose,
+        Self::BannerContent,
+        Self::BannerDescription,
+        Self::BannerFrame,
+        Self::BannerIcon,
+        Self::BannerMessage,
+        Self::BannerTitle,
         Self::Button,
         Self::Card,
         Self::CheckboxIndicator,
@@ -165,6 +189,14 @@ impl Component {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Badge => "badge",
+            Self::Banner => "banner",
+            Self::BannerClose => "banner-close",
+            Self::BannerContent => "banner-content",
+            Self::BannerDescription => "banner-description",
+            Self::BannerFrame => "banner-frame",
+            Self::BannerIcon => "banner-icon",
+            Self::BannerMessage => "banner-message",
+            Self::BannerTitle => "banner-title",
             Self::Button => "button",
             Self::Card => "card",
             Self::CheckboxIndicator => "checkbox-indicator",
@@ -1083,8 +1115,41 @@ const DEFAULT_ICONS: Icons = Icons {
             "M10.29 3.86L2.07 19.05A2 2 0 003.78 22h16.44a2 2 0 001.71-2.95L13.71 3.86a2 2 0 00-3.42 0zM12 9a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0112 9zm0 9a1 1 0 100-2 1 1 0 000 2z",
         ],
     },
+    info: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Fill { even_odd: true },
+        paths: &[
+            "M12 3a9 9 0 100 18 9 9 0 000-18zm0 4a1 1 0 100 2 1 1 0 000-2zm-.75 3.75a.75.75 0 011.5 0v5.5a.75.75 0 01-1.5 0v-5.5z",
+        ],
+    },
+    close: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M6 6l12 12M6 18L18 6"],
+    },
+    chevron_down: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M6 9l6 6 6-6"],
+    },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -1938,6 +2003,37 @@ const BUTTER_ICONS: Icons = Icons {
             "M12 17h.01",
         ],
     },
+    info: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &[
+            "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z",
+            "M12 16v-4",
+            "M12 8h.01",
+        ],
+    },
+    close: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M18 6 6 18", "m6 6 12 12"],
+    },
+    chevron_down: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["m6 9 6 6 6-6"],
+    },
 };
 const BADGE_0: &[Declaration] = &[
     Declaration {
@@ -2035,6 +2131,106 @@ const BUTTER_BADGE_RULES: &[ComponentRule] = &[
         declarations: BADGE_5,
     },
 ];
+const BANNER_0: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-info-muted"),
+        value: StyleValue::Color(Color::rgba(0x4D82FFFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-info-muted"),
+        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+    },
+];
+const BANNER_1: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-success-muted"),
+        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-success-muted"),
+        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+    },
+];
+const BANNER_2: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-warning-muted"),
+        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-warning-muted"),
+        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+    },
+];
+const BANNER_3: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-error-muted"),
+        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-error-muted"),
+        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+    },
+];
+const BUTTER_BANNER_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("status", "info")],
+        state: None,
+        declarations: BANNER_0,
+    },
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: BANNER_1,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: BANNER_2,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: BANNER_3,
+    },
+];
+const BANNER_CONTENT_0: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+    },
+];
+const BANNER_CONTENT_1: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+    },
+];
+const BUTTER_LIGHT_BANNER_CONTENT_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: BANNER_CONTENT_0,
+}];
+const BUTTER_DARK_BANNER_CONTENT_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: BANNER_CONTENT_1,
+}];
 const BUTTON_0: &[Declaration] = &[Declaration {
     property: Property::PaddingInline,
     value: StyleValue::Lengths(&[16.0]),
@@ -2207,34 +2403,6 @@ const CARD_2: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0x605F52FF)),
     },
 ];
-const CARD_3: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x605F52FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
-    },
-];
-const CARD_4: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
-    },
-];
 const BUTTER_LIGHT_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
@@ -2314,12 +2482,12 @@ const BUTTER_LIGHT_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: CARD_3,
+        declarations: BANNER_CONTENT_0,
     },
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: CARD_3,
+        declarations: BANNER_CONTENT_0,
     },
 ];
 const BUTTER_DARK_CARD_RULES: &[ComponentRule] = &[
@@ -2401,12 +2569,12 @@ const BUTTER_DARK_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: CARD_4,
+        declarations: BANNER_CONTENT_1,
     },
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: CARD_4,
+        declarations: BANNER_CONTENT_1,
     },
 ];
 const BUTTER_FIELD_STATUS_RULES: &[ComponentRule] = &[
@@ -2887,12 +3055,12 @@ const BUTTER_DARK_PROGRESS_BAR_TRACK_RULES: &[ComponentRule] = &[ComponentRule {
 const BUTTER_LIGHT_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: CARD_3,
+    declarations: BANNER_CONTENT_0,
 }];
 const BUTTER_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: CARD_4,
+    declarations: BANNER_CONTENT_1,
 }];
 const TEXT_0: &[Declaration] = &[
     Declaration {
@@ -3215,6 +3383,14 @@ const BUTTER_DARK_TEXT_AREA_RULES: &[ComponentRule] = &[
 ];
 const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_BADGE_RULES,
+    BUTTER_BANNER_RULES,
+    &[],
+    BUTTER_LIGHT_BANNER_CONTENT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     BUTTER_LIGHT_BUTTON_RULES,
     BUTTER_LIGHT_CARD_RULES,
     &[],
@@ -3262,6 +3438,14 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
 ];
 const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_BADGE_RULES,
+    BUTTER_BANNER_RULES,
+    &[],
+    BUTTER_DARK_BANNER_CONTENT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     BUTTER_DARK_BUTTON_RULES,
     BUTTER_DARK_CARD_RULES,
     &[],
@@ -4029,11 +4213,11 @@ const CHOCOLATE_DARK_BUTTON_RULES: &[ComponentRule] = &[
         declarations: BUTTON_11,
     },
 ];
-const CARD_5: &[Declaration] = &[Declaration {
+const CARD_3: &[Declaration] = &[Declaration {
     property: Property::Padding,
     value: StyleValue::Lengths(&[12.0]),
 }];
-const CARD_6: &[Declaration] = &[
+const CARD_4: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-accent"),
         value: StyleValue::Color(Color::rgba(0x7D4E21FF)),
@@ -4043,15 +4227,15 @@ const CARD_6: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0x7B4200FF)),
     },
 ];
-const CARD_7: &[Declaration] = &[Declaration {
+const CARD_5: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-accent"),
     value: StyleValue::Color(Color::rgba(0x7D4E21FF)),
 }];
-const CARD_8: &[Declaration] = &[Declaration {
+const CARD_6: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0x894D0EFF)),
 }];
-const CARD_9: &[Declaration] = &[
+const CARD_7: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-accent"),
         value: StyleValue::Color(Color::rgba(0xD4A06AFF)),
@@ -4061,11 +4245,11 @@ const CARD_9: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xC4A882FF)),
     },
 ];
-const CARD_10: &[Declaration] = &[Declaration {
+const CARD_8: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-accent"),
     value: StyleValue::Color(Color::rgba(0xD4A06AFF)),
 }];
-const CARD_11: &[Declaration] = &[
+const CARD_9: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-accent"),
         value: StyleValue::Color(Color::rgba(0xD4A06AFF)),
@@ -4075,11 +4259,11 @@ const CARD_11: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xE4AD77FF)),
     },
 ];
-const CARD_12: &[Declaration] = &[Declaration {
+const CARD_10: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0xE4AD77FF)),
 }];
-const CARD_13: &[Declaration] = &[Declaration {
+const CARD_11: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0xF4BA82FF)),
 }];
@@ -4087,94 +4271,94 @@ const CHOCOLATE_LIGHT_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: CARD_5,
+        declarations: CARD_3,
     },
     ComponentRule {
         when: &[("variant", "blue")],
         state: None,
-        declarations: CARD_6,
+        declarations: CARD_4,
     },
     ComponentRule {
         when: &[("variant", "cyan")],
         state: None,
-        declarations: CARD_7,
+        declarations: CARD_5,
     },
     ComponentRule {
         when: &[("variant", "pink")],
         state: None,
-        declarations: CARD_7,
+        declarations: CARD_5,
     },
     ComponentRule {
         when: &[("variant", "purple")],
         state: None,
-        declarations: CARD_6,
+        declarations: CARD_4,
     },
     ComponentRule {
         when: &[("variant", "red")],
         state: None,
-        declarations: CARD_6,
+        declarations: CARD_4,
     },
     ComponentRule {
         when: &[("variant", "teal")],
         state: None,
-        declarations: CARD_6,
+        declarations: CARD_4,
     },
     ComponentRule {
         when: &[("variant", "green")],
         state: None,
-        declarations: CARD_8,
+        declarations: CARD_6,
     },
     ComponentRule {
         when: &[("variant", "yellow")],
         state: None,
-        declarations: CARD_8,
+        declarations: CARD_6,
     },
 ];
 const CHOCOLATE_DARK_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: CARD_5,
+        declarations: CARD_3,
     },
     ComponentRule {
         when: &[("variant", "blue")],
         state: None,
-        declarations: CARD_9,
+        declarations: CARD_7,
     },
     ComponentRule {
         when: &[("variant", "cyan")],
         state: None,
-        declarations: CARD_10,
+        declarations: CARD_8,
     },
     ComponentRule {
         when: &[("variant", "pink")],
         state: None,
-        declarations: CARD_10,
+        declarations: CARD_8,
     },
     ComponentRule {
         when: &[("variant", "purple")],
         state: None,
-        declarations: CARD_9,
+        declarations: CARD_7,
     },
     ComponentRule {
         when: &[("variant", "red")],
         state: None,
-        declarations: CARD_9,
+        declarations: CARD_7,
     },
     ComponentRule {
         when: &[("variant", "teal")],
         state: None,
-        declarations: CARD_11,
+        declarations: CARD_9,
     },
     ComponentRule {
         when: &[("variant", "green")],
         state: None,
-        declarations: CARD_12,
+        declarations: CARD_10,
     },
     ComponentRule {
         when: &[("variant", "yellow")],
         state: None,
-        declarations: CARD_13,
+        declarations: CARD_11,
     },
 ];
 const HEADING_9: &[Declaration] = &[
@@ -4487,6 +4671,14 @@ const CHOCOLATE_TEXT_RULES: &[ComponentRule] = &[
 ];
 const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     CHOCOLATE_LIGHT_BUTTON_RULES,
     CHOCOLATE_LIGHT_CARD_RULES,
     &[],
@@ -4533,6 +4725,14 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     CHOCOLATE_DARK_BUTTON_RULES,
     CHOCOLATE_DARK_CARD_RULES,
@@ -5282,6 +5482,96 @@ const GOTHIC_BADGE_RULES: &[ComponentRule] = &[
         declarations: BADGE_11,
     },
 ];
+const BANNER_4: &[Declaration] = &[Declaration {
+    property: Property::BorderRadius,
+    value: StyleValue::Lengths(&[8.0]),
+}];
+const BANNER_5: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-info-muted"),
+        value: StyleValue::Color(Color::rgba(0xA3B5D6FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-info-muted"),
+        value: StyleValue::Color(Color::rgba(0x1F2C54FF)),
+    },
+];
+const BANNER_6: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-success-muted"),
+        value: StyleValue::Color(Color::rgba(0xB3C79AFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-success-muted"),
+        value: StyleValue::Color(Color::rgba(0x244023FF)),
+    },
+];
+const BANNER_7: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-warning-muted"),
+        value: StyleValue::Color(Color::rgba(0xD3C490FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-warning-muted"),
+        value: StyleValue::Color(Color::rgba(0x573F0BFF)),
+    },
+];
+const BANNER_8: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-error-muted"),
+        value: StyleValue::Color(Color::rgba(0xC6A6A2FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-error-muted"),
+        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
+    },
+];
+const GOTHIC_BANNER_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: BANNER_4,
+    },
+    ComponentRule {
+        when: &[("status", "info")],
+        state: None,
+        declarations: BANNER_5,
+    },
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: BANNER_6,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: BANNER_7,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: BANNER_8,
+    },
+];
+const BANNER_CONTENT_2: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+    },
+];
+const GOTHIC_BANNER_CONTENT_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: BANNER_CONTENT_2,
+}];
 const BUTTON_12: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
@@ -5321,7 +5611,7 @@ const GOTHIC_BUTTON_RULES: &[ComponentRule] = &[
         declarations: BADGE_11,
     },
 ];
-const CARD_14: &[Declaration] = &[
+const CARD_12: &[Declaration] = &[
     Declaration {
         property: Property::Padding,
         value: StyleValue::Lengths(&[12.0]),
@@ -5331,7 +5621,7 @@ const CARD_14: &[Declaration] = &[
         value: StyleValue::Lengths(&[12.0]),
     },
 ];
-const CARD_15: &[Declaration] = &[
+const CARD_13: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-primary"),
         value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
@@ -5345,7 +5635,7 @@ const CARD_15: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
     },
 ];
-const CARD_16: &[Declaration] = &[
+const CARD_14: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-accent"),
         value: StyleValue::Color(Color::rgba(0x1F2C54FF)),
@@ -5357,121 +5647,121 @@ const CARD_16: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-secondary"),
         value: StyleValue::Color(Color::rgba(0x1F2C54FF)),
+    },
+];
+const CARD_15: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0x204858FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0x204858FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0x204858FF)),
+    },
+];
+const CARD_16: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
     },
 ];
 const CARD_17: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0x204858FF)),
+        value: StyleValue::Color(Color::rgba(0x244023FF)),
     },
     Declaration {
         property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0x204858FF)),
+        value: StyleValue::Color(Color::rgba(0x244023FF)),
     },
     Declaration {
         property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x204858FF)),
+        value: StyleValue::Color(Color::rgba(0x244023FF)),
     },
 ];
 const CARD_18: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+        value: StyleValue::Color(Color::rgba(0x6E3812FF)),
     },
     Declaration {
         property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+        value: StyleValue::Color(Color::rgba(0x6E3812FF)),
     },
     Declaration {
         property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+        value: StyleValue::Color(Color::rgba(0x6E3812FF)),
     },
 ];
 const CARD_19: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0x244023FF)),
+        value: StyleValue::Color(Color::rgba(0x5C182FFF)),
     },
     Declaration {
         property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0x244023FF)),
+        value: StyleValue::Color(Color::rgba(0x5C182FFF)),
     },
     Declaration {
         property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x244023FF)),
+        value: StyleValue::Color(Color::rgba(0x5C182FFF)),
     },
 ];
 const CARD_20: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0x6E3812FF)),
+        value: StyleValue::Color(Color::rgba(0x481B58FF)),
     },
     Declaration {
         property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0x6E3812FF)),
+        value: StyleValue::Color(Color::rgba(0x481B58FF)),
     },
     Declaration {
         property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x6E3812FF)),
+        value: StyleValue::Color(Color::rgba(0x481B58FF)),
     },
 ];
 const CARD_21: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0x5C182FFF)),
+        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
     },
     Declaration {
         property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0x5C182FFF)),
+        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
     },
     Declaration {
         property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x5C182FFF)),
+        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
     },
 ];
 const CARD_22: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0x481B58FF)),
+        value: StyleValue::Color(Color::rgba(0x174A40FF)),
     },
     Declaration {
         property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0x481B58FF)),
+        value: StyleValue::Color(Color::rgba(0x174A40FF)),
     },
     Declaration {
         property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x481B58FF)),
+        value: StyleValue::Color(Color::rgba(0x174A40FF)),
     },
 ];
 const CARD_23: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x4A2520FF)),
-    },
-];
-const CARD_24: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0x174A40FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0x174A40FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x174A40FF)),
-    },
-];
-const CARD_25: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-accent"),
         value: StyleValue::Color(Color::rgba(0x573F0BFF)),
@@ -5489,77 +5779,73 @@ const GOTHIC_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: CARD_14,
+        declarations: CARD_12,
     },
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: CARD_15,
+        declarations: CARD_13,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: CARD_15,
+        declarations: CARD_13,
     },
     ComponentRule {
         when: &[("variant", "blue")],
         state: None,
-        declarations: CARD_16,
+        declarations: CARD_14,
     },
     ComponentRule {
         when: &[("variant", "cyan")],
         state: None,
-        declarations: CARD_17,
+        declarations: CARD_15,
     },
     ComponentRule {
         when: &[("variant", "gray")],
         state: None,
-        declarations: CARD_18,
+        declarations: CARD_16,
     },
     ComponentRule {
         when: &[("variant", "green")],
         state: None,
-        declarations: CARD_19,
+        declarations: CARD_17,
     },
     ComponentRule {
         when: &[("variant", "orange")],
         state: None,
-        declarations: CARD_20,
+        declarations: CARD_18,
     },
     ComponentRule {
         when: &[("variant", "pink")],
         state: None,
-        declarations: CARD_21,
+        declarations: CARD_19,
     },
     ComponentRule {
         when: &[("variant", "purple")],
         state: None,
-        declarations: CARD_22,
+        declarations: CARD_20,
     },
     ComponentRule {
         when: &[("variant", "red")],
         state: None,
-        declarations: CARD_23,
+        declarations: CARD_21,
     },
     ComponentRule {
         when: &[("variant", "teal")],
         state: None,
-        declarations: CARD_24,
+        declarations: CARD_22,
     },
     ComponentRule {
         when: &[("variant", "yellow")],
         state: None,
-        declarations: CARD_25,
+        declarations: CARD_23,
     },
 ];
-const FIELD_0: &[Declaration] = &[Declaration {
-    property: Property::BorderRadius,
-    value: StyleValue::Lengths(&[8.0]),
-}];
 const GOTHIC_FIELD_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
     state: None,
-    declarations: FIELD_0,
+    declarations: BANNER_4,
 }];
 const HEADING_18: &[Declaration] = &[
     Declaration {
@@ -5839,24 +6125,10 @@ const GOTHIC_HEADING_RULES: &[ComponentRule] = &[
         declarations: HEADING_26,
     },
 ];
-const SEGMENTED_CONTROL_ITEM_0: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
-    },
-];
 const GOTHIC_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: SEGMENTED_CONTROL_ITEM_0,
+    declarations: BANNER_CONTENT_2,
 }];
 const TEXT_10: &[Declaration] = &[
     Declaration {
@@ -6046,13 +6318,16 @@ const GOTHIC_TEXT_RULES: &[ComponentRule] = &[
         declarations: TEXT_16,
     },
 ];
-const GOTHIC_TEXT_AREA_RULES: &[ComponentRule] = &[ComponentRule {
-    when: &[],
-    state: None,
-    declarations: SEGMENTED_CONTROL_ITEM_0,
-}];
 const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     GOTHIC_BADGE_RULES,
+    GOTHIC_BANNER_RULES,
+    &[],
+    GOTHIC_BANNER_CONTENT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     GOTHIC_BUTTON_RULES,
     GOTHIC_CARD_RULES,
     &[],
@@ -6093,10 +6368,10 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     GOTHIC_TEXT_RULES,
-    GOTHIC_TEXT_AREA_RULES,
+    GOTHIC_BANNER_CONTENT_RULES,
     &[],
     &[],
-    GOTHIC_TEXT_AREA_RULES,
+    GOTHIC_BANNER_CONTENT_RULES,
 ];
 const GOTHIC_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0xE8F1F6FF),
@@ -6758,7 +7033,7 @@ const MATCHA_BUTTON_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: BUTTON_9,
 }];
-const CARD_26: &[Declaration] = &[
+const CARD_24: &[Declaration] = &[
     Declaration {
         property: Property::BorderRadius,
         value: StyleValue::Lengths(&[42.0]),
@@ -6768,15 +7043,15 @@ const CARD_26: &[Declaration] = &[
         value: StyleValue::Lengths(&[18.0]),
     },
 ];
-const CARD_27: &[Declaration] = &[Declaration {
+const CARD_25: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0x3E481DFF)),
 }];
-const CARD_28: &[Declaration] = &[Declaration {
+const CARD_26: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0x4C5924FF)),
 }];
-const CARD_29: &[Declaration] = &[
+const CARD_27: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-primary"),
         value: StyleValue::Color(Color::rgba(0x3E481DFF)),
@@ -6786,15 +7061,15 @@ const CARD_29: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0x5A6B2AFF)),
     },
 ];
-const CARD_30: &[Declaration] = &[Declaration {
+const CARD_28: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0xA8BF6AFF)),
 }];
-const CARD_31: &[Declaration] = &[Declaration {
+const CARD_29: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0xC0CBA9FF)),
 }];
-const CARD_32: &[Declaration] = &[
+const CARD_30: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-primary"),
         value: StyleValue::Color(Color::rgba(0xCDD8B9FF)),
@@ -6808,124 +7083,124 @@ const MATCHA_LIGHT_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: CARD_26,
+        declarations: CARD_24,
     },
     ComponentRule {
         when: &[("variant", "blue")],
         state: None,
-        declarations: CARD_27,
+        declarations: CARD_25,
     },
     ComponentRule {
         when: &[("variant", "cyan")],
         state: None,
-        declarations: CARD_28,
+        declarations: CARD_26,
     },
     ComponentRule {
         when: &[("variant", "gray")],
         state: None,
-        declarations: CARD_28,
+        declarations: CARD_26,
     },
     ComponentRule {
         when: &[("variant", "green")],
         state: None,
-        declarations: CARD_28,
+        declarations: CARD_26,
     },
     ComponentRule {
         when: &[("variant", "orange")],
         state: None,
-        declarations: CARD_28,
+        declarations: CARD_26,
     },
     ComponentRule {
         when: &[("variant", "pink")],
         state: None,
-        declarations: CARD_28,
+        declarations: CARD_26,
     },
     ComponentRule {
         when: &[("variant", "purple")],
         state: None,
-        declarations: CARD_27,
+        declarations: CARD_25,
     },
     ComponentRule {
         when: &[("variant", "red")],
         state: None,
-        declarations: CARD_27,
+        declarations: CARD_25,
     },
     ComponentRule {
         when: &[("variant", "teal")],
         state: None,
-        declarations: CARD_27,
+        declarations: CARD_25,
     },
     ComponentRule {
         when: &[("variant", "yellow")],
         state: None,
-        declarations: CARD_28,
+        declarations: CARD_26,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: CARD_29,
+        declarations: CARD_27,
     },
 ];
 const MATCHA_DARK_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: CARD_26,
+        declarations: CARD_24,
     },
     ComponentRule {
         when: &[("variant", "blue")],
         state: None,
-        declarations: CARD_30,
+        declarations: CARD_28,
     },
     ComponentRule {
         when: &[("variant", "cyan")],
         state: None,
-        declarations: CARD_30,
+        declarations: CARD_28,
     },
     ComponentRule {
         when: &[("variant", "gray")],
         state: None,
-        declarations: CARD_30,
+        declarations: CARD_28,
     },
     ComponentRule {
         when: &[("variant", "green")],
         state: None,
-        declarations: CARD_31,
+        declarations: CARD_29,
     },
     ComponentRule {
         when: &[("variant", "orange")],
         state: None,
-        declarations: CARD_30,
+        declarations: CARD_28,
     },
     ComponentRule {
         when: &[("variant", "pink")],
         state: None,
-        declarations: CARD_30,
+        declarations: CARD_28,
     },
     ComponentRule {
         when: &[("variant", "purple")],
         state: None,
-        declarations: CARD_30,
+        declarations: CARD_28,
     },
     ComponentRule {
         when: &[("variant", "red")],
         state: None,
-        declarations: CARD_30,
+        declarations: CARD_28,
     },
     ComponentRule {
         when: &[("variant", "teal")],
         state: None,
-        declarations: CARD_31,
+        declarations: CARD_29,
     },
     ComponentRule {
         when: &[("variant", "yellow")],
         state: None,
-        declarations: CARD_31,
+        declarations: CARD_29,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: CARD_32,
+        declarations: CARD_30,
     },
 ];
 const HEADING_27: &[Declaration] = &[
@@ -7292,6 +7567,14 @@ const MATCHA_TEXT_RULES: &[ComponentRule] = &[
 ];
 const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     MATCHA_BUTTON_RULES,
     MATCHA_LIGHT_CARD_RULES,
     &[],
@@ -7338,6 +7621,14 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     MATCHA_BUTTON_RULES,
     MATCHA_DARK_CARD_RULES,
@@ -8358,11 +8649,11 @@ const NEUTRAL_DARK_BUTTON_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: BUTTON_14,
 }];
-const CARD_33: &[Declaration] = &[Declaration {
+const CARD_31: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0x474747FF)),
 }];
-const CARD_34: &[Declaration] = &[Declaration {
+const CARD_32: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0xB9B9B9FF)),
 }];
@@ -8370,104 +8661,104 @@ const NEUTRAL_LIGHT_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: CARD_5,
+        declarations: CARD_3,
     },
     ComponentRule {
         when: &[("variant", "blue")],
         state: None,
-        declarations: CARD_33,
+        declarations: CARD_31,
     },
     ComponentRule {
         when: &[("variant", "cyan")],
         state: None,
-        declarations: CARD_33,
+        declarations: CARD_31,
     },
     ComponentRule {
         when: &[("variant", "green")],
         state: None,
-        declarations: CARD_33,
+        declarations: CARD_31,
     },
     ComponentRule {
         when: &[("variant", "orange")],
         state: None,
-        declarations: CARD_33,
+        declarations: CARD_31,
     },
     ComponentRule {
         when: &[("variant", "pink")],
         state: None,
-        declarations: CARD_33,
+        declarations: CARD_31,
     },
     ComponentRule {
         when: &[("variant", "purple")],
         state: None,
-        declarations: CARD_33,
+        declarations: CARD_31,
     },
     ComponentRule {
         when: &[("variant", "red")],
         state: None,
-        declarations: CARD_33,
+        declarations: CARD_31,
     },
     ComponentRule {
         when: &[("variant", "teal")],
         state: None,
-        declarations: CARD_33,
+        declarations: CARD_31,
     },
     ComponentRule {
         when: &[("variant", "yellow")],
         state: None,
-        declarations: CARD_33,
+        declarations: CARD_31,
     },
 ];
 const NEUTRAL_DARK_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: CARD_5,
+        declarations: CARD_3,
     },
     ComponentRule {
         when: &[("variant", "blue")],
         state: None,
-        declarations: CARD_34,
+        declarations: CARD_32,
     },
     ComponentRule {
         when: &[("variant", "cyan")],
         state: None,
-        declarations: CARD_34,
+        declarations: CARD_32,
     },
     ComponentRule {
         when: &[("variant", "green")],
         state: None,
-        declarations: CARD_34,
+        declarations: CARD_32,
     },
     ComponentRule {
         when: &[("variant", "orange")],
         state: None,
-        declarations: CARD_34,
+        declarations: CARD_32,
     },
     ComponentRule {
         when: &[("variant", "pink")],
         state: None,
-        declarations: CARD_34,
+        declarations: CARD_32,
     },
     ComponentRule {
         when: &[("variant", "purple")],
         state: None,
-        declarations: CARD_34,
+        declarations: CARD_32,
     },
     ComponentRule {
         when: &[("variant", "red")],
         state: None,
-        declarations: CARD_34,
+        declarations: CARD_32,
     },
     ComponentRule {
         when: &[("variant", "teal")],
         state: None,
-        declarations: CARD_34,
+        declarations: CARD_32,
     },
     ComponentRule {
         when: &[("variant", "yellow")],
         state: None,
-        declarations: CARD_34,
+        declarations: CARD_32,
     },
 ];
 const HEADING_36: &[Declaration] = &[
@@ -8755,7 +9046,7 @@ const ITEM_2: &[Declaration] = &[Declaration {
 const NEUTRAL_LIGHT_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: CARD_33,
+    declarations: CARD_31,
 }];
 const NEUTRAL_DARK_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
@@ -8821,19 +9112,19 @@ const NEUTRAL_SEGMENTED_CONTROL_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: SEGMENTED_CONTROL_0,
 }];
-const SEGMENTED_CONTROL_ITEM_1: &[Declaration] = &[Declaration {
+const SEGMENTED_CONTROL_ITEM_0: &[Declaration] = &[Declaration {
     property: Property::Height,
     value: StyleValue::Length(20.0),
 }];
-const SEGMENTED_CONTROL_ITEM_2: &[Declaration] = &[Declaration {
+const SEGMENTED_CONTROL_ITEM_1: &[Declaration] = &[Declaration {
     property: Property::Height,
     value: StyleValue::Length(24.0),
 }];
-const SEGMENTED_CONTROL_ITEM_3: &[Declaration] = &[Declaration {
+const SEGMENTED_CONTROL_ITEM_2: &[Declaration] = &[Declaration {
     property: Property::Height,
     value: StyleValue::Length(28.0),
 }];
-const SEGMENTED_CONTROL_ITEM_4: &[Declaration] = &[Declaration {
+const SEGMENTED_CONTROL_ITEM_3: &[Declaration] = &[Declaration {
     property: Property::BoxShadow,
     value: StyleValue::Shadow(&[]),
 }];
@@ -8841,27 +9132,27 @@ const NEUTRAL_LIGHT_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: CARD_33,
+        declarations: CARD_31,
     },
     ComponentRule {
         when: &[("size", "sm")],
         state: None,
-        declarations: SEGMENTED_CONTROL_ITEM_1,
+        declarations: SEGMENTED_CONTROL_ITEM_0,
     },
     ComponentRule {
         when: &[("size", "md")],
         state: None,
-        declarations: SEGMENTED_CONTROL_ITEM_2,
+        declarations: SEGMENTED_CONTROL_ITEM_1,
     },
     ComponentRule {
         when: &[("size", "lg")],
         state: None,
-        declarations: SEGMENTED_CONTROL_ITEM_3,
+        declarations: SEGMENTED_CONTROL_ITEM_2,
     },
     ComponentRule {
         when: &[("selected", "selected")],
         state: None,
-        declarations: SEGMENTED_CONTROL_ITEM_4,
+        declarations: SEGMENTED_CONTROL_ITEM_3,
     },
 ];
 const NEUTRAL_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[
@@ -8873,22 +9164,22 @@ const NEUTRAL_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("size", "sm")],
         state: None,
-        declarations: SEGMENTED_CONTROL_ITEM_1,
+        declarations: SEGMENTED_CONTROL_ITEM_0,
     },
     ComponentRule {
         when: &[("size", "md")],
         state: None,
-        declarations: SEGMENTED_CONTROL_ITEM_2,
+        declarations: SEGMENTED_CONTROL_ITEM_1,
     },
     ComponentRule {
         when: &[("size", "lg")],
         state: None,
-        declarations: SEGMENTED_CONTROL_ITEM_3,
+        declarations: SEGMENTED_CONTROL_ITEM_2,
     },
     ComponentRule {
         when: &[("selected", "selected")],
         state: None,
-        declarations: SEGMENTED_CONTROL_ITEM_4,
+        declarations: SEGMENTED_CONTROL_ITEM_3,
     },
 ];
 const SWITCH_0: &[Declaration] = &[Declaration {
@@ -9044,6 +9335,14 @@ const NEUTRAL_TEXT_RULES: &[ComponentRule] = &[
 ];
 const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     NEUTRAL_LIGHT_BADGE_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     NEUTRAL_LIGHT_BUTTON_RULES,
     NEUTRAL_LIGHT_CARD_RULES,
     &[],
@@ -9091,6 +9390,14 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
 ];
 const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     NEUTRAL_DARK_BADGE_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     NEUTRAL_DARK_BUTTON_RULES,
     NEUTRAL_DARK_CARD_RULES,
     &[],
@@ -9984,6 +10291,130 @@ const STONE_DARK_BADGE_RULES: &[ComponentRule] = &[
         declarations: BADGE_41,
     },
 ];
+const BANNER_9: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-info-muted"),
+        value: StyleValue::Color(Color::rgba(0xD3E4FCFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-info-muted"),
+        value: StyleValue::Color(Color::rgba(0x344861FF)),
+    },
+];
+const BANNER_10: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-success-muted"),
+        value: StyleValue::Color(Color::rgba(0xD2ECCFFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-success-muted"),
+        value: StyleValue::Color(Color::rgba(0x354F31FF)),
+    },
+];
+const BANNER_11: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-warning-muted"),
+        value: StyleValue::Color(Color::rgba(0xF4E1B7FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-warning-muted"),
+        value: StyleValue::Color(Color::rgba(0x524818FF)),
+    },
+];
+const BANNER_12: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-error-muted"),
+        value: StyleValue::Color(Color::rgba(0xFBDAD4FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-error-muted"),
+        value: StyleValue::Color(Color::rgba(0x603C37FF)),
+    },
+];
+const BANNER_13: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-info-muted"),
+        value: StyleValue::Color(Color::rgba(0x445469FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-info-muted"),
+        value: StyleValue::Color(Color::rgba(0xD5E4F8FF)),
+    },
+];
+const BANNER_14: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-success-muted"),
+        value: StyleValue::Color(Color::rgba(0x3E5D38FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-success-muted"),
+        value: StyleValue::Color(Color::rgba(0xD5E9D2FF)),
+    },
+];
+const BANNER_15: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-warning-muted"),
+        value: StyleValue::Color(Color::rgba(0x615620FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-warning-muted"),
+        value: StyleValue::Color(Color::rgba(0xF1E1B9FF)),
+    },
+];
+const BANNER_16: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-error-muted"),
+        value: StyleValue::Color(Color::rgba(0x684A45FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-error-muted"),
+        value: StyleValue::Color(Color::rgba(0xF7DBD7FF)),
+    },
+];
+const STONE_LIGHT_BANNER_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("status", "info")],
+        state: None,
+        declarations: BANNER_9,
+    },
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: BANNER_10,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: BANNER_11,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: BANNER_12,
+    },
+];
+const STONE_DARK_BANNER_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("status", "info")],
+        state: None,
+        declarations: BANNER_13,
+    },
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: BANNER_14,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: BANNER_15,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: BANNER_16,
+    },
+];
 const BUTTON_15: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
@@ -10072,19 +10503,19 @@ const STONE_DARK_BUTTON_RULES: &[ComponentRule] = &[
         declarations: BADGE_41,
     },
 ];
-const CARD_35: &[Declaration] = &[Declaration {
+const CARD_33: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0x525259FF)),
 }];
-const CARD_36: &[Declaration] = &[Declaration {
+const CARD_34: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0xC6C6CFFF)),
 }];
-const CARD_37: &[Declaration] = &[Declaration {
+const CARD_35: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0xF0F0F9FF)),
 }];
-const CARD_38: &[Declaration] = &[Declaration {
+const CARD_36: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0xE2E2E8FF)),
 }];
@@ -10092,124 +10523,124 @@ const STONE_LIGHT_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: CARD_5,
+        declarations: CARD_3,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: CARD_35,
+        declarations: CARD_33,
     },
     ComponentRule {
         when: &[("variant", "blue")],
         state: None,
-        declarations: CARD_35,
+        declarations: CARD_33,
     },
     ComponentRule {
         when: &[("variant", "cyan")],
         state: None,
-        declarations: CARD_35,
+        declarations: CARD_33,
     },
     ComponentRule {
         when: &[("variant", "gray")],
         state: None,
-        declarations: CARD_35,
+        declarations: CARD_33,
     },
     ComponentRule {
         when: &[("variant", "green")],
         state: None,
-        declarations: CARD_35,
+        declarations: CARD_33,
     },
     ComponentRule {
         when: &[("variant", "orange")],
         state: None,
-        declarations: CARD_35,
+        declarations: CARD_33,
     },
     ComponentRule {
         when: &[("variant", "pink")],
         state: None,
-        declarations: CARD_35,
+        declarations: CARD_33,
     },
     ComponentRule {
         when: &[("variant", "purple")],
         state: None,
-        declarations: CARD_35,
+        declarations: CARD_33,
     },
     ComponentRule {
         when: &[("variant", "red")],
         state: None,
-        declarations: CARD_35,
+        declarations: CARD_33,
     },
     ComponentRule {
         when: &[("variant", "teal")],
         state: None,
-        declarations: CARD_35,
+        declarations: CARD_33,
     },
     ComponentRule {
         when: &[("variant", "yellow")],
         state: None,
-        declarations: CARD_35,
+        declarations: CARD_33,
     },
 ];
 const STONE_DARK_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: CARD_5,
+        declarations: CARD_3,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: CARD_36,
+        declarations: CARD_34,
     },
     ComponentRule {
         when: &[("variant", "blue")],
         state: None,
-        declarations: CARD_37,
+        declarations: CARD_35,
     },
     ComponentRule {
         when: &[("variant", "cyan")],
         state: None,
-        declarations: CARD_37,
+        declarations: CARD_35,
     },
     ComponentRule {
         when: &[("variant", "gray")],
         state: None,
-        declarations: CARD_37,
+        declarations: CARD_35,
     },
     ComponentRule {
         when: &[("variant", "green")],
         state: None,
-        declarations: CARD_37,
+        declarations: CARD_35,
     },
     ComponentRule {
         when: &[("variant", "orange")],
         state: None,
-        declarations: CARD_38,
+        declarations: CARD_36,
     },
     ComponentRule {
         when: &[("variant", "pink")],
         state: None,
-        declarations: CARD_38,
+        declarations: CARD_36,
     },
     ComponentRule {
         when: &[("variant", "purple")],
         state: None,
-        declarations: CARD_37,
+        declarations: CARD_35,
     },
     ComponentRule {
         when: &[("variant", "red")],
         state: None,
-        declarations: CARD_38,
+        declarations: CARD_36,
     },
     ComponentRule {
         when: &[("variant", "teal")],
         state: None,
-        declarations: CARD_37,
+        declarations: CARD_35,
     },
     ComponentRule {
         when: &[("variant", "yellow")],
         state: None,
-        declarations: CARD_37,
+        declarations: CARD_35,
     },
 ];
 const STONE_LIGHT_FIELD_STATUS_RULES: &[ComponentRule] = &[
@@ -10913,6 +11344,14 @@ const STONE_DARK_TEXT_AREA_RULES: &[ComponentRule] = &[
 ];
 const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     STONE_LIGHT_BADGE_RULES,
+    STONE_LIGHT_BANNER_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     STONE_LIGHT_BUTTON_RULES,
     STONE_LIGHT_CARD_RULES,
     &[],
@@ -10960,6 +11399,14 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
 ];
 const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     STONE_DARK_BADGE_RULES,
+    STONE_DARK_BANNER_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     STONE_DARK_BUTTON_RULES,
     STONE_DARK_CARD_RULES,
     &[],
@@ -11717,6 +12164,172 @@ const Y2K_DARK_BADGE_RULES: &[ComponentRule] = &[
         declarations: BADGE_51,
     },
 ];
+const BANNER_17: &[Declaration] = &[Declaration {
+    property: Property::BorderRadius,
+    value: StyleValue::Lengths(&[0.0]),
+}];
+const BANNER_18: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-info-muted"),
+        value: StyleValue::Color(Color::rgba(0xADDBFFFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-info-muted"),
+        value: StyleValue::Color(Color::rgba(0x003454FF)),
+    },
+];
+const BANNER_19: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-success-muted"),
+        value: StyleValue::Color(Color::rgba(0xC5E17AFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-success-muted"),
+        value: StyleValue::Color(Color::rgba(0x3F4E00FF)),
+    },
+];
+const BANNER_20: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-warning-muted"),
+        value: StyleValue::Color(Color::rgba(0xFFE08AFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-warning-muted"),
+        value: StyleValue::Color(Color::rgba(0x584400FF)),
+    },
+];
+const BANNER_21: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-error-muted"),
+        value: StyleValue::Color(Color::rgba(0xFFC3C3FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-error-muted"),
+        value: StyleValue::Color(Color::rgba(0x880023FF)),
+    },
+];
+const BANNER_22: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-success-muted"),
+        value: StyleValue::Color(Color::rgba(0xC5E17AFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-success-muted"),
+        value: StyleValue::Color(Color::rgba(0x2A3600FF)),
+    },
+];
+const BANNER_23: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-warning-muted"),
+        value: StyleValue::Color(Color::rgba(0xFDE08FFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-warning-muted"),
+        value: StyleValue::Color(Color::rgba(0x3D2E00FF)),
+    },
+];
+const BANNER_24: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-error-muted"),
+        value: StyleValue::Color(Color::rgba(0xFFC3C3FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-on-error-muted"),
+        value: StyleValue::Color(Color::rgba(0x610016FF)),
+    },
+];
+const Y2K_LIGHT_BANNER_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: BANNER_17,
+    },
+    ComponentRule {
+        when: &[("status", "info")],
+        state: None,
+        declarations: BANNER_18,
+    },
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: BANNER_19,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: BANNER_20,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: BANNER_21,
+    },
+];
+const Y2K_DARK_BANNER_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: BANNER_17,
+    },
+    ComponentRule {
+        when: &[("status", "info")],
+        state: None,
+        declarations: BANNER_18,
+    },
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: BANNER_22,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: BANNER_23,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: BANNER_24,
+    },
+];
+const BANNER_CONTENT_3: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+    },
+];
+const BANNER_CONTENT_4: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+    },
+];
+const Y2K_LIGHT_BANNER_CONTENT_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: BANNER_CONTENT_3,
+}];
+const Y2K_DARK_BANNER_CONTENT_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: BANNER_CONTENT_4,
+}];
 const BUTTON_19: &[Declaration] = &[
     Declaration {
         property: Property::BorderRadius,
@@ -11945,7 +12558,7 @@ const Y2K_DARK_BUTTON_RULES: &[ComponentRule] = &[
         declarations: BUTTON_29,
     },
 ];
-const CARD_39: &[Declaration] = &[
+const CARD_37: &[Declaration] = &[
     Declaration {
         property: Property::BorderRadius,
         value: StyleValue::Lengths(&[0.0]),
@@ -11955,7 +12568,7 @@ const CARD_39: &[Declaration] = &[
         value: StyleValue::Lengths(&[18.0]),
     },
 ];
-const CARD_40: &[Declaration] = &[
+const CARD_38: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-accent"),
         value: StyleValue::Color(Color::rgba(0x2D241BFF)),
@@ -11969,21 +12582,7 @@ const CARD_40: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0x5A5146FF)),
     },
 ];
-const CARD_41: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
-    },
-];
-const CARD_42: &[Declaration] = &[
+const CARD_39: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-accent"),
         value: StyleValue::Color(Color::rgba(0x1A1D31FF)),
@@ -11997,162 +12596,144 @@ const CARD_42: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0x4A4F6BFF)),
     },
 ];
-const CARD_43: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
-    },
-];
 const Y2K_LIGHT_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: CARD_39,
+        declarations: CARD_37,
     },
     ComponentRule {
         when: &[("variant", "blue")],
         state: None,
-        declarations: CARD_40,
+        declarations: CARD_38,
     },
     ComponentRule {
         when: &[("variant", "cyan")],
         state: None,
-        declarations: CARD_40,
+        declarations: CARD_38,
     },
     ComponentRule {
         when: &[("variant", "gray")],
         state: None,
-        declarations: CARD_40,
+        declarations: CARD_38,
     },
     ComponentRule {
         when: &[("variant", "green")],
         state: None,
-        declarations: CARD_40,
+        declarations: CARD_38,
     },
     ComponentRule {
         when: &[("variant", "orange")],
         state: None,
-        declarations: CARD_40,
+        declarations: CARD_38,
     },
     ComponentRule {
         when: &[("variant", "pink")],
         state: None,
-        declarations: CARD_40,
+        declarations: CARD_38,
     },
     ComponentRule {
         when: &[("variant", "purple")],
         state: None,
-        declarations: CARD_40,
+        declarations: CARD_38,
     },
     ComponentRule {
         when: &[("variant", "red")],
         state: None,
-        declarations: CARD_40,
+        declarations: CARD_38,
     },
     ComponentRule {
         when: &[("variant", "teal")],
         state: None,
-        declarations: CARD_40,
+        declarations: CARD_38,
     },
     ComponentRule {
         when: &[("variant", "yellow")],
         state: None,
-        declarations: CARD_40,
+        declarations: CARD_38,
     },
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: CARD_41,
+        declarations: BANNER_CONTENT_3,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: CARD_41,
+        declarations: BANNER_CONTENT_3,
     },
 ];
 const Y2K_DARK_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: CARD_39,
+        declarations: CARD_37,
     },
     ComponentRule {
         when: &[("variant", "blue")],
         state: None,
-        declarations: CARD_42,
+        declarations: CARD_39,
     },
     ComponentRule {
         when: &[("variant", "cyan")],
         state: None,
-        declarations: CARD_42,
+        declarations: CARD_39,
     },
     ComponentRule {
         when: &[("variant", "gray")],
         state: None,
-        declarations: CARD_42,
+        declarations: CARD_39,
     },
     ComponentRule {
         when: &[("variant", "green")],
         state: None,
-        declarations: CARD_42,
+        declarations: CARD_39,
     },
     ComponentRule {
         when: &[("variant", "orange")],
         state: None,
-        declarations: CARD_42,
+        declarations: CARD_39,
     },
     ComponentRule {
         when: &[("variant", "pink")],
         state: None,
-        declarations: CARD_42,
+        declarations: CARD_39,
     },
     ComponentRule {
         when: &[("variant", "purple")],
         state: None,
-        declarations: CARD_42,
+        declarations: CARD_39,
     },
     ComponentRule {
         when: &[("variant", "red")],
         state: None,
-        declarations: CARD_42,
+        declarations: CARD_39,
     },
     ComponentRule {
         when: &[("variant", "teal")],
         state: None,
-        declarations: CARD_42,
+        declarations: CARD_39,
     },
     ComponentRule {
         when: &[("variant", "yellow")],
         state: None,
-        declarations: CARD_42,
+        declarations: CARD_39,
     },
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: CARD_43,
+        declarations: BANNER_CONTENT_4,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: CARD_43,
+        declarations: BANNER_CONTENT_4,
     },
 ];
-const FIELD_1: &[Declaration] = &[Declaration {
-    property: Property::BorderRadius,
-    value: StyleValue::Lengths(&[0.0]),
-}];
 const Y2K_FIELD_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
     state: None,
-    declarations: FIELD_1,
+    declarations: BANNER_17,
 }];
 const HEADING_54: &[Declaration] = &[
     Declaration {
@@ -12453,12 +13034,12 @@ const Y2K_DARK_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
 const Y2K_LIGHT_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: CARD_41,
+    declarations: BANNER_CONTENT_3,
 }];
 const Y2K_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: CARD_43,
+    declarations: BANNER_CONTENT_4,
 }];
 const TEXT_26: &[Declaration] = &[
     Declaration {
@@ -12631,18 +13212,16 @@ const Y2K_TEXT_RULES: &[ComponentRule] = &[
         declarations: TEXT_31,
     },
 ];
-const Y2K_LIGHT_TEXT_AREA_RULES: &[ComponentRule] = &[ComponentRule {
-    when: &[],
-    state: None,
-    declarations: CARD_41,
-}];
-const Y2K_DARK_TEXT_AREA_RULES: &[ComponentRule] = &[ComponentRule {
-    when: &[],
-    state: None,
-    declarations: CARD_43,
-}];
 const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     Y2K_LIGHT_BADGE_RULES,
+    Y2K_LIGHT_BANNER_RULES,
+    &[],
+    Y2K_LIGHT_BANNER_CONTENT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     Y2K_LIGHT_BUTTON_RULES,
     Y2K_LIGHT_CARD_RULES,
     &[],
@@ -12683,13 +13262,21 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_TEXT_RULES,
-    Y2K_LIGHT_TEXT_AREA_RULES,
+    Y2K_LIGHT_BANNER_CONTENT_RULES,
     &[],
     &[],
-    Y2K_LIGHT_TEXT_AREA_RULES,
+    Y2K_LIGHT_BANNER_CONTENT_RULES,
 ];
 const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     Y2K_DARK_BADGE_RULES,
+    Y2K_DARK_BANNER_RULES,
+    &[],
+    Y2K_DARK_BANNER_CONTENT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     Y2K_DARK_BUTTON_RULES,
     Y2K_DARK_CARD_RULES,
     &[],
@@ -12730,10 +13317,10 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_TEXT_RULES,
-    Y2K_DARK_TEXT_AREA_RULES,
+    Y2K_DARK_BANNER_CONTENT_RULES,
     &[],
     &[],
-    Y2K_DARK_TEXT_AREA_RULES,
+    Y2K_DARK_BANNER_CONTENT_RULES,
 ];
 const Y2K_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0x2D241BFF),

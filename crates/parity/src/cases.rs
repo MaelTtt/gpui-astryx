@@ -10,12 +10,13 @@ use serde::{
 use serde_json::{Map, Value};
 
 use gpui_astryx::{
-    AnyElement, AstryxValue, Axis, Badge, BadgeVariant, Button, ButtonVariant, Card, CardVariant,
-    Checkbox, ControlSize, Divider, DividerVariant, ElementId, ElementSize, Elevation, Heading,
-    InputStatus, InputStatusType, IntoElement as _, Kbd, ParentElement as _, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Styled as _, Switch, Tab, TabList, TabListLayout, Text, TextArea,
-    TextColor, TextInput, TextRole, prelude::FluentBuilder as _, px,
+    AnyElement, AstryxValue, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
+    Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Divider, DividerVariant,
+    ElementId, ElementSize, Elevation, Heading, InputStatus, InputStatusType, IntoElement as _,
+    Kbd, ParentElement as _, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Styled as _, Switch, Tab,
+    TabList, TabListLayout, Text, TextArea, TextColor, TextInput, TextRole,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -38,6 +39,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<ButtonProps>("Button", false, button),
     mapping::<BadgeProps>("Badge", false, badge),
     mapping::<KbdProps>("Kbd", false, kbd),
+    mapping::<BannerProps>("Banner", true, banner),
     mapping::<CardProps>("Card", true, card),
     mapping::<TextProps>("Text", true, text),
     mapping::<HeadingProps>("Heading", true, heading),
@@ -195,13 +197,18 @@ fn button(
     _: &mut Children<'_>,
     id: ElementId,
 ) -> Result<AnyElement, String> {
+    Ok(typed_button(props, id)?.into_any_element())
+}
+
+/// A `Button` kept as one, for a slot that reads what it is given (Banner's
+/// edge compensation of a ghost button).
+fn typed_button(props: &Map<String, Value>, id: ElementId) -> Result<Button, String> {
     let p: ButtonProps = parse(props)?;
     Ok(Button::new(id, p.label)
         .variant(p.variant.0)
         .size(p.size.0)
         .elevation(p.elevation.0)
-        .disabled(p.is_disabled)
-        .into_any_element())
+        .disabled(p.is_disabled))
 }
 
 #[derive(Deserialize)]
@@ -700,6 +707,90 @@ fn tab_list(
     Ok(list.into_any_element())
 }
 
+/// Astryx's `collapsible`: on or off, or a `CollapsibleConfig`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Collapsible {
+    Enabled(bool),
+    Config(CollapsibleConfig),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CollapsibleConfig {
+    default_is_open: Option<bool>,
+    is_open: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct BannerProps {
+    status: Astryx<BannerStatus>,
+    title: String,
+    description: Option<String>,
+    icon: Option<ElementProp>,
+    #[serde(default)]
+    is_dismissable: bool,
+    dismiss_label: Option<String>,
+    end_content: Option<ElementProp>,
+    #[serde(default)]
+    container: Astryx<BannerContainer>,
+    #[serde(default)]
+    elevation: Astryx<Elevation>,
+    collapsible: Option<Collapsible>,
+    style: Option<BannerStyle>,
+}
+
+/// A banner fills its parent, which a case shrinks to fit; `style` gives it
+/// a width, as a page would.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BannerStyle {
+    width: f32,
+}
+
+fn banner(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: BannerProps = parse(props)?;
+    let (collapsible, open) = match p.collapsible {
+        None | Some(Collapsible::Enabled(true)) => (true, false),
+        Some(Collapsible::Enabled(false)) => (false, true),
+        Some(Collapsible::Config(config)) => (
+            true,
+            config.is_open.or(config.default_is_open).unwrap_or(false),
+        ),
+    };
+    let icon = p.icon.map(|e| e.build(&id, "icon")).transpose()?;
+    let end_id = ElementId::Name(format!("{id}-end").into());
+    let end_button = match &p.end_content {
+        Some(e) if e.component == "Button" && e.children.is_none() => {
+            Some(typed_button(&e.props, end_id)?)
+        }
+        _ => None,
+    };
+    let end_content = match (&end_button, p.end_content) {
+        (None, Some(e)) => Some(e.build(&id, "end")?),
+        _ => None,
+    };
+    Ok(Banner::new(id.clone(), p.status.0, p.title)
+        .dismissable(p.is_dismissable)
+        .container(p.container.0)
+        .elevation(p.elevation.0)
+        .collapsible(collapsible)
+        .open(open)
+        .when_some(p.description, Banner::description)
+        .when_some(p.dismiss_label, Banner::dismiss_label)
+        .when_some(icon, Banner::icon)
+        .when_some(end_button, Banner::end_content)
+        .when_some(end_content, Banner::end_content)
+        .when_some(p.style, |b, style| b.w(px(style.width)))
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
 /// A divider fills its parent, which a case shrinks to fit; `style` gives
 /// it a size, as a page would.
 #[derive(Deserialize)]
@@ -811,6 +902,24 @@ impl<'a> Children<'a> {
     }
 }
 
+/// A prop whose value is an element (a ReactNode prop such as
+/// `endContent`), written as a child component is.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ElementProp {
+    component: String,
+    #[serde(default)]
+    props: Map<String, Value>,
+    children: Option<Value>,
+}
+
+impl ElementProp {
+    fn build(&self, parent: &ElementId, name: &str) -> Result<AnyElement, String> {
+        let id = ElementId::Name(format!("{parent}-{name}").into());
+        node(&self.component, &self.props, self.children.as_ref(), id)
+    }
+}
+
 /// A child component as a case writes it.
 struct Child<'a> {
     component: &'a str,
@@ -823,9 +932,9 @@ mod tests {
     use std::collections::BTreeSet;
 
     use gpui_astryx::{
-        AstryxValue, Axis, BadgeVariant, ButtonVariant, CardVariant, ControlSize, DividerVariant,
-        ElementSize, Elevation, InputStatusType, ProgressBarVariant, SegmentedControlLayout,
-        TabListLayout, TextColor, TextRole,
+        AstryxValue, Axis, BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant,
+        ControlSize, DividerVariant, ElementSize, Elevation, InputStatusType, ProgressBarVariant,
+        SegmentedControlLayout, TabListLayout, TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -898,6 +1007,9 @@ mod tests {
             ("Button", "size", names::<ElementSize>()),
             ("Button", "elevation", names::<Elevation>()),
             ("Badge", "variant", names::<BadgeVariant>()),
+            ("Banner", "status", names::<BannerStatus>()),
+            ("Banner", "container", names::<BannerContainer>()),
+            ("Banner", "elevation", names::<Elevation>()),
             ("Card", "variant", names::<CardVariant>()),
             ("Card", "elevation", names::<Elevation>()),
             ("Text", "type", names::<TextRole>()),

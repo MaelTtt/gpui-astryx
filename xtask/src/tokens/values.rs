@@ -77,10 +77,18 @@ pub(super) fn value(kind: &str, v: &Value) -> Result<String> {
     })
 }
 
-/// A theme's status icons as a Rust `Icons` value.
+/// A theme's icons as a Rust `Icons` value: each exported icon by its
+/// Astryx name and its Rust field.
 pub(super) fn render_icons(name: &str, icons: &Value) -> Result<String> {
     let mut out = String::from("Icons { ");
-    for which in ["success", "error", "warning"] {
+    for (which, field) in [
+        ("success", "success"),
+        ("error", "error"),
+        ("warning", "warning"),
+        ("info", "info"),
+        ("close", "close"),
+        ("chevronDown", "chevron_down"),
+    ] {
         let icon = &icons[which];
         let missing = || format!("{name} has no {which} icon");
         let paint = &icon["paint"];
@@ -117,7 +125,7 @@ pub(super) fn render_icons(name: &str, icons: &Value) -> Result<String> {
             .collect::<Result<Vec<_>>>()?;
         write!(
             out,
-            "{which}: Icon {{ view_box: {}, paint: {paint}, paths: &[{}] }}, ",
+            "{field}: Icon {{ view_box: {}, paint: {paint}, paths: &[{}] }}, ",
             float(&icon["viewBox"])?,
             paths.join(", ")
         )
