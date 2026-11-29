@@ -172,12 +172,18 @@ function transformed(ch, transform) {
   return ch;
 }
 
+// An open popover or modal dialog paints in the top layer: over the page,
+// after it, and out of reach of its ancestors' clips and opacity.
+const inTopLayer = el => el.matches(':popover-open, dialog:modal');
+
 export function extractCase(root) {
   if (!root) throw new Error('no such case');
   const rr = root.getBoundingClientRect();
   const origin = {x: rr.left, y: rr.top};
   const out = {size: [round(rr.width), round(rr.height)], boxes: [], shadows: [], ink: [], runs: [], warnings: []};
   let runs = 0;
+  // Top-layer elements met during the walk, painted after it.
+  const layers = [];
 
   function visitText(node, cs, opacity, clip) {
     const text = node.data;
@@ -446,7 +452,12 @@ export function extractCase(root) {
     }
     const po = opacity * (parseFloat(ps.opacity) || 0);
     if (po > 0 && ps.visibility === 'visible' && pr.width > 0 && pr.height > 0) paintBox(ps, pr, po, clip, `${what}${pseudo}`);
-  }  function visit(el, parentOpacity, clip) {
+  }
+  function visit(el, parentOpacity, clip, layer = false) {
+    if (!layer && inTopLayer(el)) {
+      layers.push(el);
+      return;
+    }
     const cs = getComputedStyle(el);
     if (cs.display === 'none') return;
     if (fullyClipped(cs)) return;
@@ -493,5 +504,8 @@ export function extractCase(root) {
   let opacity = 1;
   for (let a = root.parentElement; a; a = a.parentElement) opacity *= parseFloat(getComputedStyle(a).opacity) || 0;
   for (const child of root.children) visit(child, opacity, null);
+  // In the order they opened, which for one case is document order; a layer
+  // opened inside another joins the list while its opener is visited.
+  for (let n = 0; n < layers.length; n++) visit(layers[n], 1, null, true);
   return out;
 }

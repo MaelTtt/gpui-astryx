@@ -67,6 +67,8 @@ pub enum Component {
     Kbd,
     /// `kbd-key`
     KbdKey,
+    /// `popover`
+    Popover,
     /// `progress-bar`
     ProgressBar,
     /// `progress-bar-fill`
@@ -125,7 +127,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 53;
+    pub const COUNT: usize = 54;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -155,6 +157,7 @@ impl Component {
         Self::Item,
         Self::Kbd,
         Self::KbdKey,
+        Self::Popover,
         Self::ProgressBar,
         Self::ProgressBarFill,
         Self::ProgressBarMark,
@@ -214,6 +217,7 @@ impl Component {
             Self::Item => "item",
             Self::Kbd => "kbd",
             Self::KbdKey => "kbd-key",
+            Self::Popover => "popover",
             Self::ProgressBar => "progress-bar",
             Self::ProgressBarFill => "progress-bar-fill",
             Self::ProgressBarMark => "progress-bar-mark",
@@ -1142,6 +1146,7 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
     &[],
     &[],
     &[],
@@ -3408,6 +3413,7 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_LIGHT_ITEM_RULES,
     &[],
     &[],
+    BUTTER_LIGHT_BANNER_CONTENT_RULES,
     &[],
     BUTTER_LIGHT_PROGRESS_BAR_FILL_RULES,
     BUTTER_LIGHT_PROGRESS_BAR_MARK_RULES,
@@ -3463,6 +3469,7 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_DARK_ITEM_RULES,
     &[],
     &[],
+    BUTTER_DARK_BANNER_CONTENT_RULES,
     &[],
     BUTTER_DARK_PROGRESS_BAR_FILL_RULES,
     BUTTER_DARK_PROGRESS_BAR_MARK_RULES,
@@ -4718,6 +4725,7 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     CHOCOLATE_TEXT_RULES,
     &[],
     &[],
@@ -4745,6 +4753,7 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_HEADING_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -6345,6 +6354,7 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    GOTHIC_BANNER_CONTENT_RULES,
     &[],
     &[],
     &[],
@@ -7614,6 +7624,7 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     MATCHA_TEXT_RULES,
     &[],
     &[],
@@ -7641,6 +7652,7 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_HEADING_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -9360,6 +9372,7 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     NEUTRAL_LIGHT_ITEM_RULES,
     &[],
     &[],
+    &[],
     NEUTRAL_LIGHT_PROGRESS_BAR_RULES,
     NEUTRAL_LIGHT_PROGRESS_BAR_FILL_RULES,
     &[],
@@ -9413,6 +9426,7 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_DARK_ITEM_RULES,
+    &[],
     &[],
     &[],
     NEUTRAL_DARK_PROGRESS_BAR_RULES,
@@ -11370,6 +11384,7 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     STONE_LIGHT_PROGRESS_BAR_FILL_RULES,
     STONE_LIGHT_PROGRESS_BAR_MARK_RULES,
     STONE_LIGHT_PROGRESS_BAR_TRACK_RULES,
@@ -11418,6 +11433,7 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     STONE_DARK_FIELD_STATUS_RULES,
     &[],
     STONE_HEADING_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -13239,6 +13255,7 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     Y2K_LIGHT_ITEM_RULES,
     &[],
     &[],
+    Y2K_LIGHT_BANNER_CONTENT_RULES,
     &[],
     &[],
     &[],
@@ -13294,6 +13311,7 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     Y2K_DARK_ITEM_RULES,
     &[],
     &[],
+    Y2K_DARK_BANNER_CONTENT_RULES,
     &[],
     &[],
     &[],

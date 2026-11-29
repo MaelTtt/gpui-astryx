@@ -1,0 +1,75 @@
+{
+  "component": "Popover",
+  "cases": [
+    {
+      "name": "closed",
+      "props": {"content": {"component": "Text", "children": "Details"}},
+      "children": {"component": "Button", "props": {"label": "Open details"}}
+    },
+    {
+      "name": "open",
+      "overlay": true,
+      "props": {"isOpen": true, "content": {"component": "Text", "children": "Popover content"}},
+      "children": {"component": "Button", "props": {"label": "Open"}}
+    },
+    {
+      "name": "match-trigger",
+      "overlay": true,
+      "props": {"isOpen": true, "content": {"component": "Text", "children": "Short"}},
+      "children": {"component": "Button", "props": {"label": "Show the wider trigger"}}
+    },
+    {
+      "name": "below-center",
+      "overlay": true,
+      "props": {"isOpen": true, "alignment": "center", "width": 120, "content": {"component": "Text", "children": "Centered"}},
+      "children": {"component": "Card", "props": {"width": 200}, "children": {"component": "Text", "children": "Trigger card"}}
+    },
+    {
+      "name": "below-end",
+      "overlay": true,
+      "props": {"isOpen": true, "alignment": "end", "width": 120, "content": {"component": "Text", "children": "At the end"}},
+      "children": {"component": "Card", "props": {"width": 200}, "children": {"component": "Text", "children": "Trigger card"}}
+    },
+    {
+      "name": "above",
+      "overlay": true,
+      "at": [24, 200],
+      "props": {"isOpen": true, "placement": "above", "content": {"component": "Text", "children": "Popover above"}},
+      "children": {"component": "Button", "props": {"label": "Open"}}
+    },
+    {
+      "name": "above-center",
+      "overlay": true,
+      "at": [24, 200],
+      "props": {"isOpen": true, "placement": "above", "alignment": "center", "width": 120, "content": {"component": "Text", "children": "Centered"}},
+      "children": {"component": "Card", "props": {"width": 200}, "children": {"component": "Text", "children": "Trigger card"}}
+    },
+    {
+      "name": "above-end",
+      "overlay": true,
+      "at": [24, 200],
+      "props": {"isOpen": true, "placement": "above", "alignment": "end", "width": 120, "content": {"component": "Text", "children": "At the end"}},
+      "children": {"component": "Card", "props": {"width": 200}, "children": {"component": "Text", "children": "Trigger card"}}
+    },
+    {
+      "name": "end",
+      "overlay": true,
+      "at": [24, 100],
+      "props": {"isOpen": true, "placement": "end", "alignment": "center", "content": {"component": "Text", "children": "Beside the end"}},
+      "children": {"component": "Button", "props": {"label": "Open"}}
+    },
+    {
+      "name": "start",
+      "overlay": true,
+      "at": [300, 100],
+      "props": {"isOpen": true, "placement": "start", "alignment": "center", "width": 160, "content": {"component": "Text", "children": "Beside the start"}},
+      "children": {"component": "Button", "props": {"label": "Open"}}
+    },
+    {
+      "name": "heading-content",
+      "overlay": true,
+      "props": {"isOpen": true, "width": 240, "content": {"component": "Card", "props": {"variant": "muted"}, "children": {"component": "Text", "children": "Card inside a popover"}}},
+      "children": {"component": "Button", "props": {"label": "Open", "variant": "primary"}}
+    }
+  ]
+}

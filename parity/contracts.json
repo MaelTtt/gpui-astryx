@@ -1092,6 +1092,72 @@
     }
    ]
   },
+  "ButtonGroup": {
+   "source": "ButtonGroup",
+   "props": [
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "required": true,
+     "description": "Button or IconButton children."
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "required": true,
+     "description": "Accessible label for the group (aria-label)."
+    },
+    {
+     "name": "orientation",
+     "type": "'horizontal' | 'vertical'",
+     "default": "'horizontal'",
+     "description": "Layout direction of the button group."
+    },
+    {
+     "name": "size",
+     "type": "'sm' | 'md' | 'lg'",
+     "default": "'md'",
+     "description": "Default size for buttons in the group."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "default": "false",
+     "description": "Whether all buttons in the group are disabled."
+    },
+    {
+     "name": "elevation",
+     "type": "'none' | 'low' | 'med' | 'high'",
+     "default": "'none'",
+     "description": "Resting shadow depth for the whole group."
+    },
+    {
+     "name": "ref",
+     "type": "React.Ref<HTMLDivElement>",
+     "description": "Ref forwarded to the root element."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for layout customization."
+    },
+    {
+     "name": "data-testid",
+     "type": "string",
+     "description": "Test selector for automated testing frameworks."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "button-group",
+     "props": [
+      "size",
+      "orientation",
+      "elevation"
+     ]
+    }
+   ]
+  },
   "Calendar": {
    "source": "Calendar",
    "props": [
@@ -2104,6 +2170,35 @@
    ],
    "themeTargets": []
   },
+  "CheckboxIndicator": {
+   "source": "Indicator",
+   "props": [
+    {
+     "name": "state",
+     "type": "'unchecked' | 'checked' | 'indeterminate'",
+     "required": true,
+     "description": "Which state to draw."
+    },
+    {
+     "name": "size",
+     "type": "'sm' | 'md'",
+     "default": "'md'",
+     "description": "Control size: 20px or 24px."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "default": "false",
+     "description": "Whether the owning control is disabled."
+    },
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "description": "Rendered inside the chrome INSTEAD of the state mark when the shallow `isRenderable(children)` check accepts the value."
+    }
+   ],
+   "themeTargets": []
+  },
   "CheckboxInput": {
    "source": "CheckboxInput",
    "props": [
@@ -2420,6 +2515,35 @@
      "name": "onCheck",
      "type": "(checked: boolean) => void",
      "description": "Direct check handler in standalone mode: inside List, or inside a CheckboxList without value."
+    }
+   ],
+   "themeTargets": []
+  },
+  "CheckIndicator": {
+   "source": "Indicator",
+   "props": [
+    {
+     "name": "state",
+     "type": "'unchecked' | 'checked'",
+     "required": true,
+     "description": "Which state to draw."
+    },
+    {
+     "name": "size",
+     "type": "'sm' | 'md'",
+     "default": "'md'",
+     "description": "Control size, matching the other indicators."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "default": "false",
+     "description": "Whether the owning row is disabled."
+    },
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "description": "Rendered INSTEAD of the mark, in every state: a host showing a pending Spinner passes it through whether or not the row is chosen."
     }
    ],
    "themeTargets": []
@@ -3241,6 +3365,214 @@
     }
    ],
    "themeTargets": []
+  },
+  "ComplexSelector": {
+   "source": "ComplexSelector",
+   "props": [
+    {
+     "name": "label",
+     "type": "string",
+     "required": true,
+     "description": "Label text for accessibility and the field label."
+    },
+    {
+     "name": "value",
+     "type": "Value",
+     "required": true,
+     "description": "Current controlled value."
+    },
+    {
+     "name": "onChange",
+     "type": "(value: Value) => void",
+     "description": "Called when custom content commits a new value."
+    },
+    {
+     "name": "changeAction",
+     "type": "(value: Value) => void | Promise<void>",
+     "description": "Async action after onChange."
+    },
+    {
+     "name": "children",
+     "type": "(value: Value, onChange: (value: Value) => void, close: () => void, state: ComplexSelectorRenderState) => ReactNode",
+     "required": true,
+     "description": "Custom dialog content."
+    },
+    {
+     "name": "triggerLabel",
+     "type": "ReactNode",
+     "description": "Label/content shown in the closed trigger."
+    },
+    {
+     "name": "placeholder",
+     "type": "ReactNode",
+     "default": "'Select...'",
+     "description": "Placeholder shown when triggerLabel is omitted."
+    },
+    {
+     "name": "isLabelHidden",
+     "type": "boolean",
+     "default": "false",
+     "description": "Visually hides the label while keeping it accessible."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "description": "Helper text displayed below the label."
+    },
+    {
+     "name": "labelTooltip",
+     "type": "string",
+     "description": "Tooltip text displayed next to the label."
+    },
+    {
+     "name": "isOptional",
+     "type": "boolean",
+     "default": "false",
+     "description": "Marks the field as optional."
+    },
+    {
+     "name": "isRequired",
+     "type": "boolean",
+     "default": "false",
+     "description": "Marks the field as required."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "description": "Disables the selector."
+    },
+    {
+     "name": "disabledMessage",
+     "type": "string",
+     "description": "Explains why the selector is disabled."
+    },
+    {
+     "name": "isLoading",
+     "type": "boolean",
+     "description": "Shows loading state on the trigger."
+    },
+    {
+     "name": "status",
+     "type": "{type: 'warning' | 'error' | 'success', message?: string}",
+     "description": "Validation status."
+    },
+    {
+     "name": "statusVariant",
+     "type": "'attached' | 'detached' | 'tooltip'",
+     "default": "'attached' for input selectors; 'detached' for secondary and ghost selectors",
+     "description": "How the status message is placed relative to the input."
+    },
+    {
+     "name": "size",
+     "type": "'sm' | 'md' | 'lg'",
+     "default": "'md'",
+     "description": "Exact trigger height: sm 28px, md 32px, or lg 36px."
+    },
+    {
+     "name": "variant",
+     "type": "'input' | 'secondary' | 'ghost'",
+     "default": "'input'",
+     "description": "Visual trigger style."
+    },
+    {
+     "name": "startIcon",
+     "type": "ReactNode | IconType",
+     "description": "Icon displayed at the start of the trigger; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+    },
+    {
+     "name": "width",
+     "type": "SizeValue",
+     "description": "Width of the field."
+    },
+    {
+     "name": "placement",
+     "type": "'above' | 'below' | 'start' | 'end'",
+     "default": "'below'",
+     "description": "Popup placement."
+    },
+    {
+     "name": "alignment",
+     "type": "'start' | 'center' | 'end'",
+     "default": "'start'",
+     "description": "Popup alignment along the placement axis."
+    },
+    {
+     "name": "renderTrigger",
+     "type": "(props: ComplexSelectorRenderTriggerProps) => ReactNode",
+     "description": "Render the control the popup hangs off — a glyph in a list row, a chip, an icon button — instead of the selector's own field and button."
+    },
+    {
+     "name": "handleRef",
+     "type": "React.Ref<ComplexSelectorHandle>",
+     "description": "Imperative handle for programmatic control."
+    },
+    {
+     "name": "onOpenChange",
+     "type": "(isOpen: boolean) => void",
+     "description": "Called whenever the surface opens or closes, however it happened — trigger, keyboard, light dismiss, Escape, close(), or the imperative handle."
+    },
+    {
+     "name": "contentXstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the popup content container."
+    },
+    {
+     "name": "onClick",
+     "type": "(event: MouseEvent) => void",
+     "description": "Click handler on the trigger."
+    },
+    {
+     "name": "onKeyDown",
+     "type": "(event: KeyboardEvent) => void",
+     "description": "Key handler on the trigger."
+    },
+    {
+     "name": "containerXstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the field container (label, control, and status together)."
+    },
+    {
+     "name": "containerClassName",
+     "type": "string",
+     "description": "Class name for the field container."
+    },
+    {
+     "name": "containerStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the field container."
+    },
+    {
+     "name": "controlXstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the visual control box: the element that paints the border and background and holds the value, icons, and end controls."
+    },
+    {
+     "name": "controlClassName",
+     "type": "string",
+     "description": "Class name for the visual control box."
+    },
+    {
+     "name": "controlStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the visual control box."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "complex-selector",
+     "props": [
+      "variant",
+      "size",
+      "status"
+     ]
+    },
+    {
+     "name": "complex-selector-indicator-icon"
+    },
+    {
+     "name": "complex-selector-popup"
+    }
+   ]
   },
   "ContextMenu": {
    "source": "ContextMenu",
@@ -5631,6 +5963,240 @@
     }
    ]
   },
+  "HoverCard": {
+   "source": "HoverCard",
+   "props": [
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "description": "The trigger."
+    },
+    {
+     "name": "content",
+     "type": "ReactNode",
+     "required": true,
+     "description": "Hover card content."
+    },
+    {
+     "name": "placement",
+     "type": "'above' | 'below' | 'start' | 'end'",
+     "default": "'above'",
+     "description": "Position relative to the anchor element."
+    },
+    {
+     "name": "alignment",
+     "type": "'start' | 'center' | 'end'",
+     "default": "'center'",
+     "description": "Alignment along the placement axis."
+    },
+    {
+     "name": "delay",
+     "type": "number",
+     "default": "300",
+     "description": "Show delay in milliseconds."
+    },
+    {
+     "name": "hideDelay",
+     "type": "number",
+     "default": "200",
+     "description": "Hide delay in milliseconds."
+    },
+    {
+     "name": "focusTrigger",
+     "type": "'auto' | 'always' | 'never'",
+     "default": "'auto'",
+     "description": "When focus should open the hover card."
+    },
+    {
+     "name": "touchTrigger",
+     "type": "'auto' | 'tap' | 'none'",
+     "default": "'auto'",
+     "description": "What a tap does where there is no hover."
+    },
+    {
+     "name": "isEnabled",
+     "type": "boolean",
+     "default": "true",
+     "description": "Enables or disables the hover and focus triggers."
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "description": "Accessible name for the hover card popup."
+    },
+    {
+     "name": "onOpenChange",
+     "type": "(isOpen: boolean) => void",
+     "description": "Callback fired when hover card visibility changes."
+    },
+    {
+     "name": "hasHoverIndication",
+     "type": "'auto' | boolean",
+     "default": "'auto'",
+     "description": "Shows a dashed underline on a text trigger."
+    },
+    {
+     "name": "isDefaultOpen",
+     "type": "boolean",
+     "description": "Whether the hover card should be shown on mount."
+    },
+    {
+     "name": "isOpen",
+     "type": "boolean",
+     "description": "Controlled open state."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the card surface, the element that carries the hover-card theme target."
+    },
+    {
+     "name": "className",
+     "type": "string",
+     "description": "Class name added to the card surface, beside the hover-card target class."
+    },
+    {
+     "name": "style",
+     "type": "CSSProperties",
+     "description": "Inline styles for the card surface."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "hover-card"
+    }
+   ]
+  },
+  "HStack": {
+   "source": "Stack",
+   "props": [
+    {
+     "name": "gap",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Spacing step (number literal): 0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10."
+    },
+    {
+     "name": "padding",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Inner padding on all sides, using the spacing scale (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10)."
+    },
+    {
+     "name": "paddingInline",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Inline (horizontal) padding, using the spacing scale."
+    },
+    {
+     "name": "paddingInlineStart",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Inline-start padding, using the spacing scale (left in LTR, right in RTL)."
+    },
+    {
+     "name": "paddingInlineEnd",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Inline-end padding, using the spacing scale (right in LTR, left in RTL)."
+    },
+    {
+     "name": "paddingBlock",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Block (vertical) padding, using the spacing scale."
+    },
+    {
+     "name": "paddingBlockStart",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Block-start (top) padding, using the spacing scale."
+    },
+    {
+     "name": "paddingBlockEnd",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Block-end (bottom) padding, using the spacing scale."
+    },
+    {
+     "name": "isScrollable",
+     "type": "boolean",
+     "default": "false",
+     "description": "Enables scrollable overflow (overflow: auto)."
+    },
+    {
+     "name": "width",
+     "type": "SizeValue",
+     "description": "Width of the stack container."
+    },
+    {
+     "name": "height",
+     "type": "SizeValue",
+     "description": "Height of the stack container."
+    },
+    {
+     "name": "maxWidth",
+     "type": "SizeValue",
+     "description": "Maximum width of the stack container."
+    },
+    {
+     "name": "minHeight",
+     "type": "SizeValue",
+     "description": "Minimum height of the stack container."
+    },
+    {
+     "name": "hAlign",
+     "type": "'start' | 'center' | 'end' | 'between' | 'around' | 'evenly'",
+     "description": "Horizontal (main-axis) alignment of items."
+    },
+    {
+     "name": "vAlign",
+     "type": "'start' | 'center' | 'end' | 'stretch'",
+     "default": "'stretch'",
+     "description": "Vertical (cross-axis) alignment of items."
+    },
+    {
+     "name": "justify",
+     "type": "'start' | 'center' | 'end' | 'between' | 'around' | 'evenly'",
+     "description": "Main-axis alignment alias for hAlign."
+    },
+    {
+     "name": "align",
+     "type": "'start' | 'center' | 'end' | 'stretch'",
+     "description": "Cross-axis alignment alias for vAlign."
+    },
+    {
+     "name": "wrap",
+     "type": "'nowrap' | 'wrap' | 'wrap-reverse'",
+     "default": "'nowrap'",
+     "description": "Flex wrap behavior."
+    },
+    {
+     "name": "as",
+     "type": "ElementType",
+     "default": "'div'",
+     "description": "HTML element to render as the stack container."
+    },
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "description": "Stack content."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for layout customization (margins, positioning, sizing)."
+    },
+    {
+     "name": "className",
+     "type": "string",
+     "description": "Class name added to the stack element, after the component styles."
+    },
+    {
+     "name": "style",
+     "type": "CSSProperties",
+     "description": "Inline styles for the stack element."
+    },
+    {
+     "name": "ref",
+     "type": "Ref<HTMLElement>",
+     "description": "Ref to the rendered stack element."
+    }
+   ],
+   "themeTargets": []
+  },
   "Icon": {
    "source": "Icon",
    "props": [
@@ -5991,6 +6557,176 @@
    ],
    "themeTargets": []
   },
+  "Item": {
+   "source": "Item",
+   "props": [
+    {
+     "name": "label",
+     "type": "ReactNode",
+     "required": true,
+     "description": "Primary text identifying this item."
+    },
+    {
+     "name": "marker",
+     "type": "ReactNode",
+     "description": "Marker rendered before startContent as a direct flex child."
+    },
+    {
+     "name": "startContent",
+     "type": "ReactNode",
+     "description": "Content rendered before the label/description area, such as an icon, avatar, or checkbox."
+    },
+    {
+     "name": "description",
+     "type": "ReactNode",
+     "description": "Secondary text: subtitle, description, or supporting info."
+    },
+    {
+     "name": "endContent",
+     "type": "ReactNode",
+     "description": "Content rendered after the label/description area, such as badges, metadata, timestamps, or action buttons."
+    },
+    {
+     "name": "as",
+     "type": "'div' | 'li' | 'span' | ElementType",
+     "default": "'div'",
+     "description": "What the root renders as: an HTML element, or a component for a caller that needs the root to be something else."
+    },
+    {
+     "name": "align",
+     "type": "'center' | 'start' | 'first-line'",
+     "default": "'center'",
+     "description": "Vertical alignment of start/end content slots."
+    },
+    {
+     "name": "density",
+     "type": "'compact' | 'balanced' | 'spacious'",
+     "default": "'balanced'",
+     "description": "Spacing density."
+    },
+    {
+     "name": "labelLines",
+     "type": "number",
+     "description": "Max lines before label truncates with ellipsis."
+    },
+    {
+     "name": "descriptionLines",
+     "type": "number",
+     "description": "Max lines before description truncates with ellipsis."
+    },
+    {
+     "name": "layout",
+     "type": "'stacked' | 'inline'",
+     "default": "'stacked'",
+     "description": "How the label and description sit together."
+    },
+    {
+     "name": "onClick",
+     "type": "(event: MouseEvent) => void",
+     "description": "Click handler."
+    },
+    {
+     "name": "interactiveRef",
+     "type": "RefObject<HTMLElement | null>",
+     "description": "Ref to a nested control (e.g. a checkbox in startContent) that owns the item's keyboard access and action."
+    },
+    {
+     "name": "href",
+     "type": "string",
+     "description": "Link URL."
+    },
+    {
+     "name": "target",
+     "type": "'_blank' | '_self'",
+     "description": "Link target."
+    },
+    {
+     "name": "rel",
+     "type": "string",
+     "description": "Link relationship tokens."
+    },
+    {
+     "name": "isHighlighted",
+     "type": "boolean",
+     "default": "false",
+     "description": "Highlighted state (hover/keyboard focus appearance)."
+    },
+    {
+     "name": "isSelected",
+     "type": "boolean",
+     "default": "false",
+     "description": "Selected state."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "default": "false",
+     "description": "Disabled state."
+    },
+    {
+     "name": "swipe",
+     "type": "Swipe",
+     "description": "Swipe actions for touch, made by createSwipe({leading?, trailing?, swipeBehavior?}): the verbs a sideways drag uncovers on each side, outermost last, each `{id, label, icon?, onActivate({id, itemKey}), isDisabled?, variant?: ItemSwipeActionVariant, hasRemoval?}`; `itemKey` is the `ListItem`'s, `undefined` on a plain `Item`."
+    },
+    {
+     "name": "swipeActions",
+     "type": "{leading?: ItemSwipeAction[]; trailing?: ItemSwipeAction[]}",
+     "description": "Deprecated (DEP-0017): pass swipe={createSwipe({leading, trailing})} instead."
+    },
+    {
+     "name": "swipeBehavior",
+     "type": "'reveal' | 'commit'",
+     "default": "'reveal'",
+     "description": "Deprecated (DEP-0017): pass swipeBehavior in createSwipe's options instead."
+    },
+    {
+     "name": "ref",
+     "type": "React.Ref<HTMLElement>",
+     "description": "Ref forwarded to the root element, whose type follows `as`."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for layout customization (margins, positioning, sizing)."
+    },
+    {
+     "name": "className",
+     "type": "string",
+     "description": "CSS class name(s) for the root element."
+    },
+    {
+     "name": "style",
+     "type": "React.CSSProperties",
+     "description": "Inline styles for the root element."
+    },
+    {
+     "name": "data-testid",
+     "type": "string",
+     "description": "Test selector for automated testing frameworks."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "item",
+     "props": [
+      "density",
+      "align"
+     ]
+    },
+    {
+     "name": "item-swipe-panel",
+     "props": [
+      "side"
+     ]
+    },
+    {
+     "name": "item-swipe-action",
+     "props": [
+      "variant"
+     ]
+    }
+   ]
+  },
   "Kbd": {
    "source": "Kbd",
    "props": [
@@ -6029,6 +6765,28 @@
      "name": "kbd-key"
     }
    ]
+  },
+  "LayerProvider": {
+   "source": "Layer",
+   "props": [
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "required": true,
+     "description": "Application subtree that can use the shared layer context."
+    },
+    {
+     "name": "toast",
+     "type": "LayerToastConfig",
+     "description": "Toast viewport configuration."
+    },
+    {
+     "name": "inset",
+     "type": "LayerInset",
+     "description": "A persistent bar floating over a viewport edge, declared once: blockStart, blockEnd, inlineStart, inlineEnd as pixel numbers or CSS lengths."
+    }
+   ],
+   "themeTargets": []
   },
   "Layout": {
    "source": "Layout",
@@ -6357,6 +7115,139 @@
    "themeTargets": [
     {
      "name": "lightbox"
+    }
+   ]
+  },
+  "Link": {
+   "source": "Link",
+   "props": [
+    {
+     "name": "as",
+     "type": "LinkComponentType",
+     "description": "Custom component to render instead of <a>"
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "description": "Accessible label (aria-label)."
+    },
+    {
+     "name": "href",
+     "type": "string",
+     "description": "Link destination URL."
+    },
+    {
+     "name": "hasUnderline",
+     "type": "boolean",
+     "default": "false",
+     "description": "Always show underline"
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "default": "false",
+     "description": "Disables the link."
+    },
+    {
+     "name": "isExternalLink",
+     "type": "boolean",
+     "default": "false",
+     "description": "Opens in new tab with external icon and safe rel tokens"
+    },
+    {
+     "name": "newTabLabel",
+     "type": "string",
+     "default": "'(opens in new tab)'",
+     "description": "Screen-reader text announcing that an external link opens in a new tab."
+    },
+    {
+     "name": "target",
+     "type": "string",
+     "description": "Where to open linked document."
+    },
+    {
+     "name": "rel",
+     "type": "string",
+     "description": "Link relationship tokens."
+    },
+    {
+     "name": "download",
+     "type": "string | boolean",
+     "description": "Causes the browser to download the linked URL."
+    },
+    {
+     "name": "referrerPolicy",
+     "type": "HTMLAttributeReferrerPolicy",
+     "description": "Referrer policy for the link."
+    },
+    {
+     "name": "onClick",
+     "type": "MouseEventHandler",
+     "description": "Click event handler"
+    },
+    {
+     "name": "tooltip",
+     "type": "string",
+     "description": "Tooltip text displayed on hover"
+    },
+    {
+     "name": "isStandalone",
+     "type": "boolean",
+     "default": "false",
+     "description": "Applies base font sizing"
+    },
+    {
+     "name": "type",
+     "type": "'body' | 'large' | 'label' | 'supporting' | 'code' | 'display-1' | 'display-2' | 'display-3' | 'inherit'",
+     "default": "'body'",
+     "description": "Text type forwarded to Text, or a custom text type the theme defines."
+    },
+    {
+     "name": "size",
+     "type": "'4xs' | '3xs' | '2xs' | 'xsm' | 'sm' | 'base' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl'",
+     "description": "Explicit font size override forwarded to Text."
+    },
+    {
+     "name": "weight",
+     "type": "'normal' | 'medium' | 'semibold' | 'bold'",
+     "description": "Font weight override forwarded to Text."
+    },
+    {
+     "name": "color",
+     "type": "'primary' | 'secondary' | 'disabled' | 'placeholder' | 'accent' | 'inherit'",
+     "default": "'accent'",
+     "description": "Text color forwarded to Text."
+    },
+    {
+     "name": "display",
+     "type": "'inline' | 'block'",
+     "default": "'inline'",
+     "description": "Display type for Text."
+    },
+    {
+     "name": "maxLines",
+     "type": "number",
+     "default": "0",
+     "description": "Maximum lines before truncation."
+    },
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "required": true,
+     "description": "Link content"
+    },
+    {
+     "name": "ref",
+     "type": "Ref<HTMLAnchorElement | HTMLButtonElement>",
+     "description": "Ref to the root element: the anchor, or the button when the link renders as a button."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "link",
+     "props": [
+      "color"
+     ]
     }
    ]
   },
@@ -6849,6 +7740,105 @@
    ],
    "themeTargets": []
   },
+  "MobileNav": {
+   "source": "MobileNav",
+   "props": [
+    {
+     "name": "isOpen",
+     "type": "boolean",
+     "description": "Whether the drawer is open."
+    },
+    {
+     "name": "onOpenChange",
+     "type": "(isOpen: boolean) => void",
+     "description": "Called when the drawer visibility changes (backdrop click, Escape key, or close button)."
+    },
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "required": true,
+     "description": "Drawer content: typically SideNavSection/SideNavItem, or any ReactNode."
+    },
+    {
+     "name": "header",
+     "type": "ReactNode",
+     "description": "Header content for the drawer."
+    },
+    {
+     "name": "width",
+     "type": "number",
+     "default": "320",
+     "description": "Drawer width in pixels."
+    },
+    {
+     "name": "side",
+     "type": "'start' | 'end' | 'auto'",
+     "default": "'auto'",
+     "description": "Which side the drawer slides from."
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "description": "Accessible name for the drawer's dialog and its navigation landmark."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the dialog, the full-viewport overlay that holds the drawer."
+    },
+    {
+     "name": "className",
+     "type": "string",
+     "description": "CSS class name for the dialog."
+    },
+    {
+     "name": "style",
+     "type": "CSSProperties",
+     "description": "Inline styles for the dialog."
+    },
+    {
+     "name": "ref",
+     "type": "React.Ref<HTMLDialogElement>",
+     "description": "Ref forwarded to the dialog element."
+    },
+    {
+     "name": "data-testid",
+     "type": "string",
+     "description": "Test selector for the dialog element."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "mobile-nav",
+     "props": [
+      "side"
+     ]
+    },
+    {
+     "name": "mobile-nav-drawer",
+     "props": [
+      "side"
+     ]
+    }
+   ]
+  },
+  "MobileNavToggle": {
+   "source": "MobileNav",
+   "props": [
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "description": "Custom content to render instead of the default hamburger icon."
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "default": "'Open navigation'",
+     "description": "Accessible label for the toggle button."
+    }
+   ],
+   "themeTargets": []
+  },
   "MoreMenu": {
    "source": "MoreMenu",
    "props": [
@@ -6923,6 +7913,302 @@
    "themeTargets": [
     {
      "name": "more-menu"
+    }
+   ]
+  },
+  "MultiSelector": {
+   "source": "MultiSelector",
+   "props": [
+    {
+     "name": "label",
+     "type": "string",
+     "required": true,
+     "description": "Label text for accessibility."
+    },
+    {
+     "name": "options",
+     "type": "MultiSelectorOptionType[]",
+     "required": true,
+     "description": "Array of items: strings, objects with value/label/icon/disabled, dividers, or sections."
+    },
+    {
+     "name": "value",
+     "type": "string[]",
+     "required": true,
+     "description": "Currently selected values."
+    },
+    {
+     "name": "onChange",
+     "type": "(value: string[], change?: MultiSelectorChange) => void",
+     "required": true,
+     "description": "Called when the selection changes."
+    },
+    {
+     "name": "changeAction",
+     "type": "(value: string[]) => void | Promise<void>",
+     "description": "Async action on change."
+    },
+    {
+     "name": "placeholder",
+     "type": "string",
+     "default": "'Select...'",
+     "description": "Placeholder text shown when no value is selected."
+    },
+    {
+     "name": "size",
+     "type": "'sm' | 'md' | 'lg'",
+     "default": "'md'",
+     "description": "Size variant for the selector."
+    },
+    {
+     "name": "variant",
+     "type": "'input' | 'secondary' | 'ghost'",
+     "default": "'input'",
+     "description": "Visual trigger style."
+    },
+    {
+     "name": "triggerDisplay",
+     "type": "'count' | 'labels' | 'badges'",
+     "default": "'count'",
+     "description": "How to display selected items in the trigger."
+    },
+    {
+     "name": "formatValue",
+     "type": "(items: {value: string; label: string}[]) => string",
+     "description": "Formats the trigger text when triggerDisplay=\"count\" or \"labels\"."
+    },
+    {
+     "name": "maxBadges",
+     "type": "number",
+     "default": "3",
+     "description": "Maximum badges to show before \"+N\"."
+    },
+    {
+     "name": "hasSelectAll",
+     "type": "boolean",
+     "description": "Whether to show a select-all checkbox."
+    },
+    {
+     "name": "selectAllLabel",
+     "type": "string",
+     "default": "'Select all'",
+     "description": "Label for the select-all checkbox."
+    },
+    {
+     "name": "hasSearch",
+     "type": "boolean",
+     "description": "Whether to show a search input for filtering options."
+    },
+    {
+     "name": "searchPlaceholder",
+     "type": "string",
+     "default": "'Search...'",
+     "description": "Placeholder text for the search input."
+    },
+    {
+     "name": "emptyText",
+     "type": "ReactNode",
+     "default": "'No options'",
+     "description": "Content shown in the dropdown panel when there are no options to show, and announced in a polite live region when the panel opens."
+    },
+    {
+     "name": "emptySearchText",
+     "type": "ReactNode",
+     "default": "'No results found'",
+     "description": "Content shown in the dropdown panel when a search query matches no options, and announced in a polite live region at the same time."
+    },
+    {
+     "name": "hasCreate",
+     "type": "boolean",
+     "default": "false",
+     "description": "With hasSearch, offers a `Create \"<query>\"` row first in the list when the typed text equals no option label under the search’s case-insensitive matching."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "description": "Disables the selector."
+    },
+    {
+     "name": "isReadOnly",
+     "type": "boolean",
+     "default": "false",
+     "description": "Makes the selector read-only: the selected values stay visible, focusable, and included in form submission, and retain their combobox identity with aria-readonly."
+    },
+    {
+     "name": "htmlName",
+     "type": "string",
+     "description": "The HTML name attribute for form submissions."
+    },
+    {
+     "name": "disabledMessage",
+     "type": "string",
+     "description": "Explains why the selector is disabled."
+    },
+    {
+     "name": "isLabelHidden",
+     "type": "boolean",
+     "description": "Visually hides the label while keeping it accessible."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "description": "Helper text displayed below the label."
+    },
+    {
+     "name": "isOptional",
+     "type": "boolean",
+     "description": "Marks the field as optional."
+    },
+    {
+     "name": "isRequired",
+     "type": "boolean",
+     "description": "Marks the field as required."
+    },
+    {
+     "name": "isLoading",
+     "type": "boolean",
+     "description": "Shows a loading spinner in the trigger."
+    },
+    {
+     "name": "status",
+     "type": "{type: 'error' | 'warning' | 'success', message?: string}",
+     "description": "Validation status with an optional message."
+    },
+    {
+     "name": "statusVariant",
+     "type": "'attached' | 'detached' | 'tooltip'",
+     "default": "'attached' for input selectors; 'detached' for secondary and ghost selectors",
+     "description": "How the status message is placed relative to the input."
+    },
+    {
+     "name": "renderOption",
+     "type": "(option: MultiSelectorOptionData) => ReactNode",
+     "description": "Custom render function for each selectable option in the dropdown."
+    },
+    {
+     "name": "indicatorPosition",
+     "type": "'start' | 'end'",
+     "default": "'start'",
+     "description": "Which edge of the option row carries the checkbox."
+    },
+    {
+     "name": "presentation",
+     "type": "'popover' | 'bottom-sheet' | 'adaptive'",
+     "default": "'popover'",
+     "description": "How the option list is presented."
+    },
+    {
+     "name": "width",
+     "type": "SizeValue",
+     "description": "Width of the field (number = pixels, string used as-is, e.g. \"100%\")."
+    },
+    {
+     "name": "startIcon",
+     "type": "ReactNode | IconType",
+     "description": "Icon displayed at the start of the selector trigger; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+    },
+    {
+     "name": "hasClear",
+     "type": "boolean",
+     "default": "false",
+     "description": "Shows a clear button when values are selected."
+    },
+    {
+     "name": "isDefaultOpen",
+     "type": "boolean",
+     "default": "false",
+     "description": "Whether the dropdown starts open on mount."
+    },
+    {
+     "name": "renderTrigger",
+     "type": "(props: MultiSelectorRenderTriggerProps) => ReactNode",
+     "description": "Render the control the panel hangs off — a glyph in a list row, a chip, an icon button — instead of the selector's own field and button."
+    },
+    {
+     "name": "handleRef",
+     "type": "React.Ref<MultiSelectorHandle>",
+     "description": "Imperative handle with open(), close(), toggle() and isOpen()."
+    },
+    {
+     "name": "onOpenChange",
+     "type": "(isOpen: boolean) => void",
+     "description": "Called whenever the panel opens or closes, however it happened: the trigger, the keyboard, a light dismiss, Escape, or the handle."
+    },
+    {
+     "name": "onClick",
+     "type": "(event: MouseEvent) => void",
+     "description": "Click handler on the trigger (or the renderTrigger control)."
+    },
+    {
+     "name": "onFocus",
+     "type": "(event: FocusEvent) => void",
+     "description": "Focus handler on the trigger."
+    },
+    {
+     "name": "onKeyDown",
+     "type": "(event: KeyboardEvent) => void",
+     "description": "Key handler on the trigger button."
+    },
+    {
+     "name": "containerXstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the field container (label, control, and status together)."
+    },
+    {
+     "name": "containerClassName",
+     "type": "string",
+     "description": "Class name for the field container."
+    },
+    {
+     "name": "containerStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the field container."
+    },
+    {
+     "name": "controlXstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the visual control box: the element that paints the border and background and holds the value, icons, and end controls."
+    },
+    {
+     "name": "controlClassName",
+     "type": "string",
+     "description": "Class name for the visual control box."
+    },
+    {
+     "name": "controlStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the visual control box."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "multi-selector",
+     "props": [
+      "variant",
+      "size",
+      "status"
+     ]
+    },
+    {
+     "name": "multi-selector-empty-state"
+    },
+    {
+     "name": "multi-selector-search"
+    },
+    {
+     "name": "multi-selector-section-heading"
+    },
+    {
+     "name": "multi-selector-indicator-icon"
+    },
+    {
+     "name": "multi-selector-option",
+     "props": [
+      "size"
+     ]
+    },
+    {
+     "name": "multi-selector-popup"
     }
    ]
   },
@@ -7226,6 +8512,88 @@
     }
    ]
   },
+  "Outline": {
+   "source": "Outline",
+   "props": [
+    {
+     "name": "items",
+     "type": "OutlineItem[]",
+     "required": true,
+     "description": "Ordered heading items."
+    },
+    {
+     "name": "activeId",
+     "type": "string",
+     "description": "Currently active heading id."
+    },
+    {
+     "name": "onActiveIdChange",
+     "type": "(id: string) => void",
+     "description": "Called when the active item changes from built-in scroll-spy or from an outline link click."
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "default": "'Table of contents'",
+     "description": "Accessible label for the nav landmark."
+    },
+    {
+     "name": "density",
+     "type": "'default' | 'compact'",
+     "default": "'default'",
+     "description": "Density variant controlling item padding."
+    },
+    {
+     "name": "onNavigateStart",
+     "type": "(id: string) => void",
+     "description": "Called with the item id when navigation begins, before the scroll starts."
+    },
+    {
+     "name": "onNavigateEnd",
+     "type": "(id: string) => void",
+     "description": "Called with the item id once the navigation resolves - when the smooth scroll settles, or when reduced motion turns it into an instant jump."
+    },
+    {
+     "name": "offset",
+     "type": "number",
+     "default": "0",
+     "description": "Height in px of a fixed header overlaying the top of the scroll root."
+    },
+    {
+     "name": "scrollContainerRef",
+     "type": "React.RefObject<HTMLElement | null>",
+     "description": "Scroll container to track, instead of auto-detecting the nearest scrollable ancestor."
+    },
+    {
+     "name": "hasScrollOnClick",
+     "type": "boolean",
+     "default": "true",
+     "description": "Whether activating an item scrolls to it: smoothly, or at once under reduced motion."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for layout customization."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "outline",
+     "props": [
+      "density"
+     ]
+    },
+    {
+     "name": "outline-indicator"
+    },
+    {
+     "name": "outline-item",
+     "props": [
+      "level"
+     ]
+    }
+   ]
+  },
   "OverflowList": {
    "source": "OverflowList",
    "props": [
@@ -7524,6 +8892,130 @@
     }
    ]
   },
+  "Popover": {
+   "source": "Popover",
+   "props": [
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "description": "Trigger element."
+    },
+    {
+     "name": "anchorRef",
+     "type": "React.RefObject<HTMLElement>",
+     "description": "External ref to use as the popover anchor in sibling mode."
+    },
+    {
+     "name": "content",
+     "type": "ReactNode",
+     "required": true,
+     "description": "Content to display inside the popover."
+    },
+    {
+     "name": "placement",
+     "type": "'above' | 'below' | 'start' | 'end'",
+     "default": "'below'",
+     "description": "Position placement relative to the trigger."
+    },
+    {
+     "name": "alignment",
+     "type": "'start' | 'center' | 'end'",
+     "default": "'start'",
+     "description": "Alignment along the placement axis."
+    },
+    {
+     "name": "isOpen",
+     "type": "boolean",
+     "description": "Whether the popover is shown in controlled mode."
+    },
+    {
+     "name": "onOpenChange",
+     "type": "(isOpen: boolean) => void",
+     "description": "Callback fired when the popover visibility changes."
+    },
+    {
+     "name": "isEnabled",
+     "type": "boolean",
+     "default": "true",
+     "description": "When false, trigger interactions are ignored."
+    },
+    {
+     "name": "width",
+     "type": "number | string",
+     "default": "'auto'",
+     "description": "Width of the popover container."
+    },
+    {
+     "name": "padding",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "default": "3",
+     "description": "Inner padding of the popover surface on the spacing scale (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10), matching the padding prop on Card and Stack."
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "description": "Accessible label for the popover dialog."
+    },
+    {
+     "name": "role",
+     "type": "'dialog' | 'none'",
+     "default": "'dialog'",
+     "description": "ARIA role for the popover wrapper."
+    },
+    {
+     "name": "isModal",
+     "type": "boolean",
+     "default": "true",
+     "description": "Whether a dialog-style popover sets aria-modal."
+    },
+    {
+     "name": "hasCloseButton",
+     "type": "boolean",
+     "default": "true",
+     "description": "Whether to include a hidden close button for accessibility."
+    },
+    {
+     "name": "closeButtonLabel",
+     "type": "string",
+     "default": "'Close popover'",
+     "description": "Label for the hidden close button."
+    },
+    {
+     "name": "hasAutoFocus",
+     "type": "boolean",
+     "default": "true",
+     "description": "Whether to move focus into the popover when it opens."
+    },
+    {
+     "name": "hasLightDismiss",
+     "type": "boolean",
+     "default": "true",
+     "description": "Whether clicking outside dismisses the popover."
+    },
+    {
+     "name": "hasEscapeDismiss",
+     "type": "boolean",
+     "default": "true",
+     "description": "Whether pressing Escape dismisses the popover."
+    },
+    {
+     "name": "presentation",
+     "type": "'popover' | 'bottom-sheet' | 'adaptive'",
+     "default": "'popover'",
+     "description": "The surface that holds the content."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for layout customization (margins, positioning, sizing)."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "popover"
+    }
+   ]
+  },
   "PowerSearch": {
    "source": "PowerSearch",
    "props": [
@@ -7799,6 +9291,35 @@
     }
    ]
   },
+  "RadioIndicator": {
+   "source": "Indicator",
+   "props": [
+    {
+     "name": "state",
+     "type": "'unchecked' | 'checked'",
+     "required": true,
+     "description": "Which state to draw."
+    },
+    {
+     "name": "size",
+     "type": "'sm' | 'md'",
+     "default": "'md'",
+     "description": "Control size: 20px or 24px."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "default": "false",
+     "description": "Whether the owning control is disabled."
+    },
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "description": "Rendered inside the chrome INSTEAD of the state mark."
+    }
+   ],
+   "themeTargets": []
+  },
   "RadioList": {
    "source": "RadioList",
    "props": [
@@ -7997,6 +9518,70 @@
      "name": "endContent",
      "type": "ReactNode",
      "description": "Content to render after the label."
+    }
+   ],
+   "themeTargets": []
+  },
+  "ResizeHandle": {
+   "source": "Resizable",
+   "props": [
+    {
+     "name": "direction",
+     "type": "'horizontal' | 'vertical'",
+     "default": "'horizontal'",
+     "description": "Layout direction: determines cursor and indicator orientation."
+    },
+    {
+     "name": "isReversed",
+     "type": "boolean",
+     "default": "false",
+     "description": "Reverse drag direction."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "default": "false",
+     "description": "Whether the handle is interactive."
+    },
+    {
+     "name": "hasDivider",
+     "type": "boolean",
+     "default": "false",
+     "description": "Show a full-length 1px divider line through the handle."
+    },
+    {
+     "name": "isAlwaysVisible",
+     "type": "boolean",
+     "default": "true",
+     "description": "Show the pill grip at rest instead of only on hover."
+    },
+    {
+     "name": "pillPlacement",
+     "type": "'start' | 'end' | 'center' | 'auto'",
+     "default": "'auto'",
+     "description": "Which side of the divider the pill sits on."
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "default": "'Resize handle'",
+     "description": "Accessible label for the separator."
+    },
+    {
+     "name": "resizable",
+     "type": "ResizableRegion | ResizableProps",
+     "required": true,
+     "description": "The output of useResizable, or its props: connects handle to panel."
+    },
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "description": "Custom handle content."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for layout customization (margins, positioning, sizing)."
     }
    ],
    "themeTargets": []
@@ -9226,6 +10811,210 @@
     }
    ]
   },
+  "Stack": {
+   "source": "Stack",
+   "props": [
+    {
+     "name": "direction",
+     "type": "'horizontal' | 'vertical'",
+     "default": "'vertical'",
+     "description": "Direction of the stack layout."
+    },
+    {
+     "name": "gap",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Spacing step (number literal): 0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10."
+    },
+    {
+     "name": "padding",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Inner padding on all sides, using the spacing scale."
+    },
+    {
+     "name": "paddingInline",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Inline (horizontal) padding."
+    },
+    {
+     "name": "paddingInlineStart",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Inline-start padding, using the spacing scale (left in LTR, right in RTL)."
+    },
+    {
+     "name": "paddingInlineEnd",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Inline-end padding, using the spacing scale (right in LTR, left in RTL)."
+    },
+    {
+     "name": "paddingBlock",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Block (vertical) padding."
+    },
+    {
+     "name": "paddingBlockStart",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Block-start (top) padding, using the spacing scale."
+    },
+    {
+     "name": "paddingBlockEnd",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Block-end (bottom) padding, using the spacing scale."
+    },
+    {
+     "name": "isScrollable",
+     "type": "boolean",
+     "default": "false",
+     "description": "Enables scrollable overflow (overflow: auto)."
+    },
+    {
+     "name": "width",
+     "type": "SizeValue",
+     "description": "Width of the stack container."
+    },
+    {
+     "name": "height",
+     "type": "SizeValue",
+     "description": "Height of the stack container."
+    },
+    {
+     "name": "maxWidth",
+     "type": "SizeValue",
+     "description": "Maximum width of the stack container."
+    },
+    {
+     "name": "minHeight",
+     "type": "SizeValue",
+     "description": "Minimum height of the stack container."
+    },
+    {
+     "name": "hAlign",
+     "type": "'start' | 'center' | 'end' | 'between' | 'around' | 'evenly' | 'stretch'",
+     "description": "Horizontal alignment."
+    },
+    {
+     "name": "vAlign",
+     "type": "'start' | 'center' | 'end' | 'between' | 'around' | 'evenly' | 'stretch'",
+     "description": "Vertical alignment."
+    },
+    {
+     "name": "justify",
+     "type": "'start' | 'center' | 'end' | 'between' | 'around' | 'evenly'",
+     "description": "Main-axis alignment alias."
+    },
+    {
+     "name": "align",
+     "type": "'start' | 'center' | 'end' | 'stretch'",
+     "description": "Cross-axis alignment alias."
+    },
+    {
+     "name": "wrap",
+     "type": "'nowrap' | 'wrap' | 'wrap-reverse'",
+     "default": "'nowrap'",
+     "description": "Flex wrap behavior."
+    },
+    {
+     "name": "as",
+     "type": "ElementType",
+     "default": "'div'",
+     "description": "HTML element to render as the stack container."
+    },
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "description": "Stack content."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for layout customization (margins, positioning, sizing)."
+    },
+    {
+     "name": "className",
+     "type": "string",
+     "description": "Class name added to the stack element, after the component styles."
+    },
+    {
+     "name": "style",
+     "type": "CSSProperties",
+     "description": "Inline styles for the stack element."
+    },
+    {
+     "name": "ref",
+     "type": "Ref<HTMLElement>",
+     "description": "Ref to the rendered stack element."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "stack",
+     "props": [
+      "direction",
+      "gap",
+      "wrap"
+     ]
+    },
+    {
+     "name": "stack-item",
+     "props": [
+      "size"
+     ]
+    }
+   ]
+  },
+  "StackItem": {
+   "source": "Stack",
+   "props": [
+    {
+     "name": "size",
+     "type": "'static' | 'fill'",
+     "default": "'static'",
+     "description": "Flex grow behavior: static keeps natural size, fill expands to consume remaining space."
+    },
+    {
+     "name": "isScrollable",
+     "type": "boolean",
+     "default": "false",
+     "description": "Enables scrollable overflow (overflow: auto)."
+    },
+    {
+     "name": "crossAlignSelf",
+     "type": "'start' | 'center' | 'end' | 'stretch'",
+     "description": "Override the cross-axis alignment for this individual item, ignoring the parent stack alignment."
+    },
+    {
+     "name": "as",
+     "type": "ElementType",
+     "default": "'div'",
+     "description": "HTML element to render as the item wrapper."
+    },
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "description": "Item content."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for layout customization (margins, positioning, sizing)."
+    },
+    {
+     "name": "className",
+     "type": "string",
+     "description": "Class name added to the item element, after the component styles."
+    },
+    {
+     "name": "style",
+     "type": "CSSProperties",
+     "description": "Inline styles for the item element."
+    },
+    {
+     "name": "ref",
+     "type": "Ref<HTMLElement>",
+     "description": "Ref to the rendered item element."
+    }
+   ],
+   "themeTargets": []
+  },
   "StatusDot": {
    "source": "StatusDot",
    "props": [
@@ -9332,6 +11121,114 @@
     }
    ],
    "themeTargets": []
+  },
+  "Stepper": {
+   "source": "Stepper",
+   "props": [
+    {
+     "name": "activeStep",
+     "type": "number",
+     "required": true,
+     "description": "Zero-based index of the currently active step."
+    },
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "required": true,
+     "description": "Step elements to render in the stepper."
+    },
+    {
+     "name": "orientation",
+     "type": "'horizontal' | 'vertical'",
+     "default": "'horizontal'",
+     "description": "Layout direction of the stepper."
+    },
+    {
+     "name": "onStepClick",
+     "type": "(index: number) => void",
+     "description": "Called when a step is clicked or a compact summary control is used."
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "default": "'Progress' (localized)",
+     "description": "Accessible label describing the set of steps (applied to the ordered list)."
+    },
+    {
+     "name": "density",
+     "type": "'compact' | 'balanced' | 'spacious'",
+     "default": "'balanced'",
+     "description": "Controls the padding of all steps."
+    },
+    {
+     "name": "indicatorPosition",
+     "type": "'separated' | 'on-track'",
+     "default": "'separated'",
+     "description": "Position of step indicators relative to the connector track."
+    },
+    {
+     "name": "horizontalOptions",
+     "type": "{ minimumStepWidth: number; collapsedVariant: 'withLabelAndControls' | 'withLabel' | 'hiddenLabel' }",
+     "default": "{ minimumStepWidth: 112, collapsedVariant: 'withLabelAndControls' }",
+     "description": "Options for horizontal collapse."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for layout customization."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "stepper",
+     "props": [
+      "orientation",
+      "indicatorPosition"
+     ]
+    },
+    {
+     "name": "stepper-frame"
+    },
+    {
+     "name": "stepper-summary"
+    },
+    {
+     "name": "step",
+     "props": [
+      "progress",
+      "status"
+     ]
+    },
+    {
+     "name": "step-indicator",
+     "props": [
+      "progress",
+      "status",
+      "disabled"
+     ]
+    },
+    {
+     "name": "step-label",
+     "props": [
+      "progress",
+      "status",
+      "disabled"
+     ]
+    },
+    {
+     "name": "step-description",
+     "props": [
+      "progress",
+      "status"
+     ]
+    },
+    {
+     "name": "step-bar"
+    },
+    {
+     "name": "step-connector"
+    }
+   ]
   },
   "Switch": {
    "source": "Switch",
@@ -11502,6 +13399,159 @@
     }
    ]
   },
+  "Toolbar": {
+   "source": "Toolbar",
+   "props": [
+    {
+     "name": "label",
+     "type": "string",
+     "required": true,
+     "description": "Accessible label for the toolbar, applied as aria-label."
+    },
+    {
+     "name": "startContent",
+     "type": "ReactNode",
+     "description": "Content aligned to the start (left in LTR)."
+    },
+    {
+     "name": "centerContent",
+     "type": "ReactNode",
+     "description": "Centered content."
+    },
+    {
+     "name": "endContent",
+     "type": "ReactNode",
+     "description": "Content aligned to the end (right in LTR)."
+    },
+    {
+     "name": "size",
+     "type": "'sm' | 'md' | 'lg'",
+     "default": "'md'",
+     "description": "Size of the toolbar."
+    },
+    {
+     "name": "gap",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "default": "1",
+     "description": "Gap between items within each slot."
+    },
+    {
+     "name": "orientation",
+     "type": "'horizontal' | 'vertical'",
+     "default": "'horizontal'",
+     "description": "Orientation for keyboard navigation."
+    },
+    {
+     "name": "variant",
+     "type": "SectionVariant",
+     "default": "'transparent'",
+     "description": "Visual variant passed to Section."
+    },
+    {
+     "name": "dividers",
+     "type": "Array<'top' | 'bottom' | 'start' | 'end'>",
+     "description": "Borders/dividers rendered around the toolbar."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for layout customization."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "toolbar"
+    }
+   ]
+  },
+  "Tooltip": {
+   "source": "Tooltip",
+   "props": [
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "description": "Trigger element(s) that activate the tooltip."
+    },
+    {
+     "name": "anchorRef",
+     "type": "RefObject<HTMLElement>",
+     "description": "External anchor ref for sibling mode."
+    },
+    {
+     "name": "content",
+     "type": "ReactNode",
+     "description": "Tooltip content, typically short text."
+    },
+    {
+     "name": "placement",
+     "type": "'above' | 'below' | 'start' | 'end'",
+     "default": "'above'",
+     "description": "Position relative to the anchor element."
+    },
+    {
+     "name": "alignment",
+     "type": "'start' | 'center' | 'end'",
+     "default": "'center'",
+     "description": "Alignment along the placement axis."
+    },
+    {
+     "name": "delay",
+     "type": "number",
+     "default": "200",
+     "description": "Show delay in milliseconds."
+    },
+    {
+     "name": "hideDelay",
+     "type": "number",
+     "default": "0",
+     "description": "Hide delay in milliseconds."
+    },
+    {
+     "name": "focusTrigger",
+     "type": "'auto' | 'always' | 'never'",
+     "default": "'auto'",
+     "description": "Controls when focus events trigger the tooltip."
+    },
+    {
+     "name": "touchTrigger",
+     "type": "'auto' | 'tap' | 'none'",
+     "default": "'auto'",
+     "description": "What a tap does where there is no hover."
+    },
+    {
+     "name": "isEnabled",
+     "type": "boolean",
+     "default": "true",
+     "description": "Enables or disables the tooltip triggers."
+    },
+    {
+     "name": "onOpenChange",
+     "type": "(isOpen: boolean) => void",
+     "description": "Callback fired when tooltip visibility changes."
+    },
+    {
+     "name": "hasHoverIndication",
+     "type": "'auto' | boolean",
+     "default": "'auto'",
+     "description": "Shows a dashed underline on the trigger element."
+    },
+    {
+     "name": "isDefaultOpen",
+     "type": "boolean",
+     "description": "Whether the tooltip should be shown on mount."
+    },
+    {
+     "name": "isOpen",
+     "type": "boolean",
+     "description": "Controlled open state for the tooltip."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "tooltip"
+    }
+   ]
+  },
   "TopNav": {
    "source": "TopNav",
    "props": [
@@ -11830,6 +13880,68 @@
     }
    ],
    "themeTargets": []
+  },
+  "TreeList": {
+   "source": "TreeList",
+   "props": [
+    {
+     "name": "items",
+     "type": "TreeListItemData[]",
+     "required": true,
+     "description": "Recursive tree item data with id, label, optional children and isExpanded, plus optional xstyle, className, and style applied to that item row."
+    },
+    {
+     "name": "density",
+     "type": "'compact' | 'balanced' | 'spacious'",
+     "default": "'balanced'",
+     "description": "Spacing density for items."
+    },
+    {
+     "name": "variant",
+     "type": "'lineGuides' | 'noGuides'",
+     "default": "'lineGuides'",
+     "description": "Visual treatment of the hierarchy guide lines."
+    },
+    {
+     "name": "animatedLayout",
+     "type": "AnimatedLayout",
+     "description": "The handle from useAnimatedLayout({containerRef})."
+    },
+    {
+     "name": "header",
+     "type": "ReactNode",
+     "description": "Header content, associated with the tree via aria-labelledby."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for layout customization."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "tree-list",
+     "props": [
+      "density",
+      "variant"
+     ]
+    },
+    {
+     "name": "tree-list-item",
+     "props": [
+      "density"
+     ]
+    },
+    {
+     "name": "tree-list-chevron"
+    },
+    {
+     "name": "tree-list-item-label"
+    },
+    {
+     "name": "tree-list-guide"
+    }
+   ]
   },
   "Typeahead": {
    "source": "Typeahead",
@@ -12797,6 +14909,136 @@
      "type": "ElementType",
      "default": "'span'",
      "description": "HTML tag to render as."
+    }
+   ],
+   "themeTargets": []
+  },
+  "VStack": {
+   "source": "Stack",
+   "props": [
+    {
+     "name": "gap",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Spacing step (number literal): 0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10."
+    },
+    {
+     "name": "padding",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Inner padding on all sides, using the spacing scale (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10)."
+    },
+    {
+     "name": "paddingInline",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Inline (horizontal) padding, using the spacing scale."
+    },
+    {
+     "name": "paddingInlineStart",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Inline-start padding, using the spacing scale (left in LTR, right in RTL)."
+    },
+    {
+     "name": "paddingInlineEnd",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Inline-end padding, using the spacing scale (right in LTR, left in RTL)."
+    },
+    {
+     "name": "paddingBlock",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Block (vertical) padding, using the spacing scale."
+    },
+    {
+     "name": "paddingBlockStart",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Block-start (top) padding, using the spacing scale."
+    },
+    {
+     "name": "paddingBlockEnd",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "description": "Block-end (bottom) padding, using the spacing scale."
+    },
+    {
+     "name": "isScrollable",
+     "type": "boolean",
+     "default": "false",
+     "description": "Enables scrollable overflow (overflow: auto)."
+    },
+    {
+     "name": "width",
+     "type": "SizeValue",
+     "description": "Width of the stack container."
+    },
+    {
+     "name": "height",
+     "type": "SizeValue",
+     "description": "Height of the stack container."
+    },
+    {
+     "name": "maxWidth",
+     "type": "SizeValue",
+     "description": "Maximum width of the stack container."
+    },
+    {
+     "name": "minHeight",
+     "type": "SizeValue",
+     "description": "Minimum height of the stack container."
+    },
+    {
+     "name": "hAlign",
+     "type": "'start' | 'center' | 'end' | 'stretch'",
+     "default": "'stretch'",
+     "description": "Horizontal (cross-axis) alignment of items."
+    },
+    {
+     "name": "vAlign",
+     "type": "'start' | 'center' | 'end' | 'between' | 'around' | 'evenly'",
+     "description": "Vertical (main-axis) alignment of items."
+    },
+    {
+     "name": "justify",
+     "type": "'start' | 'center' | 'end' | 'between' | 'around' | 'evenly'",
+     "description": "Main-axis alignment alias for vAlign."
+    },
+    {
+     "name": "align",
+     "type": "'start' | 'center' | 'end' | 'stretch'",
+     "description": "Cross-axis alignment alias for hAlign."
+    },
+    {
+     "name": "wrap",
+     "type": "'nowrap' | 'wrap' | 'wrap-reverse'",
+     "default": "'nowrap'",
+     "description": "Flex wrap behavior."
+    },
+    {
+     "name": "as",
+     "type": "ElementType",
+     "default": "'div'",
+     "description": "HTML element to render as the stack container."
+    },
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "description": "Stack content."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for layout customization (margins, positioning, sizing)."
+    },
+    {
+     "name": "className",
+     "type": "string",
+     "description": "Class name added to the stack element, after the component styles."
+    },
+    {
+     "name": "style",
+     "type": "CSSProperties",
+     "description": "Inline styles for the stack element."
+    },
+    {
+     "name": "ref",
+     "type": "Ref<HTMLElement>",
+     "description": "Ref to the rendered stack element."
     }
    ],
    "themeTargets": []

@@ -40,6 +40,17 @@ pub(crate) struct Case {
     /// motion); otherwise both sides allow motion.
     #[serde(default, rename = "reducedMotion")]
     pub reduced_motion: bool,
+    /// The case opens an overlay (a popover) over the page. It is captured
+    /// alone, in a viewport of `VIEWPORT` on both sides, so that no other
+    /// case dismisses or covers it; what paints outside the case belongs to
+    /// it, and its screenshot covers the overlay too (`overlay_shot`).
+    #[serde(default)]
+    pub overlay: bool,
+    /// Where an overlay case's top-left corner lies in the viewport, in CSS
+    /// pixels, to give its overlay room on a side; by default the page's
+    /// padding, `[24, 24]`.
+    #[serde(default)]
+    pub at: Option<[f32; 2]>,
     /// More differing screenshot pixels than the default allows, and why.
     #[serde(default)]
     pub fuzzy: Option<Fuzzy>,
@@ -105,6 +116,46 @@ pub(crate) struct CasePaint {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub font_metrics: BTreeMap<String, [f32; 2]>,
     pub shot: String,
+    /// Where the screenshot's top-left corner lies, in CSS pixels from the
+    /// case's: `overlay_shot`'s origin for an overlay case. Without it the
+    /// screenshot is the case grown by the capture's margin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shot_origin: Option<[f32; 2]>,
+}
+
+impl CasePaint {
+    /// Where the screenshot's top-left corner lies, from the case's.
+    pub(crate) fn shot_origin(&self, margin: f32) -> [f32; 2] {
+        self.shot_origin.unwrap_or([-margin, -margin])
+    }
+}
+
+/// The CSS viewport both sides draw an overlay case in, as run.mjs sets
+/// Chrome's: where a popover opens depends on the room it has.
+pub(crate) const VIEWPORT: [f32; 2] = [1000.0, 800.0];
+
+/// An overlay case's screenshot, `[x, y, width, height]` in CSS pixels from
+/// the case's top-left corner: the case and every box and ink it paints,
+/// out to whole pixels, grown by `margin`. Shadows spread into the margin as
+/// they do around any case. `captureRect` in tools/parity-web/run.mjs is
+/// the same function.
+pub(crate) fn overlay_shot(paint: &CasePaint, margin: f32) -> [f32; 4] {
+    let rects = paint
+        .boxes
+        .iter()
+        .map(|b| b.rect)
+        .chain(paint.ink.iter().map(|i| i.rect))
+        .filter(|r| r[2] > 0.0 && r[3] > 0.0);
+    let [mut left, mut top, mut right, mut bottom] = [0.0, 0.0, paint.size[0], paint.size[1]];
+    for [x, y, w, h] in rects {
+        left = f32::min(left, x);
+        top = f32::min(top, y);
+        right = f32::max(right, x + w);
+        bottom = f32::max(bottom, y + h);
+    }
+    let (left, top) = (left.floor() - margin, top.floor() - margin);
+    let (right, bottom) = (right.ceil() + margin, bottom.ceil() + margin);
+    [left, top, right - left, bottom - top]
 }
 
 /// A text element's advance width as the browser laid it out: its widest
@@ -230,4 +281,82 @@ pub(crate) fn parse_hex(color: &str) -> Option<[u8; 4]> {
     }
     let byte = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
     Some([byte(0)?, byte(2)?, byte(4)?, byte(6)?])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn paint_box(rect: [f32; 4]) -> PaintBox {
+        PaintBox {
+            rect,
+            background: Some("#FFFFFFFF".into()),
+            gradient: None,
+            border: [0.0; 4],
+            border_color: None,
+            radii: [0.0; 4],
+            what: "box".into(),
+            opacity: None,
+        }
+    }
+
+    #[test]
+    fn an_overlay_shot_covers_the_case_and_what_it_paints() {
+        let ink = |rect| Ink {
+            rect,
+            color: "#000000FF".into(),
+            what: "glyph".into(),
+            text: None,
+            glyph: true,
+        };
+        let cases: [(&str, CasePaint, [f32; 4]); 4] = [
+            (
+                "the case alone is the case grown by the margin",
+                CasePaint {
+                    size: [80.5, 32.0],
+                    ..CasePaint::default()
+                },
+                [-12.0, -12.0, 105.0, 56.0],
+            ),
+            (
+                "a popover below and to the right widens it to whole pixels",
+                CasePaint {
+                    size: [80.0, 32.0],
+                    boxes: vec![paint_box([0.0, 36.0, 120.25, 60.0])],
+                    ..CasePaint::default()
+                },
+                [-12.0, -12.0, 145.0, 120.0],
+            ),
+            (
+                "a popover above moves its origin",
+                CasePaint {
+                    size: [80.0, 32.0],
+                    boxes: vec![paint_box([-20.5, -64.0, 120.0, 60.0])],
+                    ink: vec![ink([-10.0, -50.0, 6.0, 9.0])],
+                    ..CasePaint::default()
+                },
+                [-33.0, -76.0, 145.0, 120.0],
+            ),
+            (
+                "an empty box takes no room",
+                CasePaint {
+                    size: [80.0, 32.0],
+                    boxes: vec![paint_box([300.0, 300.0, 0.0, 10.0])],
+                    ..CasePaint::default()
+                },
+                [-12.0, -12.0, 104.0, 56.0],
+            ),
+        ];
+        for (what, paint, shot) in cases {
+            assert_eq!(overlay_shot(&paint, 12.0), shot, "{what}");
+        }
+    }
+
+    #[test]
+    fn a_shot_without_an_origin_is_grown_by_the_margin() {
+        let mut paint = CasePaint::default();
+        assert_eq!(paint.shot_origin(12.0), [-12.0, -12.0]);
+        paint.shot_origin = Some([-30.0, -12.0]);
+        assert_eq!(paint.shot_origin(12.0), [-30.0, -12.0]);
+    }
 }

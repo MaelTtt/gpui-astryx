@@ -13,10 +13,10 @@ use gpui_astryx::{
     AnyElement, AstryxValue, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
     Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Divider, DividerVariant,
     ElementId, ElementSize, Elevation, Heading, InputStatus, InputStatusType, IntoElement as _,
-    Kbd, ParentElement as _, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Styled as _, Switch, Tab,
-    TabList, TabListLayout, Text, TextArea, TextColor, TextInput, TextRole,
-    prelude::FluentBuilder as _, px,
+    Kbd, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, Styled as _, Switch, Tab, TabList, TabListLayout, Text, TextArea,
+    TextColor, TextInput, TextRole, prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -52,6 +52,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TabListProps>("TabList", true, tab_list),
     mapping::<TextInputProps>("TextInput", false, text_input),
     mapping::<TextAreaProps>("TextArea", false, text_area),
+    mapping::<PopoverProps>("Popover", true, popover),
 ];
 
 const fn mapping<T: DeserializeOwned>(
@@ -791,6 +792,59 @@ fn banner(
         .into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct PopoverProps {
+    content: Value,
+    #[serde(default)]
+    placement: Astryx<PopoverPlacement>,
+    #[serde(default)]
+    alignment: Astryx<PopoverAlignment>,
+    is_open: Option<bool>,
+    width: Option<f32>,
+}
+
+fn popover(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: PopoverProps = parse(props)?;
+    let beside = matches!(
+        p.placement.0,
+        PopoverPlacement::Start | PopoverPlacement::End
+    );
+    if beside && p.alignment.0 != PopoverAlignment::Center {
+        return Err(format!(
+            "alignment `{}` beside the trigger has no GPUI equivalent (GPUI centers it)",
+            p.alignment.0.astryx_name()
+        ));
+    }
+    let mut trigger = children.elements(&id)?;
+    let trigger = match (trigger.pop(), trigger.is_empty()) {
+        (Some(trigger), true) => trigger,
+        _ => return Err("children must be one trigger component".into()),
+    };
+    let content_id = ElementId::Name(format!("{id}-content").into());
+    let mut content = Children {
+        value: Some(&p.content),
+        used: false,
+    }
+    .elements(&content_id)
+    .map_err(|e| format!("content: {e}"))?;
+    let content = match (content.pop(), content.is_empty()) {
+        (Some(content), true) => content,
+        _ => return Err("content must be one component".into()),
+    };
+    Ok(Popover::new(id, trigger)
+        .content(content)
+        .placement(p.placement.0)
+        .alignment(p.alignment.0)
+        .when_some(p.is_open, Popover::open)
+        .when_some(p.width, |popover, width| popover.width(px(width)))
+        .into_any_element())
+}
+
 /// A divider fills its parent, which a case shrinks to fit; `style` gives
 /// it a size, as a page would.
 #[derive(Deserialize)]
@@ -933,8 +987,9 @@ mod tests {
 
     use gpui_astryx::{
         AstryxValue, Axis, BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant,
-        ControlSize, DividerVariant, ElementSize, Elevation, InputStatusType, ProgressBarVariant,
-        SegmentedControlLayout, TabListLayout, TextColor, TextRole,
+        ControlSize, DividerVariant, ElementSize, Elevation, InputStatusType, PopoverAlignment,
+        PopoverPlacement, ProgressBarVariant, SegmentedControlLayout, TabListLayout, TextColor,
+        TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -1031,6 +1086,8 @@ mod tests {
             ("TabList", "layout", names::<TabListLayout>()),
             ("TextInput", "size", names::<ElementSize>()),
             ("TextArea", "size", names::<ElementSize>()),
+            ("Popover", "placement", names::<PopoverPlacement>()),
+            ("Popover", "alignment", names::<PopoverAlignment>()),
         ];
         let mut problems = Vec::new();
         for (component, prop, ours) in checks {

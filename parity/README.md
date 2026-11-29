@@ -180,6 +180,37 @@ its layout cache misses).
 Both sides report a box cut down to what an ancestor's overflow clip lets
 show, so a fill slid partly out of its track compares by its visible part.
 
+## Overlay cases
+
+A case with `"overlay": true` opens something over the page, such as an open
+`Popover`. Such a case is captured differently on both sides:
+
+- It is drawn alone, in a viewport of 1000 by 800 CSS pixels (`VIEWPORT` in
+  `crates/parity/src/format.rs`, the viewport `run.mjs` gives Chrome), with
+  its top-left corner at the page padding or at `"at": [x, y]`, to give the
+  overlay room on a side. The other cases are drawn without it, so no other
+  case covers it and opening it dismisses no other popover.
+- On the web, an open popover or modal dialog paints in the top layer: the
+  walker records it after the rest of the case, out of reach of its
+  ancestors' overflow clips and opacity. In GPUI, the popup paints after the
+  page (deferred), and everything the page paints but its background is the
+  case's.
+- GPUI draws the case for two frames before capturing it, because a popup
+  shows its content from the frame after it measures its trigger.
+- The screenshot covers the case and every box and ink it records, out to
+  whole pixels, grown by the margin (`overlay_shot` in `format.rs`, and
+  `captureRect` in `run.mjs`). Each side records where its screenshot
+  starts (`shotOrigin`, from the case's corner), and the comparison maps
+  CSS pixels into the screenshots from the web side's. When the two origins
+  differ, the overlay opened somewhere else, which is a finding.
+- A popover opened by a click takes focus without a focus ring. On the web,
+  focus first moves by a pointer click to a throwaway button before the case
+  renders, as Chrome would otherwise ring the focus the popover takes; GPUI
+  shows a ring only after keyboard input. Overlay cases take no `state` yet.
+
+Element-valued props, such as a Popover's `content`, are written as children
+are: a `{"component", "props", "children"}` object.
+
 ## Astryx contracts
 
 `parity/contracts.json` is what Astryx documents for each of its components:

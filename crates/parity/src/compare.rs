@@ -78,7 +78,25 @@ pub(crate) fn compare(
         let mut findings = Vec::new();
         let mut notes = Vec::new();
         let runs = TextRuns::new(&w.ink, &w.runs);
-        compare_case(w, g, &runs, web.margin, &mut findings, &mut notes);
+        // CSS pixels from the case's corner to device pixels in its
+        // screenshots, which start where the web side's does.
+        let origin = w.shot_origin(web.margin);
+        let to_shot = |[x, y, right, bottom]: [f32; 4]| {
+            [
+                x - origin[0],
+                y - origin[1],
+                right - origin[0],
+                bottom - origin[1],
+            ]
+            .map(|v| v * SCALE)
+        };
+        let gpui_origin = g.shot_origin(gpui.margin);
+        if gpui_origin != origin {
+            findings.push(format!(
+                "screenshot origin: web {origin:?}, gpui {gpui_origin:?} from the case's corner"
+            ));
+        }
+        compare_case(w, g, &runs, origin, &mut findings, &mut notes);
         let diff_image = w.shot.replacen("web-", "diff-", 1);
         let (web_shot, gpui_shot) = (load(&dir.join(&w.shot))?, load(&dir.join(&g.shot))?);
         let masks = text_masks(w, g, font_metrics(g));
@@ -89,15 +107,13 @@ pub(crate) fn compare(
             &masks,
             &web_shot,
             &gpui_shot,
-            web.margin,
+            origin,
             cases[i].fuzzy.as_ref(),
         );
         let glyphs = masks
             .iter()
             .flat_map(|m| &m.areas)
-            .map(|[x, y, width, height]| {
-                [*x, *y, x + width, y + height].map(|v| (v + web.margin) * SCALE)
-            })
+            .map(|[x, y, width, height]| to_shot([*x, *y, x + width, y + height]))
             .collect::<Vec<_>>();
         // What text rounding moved may move as far in the screenshots,
         // there and nowhere else.
@@ -106,8 +122,7 @@ pub(crate) fn compare(
             .borrow()
             .iter()
             .map(|&([x, y, width, height], by)| {
-                let area = [x - 1.0, y - 1.0, x + width + by + 1.0, y + height + 1.0]
-                    .map(|v| (v + web.margin) * SCALE);
+                let area = to_shot([x - 1.0, y - 1.0, x + width + by + 1.0, y + height + 1.0]);
                 (area, SHIFT.max((by * SCALE).ceil() as i64))
             })
             .collect::<Vec<_>>();
@@ -120,7 +135,7 @@ pub(crate) fn compare(
             &moved,
             fuzzy.map(|f| {
                 let [x, y, width, height] = f.rect;
-                [x, y, x + width, y + height].map(|v| (v + web.margin) * SCALE)
+                to_shot([x, y, x + width, y + height])
             }),
         )?;
         judge_pixels(&diff, fuzzy, &mut findings, &mut notes);
@@ -135,8 +150,9 @@ pub(crate) fn compare(
             max_delta: diff.max_delta,
             diff_bounds: diff.bounds.map(|[l, t, r, b]| {
                 #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
-                let css = |v: u32| v as f32 / SCALE - web.margin;
-                [css(l), css(t), css(r) - css(l), css(b) - css(t)]
+                let css = |v: u32, at: f32| v as f32 / SCALE + at;
+                let (l, t) = (css(l, origin[0]), css(t, origin[1]));
+                [l, t, css(r, origin[0]) - l, css(b, origin[1]) - t]
             }),
             diff_image: dir.join(diff_image).display().to_string(),
         });
@@ -148,7 +164,7 @@ fn compare_case(
     w: &CasePaint,
     g: &CasePaint,
     runs: &TextRuns,
-    margin: f32,
+    origin: [f32; 2],
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
 ) {
@@ -167,7 +183,12 @@ fn compare_case(
         TOLERANCE.geometry,
         runs.across([0.0, 0.0, w.size[0], w.size[1]]),
         // A wider case is a wider screenshot: its extra columns at the right.
-        Some([w.size[0] + margin, -margin, 0.0, w.size[1] + 2.0 * margin]),
+        Some([
+            w.size[0] - origin[0],
+            origin[1],
+            0.0,
+            w.size[1] - 2.0 * origin[1],
+        ]),
     );
     num(
         findings,
@@ -959,13 +980,28 @@ fn text_ink(
     masks: &[TextMask],
     web: &RgbaImage,
     gpui: &RgbaImage,
-    margin: f32,
+    origin: [f32; 2],
     fuzzy: Option<&Fuzzy>,
 ) {
-    let to_shot =
-        |r: [f32; 4]| [r[0], r[1], r[0] + r[2], r[1] + r[3]].map(|v| (v + margin) * SCALE);
+    let to_shot = |r: [f32; 4]| {
+        [
+            r[0] - origin[0],
+            r[1] - origin[1],
+            r[0] + r[2] - origin[0],
+            r[1] + r[3] - origin[1],
+        ]
+        .map(|v| v * SCALE)
+    };
     #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
-    let to_css = |b: [u32; 4]| b.map(|v| v as f32 / SCALE - margin);
+    let to_css = |b: [u32; 4]| {
+        let css = |v: u32, at: f32| v as f32 / SCALE + at;
+        [
+            css(b[0], origin[0]),
+            css(b[1], origin[1]),
+            css(b[2], origin[0]),
+            css(b[3], origin[1]),
+        ]
+    };
     // Chrome places glyphs at fractional positions, GPUI on whole device
     // pixels; bounds read from pixels round each to a device pixel.
     let tolerance = TOLERANCE.glyph + 1.0 / SCALE;
@@ -1405,11 +1441,23 @@ mod tests {
         gpui: &RgbaImage,
         fuzzy: Option<&Fuzzy>,
     ) -> (Vec<String>, Vec<String>) {
+        text_check_from([0.0, 0.0], web, gpui, fuzzy)
+    }
+
+    /// `text_check` with screenshots that start at `origin` from the case's
+    /// corner, so the glyph lies that much further right and down in the case.
+    fn text_check_from(
+        origin: [f32; 2],
+        web: &RgbaImage,
+        gpui: &RgbaImage,
+        fuzzy: Option<&Fuzzy>,
+    ) -> (Vec<String>, Vec<String>) {
+        let [ox, oy] = origin;
         let mask = TextMask {
             run: 0,
             text: "x".into(),
-            bounds: [5.0, 3.0, 4.0, 4.0],
-            areas: vec![[3.0, 1.0, 8.0, 10.0]],
+            bounds: [5.0 + ox, 3.0 + oy, 4.0, 4.0],
+            areas: vec![[3.0 + ox, 1.0 + oy, 8.0, 10.0]],
             shift: 0.0,
         };
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
@@ -1421,7 +1469,7 @@ mod tests {
             &[mask],
             web,
             gpui,
-            0.0,
+            origin,
             fuzzy,
         );
         (findings, notes)
@@ -1495,6 +1543,23 @@ mod tests {
     }
 
     #[test]
+    fn text_ink_reads_screenshots_from_their_origin() {
+        let web = shot(Some((GLYPH, 0)));
+        // An overlay case's screenshot can start above and left of the case
+        // by more than the margin, or below and right of it.
+        for origin in [[0.0, 0.0], [-12.0, -12.0], [-30.5, -64.0], [4.0, 0.0]] {
+            let same = text_check_from(origin, &web, &web, None).0;
+            assert!(same.is_empty(), "{origin:?}: {same:?}");
+            let moved = text_check_from(origin, &web, &shot(Some((down(4), 0))), None).0;
+            let top = format!("ink top: web {}, gpui {}", 3.0 + origin[1], 5.0 + origin[1]);
+            assert!(
+                moved.iter().any(|f| f.contains(&top)),
+                "{origin:?}: {moved:?}"
+            );
+        }
+    }
+
+    #[test]
     fn glyphs_without_fonts_fail() {
         let line = TextLine {
             size: 12.0,
@@ -1521,7 +1586,7 @@ mod tests {
         };
         let runs = TextRuns::new(&w.ink, &w.runs);
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
-        compare_case(&w, &g, &runs, 0.0, &mut findings, &mut notes);
+        compare_case(&w, &g, &runs, [0.0, 0.0], &mut findings, &mut notes);
         assert_eq!(findings, ["fonts: gpui drew 1 glyphs but recorded no font"]);
     }
 

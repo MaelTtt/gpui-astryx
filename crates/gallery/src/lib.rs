@@ -27,6 +27,7 @@ pub struct Gallery {
     note: SharedString,
     details_open: bool,
     welcome_dismissed: bool,
+    details: bool,
 }
 
 impl Default for Gallery {
@@ -57,6 +58,7 @@ impl Gallery {
             note: "The engine weaves algebraic patterns as the loom weaves flowers.".into(),
             details_open: true,
             welcome_dismissed: false,
+            details: false,
         }
     }
 
@@ -614,6 +616,82 @@ impl Render for Gallery {
             }),
         );
 
+        let popover_content = |title: &'static str, body: &'static str| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(Text::new(title).role(TextRole::Label))
+                .child(
+                    Text::new(body)
+                        .role(TextRole::Supporting)
+                        .color(TextColor::Secondary),
+                )
+        };
+        let details = self.details;
+        let popovers = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                row()
+                    .child(
+                        Popover::new("popover-below", Button::new("below", "Below")).content(
+                            popover_content("Below", "Lines up with the trigger's start."),
+                        ),
+                    )
+                    .child(
+                        Popover::new("popover-above", Button::new("above", "Above, centered"))
+                            .placement(PopoverPlacement::Above)
+                            .alignment(PopoverAlignment::Center)
+                            .width(px(220.0))
+                            .content(popover_content("Above", "A fixed width, centered.")),
+                    )
+                    .child(
+                        Popover::new("popover-end", Button::new("end", "Beside"))
+                            .placement(PopoverPlacement::End)
+                            .content(popover_content("Beside", "Opens at the trigger's end.")),
+                    ),
+            )
+            .child(
+                row()
+                    .child(
+                        Popover::new(
+                            "popover-details",
+                            Button::new(
+                                "details",
+                                if details { "Close details" } else { "Details" },
+                            )
+                            .variant(ButtonVariant::Primary),
+                        )
+                        .open(details)
+                        .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                            this.details = *open;
+                            cx.notify();
+                        }))
+                        .content(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_2()
+                                .child(popover_content(
+                                    "Controlled",
+                                    "Escape or a click outside closes it.",
+                                ))
+                                .child(Button::new("details-done", "Done").size(ElementSize::Sm)),
+                        ),
+                    )
+                    .child(
+                        Text::new(if details {
+                            "Details open"
+                        } else {
+                            "Details closed"
+                        })
+                        .role(TextRole::Supporting)
+                        .color(TextColor::Secondary),
+                    ),
+            );
+
         let dividers = div()
             .flex()
             .flex_col()
@@ -673,6 +751,11 @@ impl Render for Gallery {
                                         "Banner",
                                         "Statuses, actions, dismissal and collapsible details.",
                                         banners,
+                                    ))
+                                    .child(section(
+                                        "Popover",
+                                        "Click a trigger or press Enter; Escape closes.",
+                                        popovers,
                                     )),
                             )
                             .child(

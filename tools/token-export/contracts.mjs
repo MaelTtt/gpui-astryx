@@ -4,6 +4,12 @@
  * description) and its theme targets, read from the `docs` export of every
  * `*.doc.mjs` that the pinned `@astryxdesign/core` ships. The parity
  * mappings and `cargo xtask astryx` read the result.
+ *
+ * A doc either documents one component (`docs.props`) or a group of them
+ * (`docs.components`, each with its own props, as Popover's does). A group's
+ * theme targets are the doc's; they belong to the component the doc is named
+ * after unless a component lists its own. A component with a doc of its own
+ * (LinkProvider) is read from that doc, not from a group that lists it too.
  */
 
 import fs from 'node:fs';
@@ -29,24 +35,36 @@ export async function contracts(coreDir) {
   walk(src);
   files.sort();
   const components = {};
+  const loaded = [];
   for (const file of files) {
     const {docs} = await import(pathToFileURL(file).href);
-    if (!docs?.name || !Array.isArray(docs.props)) continue;
-    if (components[docs.name]) throw new Error(`${docs.name} is documented twice`);
-    components[docs.name] = {
-      source: path.relative(src, path.dirname(file)).split(path.sep).join('/'),
-      props: docs.props.map(p => ({
-        name: p.name,
-        type: p.type,
-        ...(p.default === undefined ? {} : {default: String(p.default)}),
-        ...(p.required ? {required: true} : {}),
-        description: firstSentence(p.description),
-      })),
-      themeTargets: (docs.theming?.targets ?? []).map(t => ({
-        name: t.className.replace(/^astryx-/, ''),
-        ...(t.visualProps?.length ? {props: t.visualProps} : {}),
-      })),
-    };
+    if (docs?.name) loaded.push({file, docs});
+  }
+  const ownDocs = new Set(loaded.filter(({docs}) => Array.isArray(docs.props)).map(({docs}) => docs.name));
+  // A hook a group documents (Resizable's useResizable) is no component.
+  const isComponent = c => /^[A-Z]/.test(c?.name ?? '') && Array.isArray(c.props);
+  for (const {file, docs} of loaded) {
+    const documented = Array.isArray(docs.props)
+      ? [docs]
+      : (docs.components ?? []).filter(c => isComponent(c) && !ownDocs.has(c.name));
+    for (const component of documented) {
+      if (components[component.name]) throw new Error(`${component.name} is documented twice`);
+      const theming = component.theming ?? (component.name === docs.name ? docs.theming : undefined);
+      components[component.name] = {
+        source: path.relative(src, path.dirname(file)).split(path.sep).join('/'),
+        props: component.props.map(p => ({
+          name: p.name,
+          type: p.type,
+          ...(p.default === undefined ? {} : {default: String(p.default)}),
+          ...(p.required ? {required: true} : {}),
+          description: firstSentence(p.description),
+        })),
+        themeTargets: (theming?.targets ?? []).map(t => ({
+          name: t.className.replace(/^astryx-/, ''),
+          ...(t.visualProps?.length ? {props: t.visualProps} : {}),
+        })),
+      };
+    }
   }
   return Object.fromEntries(Object.entries(components).sort(([a], [b]) => a.localeCompare(b, 'en')));
 }

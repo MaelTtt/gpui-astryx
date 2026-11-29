@@ -135,6 +135,11 @@
     "kbd-key": {
       "reads": []
     },
+    "popover": {
+      "reads": [
+        "--*"
+      ]
+    },
     "progress-bar": {
       "reads": [
         "--*"

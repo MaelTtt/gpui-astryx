@@ -20,6 +20,28 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MARGIN = 12;
 // Device pixels per CSS pixel in screenshots, as GPUI's headless renderer.
 const SCALE = 2;
+// The viewport; the GPUI side draws overlay cases in one this size
+// (`VIEWPORT` in crates/parity/src/format.rs).
+const VIEWPORT = {width: 1000, height: 800};
+// What shows an overlay case's overlay: an open popover or modal dialog.
+const OPEN_LAYER = ':popover-open, dialog[open]';
+
+// An overlay case's screenshot, from the case's top-left corner: the case
+// and every box and ink it paints, out to whole pixels, grown by MARGIN.
+// `overlay_shot` in crates/parity/src/format.rs is the same function.
+function captureRect(paint) {
+  let [left, top, right, bottom] = [0, 0, paint.size[0], paint.size[1]];
+  for (const {rect: [x, y, w, h]} of [...paint.boxes, ...paint.ink]) {
+    if (!(w > 0 && h > 0)) continue;
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x + w);
+    bottom = Math.max(bottom, y + h);
+  }
+  [left, top] = [Math.floor(left) - MARGIN, Math.floor(top) - MARGIN];
+  [right, bottom] = [Math.ceil(right) + MARGIN, Math.ceil(bottom) + MARGIN];
+  return {x: left, y: top, width: right - left, height: bottom - top};
+}
 
 function arg(argv, name) {
   const at = argv.indexOf(name);
@@ -168,7 +190,7 @@ async function capture(browser, url, spec, out, combos) {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  await page.setViewport({width: 1000, height: 800, deviceScaleFactor: SCALE});
+  await page.setViewport({...VIEWPORT, deviceScaleFactor: SCALE});
   await page.goto(url, {waitUntil: 'load'});
   if (errors.length) throw new Error(errors.join('\n'));
   const client = await page.createCDPSession();
@@ -176,16 +198,46 @@ async function capture(browser, url, spec, out, combos) {
   await client.send('CSS.enable');
 
   for (const [theme, mode] of combos) {
-    await page.evaluate(
-      config => window.__parityRender(config),
-      {component: spec.component, cases: spec.cases, theme, mode},
-    );
-    if (errors.length) throw new Error(errors.join('\n'));
+    // `only`: an overlay case's index, to draw it alone.
+    const render = async only => {
+      await page.evaluate(
+        config => window.__parityRender(config),
+        {component: spec.component, cases: spec.cases, theme, mode, only},
+      );
+      if (errors.length) throw new Error(errors.join('\n'));
+    };
+    await render(undefined);
+    let alone = false;
     const dir = path.join(out, `${theme}-${mode}`);
     fs.mkdirSync(dir, {recursive: true});
     const cases = [];
     for (const [i, c] of spec.cases.entries()) {
+      if (c.at && !c.overlay) throw new Error(`case ${c.name}: only an overlay case is drawn \`at\` a place`);
       if (c.reducedMotion) await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
+      if (c.overlay) {
+        if (c.state) throw new Error(`overlay case ${c.name}: an overlay case takes no state yet`);
+        // Focus moved by a pointer first, as when a click opens a popover:
+        // Chrome rings the focus a popover takes as it opens unless the focus
+        // before it came from a pointer, and GPUI only after keyboard input.
+        await page.evaluate(() => {
+          const target = document.createElement('button');
+          target.id = 'parity-pointer';
+          Object.assign(target.style, {position: 'fixed', left: '0', top: '0', width: '4px', height: '4px'});
+          document.body.append(target);
+        });
+        await page.mouse.click(2, 2);
+        await page.evaluate(() => document.getElementById('parity-pointer').remove());
+        await render(i);
+        alone = true;
+        const open = OPEN_LAYER.split(',').map(s => `[data-parity-case="${i}"] ${s.trim()}`).join(', ');
+        await page.waitForSelector(open, {timeout: 5000}).catch(() => {
+          throw new Error(`overlay case ${c.name} opened no popover or dialog`);
+        });
+        await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      } else if (alone) {
+        await render(undefined);
+        alone = false;
+      }
       await applyState(page, i, c.state, c.keys);
       const paint = await page.evaluate(i => window.__parityExtract(i), i);
       const box = await page.evaluate(i => {
@@ -193,24 +245,22 @@ async function capture(browser, url, spec, out, combos) {
         // The clip is in page coordinates; hovering a case can scroll it.
         return {x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height};
       }, i);
-      const shot = `web-${i}.png`;
       // The case's size on the device pixel grid, as GPUI lays it out, then
       // rounded up to a whole pixel as in crates/parity/src/render.rs.
       const snapped = v => Math.ceil(Math.round(v * SCALE) / SCALE);
+      const rect = c.overlay
+        ? captureRect(paint)
+        : {x: -MARGIN, y: -MARGIN, width: snapped(box.width) + 2 * MARGIN, height: snapped(box.height) + 2 * MARGIN};
+      const shot = `web-${i}.png`;
       await page.screenshot({
         path: path.join(dir, shot),
-        clip: {
-          x: box.x - MARGIN,
-          y: box.y - MARGIN,
-          width: snapped(box.width) + 2 * MARGIN,
-          height: snapped(box.height) + 2 * MARGIN,
-        },
+        clip: {x: box.x + rect.x, y: box.y + rect.y, width: rect.width, height: rect.height},
         captureBeyondViewport: true,
       });
       const fonts = await platformFonts(client, i);
       await resetState(page, c.state);
       if (c.reducedMotion) await page.emulateMediaFeatures([]);
-      cases.push({name: c.name, ...paint, fonts, shot});
+      cases.push({name: c.name, ...paint, fonts, shot, ...(c.overlay ? {shotOrigin: [rect.x, rect.y]} : {})});
     }
     fs.writeFileSync(
       path.join(dir, 'web.json'),

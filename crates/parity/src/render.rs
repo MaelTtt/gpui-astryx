@@ -25,8 +25,8 @@ use crate::{
     cases,
     fonts::RecordingTextSystem,
     format::{
-        Capture, Case, CaseFile, CasePaint, Ink, PaintBox, PaintShadow, State, hex,
-        normalize_radii, round2,
+        Capture, Case, CaseFile, CasePaint, Ink, PaintBox, PaintShadow, State, VIEWPORT, hex,
+        normalize_radii, overlay_shot, round2,
     },
 };
 
@@ -34,7 +34,6 @@ use crate::{
 pub(crate) const MARGIN: f32 = 12.0;
 /// Device pixels per CSS pixel in screenshots, as `SCALE` in run.mjs.
 pub(crate) const SCALE: f32 = 2.0;
-const WIDTH: f32 = 1000.0;
 
 struct Page {
     component: String,
@@ -59,10 +58,15 @@ impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let slots = self.slots.borrow();
         let show = self.show.get();
+        let at = match show {
+            Show::One(one) => self.cases.get(one).and_then(|case| case.at),
+            Show::All | Show::Nothing => None,
+        };
         div()
             .size_full()
             .astryx_page(cx)
             .p(px(24.0))
+            .when_some(at, |page, [x, y]| page.pl(px(x)).pt(px(y)))
             .flex()
             .flex_col()
             .items_start()
@@ -103,7 +107,90 @@ impl Render for Page {
     }
 }
 
-/// Renders the cases at the `selected` indices of `file`.
+/// One headless window of cases: the page it draws and what it reports back.
+struct Win {
+    handle: gpui_astryx::AnyWindowHandle,
+    bounds: Rc<RefCell<Vec<Bounds<Pixels>>>>,
+    slots: Rc<RefCell<Vec<f32>>>,
+    show: Rc<Cell<Show>>,
+}
+
+impl Win {
+    fn open(
+        cx: &mut HeadlessAppContext,
+        component: &str,
+        cases: Vec<Case>,
+        height: f32,
+    ) -> Result<Self, String> {
+        let bounds = Rc::new(RefCell::new(Vec::new()));
+        let slots = Rc::new(RefCell::new(Vec::new()));
+        let show = Rc::new(Cell::new(Show::All));
+        let page = Page {
+            component: component.to_owned(),
+            cases,
+            bounds: bounds.clone(),
+            slots: slots.clone(),
+            show: show.clone(),
+        };
+        let (handle, _) = cx
+            .update(|cx| {
+                gpui_astryx::open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds {
+                            origin: Point::default(),
+                            size: size(px(VIEWPORT[0]), px(height)),
+                        })),
+                        focus: true,
+                        show: false,
+                        ..Default::default()
+                    },
+                    cx,
+                    |_, cx| cx.new(|_| page),
+                )
+            })
+            .map_err(|e| format!("could not open a headless window: {e}"))?;
+        Ok(Self {
+            handle,
+            bounds,
+            slots,
+            show,
+        })
+    }
+
+    fn frame(&self, cx: &mut HeadlessAppContext) -> Result<(), String> {
+        cx.update_window(self.handle, |_, window, cx| window.render_frame(cx))
+            .map_err(|e| e.to_string())
+    }
+
+    /// Draws the page's `k`th case alone, after a frame without it, so that
+    /// every line it draws is shaped anew, and returns the fonts it used.
+    /// `frames` frames: a popup shows its content from its second.
+    fn record_fonts(
+        &self,
+        cx: &mut HeadlessAppContext,
+        text_system: &RecordingTextSystem,
+        k: usize,
+        frames: usize,
+    ) -> Result<Fonts, String> {
+        self.show.set(Show::Nothing);
+        self.frame(cx)?;
+        text_system.start_recording();
+        self.show.set(Show::One(k));
+        for _ in 0..frames {
+            self.frame(cx)?;
+        }
+        Ok(text_system.recorded_fonts())
+    }
+}
+
+type Fonts = (
+    std::collections::BTreeMap<String, u32>,
+    std::collections::BTreeMap<String, [f32; 2]>,
+);
+
+/// Renders the cases at the `selected` indices of `file`. Overlay cases are
+/// drawn alone, each in turn, in a window of the web side's viewport; the
+/// others together in one window, as the web side draws them.
 pub(crate) fn render(
     file: &CaseFile,
     selected: &[usize],
@@ -113,6 +200,18 @@ pub(crate) fn render(
     for (i, case) in file.cases.iter().enumerate() {
         cases::build(&file.component, case, ("parity", i).into())
             .map_err(|e| format!("case `{}`: {e}", case.name))?;
+        if case.overlay && case.state.is_some() {
+            return Err(format!(
+                "case `{}`: an overlay case takes no state yet",
+                case.name
+            ));
+        }
+        if case.at.is_some() && !case.overlay {
+            return Err(format!(
+                "case `{}`: only an overlay case is drawn `at` a place",
+                case.name
+            ));
+        }
     }
 
     let text_system = Arc::new(RecordingTextSystem::new(
@@ -132,131 +231,63 @@ pub(crate) fn render(
         // Headless Chrome allows motion; the system's setting must not leak in.
         set_motion(false, cx);
     });
-    let bounds = Rc::new(RefCell::new(Vec::new()));
-    let slots = Rc::new(RefCell::new(Vec::new()));
-    let show = Rc::new(Cell::new(Show::All));
-    let height = (selected.len() as f32 * 160.0 + 100.0).min(8000.0);
-    let page = Page {
-        component: file.component.clone(),
-        cases: selected.iter().map(|&i| file.cases[i].clone()).collect(),
-        bounds: bounds.clone(),
-        slots: slots.clone(),
-        show: show.clone(),
-    };
-    let (handle, _) = cx
-        .update(|cx| {
-            gpui_astryx::open_window(
-                WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(Bounds {
-                        origin: Point::default(),
-                        size: size(px(WIDTH), px(height)),
-                    })),
-                    focus: true,
-                    show: false,
-                    ..Default::default()
-                },
-                cx,
-                |_, cx| cx.new(|_| page),
-            )
-        })
-        .map_err(|e| format!("could not open a headless window: {e}"))?;
-    let frame = |cx: &mut HeadlessAppContext| {
-        cx.update_window(handle, |_, window, cx| window.render_frame(cx))
-            .map_err(|e| e.to_string())
-    };
+    let (overlays, flat): (Vec<usize>, Vec<usize>) = selected
+        .iter()
+        .copied()
+        .partition(|&i| file.cases[i].overlay);
+    let page_cases = |list: &[usize]| list.iter().map(|&i| file.cases[i].clone()).collect();
+    let height = (flat.len() as f32 * 160.0 + 100.0).min(8000.0);
+    let page = Win::open(&mut cx, &file.component, page_cases(&flat), height)?;
+    let overlay_page = (!overlays.is_empty())
+        .then(|| Win::open(&mut cx, &file.component, page_cases(&overlays), VIEWPORT[1]))
+        .transpose()?;
 
     for &(theme, mode) in combos {
         cx.update(|cx| {
             Theme::set_theme(theme, cx);
             Theme::set_mode(mode, cx);
         });
-        // Each case alone, after a frame without it, so that every line it
-        // draws is shaped anew and its fonts recorded.
-        let mut fonts = Vec::new();
-        for k in 0..selected.len() {
-            show.set(Show::Nothing);
-            frame(&mut cx)?;
-            text_system.start_recording();
-            show.set(Show::One(k));
-            frame(&mut cx)?;
-            fonts.push(text_system.recorded_fonts());
-        }
-        show.set(Show::All);
+        let dir = out.join(crate::combos::stem(theme, mode));
+        fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let mut paints: Vec<Option<CasePaint>> = selected.iter().map(|_| None).collect();
+        let position = |i: usize| selected.iter().position(|&s| s == i).unwrap_or_default();
 
-        slots.borrow_mut().clear();
-        frame(&mut cx)?;
-        *slots.borrow_mut() = bounds
+        let mut fonts = Vec::new();
+        for k in 0..flat.len() {
+            fonts.push(page.record_fonts(&mut cx, &text_system, k, 1)?);
+        }
+        page.show.set(Show::All);
+        page.slots.borrow_mut().clear();
+        page.frame(&mut cx)?;
+        *page.slots.borrow_mut() = page
+            .bounds
             .borrow()
             .iter()
             .map(|b| f32::from(b.size.height).ceil())
             .collect();
-        cx.update_window(handle, |_, window, _| window.refresh())
+        cx.update_window(page.handle, |_, window, _| window.refresh())
             .map_err(|e| e.to_string())?;
-        frame(&mut cx)?;
-        let dir = out.join(crate::combos::stem(theme, mode));
-        fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-
-        let mut paints = Vec::new();
-        for (k, &i) in selected.iter().enumerate() {
-            let case = &file.cases[i];
-            let focus = case.state == Some(State::Focus);
-            if case.reduced_motion {
-                cx.update(|cx| set_motion(true, cx));
-            }
-            if focus {
-                // Alone, so the case's control is the first tab stop.
-                show.set(Show::One(k));
-                frame(&mut cx)?;
-                tab_once(&mut cx, handle, &bounds, k)?;
-            } else {
-                let case_bounds = laid_out(&bounds, k)?;
-                cx.update_window(handle, |_, window, cx| {
-                    apply_state(window, case.state, case_bounds, cx)
-                })
-                .map_err(|e| e.to_string())?;
-            }
-            for key in &case.keys {
-                let key = gpui_key(key)?;
-                cx.update_window(handle, |_, window, cx| {
-                    window.key_down(key, false, cx);
-                    window.key_up(key, cx);
-                    window.render_frame(cx);
-                })
-                .map_err(|e| e.to_string())?;
-            }
-            let case_bounds = laid_out(&bounds, k)?;
-            let mut paint = cx
-                .update_window(handle, |_, window, _| extract(window, case_bounds))
-                .map_err(|e| e.to_string())?;
-            let scale = cx
-                .update_window(handle, |_, window, _| window.scale_factor())
-                .map_err(|e| e.to_string())?;
-            let screenshot = cx
-                .capture_screenshot(handle)
-                .map_err(|e| format!("GPUI's offscreen renderer is unavailable: {e}"))?;
-            paint.name = case.name.clone();
-            (paint.fonts, paint.font_metrics) = fonts[k].clone();
-            paint.shot = format!("gpui-{i}.png");
-            crop(&screenshot, case_bounds, scale)
-                .save(dir.join(&paint.shot))
-                .map_err(|e| e.to_string())?;
-            cx.update_window(handle, |_, window, cx| reset_state(window, case.state, cx))
-                .map_err(|e| e.to_string())?;
-            if case.reduced_motion {
-                cx.update(|cx| set_motion(false, cx));
-            }
-            if focus {
-                show.set(Show::All);
-                frame(&mut cx)?;
-            }
-            paints.push(paint);
+        page.frame(&mut cx)?;
+        for (k, &i) in flat.iter().enumerate() {
+            let paint = capture(&mut cx, &page, k, i, &file.cases[i], fonts[k].clone(), &dir)?;
+            paints[position(i)] = Some(paint);
         }
+
+        if let Some(overlay_page) = &overlay_page {
+            for (k, &i) in overlays.iter().enumerate() {
+                // Left drawn alone, open, for the capture.
+                let fonts = overlay_page.record_fonts(&mut cx, &text_system, k, 2)?;
+                let paint = capture(&mut cx, overlay_page, k, i, &file.cases[i], fonts, &dir)?;
+                paints[position(i)] = Some(paint);
+            }
+        }
+
         let capture = Capture {
             component: file.component.clone(),
             theme: theme.name.into(),
             mode: mode.name().into(),
             margin: MARGIN,
-            cases: paints,
+            cases: paints.into_iter().flatten().collect(),
         };
         let json = serde_json::to_string_pretty(&capture).map_err(|e| e.to_string())?;
         fs::write(dir.join("gpui.json"), json + "\n").map_err(|e| e.to_string())?;
@@ -264,6 +295,87 @@ pub(crate) fn render(
     Ok(())
 }
 
+/// Captures the page's `k`th case, the case file's `i`th, in its state.
+fn capture(
+    cx: &mut HeadlessAppContext,
+    page: &Win,
+    k: usize,
+    i: usize,
+    case: &Case,
+    fonts: Fonts,
+    dir: &Path,
+) -> Result<CasePaint, String> {
+    let handle = page.handle;
+    let focus = case.state == Some(State::Focus);
+    if case.reduced_motion {
+        cx.update(|cx| set_motion(true, cx));
+    }
+    if focus {
+        // Alone, so the case's control is the first tab stop.
+        page.show.set(Show::One(k));
+        page.frame(cx)?;
+        tab_once(cx, handle, &page.bounds, k)?;
+    } else {
+        let case_bounds = laid_out(&page.bounds, k)?;
+        cx.update_window(handle, |_, window, cx| {
+            apply_state(window, case.state, case_bounds, cx)
+        })
+        .map_err(|e| e.to_string())?;
+    }
+    for key in &case.keys {
+        let key = gpui_key(key)?;
+        cx.update_window(handle, |_, window, cx| {
+            window.key_down(key, false, cx);
+            window.key_up(key, cx);
+            window.render_frame(cx);
+        })
+        .map_err(|e| e.to_string())?;
+    }
+    let case_bounds = laid_out(&page.bounds, k)?;
+    let mut paint = cx
+        .update_window(handle, |_, window, _| {
+            extract(window, case_bounds, case.overlay)
+        })
+        .map_err(|e| e.to_string())?;
+    let scale = cx
+        .update_window(handle, |_, window, _| window.scale_factor())
+        .map_err(|e| e.to_string())?;
+    let screenshot = cx
+        .capture_screenshot(handle)
+        .map_err(|e| format!("GPUI's offscreen renderer is unavailable: {e}"))?;
+    paint.name = case.name.clone();
+    (paint.fonts, paint.font_metrics) = fonts;
+    paint.shot = format!("gpui-{i}.png");
+    let shot = if case.overlay {
+        let shot = overlay_shot(&paint, MARGIN);
+        paint.shot_origin = Some([shot[0], shot[1]]);
+        shot
+    } else {
+        let (w, h) = (
+            f32::from(case_bounds.size.width),
+            f32::from(case_bounds.size.height),
+        );
+        [
+            -MARGIN,
+            -MARGIN,
+            w.ceil() + 2.0 * MARGIN,
+            h.ceil() + 2.0 * MARGIN,
+        ]
+    };
+    crop(&screenshot, case_bounds.origin, shot, scale)
+        .save(dir.join(&paint.shot))
+        .map_err(|e| e.to_string())?;
+    cx.update_window(handle, |_, window, cx| reset_state(window, case.state, cx))
+        .map_err(|e| e.to_string())?;
+    if case.reduced_motion {
+        cx.update(|cx| set_motion(false, cx));
+    }
+    if focus && !case.overlay {
+        page.show.set(Show::All);
+        page.frame(cx)?;
+    }
+    Ok(paint)
+}
 fn center(b: Bounds<Pixels>) -> Point<Pixels> {
     b.center()
 }
@@ -360,11 +472,12 @@ fn reset_state(window: &mut Window, state: Option<State>, cx: &mut gpui_astryx::
     window.render_frame(cx);
 }
 
-fn crop(image: &RgbaImage, case: Bounds<Pixels>, scale: f32) -> RgbaImage {
-    let x = (f32::from(case.origin.x) - MARGIN) * scale;
-    let y = (f32::from(case.origin.y) - MARGIN) * scale;
-    let w = (f32::from(case.size.width).ceil() + 2.0 * MARGIN) * scale;
-    let h = (f32::from(case.size.height).ceil() + 2.0 * MARGIN) * scale;
+/// The screenshot `[x, y, width, height]`, in CSS pixels from the case's
+/// top-left corner at `origin`.
+fn crop(image: &RgbaImage, origin: Point<Pixels>, shot: [f32; 4], scale: f32) -> RgbaImage {
+    let x = (f32::from(origin.x) + shot[0]) * scale;
+    let y = (f32::from(origin.y) + shot[1]) * scale;
+    let (w, h) = (shot[2] * scale, shot[3] * scale);
     let cropped = imageops::crop_imm(
         image,
         x.max(0.0).round() as u32,
@@ -612,9 +725,16 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
     }
     out
 }
-fn extract(window: &Window, case: Bounds<Pixels>) -> CasePaint {
+/// What the scene paints for the case at `case`. An overlay case is alone
+/// on its page, so all the page paints but its background is the case's.
+fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
     let scale = window.scale_factor();
     let scene = window.rendered_scene();
+    let viewport = window.viewport_size();
+    let page = Bounds {
+        origin: Point::default(),
+        size: size(viewport.width.scale(scale), viewport.height.scale(scale)),
+    };
     let (ox, oy) = (f32::from(case.origin.x), f32::from(case.origin.y));
     let (cw, ch) = (f32::from(case.size.width), f32::from(case.size.height));
     let rect = |b: &Bounds<ScaledPixels>| {
@@ -628,6 +748,9 @@ fn extract(window: &Window, case: Bounds<Pixels>) -> CasePaint {
     // A primitive belongs to the case when it lies within the case and its
     // screenshot margin; the page background does not.
     let within = |b: &Bounds<ScaledPixels>| {
+        if overlay {
+            return *b != page;
+        }
         let [x, y, w, h] = rect(b);
         x >= -MARGIN - 0.01
             && y >= -MARGIN - 0.01

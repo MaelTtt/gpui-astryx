@@ -39,16 +39,27 @@ function child(value, key) {
   if (typeof value === 'string') return value;
   return h(
     coreComponent(value.component),
-    {...elementProps(value.props), key},
+    {...props(value.props), key},
     children(value.children),
   );
 }
 
-// A prop whose value is a {component, props, children} object is an element,
-// for ReactNode props such as Banner's `endContent`.
-function elementProps(props = {}) {
-  const isElement = v => v != null && typeof v === 'object' && typeof v.component === 'string';
-  return Object.fromEntries(Object.entries(props).map(([k, v]) => [k, isElement(v) ? child(v) : v]));
+const isElement = value =>
+  value != null &&
+  typeof value === 'object' &&
+  typeof value.component === 'string' &&
+  Object.keys(value).every(k => k === 'component' || k === 'props' || k === 'children');
+
+// A prop that holds an element (a Popover's `content`) is written as
+// children are: a {component, props, children} object or a list of them.
+function props(value) {
+  if (value == null) return {};
+  return Object.fromEntries(
+    Object.entries(value).map(([name, v]) => [
+      name,
+      isElement(v) || (Array.isArray(v) && v.length > 0 && v.every(isElement)) ? children(v) : v,
+    ]),
+  );
 }
 
 function caseElement(component, c, i) {
@@ -69,13 +80,20 @@ function caseElement(component, c, i) {
           width: c.width == null ? 'max-content' : `${c.width}px`,
         },
       },
-      h(Component, elementProps(c.props), children(c.children)),
+      h(Component, props(c.props), children(c.children)),
     ),
   );
 }
 
-window.__parityRender = async ({component, cases, theme, mode}) => {
+// Every case but the overlay ones, or the overlay case `only` alone: an open
+// popover would cover the cases after it, and opening one light-dismisses
+// another.
+window.__parityRender = async ({component, cases, theme, mode, only}) => {
   if (!(theme in THEMES)) throw new Error(`unknown theme ${theme}`);
+  const shown = cases
+    .map((c, i) => [c, i])
+    .filter(([c, i]) => (only == null ? !c.overlay : i === only));
+  const at = only == null ? null : cases[only].at;
   flushSync(() => {
     root.render(
       h(
@@ -87,7 +105,7 @@ window.__parityRender = async ({component, cases, theme, mode}) => {
             id: 'parity-page',
             style: {
               backgroundColor: 'var(--color-background-body)',
-              padding: '24px',
+              padding: at ? `${at[1]}px 24px 24px ${at[0]}px` : '24px',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'flex-start',
@@ -96,7 +114,7 @@ window.__parityRender = async ({component, cases, theme, mode}) => {
               boxSizing: 'border-box',
             },
           },
-          cases.map((c, i) => caseElement(component, c, i)),
+          shown.map(([c, i]) => caseElement(component, c, i)),
         ),
       ),
     );

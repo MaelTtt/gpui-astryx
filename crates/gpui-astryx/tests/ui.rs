@@ -12,7 +12,7 @@ use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Badge, BadgeVariant, Banner,
     BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ColorExt as _, Context,
     ControlSize, Divider, DividerVariant, Elevation, Heading, InputStatus, InteractiveElement as _,
-    IntoElement, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ParentElement as _,
+    IntoElement, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ParentElement as _, Popover,
     ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, SegmentedControl,
     SegmentedControlItem, SegmentedControlLayout, SharedString, Styled as _, Switch, Tab, TabList,
     TestAppContext, Text, TextArea, TextInput, TextRole, Theme, VisualTestContext, Window,
@@ -806,6 +806,100 @@ fn indeterminate_progress_bar_animates_and_respects_reduced_motion(cx: &mut Test
         "under reduced motion the fill spans the track: {reduced:?}"
     );
 }
+/// A popover whose content records each frame it paints in.
+fn popover(
+    painted: &Rc<Cell<bool>>,
+    configure: impl Fn(Popover) -> Popover + 'static,
+) -> impl Fn() -> AnyElement + 'static {
+    let painted = painted.clone();
+    move || {
+        let painted = painted.clone();
+        configure(
+            Popover::new("details", Button::new("trigger", "Details")).content(
+                div().size(px(40.0)).child(
+                    gpui_astryx::canvas(move |_, _, _| painted.set(true), |_, _, _, _| {})
+                        .size_full(),
+                ),
+            ),
+        )
+        .into_any_element()
+    }
+}
+
+/// Whether the popover's content shows. A popup shows its content from the
+/// frame after it opens, so this draws twice.
+fn popover_shown(cx: &mut VisualTestContext, painted: &Cell<bool>) -> bool {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    painted.set(false);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    painted.get()
+}
+
+#[gpui::test]
+fn popover_opens_from_its_trigger_and_dismisses(cx: &mut TestAppContext) {
+    let painted = Rc::new(Cell::new(false));
+    let cx = mount(cx, popover(&painted, |popover| popover));
+    assert!(!popover_shown(cx, &painted));
+
+    click(cx, 10.0, 10.0);
+    assert!(
+        popover_shown(cx, &painted),
+        "a click on the trigger opens it"
+    );
+    press(cx, "escape");
+    assert!(!popover_shown(cx, &painted), "Escape closes it");
+
+    click(cx, 10.0, 10.0);
+    assert!(popover_shown(cx, &painted));
+    click(cx, 290.0, 290.0);
+    assert!(!popover_shown(cx, &painted), "a click outside closes it");
+}
+
+#[gpui::test]
+fn popover_without_light_dismiss_stays_open_on_outside_clicks(cx: &mut TestAppContext) {
+    let painted = Rc::new(Cell::new(false));
+    let cx = mount(
+        cx,
+        popover(&painted, |popover| popover.light_dismiss(false)),
+    );
+
+    click(cx, 10.0, 10.0);
+    assert!(popover_shown(cx, &painted));
+    click(cx, 290.0, 290.0);
+    assert!(popover_shown(cx, &painted));
+    press(cx, "escape");
+    assert!(!popover_shown(cx, &painted));
+}
+
+#[gpui::test]
+fn controlled_popover_reports_requests(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let painted = Rc::new(Cell::new(false));
+    let cx = mount(
+        cx,
+        popover(&painted, {
+            let (open, requests) = (open.clone(), requests.clone());
+            move |popover| {
+                let requests = requests.clone();
+                popover
+                    .open(open.get())
+                    .on_open_change(move |next, _, _| requests.borrow_mut().push(*next))
+            }
+        }),
+    );
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(*requests.borrow(), [true]);
+    assert!(!popover_shown(cx, &painted), "it shows what `open` says");
+
+    open.set(true);
+    assert!(popover_shown(cx, &painted));
+    press(cx, "escape");
+    assert_eq!(*requests.borrow(), [true, false]);
+    assert!(popover_shown(cx, &painted));
+}
+
 #[gpui::test]
 fn theme_and_mode_switch_at_runtime(cx: &mut TestAppContext) {
     let cx = mount(cx, || Text::new("Hello").into_any_element());
@@ -921,6 +1015,11 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .status(InputStatus::warning("Too long")),
             )
             .child(TextArea::new("x", "Notes").disabled(true).rows(1))
+            .child(
+                Popover::new("o", Button::new("o-trigger", "Open"))
+                    .open(true)
+                    .content(Text::new("Inside")),
+            )
             .into_any_element()
     });
 
