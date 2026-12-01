@@ -126,13 +126,21 @@
     },
     "item": {
       "reads": [
-        "--*"
+        "--*",
+        "padding",
+        "padding-inline"
       ]
     },
     "kbd": {
       "reads": []
     },
     "kbd-key": {
+      "reads": []
+    },
+    "list": {
+      "reads": []
+    },
+    "list-item": {
       "reads": []
     },
     "popover": {

@@ -12,10 +12,11 @@ use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Badge, BadgeVariant, Banner,
     BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ColorExt as _, Context,
     ControlSize, Divider, DividerVariant, Elevation, Heading, InputStatus, InteractiveElement as _,
-    IntoElement, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, ParentElement as _, Popover,
-    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, SharedString, Styled as _, Switch, Tab, TabList,
-    TestAppContext, Text, TextArea, TextInput, TextRole, Theme, VisualTestContext, Window,
+    IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, List, ListItem, ListStyle,
+    Modifiers, ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList,
+    RadioListItem, Render, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    SharedString, Styled as _, Switch, Tab, TabList, TestAppContext, Text, TextArea, TextInput,
+    TextRole, Theme, VisualTestContext, Window,
     base::Root,
     div, point, px,
     tokens::{Mode, themes},
@@ -901,6 +902,40 @@ fn controlled_popover_reports_requests(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn list_rows_click_by_pointer_and_keyboard(cx: &mut TestAppContext) {
+    let picks = Rc::new(RefCell::new(Vec::<&str>::new()));
+    let cx = mount(cx, {
+        let picks = picks.clone();
+        move || {
+            let row = |id: &'static str| {
+                let picks = picks.clone();
+                ListItem::new(id, id).on_click(move |_, _, _| picks.borrow_mut().push(id))
+            };
+            List::new("rows")
+                .item(row("a"))
+                .item(row("b").disabled(true))
+                .item(ListItem::new("static", "Not interactive"))
+                .into_any_element()
+        }
+    });
+
+    click(cx, 20.0, 10.0);
+    assert_eq!(*picks.borrow(), ["a"]);
+    // The disabled row, second, reports nothing.
+    click(cx, 20.0, 50.0);
+    assert_eq!(*picks.borrow(), ["a"]);
+
+    // The clickable row is a tab stop that Enter and Space press.
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.focus_next(cx);
+    });
+    press(cx, "enter");
+    press(cx, "space");
+    assert_eq!(*picks.borrow(), ["a", "a", "a"]);
+}
+
+#[gpui::test]
 fn theme_and_mode_switch_at_runtime(cx: &mut TestAppContext) {
     let cx = mount(cx, || Text::new("Hello").into_any_element());
 
@@ -1019,6 +1054,23 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                 Popover::new("o", Button::new("o-trigger", "Open"))
                     .open(true)
                     .content(Text::new("Inside")),
+            )
+            .child(
+                List::new("l")
+                    .dividers(true)
+                    .list_style(ListStyle::Decimal)
+                    .item(
+                        ListItem::new("l-a", "A")
+                            .description("First")
+                            .align(ItemAlign::FirstLine)
+                            .selected(true)
+                            .on_click(|_, _, _| {}),
+                    )
+                    .item(
+                        ListItem::new("l-b", "B")
+                            .disabled(true)
+                            .end_content(Badge::new("2")),
+                    ),
             )
             .into_any_element()
     });

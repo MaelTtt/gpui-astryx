@@ -42,6 +42,7 @@
 pub extern crate gpui_kit as gpui;
 
 pub mod components;
+mod container;
 mod scope;
 mod styled;
 pub mod theme;
@@ -54,10 +55,10 @@ pub use astryx_tokens as tokens;
 pub use components::{
     AstryxValue, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus, Button, ButtonVariant,
     Card, CardVariant, Checkbox, ControlSize, Divider, DividerVariant, ElementSize, Elevation,
-    Heading, InputStatus, InputStatusType, Kbd, Popover, PopoverAlignment, PopoverPlacement,
-    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, Switch, Tab, TabList, TabListLayout, Text,
-    TextArea, TextColor, TextInput, TextRole,
+    Heading, InputStatus, InputStatusType, ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem,
+    ListStyle, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    Switch, Tab, TabList, TabListLayout, Text, TextArea, TextColor, TextInput, TextRole,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

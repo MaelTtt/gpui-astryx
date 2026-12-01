@@ -13,10 +13,11 @@ use gpui_astryx::{
     AnyElement, AstryxValue, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
     Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Divider, DividerVariant,
     ElementId, ElementSize, Elevation, Heading, InputStatus, InputStatusType, IntoElement as _,
-    Kbd, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Styled as _, Switch, Tab, TabList, TabListLayout, Text, TextArea,
-    TextColor, TextInput, TextRole, prelude::FluentBuilder as _, px,
+    ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem, ListStyle, ParentElement as _, Popover,
+    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Styled as _, Switch, Tab,
+    TabList, TabListLayout, Text, TextArea, TextColor, TextInput, TextRole,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -50,6 +51,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<ProgressBarProps>("ProgressBar", false, progress_bar),
     mapping::<SegmentedControlProps>("SegmentedControl", true, segmented_control),
     mapping::<TabListProps>("TabList", true, tab_list),
+    mapping::<ListProps>("List", true, list),
     mapping::<TextInputProps>("TextInput", false, text_input),
     mapping::<TextAreaProps>("TextArea", false, text_area),
     mapping::<PopoverProps>("Popover", true, popover),
@@ -70,7 +72,7 @@ const fn mapping<T: DeserializeOwned>(
 
 /// Each mapped component with the web props it supports (`children`
 /// included when it draws them), and the items of RadioList,
-/// SegmentedControl and TabList, which they read as data.
+/// SegmentedControl, TabList and List, which they read as data.
 #[cfg(test)]
 pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     let mut supported: Vec<_> = MAPPINGS
@@ -89,6 +91,7 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
         fields::<SegmentedControlItemProps>().to_vec(),
     ));
     supported.push(("Tab", fields::<TabProps>().to_vec()));
+    supported.push(("ListItem", fields::<ListItemProps>().to_vec()));
     supported
 }
 
@@ -708,6 +711,94 @@ fn tab_list(
     Ok(list.into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ListProps {
+    #[serde(default)]
+    density: Astryx<ListDensity>,
+    #[serde(default)]
+    has_dividers: bool,
+    #[serde(default)]
+    edge: Astryx<ListEdge>,
+    header: Option<ElementProp>,
+    #[serde(default)]
+    list_style: Astryx<ListStyle>,
+    start: Option<i64>,
+    style: Option<WidthStyle>,
+}
+
+/// A component that fills its parent (a List, a Banner), which a case
+/// shrinks to fit; `style` gives it a width, as a page would.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WidthStyle {
+    width: f32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ListItemProps {
+    label: String,
+    description: Option<String>,
+    start_content: Option<ElementProp>,
+    end_content: Option<ElementProp>,
+    href: Option<String>,
+    #[serde(default)]
+    align: Astryx<ItemAlign>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_selected: bool,
+}
+
+fn list(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ListProps = parse(props)?;
+    let header = p.header.map(|e| e.build(&id, "header")).transpose()?;
+    let mut list = List::new(id.clone())
+        .density(p.density.0)
+        .dividers(p.has_dividers)
+        .edge(p.edge.0)
+        .list_style(p.list_style.0)
+        .when_some(p.start, List::start)
+        .when_some(header, List::header)
+        .when_some(p.style, |list, style| list.w(px(style.width)));
+    for (i, child) in children.components()?.into_iter().enumerate() {
+        if child.component != "ListItem" {
+            return Err(format!(
+                "a child must be a ListItem, got {}",
+                child.component
+            ));
+        }
+        if child.children.is_some() {
+            return Err("ListItem does not take children".into());
+        }
+        let item: ListItemProps = parse(child.props).map_err(|e| format!("ListItem: {e}"))?;
+        let row_id = ElementId::Name(format!("{id}-{i}").into());
+        let start = item
+            .start_content
+            .map(|e| e.build(&row_id, "start"))
+            .transpose()?;
+        let end = item
+            .end_content
+            .map(|e| e.build(&row_id, "end"))
+            .transpose()?;
+        list = list.item(
+            ListItem::new(row_id, item.label)
+                .align(item.align.0)
+                .disabled(item.is_disabled)
+                .selected(item.is_selected)
+                .when_some(item.description, ListItem::description)
+                .when_some(item.href, ListItem::href)
+                .when_some(start, ListItem::start_content)
+                .when_some(end, ListItem::end_content),
+        );
+    }
+    Ok(list.into_any_element())
+}
 /// Astryx's `collapsible`: on or off, or a `CollapsibleConfig`.
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -739,15 +830,7 @@ struct BannerProps {
     #[serde(default)]
     elevation: Astryx<Elevation>,
     collapsible: Option<Collapsible>,
-    style: Option<BannerStyle>,
-}
-
-/// A banner fills its parent, which a case shrinks to fit; `style` gives it
-/// a width, as a page would.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BannerStyle {
-    width: f32,
+    style: Option<WidthStyle>,
 }
 
 fn banner(
@@ -987,9 +1070,9 @@ mod tests {
 
     use gpui_astryx::{
         AstryxValue, Axis, BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant,
-        ControlSize, DividerVariant, ElementSize, Elevation, InputStatusType, PopoverAlignment,
-        PopoverPlacement, ProgressBarVariant, SegmentedControlLayout, TabListLayout, TextColor,
-        TextRole,
+        ControlSize, DividerVariant, ElementSize, Elevation, InputStatusType, ItemAlign,
+        ListDensity, ListEdge, ListStyle, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
+        SegmentedControlLayout, TabListLayout, TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -1084,6 +1167,10 @@ mod tests {
             ),
             ("TabList", "size", names::<ElementSize>()),
             ("TabList", "layout", names::<TabListLayout>()),
+            ("List", "density", names::<ListDensity>()),
+            ("List", "edge", names::<ListEdge>()),
+            ("List", "listStyle", names::<ListStyle>()),
+            ("ListItem", "align", names::<ItemAlign>()),
             ("TextInput", "size", names::<ElementSize>()),
             ("TextArea", "size", names::<ElementSize>()),
             ("Popover", "placement", names::<PopoverPlacement>()),

@@ -106,9 +106,12 @@ accepted because no port could remove them:
 - GPUI does not grow a shadow's radii with its spread; a shadow matches when
   it uses the element's radii.
 - Chrome rounds a font's ascent and descent to whole pixels before it centers
-  a line, so its baseline can sit up to a pixel from GPUI's. GPUI glyphs are
-  moved onto Chrome's baseline before they are compared, and the note gives
-  the largest move.
+  a line, so its baseline can sit up to a couple of pixels from GPUI's. GPUI
+  glyphs are moved onto Chrome's baseline before they are compared, and the
+  note gives the largest move. A box without text whose bottom sits on a
+  line's baseline beside its glyphs (a list marker's dot, aligned with
+  `align-self: baseline`) moves with them: its `y` matches when GPUI's,
+  moved as far, does, and the screenshots let it move as far.
 - GPUI fades each quad on its own where CSS `opacity` fades a group. A
   faded box with a border paints the border already blended over its fill
   (the web side records the box's `opacity` so the two can be compared).

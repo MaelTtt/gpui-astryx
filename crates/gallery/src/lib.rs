@@ -28,6 +28,7 @@ pub struct Gallery {
     details_open: bool,
     welcome_dismissed: bool,
     details: bool,
+    list_selected: SharedString,
 }
 
 impl Default for Gallery {
@@ -59,6 +60,7 @@ impl Gallery {
             details_open: true,
             welcome_dismissed: false,
             details: false,
+            list_selected: "inbox".into(),
         }
     }
 
@@ -594,6 +596,53 @@ impl Render for Gallery {
                     .elevation(Elevation::Med),
             );
 
+        let selected_list = self.list_selected.clone();
+        let nav_item = |id: &'static str, label: &'static str| {
+            ListItem::new(id, label)
+                .selected(selected_list == id)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.list_selected = id.into();
+                    cx.notify();
+                }))
+        };
+        let lists = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                List::new("list-nav").items([
+                    nav_item("inbox", "Inbox")
+                        .end_content(Badge::new("12").variant(BadgeVariant::Info)),
+                    nav_item("drafts", "Drafts"),
+                    nav_item("archive", "Archive").description("Older than 30 days"),
+                    ListItem::new("trash", "Trash")
+                        .disabled(true)
+                        .end_content(Badge::new("Soon")),
+                ]),
+            )
+            .child(
+                List::new("list-shortcuts")
+                    .dividers(true)
+                    .density(ListDensity::Compact)
+                    .items([
+                        ListItem::new("search", "Search")
+                            .description("Find anything")
+                            .align(ItemAlign::FirstLine)
+                            .start_content(Kbd::new("mod+k")),
+                        ListItem::new("palette", "Command palette")
+                            .start_content(Kbd::new("mod+shift+p")),
+                    ]),
+            )
+            .child(
+                List::new("list-steps")
+                    .list_style(ListStyle::Decimal)
+                    .items([
+                        ListItem::new("step-install", "Install the crate"),
+                        ListItem::new("step-init", "Call gpui_astryx::init"),
+                        ListItem::new("step-root", "Wrap the window in a Root"),
+                    ]),
+            );
+
         let cards = row().items_start().children(
             [
                 ("Default", CardVariant::Default, Elevation::None),
@@ -774,6 +823,11 @@ impl Render for Gallery {
                                         "SegmentedControl",
                                         "Controlled; the selection slides between segments.",
                                         segmented,
+                                    ))
+                                    .child(section(
+                                        "List",
+                                        "Rows with content, selection, dividers and numbers.",
+                                        lists,
                                     ))
                                     .child(section(
                                         "TabList",

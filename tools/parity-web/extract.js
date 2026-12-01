@@ -176,6 +176,131 @@ function transformed(ch, transform) {
 // after it, and out of reach of its ancestors' clips and opacity.
 const inTopLayer = el => el.matches(':popover-open, dialog:modal');
 
+// Chrome exposes no box or glyphs for a pseudo-element's text, such as a
+// list counter. While the walk reads its element, a span with the
+// pseudo-element's computed style and text stands in for it, and the
+// pseudo-element is switched off, so the layout does not change.
+const MATERIALIZED = 'data-parity-pseudo';
+let materializedStyle = null;
+
+// The text a computed `content` value draws, or null when it uses what the
+// walk cannot resolve (an image, `attr()`, `counters()`, a counter style
+// other than decimal). Alternative text after a top-level `/` is not drawn.
+function pseudoText(el, content) {
+  let text = '';
+  let i = 0;
+  while (i < content.length) {
+    const ch = content[i];
+    if (/\s/.test(ch)) {
+      i++;
+    } else if (ch === '/') {
+      break;
+    } else if (ch === '"' || ch === "'") {
+      let j = i + 1;
+      while (j < content.length && content[j] !== ch) {
+        if (content[j] === '\\') {
+          const hex = /^[0-9a-fA-F]{1,6}\s?/.exec(content.slice(j + 1));
+          if (hex) {
+            text += String.fromCodePoint(parseInt(hex[0], 16));
+            j += 1 + hex[0].length;
+            continue;
+          }
+          j++;
+        }
+        text += content[j];
+        j++;
+      }
+      i = j + 1;
+    } else {
+      const m = /^counter\(\s*([\w-]+)\s*(?:,\s*([\w-]+)\s*)?\)/.exec(content.slice(i));
+      if (!m || (m[2] && m[2] !== 'decimal')) return null;
+      const value = counterValue(el, m[1]);
+      if (value == null) return null;
+      text += String(value);
+      i += m[0].length;
+    }
+  }
+  return text;
+}
+
+// `counter-reset`, `counter-set` or `counter-increment` as [name, value]
+// pairs, each value defaulting to `fallback`.
+function counterPairs(value, fallback) {
+  if (!value || value === 'none') return [];
+  const tokens = value.trim().split(/\s+/);
+  const pairs = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const n = Number(tokens[i + 1]);
+    if (tokens[i + 1] != null && Number.isInteger(n)) {
+      pairs.push([tokens[i], n]);
+      i++;
+    } else {
+      pairs.push([tokens[i], fallback]);
+    }
+  }
+  return pairs;
+}
+
+// The value counter `name` has at `el`'s pseudo-elements, by CSS 2's
+// scoping: a counter reset on an element counts on through that element,
+// its following siblings and their descendants.
+function counterValue(el, name) {
+  const counters = [];
+  const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_ELEMENT);
+  for (let node = walker.currentNode; node; node = walker.nextNode()) {
+    while (counters.length && !(counters.at(-1).owner.parentElement?.contains(node) ?? false)) counters.pop();
+    const cs = getComputedStyle(node);
+    for (const [n, v] of counterPairs(cs.counterReset, 0)) {
+      if (n === name) counters.push({owner: node, value: v});
+    }
+    for (const [n, v] of counterPairs(cs.counterSet, 0)) {
+      if (n !== name) continue;
+      if (!counters.length) counters.push({owner: node, value: 0});
+      counters.at(-1).value = v;
+    }
+    for (const [n, v] of counterPairs(cs.counterIncrement, 1)) {
+      if (n !== name) continue;
+      if (!counters.length) counters.push({owner: node, value: 0});
+      counters.at(-1).value += v;
+    }
+    if (node === el) return counters.length ? counters.at(-1).value : 0;
+  }
+  return null;
+}
+
+// Puts a span in for `el`'s pseudo-element when it draws text; returns the
+// undo, or null when there is nothing to stand in for.
+function materializePseudo(el, pseudo) {
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLImageElement) return null;
+  const ps = getComputedStyle(el, pseudo);
+  const content = ps.content;
+  if (content === 'none' || content === 'normal' || ps.display === 'none') return null;
+  if (content === '""' || content === "''") return null;
+  const text = pseudoText(el, content);
+  if (text == null) return null;
+  if (!materializedStyle) {
+    materializedStyle = document.createElement('style');
+    materializedStyle.textContent = `[${MATERIALIZED}~="before"]::before,[${MATERIALIZED}~="after"]::after{content:none!important}`;
+    document.head.appendChild(materializedStyle);
+  }
+  const span = document.createElement('span');
+  for (const prop of ps) {
+    if (prop !== 'content') span.style.setProperty(prop, ps.getPropertyValue(prop));
+  }
+  span.textContent = text;
+  const key = pseudo === '::before' ? 'before' : 'after';
+  const marks = (el.getAttribute(MATERIALIZED) ?? '').split(' ').filter(Boolean);
+  el.setAttribute(MATERIALIZED, [...marks, key].join(' '));
+  if (key === 'before') el.prepend(span);
+  else el.append(span);
+  return () => {
+    span.remove();
+    const rest = (el.getAttribute(MATERIALIZED) ?? '').split(' ').filter(m => m && m !== key);
+    if (rest.length) el.setAttribute(MATERIALIZED, rest.join(' '));
+    else el.removeAttribute(MATERIALIZED);
+  };
+}
+
 export function extractCase(root) {
   if (!root) throw new Error('no such case');
   const rr = root.getBoundingClientRect();
@@ -202,8 +327,18 @@ export function extractCase(root) {
     // text element's width up to a whole pixel, and the comparator predicts
     // how far that moves what follows.
     range.selectNodeContents(node);
-    const width = Math.max(0, ...[...range.getClientRects()].map(r => r.width));
+    const lines = [...range.getClientRects()];
+    const width = Math.max(0, ...lines.map(r => r.width));
     if (width > 0) out.runs.push({run, width: Math.round(width * 10000) / 10000});
+    // `text-overflow: ellipsis` cutting one line: Chrome reports the whole
+    // run and, on the same line, the part it paints, which ends where the
+    // ellipsis starts. The characters past it are not painted.
+    let limit = Infinity;
+    const oneLine = lines.length > 1 && lines.every(r => Math.abs(r.top - lines[0].top) < 0.01);
+    if (cs.textOverflow === 'ellipsis' && cs.overflowX !== 'visible' && oneLine) {
+      const end = Math.min(...lines.map(r => r.right));
+      if (Math.max(...lines.map(r => r.right)) > end + 0.01) limit = end;
+    }
     let i = 0;
     for (const ch of text) {
       const at = i;
@@ -212,8 +347,13 @@ export function extractCase(root) {
       range.setStart(node, at);
       range.setEnd(node, at + ch.length);
       const r = [...range.getClientRects()].find(r => r.width > 0 || r.height > 0);
-      if (!r || !intersects(r, clip)) continue;
-      const glyph = transformed(ch, cs.textTransform);
+      if (r && r.right > limit + 0.01) break;
+      pushGlyph(ch, r);
+    }
+    if (limit !== Infinity) pushGlyph('\u2026', {left: limit, top: lines[0].top}, true);
+    function pushGlyph(ch, r, ellipsis = false) {
+      if (!r || (!ellipsis && !intersects(r, clip))) return;
+      const glyph = ellipsis ? ch : transformed(ch, cs.textTransform);
       textCtx.font = font(fontSize);
       const line = textCtx.measureText(glyph);
       const baseline = r.top + line.fontBoundingBoxAscent;
@@ -223,7 +363,7 @@ export function extractCase(root) {
       const right = r.left + m.actualBoundingBoxRight / scale;
       const top = baseline - m.actualBoundingBoxAscent / scale;
       const bottom = baseline + m.actualBoundingBoxDescent / scale;
-      if (right - left <= 0 || bottom - top <= 0) continue;
+      if (right - left <= 0 || bottom - top <= 0) return;
       out.ink.push({
         rect: [round(left - origin.x), round(top - origin.y), round(right - left), round(bottom - top)],
         color: c,
@@ -235,11 +375,13 @@ export function extractCase(root) {
           lineHeight: cs.lineHeight === 'normal' ? null : px(cs.lineHeight),
           ascent: line.fontBoundingBoxAscent,
           descent: line.fontBoundingBoxDescent,
+          baseline: round(baseline - origin.y),
           run,
         },
       });
     }
   }
+
 
   // A <textarea>'s text is no rendered DOM text either. A mirror with the
   // same font, width and wrapping, placed at its content box, gives Chrome's
@@ -407,8 +549,11 @@ export function extractCase(root) {
     if (cs.outlineStyle !== 'none' && ow > 0 && oc) {
       const off = px(cs.outlineOffset);
       const grow = off + ow;
+      // An ancestor's overflow clip cuts the outline too, as it cuts boxes.
+      const ring = {left: r.left - grow, top: r.top - grow, right: r.right + grow, bottom: r.bottom + grow};
+      const shown = intersect(ring, clip);
       out.boxes.push({
-        rect: [round(r.left - origin.x - grow), round(r.top - origin.y - grow), round(r.width + 2 * grow), round(r.height + 2 * grow)],
+        rect: rectOf({left: shown.left, top: shown.top, width: shown.right - shown.left, height: shown.bottom - shown.top}, origin),
         background: null,
         border: [ow, ow, ow, ow],
         borderColor: oc,
@@ -475,9 +620,13 @@ export function extractCase(root) {
     }
 
     const boxed = visible && r.width > 0 && r.height > 0;
+    // A pseudo-element with text becomes a child the walk reads like any
+    // other until the element is done.
+    let before = null;
     if (boxed) {
       paintBox(cs, r, opacity, clip, what);
-      visitPseudo(el, cs, r, '::before', opacity, clip, what);
+      before = materializePseudo(el, '::before');
+      if (!before) visitPseudo(el, cs, r, '::before', opacity, clip, what);
     }
 
     if (el instanceof HTMLInputElement && visible) visitInput(el, cs, opacity, clip);
@@ -487,10 +636,21 @@ export function extractCase(root) {
       return;
     }
 
+    // Each axis clips on its own: `overflow-x: clip` leaves `overflow-y`
+    // visible (any other value turns the visible axis to `auto`).
     let childClip = clip;
-    if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
-      childClip = intersect({left: r.left, top: r.top, right: r.right, bottom: r.bottom}, clip);
+    const clipX = cs.overflowX !== 'visible';
+    const clipY = cs.overflowY !== 'visible';
+    if (clipX || clipY) {
+      const own = {
+        left: clipX ? r.left : -Infinity,
+        top: clipY ? r.top : -Infinity,
+        right: clipX ? r.right : Infinity,
+        bottom: clipY ? r.bottom : Infinity,
+      };
+      childClip = intersect(own, clip);
     }
+    const after = boxed ? materializePseudo(el, '::after') : null;
     for (const child of el.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) {
         if (visible || cs.visibility === 'visible') visitText(child, cs, opacity, childClip);
@@ -498,7 +658,9 @@ export function extractCase(root) {
         visit(child, opacity, childClip);
       }
     }
-    if (boxed) visitPseudo(el, cs, r, '::after', opacity, clip, what);
+    if (after) after();
+    else if (boxed) visitPseudo(el, cs, r, '::after', opacity, clip, what);
+    if (before) before();
   }
 
   let opacity = 1;

@@ -236,6 +236,9 @@ pub(crate) struct TextLine {
     /// The font's ascent and descent as the browser rounded them.
     pub ascent: f32,
     pub descent: f32,
+    /// Where the browser put the line's baseline, from the case's top.
+    #[serde(default)]
+    pub baseline: Option<f32>,
     /// Which text element the glyph belongs to, numbered within its case.
     #[serde(default)]
     pub run: u32,

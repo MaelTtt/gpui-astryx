@@ -7,6 +7,7 @@ use gpui::{
 use super::{Elevation, drop_shadows, padding_box, snap_border_width};
 use crate::{
     components::{AstryxValue as _, astryx_values},
+    container::{self, Container},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
@@ -134,14 +135,27 @@ impl RenderOnce for Card {
             )
         });
         let border_width = border.map_or(0.0, |(width, _)| width);
-        let [top, right, bottom, left] = match self.padding {
+        let padding = match self.padding {
             Some(padding) => [padding; 4],
             None => themed.edges(Property::Padding).unwrap_or([t.space.s4; 4]),
-        }
-        .map(|p| (p - border_width).max(0.0));
+        };
+        let [top, right, bottom, left] = padding.map(|p| (p - border_width).max(0.0));
         let [tl, tr, br, bl] = themed
             .edges(Property::BorderRadius)
             .unwrap_or([t.radius.container; 4]);
+        // Each child reads the padding, the first the top corners and the
+        // last the bottom ones, as Astryx's container publishes them.
+        let last = self.children.len().saturating_sub(1);
+        let children = self.children.into_iter().enumerate().map(|(i, child)| {
+            let (first, last) = (i == 0, i == last);
+            let corners = [
+                if first { tl } else { 0.0 },
+                if first { tr } else { 0.0 },
+                if last { br } else { 0.0 },
+                if last { bl } else { 0.0 },
+            ];
+            container::publish(Container { padding, corners }, child)
+        });
         let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))
             .into_iter()
             .partition(|shadow| shadow.inset);
@@ -169,7 +183,7 @@ impl RenderOnce for Card {
             .when(!inset.is_empty(), |this| {
                 this.child(padding_box(border_width, [tl, tr, br, bl]).shadow(inset))
             })
-            .children(self.children)
+            .children(children)
             .map(|mut this| {
                 this.style().refine(&style);
                 this

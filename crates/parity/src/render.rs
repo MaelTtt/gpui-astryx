@@ -614,22 +614,53 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
         if !plain_strips.is_empty() {
             let first = plain_strips[0];
             let strip = quads[first];
+            // An overflow clip cuts every piece: the strips line the part of
+            // the box that shows, and a side it cuts away has no strip.
+            let shown = pieces
+                .iter()
+                .map(|&n| quads[n].content_mask.bounds)
+                .reduce(|a, b| a.union(&b))
+                .map_or(outer, |m| outer.intersect(&m));
             let mut widths = Edges::default();
             let mut mask = strip.content_mask.bounds;
             for &n in &plain_strips {
                 let m = quads[n].content_mask.bounds;
                 mask = mask.union(&m);
-                let full_width = m.size.width >= outer.size.width;
-                let full_height = m.size.height >= outer.size.height;
-                if full_width && m.origin.y <= outer.origin.y {
+                let full_width = m.size.width >= shown.size.width;
+                let full_height = m.size.height >= shown.size.height;
+                if full_width && m.origin.y <= shown.origin.y {
                     widths.top = m.size.height;
-                } else if full_width && m.bottom_right().y >= outer.bottom_right().y {
+                } else if full_width && m.bottom_right().y >= shown.bottom_right().y {
                     widths.bottom = m.size.height;
-                } else if !full_height && m.origin.x <= outer.origin.x {
+                } else if !full_height && m.origin.x <= shown.origin.x {
                     widths.left = m.size.width;
-                } else if !full_height && m.bottom_right().x >= outer.bottom_right().x {
+                } else if !full_height && m.bottom_right().x >= shown.bottom_right().x {
                     widths.right = m.size.width;
                 }
+            }
+            // The web capture reports a clipped box with the borders of its
+            // sides cut away too. Their widths are gone from the scene; a
+            // border is as wide as the opposite side's, or as the others'.
+            let cut = Edges {
+                top: shown.origin.y > outer.origin.y,
+                right: shown.bottom_right().x < outer.bottom_right().x,
+                bottom: shown.bottom_right().y < outer.bottom_right().y,
+                left: shown.origin.x > outer.origin.x,
+            };
+            let across = |a: ScaledPixels, b: ScaledPixels| if a.0 > 0.0 { a } else { b };
+            let others = |a: ScaledPixels, b: ScaledPixels| ScaledPixels(a.0.max(b.0));
+            let seen = widths;
+            if cut.top {
+                widths.top = across(seen.bottom, others(seen.left, seen.right));
+            }
+            if cut.bottom {
+                widths.bottom = across(seen.top, others(seen.left, seen.right));
+            }
+            if cut.left {
+                widths.left = across(seen.right, others(seen.top, seen.bottom));
+            }
+            if cut.right {
+                widths.right = across(seen.left, others(seen.top, seen.bottom));
             }
             // The interior painted with the strips carries the background.
             let interior = interiors
@@ -1024,6 +1055,28 @@ mod tests {
         assert_eq!(q.border_color, black());
         assert_eq!(q.border_widths, Edges::all(ScaledPixels(2.0)));
         assert_eq!(q.content_mask.bounds, outer);
+    }
+
+    #[test]
+    fn a_strip_quad_clipped_at_its_sides_keeps_its_borders() {
+        // A 2px outline 5px around a 30px-wide box, in a list that clips
+        // its sides at the box's edges: only the top and bottom strips show.
+        let outer = bounds(-5.0, -5.0, 40.0, 30.0);
+        let piece = |mask| Quad {
+            content_mask: ContentMask { bounds: mask },
+            ..quad(outer, black())
+        };
+        let quads = [
+            piece(bounds(0.0, -5.0, 30.0, 2.0)),
+            piece(bounds(0.0, 23.0, 30.0, 2.0)),
+        ];
+        let whole = logical_quads(&quads, &[]);
+        assert_eq!(whole.len(), 1);
+        let q = whole[0].1;
+        assert_eq!(q.border_color, black());
+        assert_eq!(q.border_widths, Edges::all(ScaledPixels(2.0)));
+        assert_eq!(q.background.as_solid().map(|c| c.a), Some(0.0));
+        assert_eq!(q.content_mask.bounds, bounds(0.0, -5.0, 30.0, 30.0));
     }
 
     #[test]

@@ -1,0 +1,984 @@
+//! Astryx's `List` and `ListItem`, drawn on its shared `Item` row: a label,
+//! an optional description, start and end content, and list markers.
+
+use std::{cell::Cell, rc::Rc, sync::Arc};
+
+use astryx_tokens::{Color, Component, ComponentStyle, Tokens, TypeStyle};
+use gpui::{
+    AnyElement, App, Bounds, BoxShadow, ClickEvent, ContentMask, DispatchPhase, Element, ElementId,
+    Font, FontFeatures, FontStyle, FontWeight, GlobalElementId, HitboxBehavior, InspectorElementId,
+    InteractiveElement as _, IntoElement, LayoutId, LineLayout, MouseDownEvent, MouseUpEvent,
+    ParentElement as _, Pixels, Refineable as _, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, TextRun, Window, canvas, div, point,
+    prelude::FluentBuilder as _, px,
+};
+
+use super::{
+    AstryxValue as _, astryx_values, focus::ControlFocus, paint_outside, themed_padding_inline,
+};
+use crate::{
+    AstryxStyled as _, container,
+    scope::scoped_tokens,
+    theme::{ActiveTheme as _, ColorExt as _, FontStack},
+};
+
+/// The side of a dot, circle or square marker, from `ListItem.tsx`.
+const MARKER_DOT: f32 = 6.0;
+
+/// How much room a [`List`]'s rows get.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ListDensity {
+    Compact,
+    #[default]
+    Balanced,
+    Spacious,
+}
+
+astryx_values!(ListDensity { Compact => "compact", Balanced => "balanced", Spacious => "spacious" });
+
+/// Where a [`List`]'s row text, dividers and backgrounds sit, relative to
+/// the list and the container around it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ListEdge {
+    /// Text inside each row's padding, so backgrounds have room around it.
+    #[default]
+    Padded,
+    /// No side padding: text starts on the list's edge.
+    Flush,
+    /// Text on the list's edge, backgrounds reaching into the padding of a
+    /// [`Card`](super::Card) around it.
+    Outset,
+    /// Text on the list's edge, rows reaching the edges of a
+    /// [`Card`](super::Card) around it, square except at the card's corners.
+    Bleed,
+}
+
+astryx_values!(ListEdge { Padded => "padded", Flush => "flush", Outset => "outset", Bleed => "bleed" });
+
+/// The marker before each row of a [`List`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ListStyle {
+    #[default]
+    None,
+    /// A filled dot.
+    Disc,
+    /// The row's number, from [`List::start`].
+    Decimal,
+    /// A hollow dot.
+    Circle,
+}
+
+astryx_values!(ListStyle { None => "none", Disc => "disc", Decimal => "decimal", Circle => "circle" });
+
+/// How a [`ListItem`]'s start and end content line up with its text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ItemAlign {
+    /// Centered on the label and description together.
+    #[default]
+    Center,
+    /// At the top.
+    Start,
+    /// Centered on the label's first line.
+    FirstLine,
+}
+
+astryx_values!(ItemAlign { Center => "center", Start => "start", FirstLine => "first-line" });
+
+type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+/// An Astryx list: a column of [`ListItem`] rows, with optional dividers,
+/// markers and a header.
+///
+/// ```no_run
+/// # use gpui_astryx::*;
+/// List::new("settings")
+///     .list_style(ListStyle::Decimal)
+///     .item(ListItem::new("alerts", "Notifications").description("Manage your alerts"))
+///     .item(ListItem::new("privacy", "Privacy").on_click(|_, _, _| {}));
+/// ```
+#[derive(IntoElement)]
+pub struct List {
+    id: ElementId,
+    items: Vec<ListItem>,
+    density: ListDensity,
+    dividers: bool,
+    edge: ListEdge,
+    header: Option<AnyElement>,
+    list_style: ListStyle,
+    start: i64,
+    style: StyleRefinement,
+}
+
+impl List {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            id: id.into(),
+            items: Vec::new(),
+            density: ListDensity::default(),
+            dividers: false,
+            edge: ListEdge::default(),
+            header: None,
+            list_style: ListStyle::default(),
+            start: 1,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    #[must_use]
+    pub fn item(mut self, item: ListItem) -> Self {
+        self.items.push(item);
+        self
+    }
+
+    #[must_use]
+    pub fn items(mut self, items: impl IntoIterator<Item = ListItem>) -> Self {
+        self.items.extend(items);
+        self
+    }
+
+    #[must_use]
+    pub fn density(mut self, density: ListDensity) -> Self {
+        self.density = density;
+        self
+    }
+
+    /// Draw a line between rows; rows lose their rounded corners.
+    #[must_use]
+    pub fn dividers(mut self, dividers: bool) -> Self {
+        self.dividers = dividers;
+        self
+    }
+
+    #[must_use]
+    pub fn edge(mut self, edge: ListEdge) -> Self {
+        self.edge = edge;
+        self
+    }
+
+    /// Content above the rows, such as a heading.
+    #[must_use]
+    pub fn header(mut self, header: impl IntoElement) -> Self {
+        self.header = Some(header.into_any_element());
+        self
+    }
+
+    #[must_use]
+    pub fn list_style(mut self, list_style: ListStyle) -> Self {
+        self.list_style = list_style;
+        self
+    }
+
+    /// The first row's number with [`ListStyle::Decimal`]; 1 by default.
+    #[must_use]
+    pub fn start(mut self, start: i64) -> Self {
+        self.start = start;
+        self
+    }
+}
+
+impl Styled for List {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl RenderOnce for List {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = cx.tokens();
+        let edge = self.edge;
+        // 'outset' and 'bleed' reach into the padding of the container the
+        // list sits in; with none they look like 'padded'.
+        let container = matches!(edge, ListEdge::Outset | ListEdge::Bleed)
+            .then(|| container::current(cx))
+            .flatten()
+            .unwrap_or_default();
+        let [_, reach_end, _, reach_start] = container.padding;
+        // A bleeding list's end rows take the container's corners less its
+        // block padding; with a header the header sits at the top corners.
+        let corners = if edge == ListEdge::Bleed {
+            let [tl, tr, br, bl] = container.corners;
+            let [top, _, bottom, _] = container.padding;
+            let top_corner = |r: f32| {
+                if self.header.is_some() {
+                    0.0
+                } else {
+                    (r - top).max(0.0)
+                }
+            };
+            [
+                top_corner(tl),
+                top_corner(tr),
+                (br - bottom).max(0.0),
+                (bl - bottom).max(0.0),
+            ]
+        } else {
+            [0.0; 4]
+        };
+
+        let count = self.items.len();
+        let numbers: Vec<Option<Number>> = self
+            .items
+            .iter()
+            .enumerate()
+            .map(|(i, item)| {
+                (self.list_style == ListStyle::Decimal).then(|| {
+                    let text: SharedString = format!("{}.", self.start + i as i64).into();
+                    let props = item.theme_props(self.density);
+                    let themed = t.component(Component::Item, &props);
+                    let [inset, _] = insets(t, &themed, self.density, edge);
+                    let advance =
+                        number_advance(&text, cx.theme().body_font(), &t.text.body, t, window);
+                    Number {
+                        text,
+                        advance,
+                        column: 0.0,
+                        inset,
+                    }
+                })
+            })
+            .collect();
+        // Numbered rows share one marker column, as wide as the widest
+        // number less the row inset it hangs into, and at least spacing-4.
+        let column = numbers
+            .iter()
+            .flatten()
+            .map(|n| n.advance - n.inset)
+            .fold(t.space.s4, f32::max);
+
+        let rows =
+            self.items
+                .into_iter()
+                .zip(numbers)
+                .enumerate()
+                .map(|(i, (mut item, number))| {
+                    let marker = match self.list_style {
+                        ListStyle::None => None,
+                        ListStyle::Disc => Some(Marker::Disc),
+                        ListStyle::Circle => Some(Marker::Circle),
+                        ListStyle::Decimal => {
+                            number.map(|n| Marker::Number(Number { column, ..n }))
+                        }
+                    };
+                    item.row = RowContext {
+                        density: self.density,
+                        dividers: self.dividers,
+                        edge,
+                        marker,
+                        first: i == 0,
+                        last: i + 1 == count,
+                        corners: [
+                            if i == 0 { corners[0] } else { 0.0 },
+                            if i == 0 { corners[1] } else { 0.0 },
+                            if i + 1 == count { corners[2] } else { 0.0 },
+                            if i + 1 == count { corners[3] } else { 0.0 },
+                        ],
+                        reach: [reach_start, reach_end],
+                    };
+                    item
+                });
+
+        let list = div()
+            .id(self.id)
+            .role(Role::List)
+            .flex()
+            .flex_col()
+            .when(!self.dividers, |this| this.gap(px(t.space.s0_5)))
+            .ml(px(-reach_start))
+            .mr(px(-reach_end))
+            .children(rows);
+        let style = self.style;
+        div()
+            .flex()
+            .flex_col()
+            .when_some(self.header, |this, header| {
+                this.child(div().mb(px(t.space.s2)).child(header))
+            })
+            // A row's focus ring would show past the list's sides, where
+            // Astryx's list clips it (`overflow-inline: clip`).
+            .child(InlineClip {
+                child: list.into_any_element(),
+            })
+            .map(|mut this| {
+                this.style().refine(&style);
+                this
+            })
+    }
+}
+
+/// One row of a [`List`], Astryx's `ListItem`.
+///
+/// With [`ListItem::on_click`] or [`ListItem::href`] the row is a button or
+/// link: it hovers, presses and takes keyboard focus.
+#[derive(IntoElement)]
+pub struct ListItem {
+    id: ElementId,
+    label: SharedString,
+    description: Option<SharedString>,
+    start_content: Option<AnyElement>,
+    end_content: Option<AnyElement>,
+    on_click: Option<ClickHandler>,
+    href: Option<SharedString>,
+    align: ItemAlign,
+    disabled: bool,
+    selected: bool,
+    row: RowContext,
+}
+
+impl ListItem {
+    /// A row; `label` is its text, truncated to one line, and its
+    /// accessible name.
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            description: None,
+            start_content: None,
+            end_content: None,
+            on_click: None,
+            href: None,
+            align: ItemAlign::default(),
+            disabled: false,
+            selected: false,
+            row: RowContext::default(),
+        }
+    }
+
+    /// Supporting text under the label, truncated to one line.
+    #[must_use]
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    /// Content before the label, such as an icon or avatar.
+    #[must_use]
+    pub fn start_content(mut self, content: impl IntoElement) -> Self {
+        self.start_content = Some(content.into_any_element());
+        self
+    }
+
+    /// Content at the row's end, such as a badge or chevron.
+    #[must_use]
+    pub fn end_content(mut self, content: impl IntoElement) -> Self {
+        self.end_content = Some(content.into_any_element());
+        self
+    }
+
+    /// Makes the row a button: pointer, Enter and Space call `handler`.
+    #[must_use]
+    pub fn on_click(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_click = Some(Rc::new(handler));
+        self
+    }
+
+    /// Makes the row a link that opens `href` with the platform.
+    #[must_use]
+    pub fn href(mut self, href: impl Into<SharedString>) -> Self {
+        self.href = Some(href.into());
+        self
+    }
+
+    #[must_use]
+    pub fn align(mut self, align: ItemAlign) -> Self {
+        self.align = align;
+        self
+    }
+
+    #[must_use]
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    #[must_use]
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    /// The props Astryx's `Item` passes its theme.
+    fn theme_props(&self, density: ListDensity) -> Vec<(&'static str, &'static str)> {
+        let mut props = vec![
+            ("density", density.astryx_name()),
+            ("align", self.align.astryx_name()),
+        ];
+        if self.selected {
+            props.push(("selected", "selected"));
+        }
+        if self.disabled {
+            props.push(("disabled", "disabled"));
+        }
+        props
+    }
+}
+
+/// What a [`List`] tells each of its rows.
+#[derive(Default)]
+struct RowContext {
+    density: ListDensity,
+    dividers: bool,
+    edge: ListEdge,
+    marker: Option<Marker>,
+    first: bool,
+    last: bool,
+    /// The container corners a bleeding row takes: top-left, top-right,
+    /// bottom-right, bottom-left.
+    corners: [f32; 4],
+    /// How far the list reaches into its container's padding: start, end.
+    reach: [f32; 2],
+}
+
+#[derive(Clone)]
+enum Marker {
+    Disc,
+    Circle,
+    Number(Number),
+}
+
+#[derive(Clone)]
+struct Number {
+    text: SharedString,
+    /// The number's width in tabular figures.
+    advance: f32,
+    /// The width of the list's shared marker column.
+    column: f32,
+    /// The row's inline start inset, which a wide number hangs into.
+    inset: f32,
+}
+
+impl RenderOnce for ListItem {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let base = cx.tokens();
+        let props = self.theme_props(self.row.density);
+        let row = self.row;
+        let themed = base.component(Component::Item, &props);
+        // A theme's item rules (a selected row's secondary text) reach the
+        // row's content.
+        let t = scoped_tokens(base, Component::Item, &props, cx).unwrap_or(base);
+        let c = &t.color;
+        let [inset_start, inset_end] = insets(t, &themed, row.density, row.edge);
+        let [reach_start, reach_end] = row.reach;
+        let (margin, padding) = match row.edge {
+            // The row steps back in by what its inset does not fill of the
+            // container's padding.
+            ListEdge::Outset => (
+                [
+                    (reach_start - inset_start).max(0.0),
+                    (reach_end - inset_end).max(0.0),
+                ],
+                [inset_start, inset_end],
+            ),
+            ListEdge::Bleed => (
+                [0.0; 2],
+                [reach_start.max(inset_start), reach_end.max(inset_end)],
+            ),
+            ListEdge::Padded | ListEdge::Flush => ([0.0; 2], [inset_start, inset_end]),
+        };
+        let corners = if row.edge == ListEdge::Bleed {
+            row.corners
+        } else if row.dividers {
+            [0.0; 4]
+        } else {
+            [t.radius.element; 4]
+        };
+        let block = match row.density {
+            ListDensity::Compact => t.space.s1,
+            ListDensity::Balanced => t.space.s2,
+            ListDensity::Spacious => t.space.s3,
+        };
+        let line = t.text.body.line_height();
+        let disabled = self.disabled;
+        let first_line = self.align == ItemAlign::FirstLine;
+        let divider = (row.dividers && !row.last).then_some(t.size.border_width);
+
+        // With `first-line` a slot centers its content against a line of
+        // label text, whose baseline the row aligns with the label's first.
+        let slot = |content: AnyElement| {
+            div()
+                .flex()
+                .flex_none()
+                .when(first_line, |this| this.items_center().child(strut(line)))
+                .child(content)
+        };
+        let content = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .when(disabled, |this| this.opacity(0.5))
+            .child(
+                div()
+                    .type_style(&t.text.body)
+                    .text_color(c.text_primary.hsla())
+                    .truncate()
+                    .child(self.label.clone()),
+            )
+            .when_some(self.description, |this, description| {
+                this.child(
+                    div()
+                        .type_style(&t.text.supporting)
+                        .font_weight(FontWeight(t.font.weight.normal))
+                        .text_color(c.text_secondary.hsla())
+                        .truncate()
+                        .child(description),
+                )
+            });
+        let mut children: Vec<AnyElement> = Vec::new();
+        let baseline =
+            first_line.then(|| body_baseline(cx.theme().body_font(), &t.text.body, t, window));
+        children.extend(row.marker.map(|m| marker(m, t, line, baseline, cx)));
+        children.extend(self.start_content.map(|e| slot(e).into_any_element()));
+        children.push(content.into_any_element());
+        children.extend(self.end_content.map(|e| {
+            slot(e)
+                .ml_auto()
+                .when(disabled, |this| this.opacity(0.5))
+                .into_any_element()
+        }));
+
+        let layout = RowLayout {
+            align: self.align,
+            gap: t.space.s2,
+            block,
+            padding,
+            margin,
+            corners,
+            divider: divider.map(|w| (w, c.border)),
+            fill: self.selected.then_some(c.accent_muted),
+        };
+
+        if self.on_click.is_none() && self.href.is_none() {
+            return layout
+                .apply(div().id(self.id), t, cx)
+                .role(Role::ListItem)
+                .children(children)
+                .into_any_element();
+        }
+
+        let focus = ControlFocus::new(&self.id, disabled, window, cx);
+        let fill = layout.fill.unwrap_or(Color::rgba(0));
+        // A row with a fill keeps it under the hover and pressed overlays.
+        let hover = c.overlay_hover.over(fill).hsla();
+        let pressed = c.overlay_pressed.over(fill).hsla();
+        // Insets start at the padding box, which a divider ends above.
+        let ring =
+            focus
+                .ring(t, t.focus.outline_color, corners[0], 0.0)
+                .map(|ring| match divider {
+                    Some(width) => ring.bottom(px(-(t.focus.outline_offset
+                        + t.focus.outline_width
+                        + width))),
+                    None => ring,
+                });
+
+        let tint = (row.dividers && !row.first && !disabled).then(|| {
+            tint_above(
+                &self.id,
+                t.size.border_width,
+                divider,
+                [c.overlay_hover, c.overlay_pressed],
+                window,
+                cx,
+            )
+        });
+
+        let on_click = self.on_click;
+        let href = self.href;
+        let is_link = href.is_some();
+        layout
+            .apply(gpui::base::Button::new(self.id), t, cx)
+            .track_focus(&focus.handle)
+            .disabled(disabled)
+            .when(is_link, |this| this.role(Role::Link))
+            .accessibility_label(self.label)
+            .when(!disabled, |this| {
+                this.cursor_pointer()
+                    .hover(move |s| s.bg(hover))
+                    .active(move |s| s.bg(pressed))
+            })
+            .on_click(move |event, window, cx| {
+                if let Some(href) = &href {
+                    cx.open_url(href);
+                }
+                if let Some(on_click) = &on_click {
+                    on_click(event, window, cx);
+                }
+            })
+            .children(tint)
+            .children(children)
+            .children(ring)
+            .into_any_element()
+    }
+}
+
+/// The box of an Astryx `Item` row.
+struct RowLayout {
+    align: ItemAlign,
+    gap: f32,
+    block: f32,
+    /// Inline padding: start, end.
+    padding: [f32; 2],
+    /// Inline margin: start, end.
+    margin: [f32; 2],
+    corners: [f32; 4],
+    divider: Option<(f32, Color)>,
+    fill: Option<Color>,
+}
+
+impl RowLayout {
+    fn apply<E: Styled>(&self, row: E, t: &Tokens, cx: &App) -> E {
+        let [tl, tr, br, bl] = self.corners;
+        let row = row
+            .relative()
+            .flex()
+            .flex_row()
+            .justify_start()
+            .gap(px(self.gap))
+            .pt(px(self.block))
+            .pb(px(self.block))
+            .pl(px(self.padding[0]))
+            .pr(px(self.padding[1]))
+            .ml(px(self.margin[0]))
+            .mr(px(self.margin[1]))
+            .rounded_tl(px(tl))
+            .rounded_tr(px(tr))
+            .rounded_br(px(br))
+            .rounded_bl(px(bl))
+            .font_stack(cx.theme().body_font())
+            .type_style(&t.text.body)
+            .font_weight(FontWeight(t.font.weight.normal))
+            .text_color(t.color.text_primary.hsla());
+        let row = match self.align {
+            ItemAlign::Center => row.items_center(),
+            ItemAlign::Start => row.items_start(),
+            ItemAlign::FirstLine => row.items_baseline(),
+        };
+        let row = match self.divider {
+            Some((width, color)) => row.border_b(px(width)).border_color(color.hsla()),
+            None => row,
+        };
+        match self.fill {
+            Some(fill) => row.bg(fill.hsla()),
+            None => row,
+        }
+    }
+}
+
+/// A row's inline inset (start, end): a theme's inline padding on `item`,
+/// else none for 'flush', else spacing-2 (spacing-3 when spacious).
+fn insets(
+    t: &Tokens,
+    themed: &ComponentStyle<'_>,
+    density: ListDensity,
+    edge: ListEdge,
+) -> [f32; 2] {
+    themed_padding_inline(themed).unwrap_or(match (edge, density) {
+        (ListEdge::Flush, _) => [0.0; 2],
+        (_, ListDensity::Spacious) => [t.space.s3; 2],
+        _ => [t.space.s2; 2],
+    })
+}
+
+/// A zero-width line of label text: what a `first-line` row aligns on the
+/// label's first line (Astryx's `firstLineSlot` strut). Taffy takes a box's
+/// baseline from its first child, and the bottom of a box without one, so
+/// the strut's bottom meets the bottom of the label's first line.
+fn strut(line: f32) -> gpui::Div {
+    div().flex_none().w_0().h(px(line))
+}
+
+/// A row's marker, level with the label's first line: at the top of the row,
+/// or, given the label's `baseline` in its line for a `first-line` row, on
+/// the label's baseline, which a tall slot moves down.
+fn marker(marker: Marker, t: &Tokens, line: f32, baseline: Option<f32>, cx: &App) -> AnyElement {
+    let first_line = baseline.is_some();
+    let color = t.color.text_primary.hsla();
+    let place = |this: gpui::Div| {
+        if first_line {
+            this.self_baseline()
+        } else {
+            this.self_start()
+        }
+    };
+    match marker {
+        Marker::Disc | Marker::Circle => div()
+            .flex()
+            .flex_none()
+            .map(place)
+            .justify_center()
+            .w(px(t.space.s4))
+            .map(|this| match baseline {
+                Some(_) => this.items_start().child(strut(line)),
+                None => this.items_center().mt(px((line - MARKER_DOT) / 2.0)),
+            })
+            .child(
+                div()
+                    .size(px(MARKER_DOT))
+                    // A box of no text sits on the baseline by its bottom
+                    // edge, as the dot's does on Astryx web.
+                    .when_some(baseline, |dot, baseline| dot.mt(px(baseline - MARKER_DOT)))
+                    .rounded(px(MARKER_DOT / 2.0))
+                    .map(|dot| match marker {
+                        Marker::Disc => dot.bg(color),
+                        _ => dot.border_1().border_color(color),
+                    }),
+            )
+            .into_any_element(),
+        // The number ends where the column ends, so the periods line up; a
+        // wide one reaches back into the row's inset.
+        Marker::Number(number) => div()
+            .flex()
+            .flex_none()
+            .map(place)
+            .justify_end()
+            .w(px(number.column))
+            .font_stack(cx.theme().body_font())
+            .type_style(&t.text.body)
+            .font_weight(FontWeight(t.font.weight.normal))
+            .font_features(tabular_figures())
+            .text_color(color)
+            .whitespace_nowrap()
+            .child(div().flex_none().w(px(number.advance)).child(number.text))
+            .into_any_element(),
+    }
+}
+
+fn tabular_figures() -> FontFeatures {
+    FontFeatures(Arc::new(vec![("tnum".into(), 1)]))
+}
+
+/// `text` laid out on one line in the body font.
+fn body_line(
+    text: &str,
+    features: FontFeatures,
+    font: &FontStack,
+    style: &TypeStyle,
+    t: &Tokens,
+    window: &Window,
+) -> Arc<LineLayout> {
+    let run = TextRun {
+        len: text.len(),
+        font: Font {
+            family: font.family.clone(),
+            features,
+            fallbacks: Some(font.fallbacks.clone()),
+            weight: FontWeight(t.font.weight.normal),
+            style: FontStyle::Normal,
+        },
+        color: gpui::black(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    window
+        .text_system()
+        .layout_line(text, px(style.size), &[run], None)
+}
+
+/// A number's width in the body font, in tabular figures.
+fn number_advance(
+    text: &SharedString,
+    font: &FontStack,
+    style: &TypeStyle,
+    t: &Tokens,
+    window: &Window,
+) -> f32 {
+    f32::from(body_line(text, tabular_figures(), font, style, t, window).width)
+}
+
+/// How far below the top of a line of body text its baseline lies, as GPUI
+/// places it: half the leading, then the font's ascent.
+fn body_baseline(font: &FontStack, style: &TypeStyle, t: &Tokens, window: &Window) -> f32 {
+    let line = body_line("x", FontFeatures::default(), font, style, t, window);
+    let (ascent, descent) = (f32::from(line.ascent), f32::from(line.descent));
+    (style.line_height() - ascent - descent) / 2.0 + ascent
+}
+
+/// Astryx's `overDividers` press style: while a row after the first in a list
+/// with dividers is hovered or pressed, its overlay tints the strip one
+/// divider tall above it, over the divider of the row before. CSS paints it
+/// as a shadow outside the row only. GPUI resolves `hover` and `active` per
+/// element and paints a shadow under its box too, so this canvas follows the
+/// pointer itself, as GPUI's `active` style does, and paints the shadow with
+/// [`paint_outside`]. Add it as the row's first child.
+fn tint_above(
+    id: &ElementId,
+    width: f32,
+    divider: Option<f32>,
+    [hover, pressed]: [Color; 2],
+    window: &mut Window,
+    cx: &mut App,
+) -> impl IntoElement + use<> {
+    let down = window
+        .use_keyed_state(ElementId::from((id.clone(), "tint-above")), cx, |_, _| {
+            Rc::new(Cell::new(false))
+        })
+        .read(cx)
+        .clone();
+    canvas(
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        move |bounds, hitbox, window, _| {
+            let release = down.clone();
+            window.on_mouse_event(move |_: &MouseUpEvent, phase, window, _| {
+                if phase == DispatchPhase::Capture && release.replace(false) {
+                    window.refresh();
+                }
+            });
+            let (press, target) = (down.clone(), hitbox.clone());
+            window.on_mouse_event(move |_: &MouseDownEvent, phase, window, _| {
+                if phase == DispatchPhase::Bubble
+                    && !window.default_prevented()
+                    && target.is_hovered(window)
+                {
+                    press.set(true);
+                    window.refresh();
+                }
+            });
+            let tint = if down.get() {
+                pressed
+            } else if hitbox.is_hovered(window) {
+                hover
+            } else {
+                return;
+            };
+            let shadow = BoxShadow {
+                color: tint.hsla(),
+                offset: point(px(0.0), px(-width)),
+                blur_radius: px(0.0),
+                spread_radius: px(0.0),
+                inset: false,
+            };
+            paint_outside(bounds, [0.0; 4], &[shadow], window);
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .right_0()
+    .bottom(px(-divider.unwrap_or(0.0)))
+}
+
+/// Clips its child's paint and hits to its own left and right edges only,
+/// like CSS `overflow-x: clip`; GPUI's overflow clips both axes.
+struct InlineClip {
+    child: AnyElement,
+}
+
+impl InlineClip {
+    fn mask(bounds: Bounds<Pixels>) -> ContentMask<Pixels> {
+        // Far enough to never cut a row's ring above or below the list.
+        let far = px(1.0e6);
+        ContentMask {
+            bounds: Bounds::from_corners(
+                point(bounds.left(), bounds.top() - far),
+                point(bounds.right(), bounds.bottom() + far),
+            ),
+        }
+    }
+}
+
+impl Element for InlineClip {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        window.with_content_mask(Some(Self::mask(bounds)), |window| {
+            self.child.prepaint(window, cx);
+        });
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        window.with_content_mask(Some(Self::mask(bounds)), |window| {
+            self.child.paint(window, cx);
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn list_builder() {
+        let list = List::new("steps")
+            .density(ListDensity::Compact)
+            .dividers(true)
+            .edge(ListEdge::Bleed)
+            .header(div())
+            .list_style(ListStyle::Decimal)
+            .start(3)
+            .item(
+                ListItem::new("a", "First")
+                    .description("The first step")
+                    .start_content(div())
+                    .end_content(div())
+                    .align(ItemAlign::FirstLine)
+                    .selected(true),
+            )
+            .items([ListItem::new("b", "Second")
+                .href("https://example.com")
+                .on_click(|_, _, _| {})
+                .disabled(true)]);
+        assert_eq!(list.density, ListDensity::Compact);
+        assert!(list.dividers && list.header.is_some());
+        assert_eq!(list.edge, ListEdge::Bleed);
+        assert_eq!(list.list_style, ListStyle::Decimal);
+        assert_eq!(list.start, 3);
+        assert_eq!(list.items.len(), 2);
+        let [a, b] = &list.items[..] else {
+            unreachable!()
+        };
+        assert_eq!(a.description.as_deref(), Some("The first step"));
+        assert!(a.start_content.is_some() && a.end_content.is_some());
+        assert_eq!(a.align, ItemAlign::FirstLine);
+        assert!(a.selected && b.disabled);
+        assert_eq!(b.href.as_deref(), Some("https://example.com"));
+        assert!(b.on_click.is_some());
+        assert_eq!(
+            b.theme_props(ListDensity::Spacious),
+            [
+                ("density", "spacious"),
+                ("align", "center"),
+                ("disabled", "disabled")
+            ]
+        );
+    }
+}

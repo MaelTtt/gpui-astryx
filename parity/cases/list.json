@@ -1,0 +1,183 @@
+{
+  "component": "List",
+  "cases": [
+    {"name": "default", "props": {"style": {"width": 280}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Notifications", "description": "Manage your alerts"}},
+       {"component": "ListItem", "props": {"label": "Privacy", "description": "Control your data"}},
+       {"component": "ListItem", "props": {"label": "Billing", "description": "Plans and invoices"}}
+     ]},
+    {"name": "labels", "props": {},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Inbox"}},
+       {"component": "ListItem", "props": {"label": "Drafts"}},
+       {"component": "ListItem", "props": {"label": "Sent mail"}}
+     ]},
+    {"name": "compact", "props": {"density": "compact", "style": {"width": 240}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Inbox", "description": "12 unread"}},
+       {"component": "ListItem", "props": {"label": "Drafts"}}
+     ]},
+    {"name": "spacious", "props": {"density": "spacious", "style": {"width": 240}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Inbox", "description": "12 unread"}},
+       {"component": "ListItem", "props": {"label": "Drafts"}}
+     ]},
+    {"name": "dividers", "props": {"hasDividers": true, "style": {"width": 240}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Inbox", "description": "12 unread"}},
+       {"component": "ListItem", "props": {"label": "Drafts"}},
+       {"component": "ListItem", "props": {"label": "Sent mail"}}
+     ]},
+    {"name": "flush-dividers", "props": {"edge": "flush", "hasDividers": true, "style": {"width": 240}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Solstice mug", "description": "Ceramic, 12 oz"}},
+       {"component": "ListItem", "props": {"label": "Tea towel", "description": "Linen"}}
+     ]},
+    {"name": "bleed-alone", "props": {"edge": "bleed", "style": {"width": 240}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Inbox", "isSelected": true}},
+       {"component": "ListItem", "props": {"label": "Drafts"}}
+     ]},
+    {"name": "disc", "props": {"listStyle": "disc"},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Flour"}},
+       {"component": "ListItem", "props": {"label": "Butter", "description": "Unsalted"}},
+       {"component": "ListItem", "props": {"label": "Sugar"}}
+     ]},
+    {"name": "circle", "props": {"listStyle": "circle", "density": "compact"},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Flour"}},
+       {"component": "ListItem", "props": {"label": "Butter"}}
+     ]},
+    {"name": "decimal", "props": {"listStyle": "decimal"},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Preheat the oven"}},
+       {"component": "ListItem", "props": {"label": "Mix the dough", "description": "Ten minutes"}},
+       {"component": "ListItem", "props": {"label": "Bake"}}
+     ]},
+    {"name": "decimal-start", "props": {"listStyle": "decimal", "start": 9, "density": "spacious"},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Ninth"}},
+       {"component": "ListItem", "props": {"label": "Tenth"}},
+       {"component": "ListItem", "props": {"label": "Eleventh"}}
+     ]},
+    {"name": "decimal-hundreds", "props": {"listStyle": "decimal", "start": 99, "edge": "flush"},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Ninety-ninth"}},
+       {"component": "ListItem", "props": {"label": "Hundredth"}}
+     ]},
+    {"name": "header", "props": {"header": {"component": "Text", "props": {"type": "supporting", "display": "block"}, "children": "Recent"}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Quarterly report"}},
+       {"component": "ListItem", "props": {"label": "Roadmap"}}
+     ]},
+    {"name": "selected", "props": {"style": {"width": 240}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Inbox", "description": "12 unread"}},
+       {"component": "ListItem", "props": {"label": "Drafts", "description": "2 drafts", "isSelected": true}},
+       {"component": "ListItem", "props": {"label": "Sent mail"}}
+     ]},
+    {"name": "disabled", "props": {"style": {"width": 240}},
+     "fuzzy": {"pixels": 0, "maxDelta": 54, "rect": [173, 67, 60, 54], "reason": "GPUI has no group opacity: Astryx fades the disabled row's badge as one group, GPUI fades the badge and its label each on their own, so the label shows less contrast"},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Inbox", "description": "12 unread"}},
+       {"component": "ListItem", "props": {"label": "Archive", "description": "Unavailable", "isDisabled": true,
+         "endContent": {"component": "Badge", "props": {"label": "Soon"}}}}
+     ]},
+    {"name": "content", "props": {"style": {"width": 280}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Search", "description": "Find anything",
+         "startContent": {"component": "Kbd", "props": {"keys": "mod+k"}},
+         "endContent": {"component": "Badge", "props": {"label": "New", "variant": "info"}}}},
+       {"component": "ListItem", "props": {"label": "Settings",
+         "endContent": {"component": "Badge", "props": {"label": "3", "variant": "error"}}}}
+     ]},
+    {"name": "align-start", "props": {"style": {"width": 280}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Search", "description": "Find anything", "align": "start",
+         "startContent": {"component": "Kbd", "props": {"keys": "k"}},
+         "endContent": {"component": "Badge", "props": {"label": "New"}}}}
+     ]},
+    {"name": "align-first-line", "props": {"style": {"width": 280}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Search", "description": "Find anything", "align": "first-line",
+         "startContent": {"component": "Kbd", "props": {"keys": "k"}},
+         "endContent": {"component": "Badge", "props": {"label": "New"}}}}
+     ]},
+    {"name": "align-first-line-disc", "props": {"style": {"width": 280}, "listStyle": "disc"},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Search", "description": "Find anything", "align": "first-line",
+         "startContent": {"component": "Kbd", "props": {"keys": "k"}}}},
+       {"component": "ListItem", "props": {"label": "Settings", "align": "first-line"}}
+     ]},
+    {"name": "align-first-line-decimal", "props": {"style": {"width": 280}, "listStyle": "decimal"},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Search", "description": "Find anything", "align": "first-line",
+         "startContent": {"component": "Kbd", "props": {"keys": "k"}}}},
+       {"component": "ListItem", "props": {"label": "Settings", "align": "first-line"}}
+     ]},
+    {"name": "truncate", "props": {"style": {"width": 160}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Quarterly planning notes", "description": "Shared with all collaborators"}}
+     ]},
+    {"name": "links", "props": {"style": {"width": 240}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Profile", "href": "#"}},
+       {"component": "ListItem", "props": {"label": "Billing", "href": "#", "isSelected": true}},
+       {"component": "ListItem", "props": {"label": "Security", "href": "#"}}
+     ]},
+    {"name": "hover", "props": {"style": {"width": 240}}, "state": "hover",
+     "children": [
+       {"component": "ListItem", "props": {"label": "Profile", "href": "#"}},
+       {"component": "ListItem", "props": {"label": "Billing", "href": "#"}},
+       {"component": "ListItem", "props": {"label": "Security", "href": "#"}}
+     ]},
+    {"name": "hover-selected", "props": {"style": {"width": 240}}, "state": "hover",
+     "children": [
+       {"component": "ListItem", "props": {"label": "Profile", "href": "#"}},
+       {"component": "ListItem", "props": {"label": "Billing", "description": "Plans", "href": "#", "isSelected": true}},
+       {"component": "ListItem", "props": {"label": "Security", "href": "#"}}
+     ]},
+    {"name": "hover-disabled", "props": {"style": {"width": 240}}, "state": "hover",
+     "children": [
+       {"component": "ListItem", "props": {"label": "Profile", "href": "#"}},
+       {"component": "ListItem", "props": {"label": "Billing", "href": "#", "isDisabled": true}},
+       {"component": "ListItem", "props": {"label": "Security", "href": "#"}}
+     ]},
+    {"name": "hover-static", "props": {"style": {"width": 240}}, "state": "hover",
+     "children": [
+       {"component": "ListItem", "props": {"label": "Profile"}},
+       {"component": "ListItem", "props": {"label": "Billing"}},
+       {"component": "ListItem", "props": {"label": "Security"}}
+     ]},
+    {"name": "hover-dividers", "props": {"style": {"width": 240}, "hasDividers": true}, "state": "hover",
+     "children": [
+       {"component": "ListItem", "props": {"label": "Profile", "href": "#"}},
+       {"component": "ListItem", "props": {"label": "Billing", "href": "#"}},
+       {"component": "ListItem", "props": {"label": "Security", "href": "#"}}
+     ]},
+    {"name": "pressed", "props": {"style": {"width": 240}, "hasDividers": true}, "state": "pressed",
+     "children": [
+       {"component": "ListItem", "props": {"label": "Profile", "href": "#"}},
+       {"component": "ListItem", "props": {"label": "Billing", "href": "#"}},
+       {"component": "ListItem", "props": {"label": "Security", "href": "#"}}
+     ]},
+    {"name": "pressed-selected", "props": {"style": {"width": 240}}, "state": "pressed",
+     "children": [
+       {"component": "ListItem", "props": {"label": "Profile", "href": "#"}},
+       {"component": "ListItem", "props": {"label": "Billing", "href": "#", "isSelected": true}},
+       {"component": "ListItem", "props": {"label": "Security", "href": "#"}}
+     ]},
+    {"name": "focus", "props": {"style": {"width": 240}}, "state": "focus",
+     "children": [
+       {"component": "ListItem", "props": {"label": "Profile", "description": "Your name", "href": "#"}},
+       {"component": "ListItem", "props": {"label": "Billing", "href": "#"}}
+     ]},
+    {"name": "focus-decimal", "props": {"listStyle": "decimal", "hasDividers": true, "style": {"width": 240}}, "state": "focus",
+     "children": [
+       {"component": "ListItem", "props": {"label": "Profile", "href": "#"}},
+       {"component": "ListItem", "props": {"label": "Billing", "href": "#"}}
+     ]}
+  ]
+}
