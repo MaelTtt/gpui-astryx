@@ -34,6 +34,18 @@ cargo deny check
 - Match the Astryx component: read its source under `packages/core/src/<Name>`
   in the Astryx repository for variants, sizes and token usage before adding
   or changing a component.
+- When the web source leans on the browser (baseline alignment, font metric
+  rounding, CSS counters, `opacity` on a group, pseudo-element struts), also
+  read Astryx's native Swift port under
+  `packages/native/apple/Sources/Astryx/<Name>` in the same repository. It
+  shows how Astryx resolves that behavior outside a browser, which is
+  usually what GPUI needs (its `List` markers, for example, are placed from
+  the platform's own font metrics). It is not installed with the web
+  packages; fetch it with
+  `git clone --depth 1 --filter=blob:none --sparse https://github.com/meta/astryx`
+  then `git sparse-checkout set packages/native`. Parity still compares
+  against Astryx web: use the Swift port to tell a platform difference from
+  a porting mistake, and to justify a comparator rule, not as the target.
 - Never edit `crates/astryx-tokens/src/generated.rs` or `data/tokens.json` by
   hand. Change the exporter or xtask and regenerate.
 - `tools/token-export/vendor/css-values.mjs` is a verbatim copy of Astryx's
@@ -78,6 +90,8 @@ glyphs and colors across all themes and modes (details in
    and the side-by-side PNGs for the details. Never widen a tolerance to get
    a pass. If a finding is a gap a component cannot close (a missing token
    export, a GPUI limitation), say so in the README's Known gaps instead.
+   Before calling a finding a platform difference, check how Astryx's Swift
+   port handles it (see Rules above).
 5. Read every theme rule the component's targets export: `cargo test` fails
    on an unread one (`crates/parity/src/audit.rs`, parity/README.md "Theme
    rules read").
