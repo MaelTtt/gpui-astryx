@@ -8,6 +8,7 @@ use super::{Elevation, drop_shadows, padding_box, snap_border_width};
 use crate::{
     components::{AstryxValue as _, astryx_values},
     container::{self, Container},
+    fade,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
@@ -146,16 +147,26 @@ impl RenderOnce for Card {
         // Each child reads the padding, the first the top corners and the
         // last the bottom ones, as Astryx's container publishes them.
         let last = self.children.len().saturating_sub(1);
-        let children = self.children.into_iter().enumerate().map(|(i, child)| {
-            let (first, last) = (i == 0, i == last);
-            let corners = [
-                if first { tl } else { 0.0 },
-                if first { tr } else { 0.0 },
-                if last { br } else { 0.0 },
-                if last { bl } else { 0.0 },
-            ];
-            container::publish(Container { padding, corners }, child)
-        });
+        let children: Vec<AnyElement> = self
+            .children
+            .into_iter()
+            .enumerate()
+            .map(|(i, child)| {
+                let (first, last) = (i == 0, i == last);
+                let corners = [
+                    if first { tl } else { 0.0 },
+                    if first { tr } else { 0.0 },
+                    if last { br } else { 0.0 },
+                    if last { bl } else { 0.0 },
+                ];
+                // What the card's children paint over, for a faded one.
+                let child = match bg {
+                    Some(bg) => fade::publish_backdrop(bg, child, cx),
+                    None => child,
+                };
+                container::publish(Container { padding, corners }, child)
+            })
+            .collect();
         let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))
             .into_iter()
             .partition(|shadow| shadow.inset);

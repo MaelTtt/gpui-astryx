@@ -1331,3 +1331,47 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
         }
     }
 }
+
+/// Whether a quad painted exactly `color`.
+fn paints(cx: &mut VisualTestContext, color: gpui_astryx::Hsla) -> bool {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let color = gpui::Background::from(color);
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .any(|q| q.background == color)
+    })
+}
+
+#[gpui::test]
+fn a_disabled_switch_paints_its_thumb_as_the_faded_group_shows(cx: &mut TestAppContext) {
+    // Astryx fades the whole switch, so its thumb covers the track and
+    // shows half-way to what lies behind the switch: the page, or the
+    // background of the Card it is in.
+    let cx = mount(cx, || {
+        div()
+            .flex()
+            .child(Switch::new("page", "On the page").disabled(true))
+            .child(
+                Card::new()
+                    .variant(CardVariant::Blue)
+                    .child(Switch::new("card", "In a card").disabled(true)),
+            )
+            .into_any_element()
+    });
+    let (on_page, in_card, unfaded) = cx.update(|_, cx| {
+        let c = &cx.tokens().color;
+        let thumb = c.background_surface;
+        let card = c.background_blue.over(c.background_body);
+        (
+            c.background_body.mix(thumb, 0.5).hsla(),
+            card.mix(thumb, 0.5).hsla(),
+            thumb.hsla(),
+        )
+    });
+    assert!(paints(cx, on_page), "the thumb on the page");
+    assert!(paints(cx, in_card), "the thumb in the card");
+    assert!(!paints(cx, unfaded), "no thumb is left unfaded");
+}

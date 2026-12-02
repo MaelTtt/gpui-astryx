@@ -14,6 +14,7 @@ use crate::{
     },
     render::SCALE,
 };
+use gpui_astryx::tokens::{Mode, themes};
 
 /// How far two values may differ and still be the same paint. Layout and
 /// color are exact up to float and 8-bit rounding; glyph ink allows a pixel
@@ -103,7 +104,15 @@ pub(crate) fn compare(
                 "screenshot origin: web {origin:?}, gpui {gpui_origin:?} from the case's corner"
             ));
         }
-        compare_case(w, g, &runs, origin, &mut findings, &mut notes);
+        compare_case(
+            w,
+            g,
+            &runs,
+            origin,
+            page_color(&web.theme, &web.mode),
+            &mut findings,
+            &mut notes,
+        );
         let diff_image = w.shot.replacen("web-", "diff-", 1);
         let (web_shot, mut gpui_shot) = (load(&dir.join(&w.shot))?, load(&dir.join(&g.shot))?);
         if g.shot_origin.is_some() {
@@ -198,9 +207,14 @@ fn compare_case(
     g: &CasePaint,
     runs: &TextRuns,
     origin: [f32; 2],
+    page: [u8; 4],
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
 ) {
+    let backdrop = Backdrop {
+        page,
+        boxes: &w.boxes,
+    };
     for warning in &w.warnings {
         findings.push(format!("web: {warning}"));
     }
@@ -235,7 +249,16 @@ fn compare_case(
     let metrics = font_metrics(g);
     for (wi, gi) in &pairs.matched {
         let lift = baseline_anchor(&w.boxes[*wi], &w.ink, metrics);
-        compare_box(findings, notes, runs, &w.boxes[*wi], &g.boxes[*gi], lift);
+        let behind = backdrop.behind(w.boxes[*wi].rect, *wi);
+        compare_box(
+            findings,
+            notes,
+            runs,
+            &w.boxes[*wi],
+            &g.boxes[*gi],
+            lift,
+            behind,
+        );
     }
     for wi in &pairs.web_only {
         findings.push(format!(
@@ -290,7 +313,15 @@ fn compare_case(
         ));
     }
 
-    compare_ink(findings, notes, runs, &w.ink, &g.ink, font_metrics(g));
+    compare_ink(
+        findings,
+        notes,
+        runs,
+        &w.ink,
+        &g.ink,
+        font_metrics(g),
+        &backdrop,
+    );
     compare_decorations(findings, &w.decorations, &g.decorations);
 }
 
@@ -680,6 +711,103 @@ fn group_border(border: Option<&str>, background: Option<&str>, opacity: f32) ->
     Some(format!("#{:02X}{:02X}{:02X}{a:02X}", ch(0), ch(1), ch(2)))
 }
 
+/// The page color under a theme and mode's cases, `--color-background-body`.
+fn page_color(theme: &str, mode: &str) -> [u8; 4] {
+    let tokens =
+        themes::by_name(theme)
+            .zip(Mode::from_name(mode))
+            .map(|(theme, mode)| match mode {
+                Mode::Light => &theme.light,
+                Mode::Dark => &theme.dark,
+            });
+    tokens.map_or([255; 4], |t| {
+        let c = t.color.background_body;
+        [c.r, c.g, c.b, c.a]
+    })
+}
+
+/// What a faded group sits on: the opaque web boxes painted before it, over
+/// the page.
+pub(crate) struct Backdrop<'a> {
+    page: [u8; 4],
+    boxes: &'a [PaintBox],
+}
+
+impl Backdrop<'_> {
+    /// The opaque color behind `rect`: the last unfaded opaque box among the
+    /// first `before` web boxes that holds it, else the page.
+    fn behind(&self, rect: [f32; 4], before: usize) -> [u8; 4] {
+        let [x, y, w, h] = rect;
+        self.boxes[..before.min(self.boxes.len())]
+            .iter()
+            .rev()
+            .filter(|b| b.opacity.is_none())
+            .filter_map(|b| {
+                let [bx, by, bw, bh] = b.rect;
+                let holds = bx <= x + 0.5
+                    && by <= y + 0.5
+                    && bx + bw >= x + w - 0.5
+                    && by + bh >= y + h - 0.5;
+                let c = parse_hex(b.background.as_deref()?)?;
+                (holds && c[3] == 255).then_some(c)
+            })
+            .next()
+            .unwrap_or(self.page)
+    }
+}
+
+/// An opaque color faded with its group to `opacity` over `backdrop`, which
+/// is what a browser composites: the color GPUI, which has no group opacity,
+/// paints for it. None when the color was not opaque before the fade.
+fn group_faded(web: &str, opacity: f32, backdrop: [u8; 4]) -> Option<String> {
+    let c = parse_hex(web)?;
+    if f32::from(c[3]) / 255.0 / opacity < 0.97 || backdrop[3] < 255 {
+        return None;
+    }
+    let ch = |k: usize| {
+        (f32::from(c[k]) * opacity + f32::from(backdrop[k]) * (1.0 - opacity)).round() as u8
+    };
+    Some(format!("#{:02X}{:02X}{:02X}FF", ch(0), ch(1), ch(2)))
+}
+
+/// [`color`], also accepting what the web's color in a group faded to
+/// `opacity` shows over `backdrop`, painted opaque (a note says so).
+#[allow(clippy::too_many_arguments)]
+fn faded_color(
+    findings: &mut Vec<String>,
+    notes: &mut Vec<String>,
+    what: &str,
+    web: Option<&str>,
+    gpui: Option<&str>,
+    opacity: Option<f32>,
+    backdrop: [u8; 4],
+) {
+    let mut found = Vec::new();
+    color(&mut found, what, web, gpui);
+    if found.is_empty() {
+        return;
+    }
+    let shown = opacity
+        .zip(web)
+        .and_then(|(o, w)| Some((o, group_faded(w, o, backdrop)?)));
+    if let Some((o, shown)) = shown {
+        let mut still = Vec::new();
+        color(&mut still, what, Some(&shown), gpui);
+        if still.is_empty() {
+            notes.push(format!(
+                "{what}: web {} in a group faded to {o}, gpui {} (GPUI has no group opacity: it paints what the group shows over #{:02X}{:02X}{:02X})",
+                web.unwrap_or("none"),
+                gpui.unwrap_or("none"),
+                backdrop[0],
+                backdrop[1],
+                backdrop[2]
+            ));
+            return;
+        }
+    }
+    findings.extend(found);
+}
+
 fn compare_box(
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
@@ -687,6 +815,7 @@ fn compare_box(
     w: &PaintBox,
     g: &PaintBox,
     lift: Option<f32>,
+    behind: [u8; 4],
 ) {
     let what = format!("box {}", w.what);
     let [x, y, width, height] = w.rect;
@@ -739,11 +868,14 @@ fn compare_box(
         g.rect[3],
         TOLERANCE.geometry,
     );
-    color(
+    faded_color(
         findings,
+        notes,
         &format!("{what} background"),
         w.background.as_deref(),
         g.background.as_deref(),
+        w.opacity,
+        behind,
     );
     if w.gradient.is_some() || g.gradient.is_some() {
         findings.push(format!(
@@ -774,12 +906,21 @@ fn compare_box(
         );
         let mut still = Vec::new();
         if !found.is_empty() && blended.is_some() {
+            // Pre-blended, and then painted as the faded group shows it.
+            let shown = blended
+                .as_deref()
+                .zip(w.opacity)
+                .and_then(|(b, o)| group_faded(b, o, behind));
             color(
                 &mut still,
                 "",
                 blended.as_deref(),
                 g.border_color.as_deref(),
             );
+            if !still.is_empty() && shown.is_some() {
+                still.clear();
+                color(&mut still, "", shown.as_deref(), g.border_color.as_deref());
+            }
             if still.is_empty() {
                 notes.push(format!(
                     "{what} border color: web {} over its background, gpui {} (GPUI fades each quad on its own, so a faded box paints its border pre-blended)",
@@ -981,6 +1122,7 @@ fn compare_ink(
     web: &[Ink],
     gpui: &[Ink],
     metrics: Option<[f32; 2]>,
+    backdrop: &Backdrop<'_>,
 ) {
     let (w, g) = (reading_order(web), reading_order(gpui));
     if w.len() != g.len() {
@@ -1026,11 +1168,14 @@ fn compare_ink(
                 num(findings, &what, ea[k], eb[k], TOLERANCE.glyph);
             }
         }
-        color(
+        faded_color(
             findings,
+            notes,
             &format!("{what} color"),
             Some(&a.color),
             Some(&b.color),
+            a.opacity,
+            backdrop.behind(a.rect, usize::MAX),
         );
     }
     if largest_shift.abs() >= 0.01 {
@@ -1844,6 +1989,7 @@ mod tests {
             what: "glyph 'x'".into(),
             text,
             glyph,
+            opacity: None,
         };
         let w = CasePaint {
             ink: vec![ink(Some(line), false)],
@@ -1856,7 +2002,15 @@ mod tests {
         };
         let runs = TextRuns::new(&w.ink, &w.runs, &w.boxes);
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
-        compare_case(&w, &g, &runs, [0.0, 0.0], &mut findings, &mut notes);
+        compare_case(
+            &w,
+            &g,
+            &runs,
+            [0.0, 0.0],
+            [255; 4],
+            &mut findings,
+            &mut notes,
+        );
         assert_eq!(findings, ["fonts: gpui drew 1 glyphs but recorded no font"]);
     }
 
@@ -1882,6 +2036,7 @@ mod tests {
             what: "glyph 'x'".into(),
             text: Some(line(run)),
             glyph: false,
+            opacity: None,
         }
     }
 
@@ -1892,6 +2047,7 @@ mod tests {
             what: "sprite".into(),
             text: None,
             glyph: true,
+            opacity: None,
         }
     }
 
@@ -2065,7 +2221,15 @@ mod tests {
         };
         let runs = no_runs();
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
-        compare_box(&mut findings, &mut notes, &runs, &dot, &gpui, lift);
+        compare_box(
+            &mut findings,
+            &mut notes,
+            &runs,
+            &dot,
+            &gpui,
+            lift,
+            [255; 4],
+        );
         assert!(findings.is_empty(), "{findings:?}");
         assert!(notes[0].contains("onto Chrome's baseline"), "{notes:?}");
         assert_eq!(runs.lifted.borrow().len(), 1);
@@ -2083,6 +2247,7 @@ mod tests {
             &dot,
             &further,
             lift,
+            [255; 4],
         );
         assert!(findings[0].starts_with("box <div> y"), "{findings:?}");
 
@@ -2205,7 +2370,15 @@ mod tests {
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
         let mut near = same.clone();
         near.rect[0] += 0.4;
-        compare_box(&mut findings, &mut notes, &no_runs(), &same, &near, None);
+        compare_box(
+            &mut findings,
+            &mut notes,
+            &no_runs(),
+            &same,
+            &near,
+            None,
+            [255; 4],
+        );
         assert!(findings.is_empty(), "{findings:?}");
         let changes: [Change<PaintBox>; 9] = [
             ("box <div> x", |b| b.rect[0] += 1.0),
@@ -2233,6 +2406,7 @@ mod tests {
                 &same,
                 &gpui,
                 None,
+                [255; 4],
             );
             assert_eq!(findings.len(), 1, "{what}: {findings:?}");
             assert!(findings[0].starts_with(what), "{what}: {findings:?}");
@@ -2252,7 +2426,15 @@ mod tests {
             ..web.clone()
         };
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
-        compare_box(&mut findings, &mut notes, &no_runs(), &web, &gpui, None);
+        compare_box(
+            &mut findings,
+            &mut notes,
+            &no_runs(),
+            &web,
+            &gpui,
+            None,
+            [255; 4],
+        );
         assert!(findings.is_empty(), "{findings:?}");
         assert!(notes[0].contains("pre-blended"), "{notes:?}");
     }
@@ -2322,7 +2504,18 @@ mod tests {
         ];
         let check = |gpui: &[Ink]| {
             let mut findings = Vec::new();
-            compare_ink(&mut findings, &mut Vec::new(), &no_runs(), &web, gpui, None);
+            compare_ink(
+                &mut findings,
+                &mut Vec::new(),
+                &no_runs(),
+                &web,
+                gpui,
+                None,
+                &Backdrop {
+                    page: [255; 4],
+                    boxes: &[],
+                },
+            );
             findings
         };
         assert!(check(&gpui).is_empty());
@@ -2397,6 +2590,68 @@ mod tests {
                 [120.0, 4.0, 8.0, 16.0]
             ]
         );
+    }
+
+    #[test]
+    fn faded_groups_match_what_they_show_over_their_backdrop() {
+        // White faded to half over the page: what the browser composites.
+        assert_eq!(
+            group_faded("#FFFFFF80", 0.5, [0, 0, 0, 255]).as_deref(),
+            Some("#808080FF")
+        );
+        // A color translucent before the fade is not one GPUI paints opaque.
+        assert_eq!(group_faded("#FFFFFF40", 0.5, [0, 0, 0, 255]), None);
+        let card = PaintBox {
+            rect: [0.0, 0.0, 100.0, 100.0],
+            background: Some("#202020FF".into()),
+            gradient: None,
+            border: [0.0; 4],
+            border_color: None,
+            radii: [0.0; 4],
+            what: "<div>".into(),
+            opacity: None,
+        };
+        let faded = PaintBox {
+            rect: [10.0, 10.0, 20.0, 20.0],
+            background: Some("#0000FF80".into()),
+            opacity: Some(0.5),
+            ..card.clone()
+        };
+        let boxes = [card, faded];
+        let backdrop = Backdrop {
+            page: [255; 4],
+            boxes: &boxes,
+        };
+        assert_eq!(
+            backdrop.behind([12.0, 12.0, 4.0, 4.0], 2),
+            [0x20, 0x20, 0x20, 255]
+        );
+        // The faded box is no backdrop, and nothing holds what lies outside.
+        assert_eq!(backdrop.behind([150.0, 0.0, 4.0, 4.0], 2), [255; 4]);
+
+        let (mut findings, mut notes) = (Vec::new(), Vec::new());
+        let what = "glyph 'S' color";
+        faded_color(
+            &mut findings,
+            &mut notes,
+            what,
+            Some("#FFFFFF80"),
+            Some("#909090FF"),
+            Some(0.5),
+            [0x20, 0x20, 0x20, 255],
+        );
+        assert!(findings.is_empty(), "{findings:?}");
+        assert_eq!(notes.len(), 1);
+        faded_color(
+            &mut findings,
+            &mut notes,
+            what,
+            Some("#FFFFFF80"),
+            Some("#909090FF"),
+            None,
+            [0x20, 0x20, 0x20, 255],
+        );
+        assert_eq!(findings.len(), 1, "without a group fade it differs");
     }
 
     #[test]

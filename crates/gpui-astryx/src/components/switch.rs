@@ -1,4 +1,4 @@
-use astryx_tokens::{Component, Property};
+use astryx_tokens::{Color, Component, Property};
 use std::rc::Rc;
 
 use gpui::{
@@ -14,6 +14,7 @@ use super::{
     toggle_setters,
 };
 use crate::{
+    fade::{Fade, shown},
     scope::scoped_tokens,
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -94,6 +95,8 @@ impl RenderOnce for Switch {
         let track_hover = track_hover.hsla();
         let group = hover_group("switch", &self.id);
         let disabled = self.disabled;
+        // Astryx fades the whole switch; GPUI paints what that shows.
+        let fade = disabled.then(|| Fade::new(0.5, cx));
 
         gpui::base::Switch::new(self.id)
             .group(group.clone())
@@ -118,8 +121,7 @@ impl RenderOnce for Switch {
                     .h(px(height))
                     .p(px(padding))
                     .rounded(px(t.radius.full))
-                    .bg(track.hsla())
-                    .when(disabled, |this| this.opacity(0.5))
+                    .bg(shown(fade, track, Color::rgba(0)).hsla())
                     .when(!disabled, |this| {
                         this.group_hover(group.clone(), move |s| s.bg(track_hover))
                             .group_active(group.clone(), move |s| s.bg(track_pressed))
@@ -131,7 +133,7 @@ impl RenderOnce for Switch {
                             .id("thumb")
                             .size(px(thumb))
                             .rounded(px(thumb / 2.0))
-                            .bg(c.background_surface.hsla())
+                            .bg(shown(fade, c.background_surface, track).hsla())
                             .when(!disabled, |this| {
                                 // A hitbox, which `group_active` needs (see
                                 // `indicator::with_press_overlay`).

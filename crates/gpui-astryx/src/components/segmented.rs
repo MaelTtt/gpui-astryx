@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     AstryxStyled as _,
+    fade::{Fade, shown},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
@@ -315,6 +316,8 @@ impl RenderOnce for SegmentedControl {
             }
         };
 
+        let fade = self.disabled.then(|| Fade::new(0.5, cx));
+        let track = t.color.neutral;
         let has_label = self.items.iter().any(|item| !item.label_hidden);
         let count = self.items.len();
         let fill_layout = self.layout == SegmentedControlLayout::Fill;
@@ -343,8 +346,15 @@ impl RenderOnce for SegmentedControl {
                         color = label_color(before, was, false).mix(color, s.progress);
                     }
                 }
-                let surface = row_t.color.background_surface;
-                let surface_shadows = shadows(themed_shadow.unwrap_or(row_t.shadow.low));
+                // Astryx fades the whole control; GPUI paints what that shows.
+                let surface = shown(fade, row_t.color.background_surface, track);
+                let color = shown(fade, color, if is_selected { surface } else { track });
+                let mut surface_shadows = shadows(themed_shadow.unwrap_or(row_t.shadow.low));
+                if let Some(fade) = fade {
+                    for shadow in &mut surface_shadows {
+                        shadow.color.a *= fade.opacity;
+                    }
+                }
                 if is_selected && let Some(s) = &sliding {
                     lens = Some(Lens {
                         from: s.from,
@@ -420,6 +430,7 @@ impl RenderOnce for SegmentedControl {
                                 .items_center()
                                 .justify_center()
                                 .size(px(icon_size))
+                                .when(fade.is_some(), |this| this.opacity(0.5))
                                 .child(icon),
                         )
                     })
@@ -473,7 +484,7 @@ impl RenderOnce for SegmentedControl {
             .rounded_tr(px(track_corners[1]))
             .rounded_br(px(track_corners[2]))
             .rounded_bl(px(track_corners[3]))
-            .bg(t.color.neutral.hsla())
+            .bg(shown(fade, track, Color::rgba(0)).hsla())
             .font_stack(cx.theme().body_font())
             .map(|this| {
                 if fill_layout {
@@ -484,8 +495,6 @@ impl RenderOnce for SegmentedControl {
                     this.when(has_label, |this| this.max_w_full().min_w_0())
                 }
             })
-            // GPUI has no group opacity: each layer fades on its own.
-            .when(self.disabled, |this| this.opacity(0.5))
             .child(row)
             .map(|mut this| {
                 this.style().refine(&style);

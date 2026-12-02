@@ -378,6 +378,7 @@ export function extractCase(root) {
           baseline: round(baseline - origin.y),
           run,
         },
+        ...(opacity < 1 ? {opacity} : {}),
       });
     }
   }
@@ -614,7 +615,12 @@ export function extractCase(root) {
 
     if (el instanceof SVGSVGElement) {
       if (visible && r.width > 0 && r.height > 0) {
-        out.ink.push({rect: rectOf(svgInk(el, r), origin), color: color(cs.color, opacity) ?? '#00000000', what: `${what} icon`});
+        out.ink.push({
+          rect: rectOf(svgInk(el, r), origin),
+          color: color(cs.color, opacity) ?? '#00000000',
+          what: `${what} icon`,
+          ...(opacity < 1 ? {opacity} : {}),
+        });
       }
       return;
     }

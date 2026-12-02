@@ -4,7 +4,7 @@ use astryx_tokens::{Color, Component, Property, TypeStyle};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement,
     Refineable as _, RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement,
-    Styled, Window, prelude::FluentBuilder as _, px,
+    Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -14,6 +14,7 @@ use super::{
 use crate::{
     AstryxStyled as _,
     components::{AstryxValue as _, astryx_values},
+    fade::Fade,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -204,8 +205,33 @@ impl RenderOnce for Button {
             t.focus.outline_color
         };
         let disabled = self.disabled;
+        // Astryx fades the whole button with `opacity: 0.5`; GPUI paints what
+        // that shows for the fill, border and label. Extra children fade on
+        // their own, as GPUI fades any element.
+        let fade = disabled.then(|| Fade::new(0.5, cx));
+        let (fill, on_fill, selected) = match fade {
+            Some(fade) => {
+                let selected = c.overlay_pressed.over(fill_in(&[":active"]));
+                (
+                    fade.color(fill),
+                    fade.over(on_fill, fill),
+                    fade.color(selected).hsla(),
+                )
+            }
+            None => (fill, on_fill, selected),
+        };
+        let mut frame = frame;
+        if let Some(fade) = fade {
+            frame.border.1 = fade.over(frame.border.1, fill_in(&[]));
+        }
         let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))
             .into_iter()
+            .map(|mut shadow| {
+                if let Some(fade) = fade {
+                    shadow.color.a *= fade.opacity;
+                }
+                shadow
+            })
             .partition(|shadow| shadow.inset);
         let style = self.style;
 
@@ -229,10 +255,7 @@ impl RenderOnce for Button {
             .track_focus(&focus.handle)
             .disabled(disabled)
             .selected(self.selected)
-            .styles(move |s| {
-                s.selected(move |s| s.bg(selected))
-                    .disabled(|s| s.opacity(0.5))
-            })
+            .styles(move |s| s.selected(move |s| s.bg(selected)))
             .when(!outset.is_empty(), |this| {
                 this.child(drop_shadows(outset, frame.corners, frame.border.0))
             })
@@ -244,7 +267,17 @@ impl RenderOnce for Button {
                 this.on_click(move |event, window, cx| on_click(event, window, cx))
             })
             .when(!self.icon_only, |this| this.child(self.label))
-            .children(self.children)
+            .map(|this| {
+                if disabled {
+                    this.children(
+                        self.children
+                            .into_iter()
+                            .map(|child| div().flex_none().opacity(0.5).child(child)),
+                    )
+                } else {
+                    this.children(self.children)
+                }
+            })
             .children(focus.ring(t, ring_color, frame.corners[0], frame.border.0))
             .map(|mut this| {
                 this.style().refine(&style);

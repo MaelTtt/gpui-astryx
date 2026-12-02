@@ -7,7 +7,7 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
-use crate::theme::ColorExt as _;
+use crate::{fade::Fade, theme::ColorExt as _};
 
 /// An indicator's fill and border, and both under the pointer, from
 /// `CheckboxIndicator.tsx` and `RadioIndicator.tsx`: the accent when filled
@@ -48,15 +48,15 @@ impl IndicatorColors {
     /// Paints the fill and border on `this`, a box with a `border_width`
     /// border and `radius` corners, hovered with `group`.
     ///
-    /// A disabled indicator fades to half. Astryx fades the whole box with
+    /// A disabled indicator is `fade`d. Astryx fades the whole box with
     /// `opacity: 0.5`, but GPUI fades each quad on its own, which would let
     /// the fill show through the faded border. Painting the fill inside the
-    /// border, and the border already blended over the fill, gives what the
-    /// browser composites.
+    /// border, and the border already blended over the fill, each as the
+    /// faded group shows them, gives what the browser composites.
     pub(crate) fn paint(
         &self,
         this: Div,
-        disabled: bool,
+        fade: Option<Fade>,
         radius: f32,
         border_width: f32,
         group: SharedString,
@@ -67,9 +67,8 @@ impl IndicatorColors {
             fill_hover,
             border_hover,
         } = *self;
-        if disabled {
-            this.border_color(border.over(fill).hsla())
-                .opacity(0.5)
+        if let Some(fade) = fade {
+            this.border_color(fade.color(border.over(fill)).hsla())
                 .child(
                     div()
                         .absolute()
@@ -78,7 +77,7 @@ impl IndicatorColors {
                         .right_0()
                         .bottom_0()
                         .rounded(px((radius - border_width).max(0.0)))
-                        .bg(fill.hsla()),
+                        .bg(fade.color(fill).hsla()),
                 )
         } else {
             this.border_color(border.hsla())

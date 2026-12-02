@@ -229,6 +229,10 @@ pub(crate) struct Ink {
     /// A glyph sprite (GPUI only; the web side marks glyphs with `text`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub glyph: bool,
+    /// The opacity folded into the color when below 1 (web only), as a
+    /// box's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f32>,
 }
 
 impl Ink {
@@ -323,6 +327,7 @@ mod tests {
             what: "glyph".into(),
             text: None,
             glyph: true,
+            opacity: None,
         };
         let cases: [(&str, CasePaint, [f32; 4]); 4] = [
             (

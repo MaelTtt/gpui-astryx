@@ -15,6 +15,7 @@ use super::{
 };
 use crate::{
     AstryxStyled as _,
+    fade::Fade,
     scope::scoped_tokens,
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -273,6 +274,8 @@ fn indicator(
     let colors = IndicatorColors::new(checked, disabled, c);
     let border_width = t.size.border_width;
     let radius = side / 2.0;
+    let fade = disabled.then(|| Fade::new(0.5, cx));
+    let dot_color = fade.map_or(c.on_accent, |fade| fade.color(c.on_accent));
 
     div()
         .relative()
@@ -283,13 +286,13 @@ fn indicator(
         .size(px(side))
         .rounded(px(radius))
         .border(px(border_width))
-        .map(|this| colors.paint(this, disabled, radius, border_width, group.clone()))
+        .map(|this| colors.paint(this, fade, radius, border_width, group.clone()))
         .when(checked, |this| {
             this.child(
                 div()
                     .size(px(dot))
                     .rounded(px(dot / 2.0))
-                    .bg(c.on_accent.hsla()),
+                    .bg(dot_color.hsla()),
             )
         })
         .children(focus.ring(t, t.focus.outline_color, radius, border_width))

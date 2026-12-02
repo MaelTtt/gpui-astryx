@@ -119,9 +119,13 @@ accepted because no port could remove them:
   line's baseline beside its glyphs (a list marker's dot, aligned with
   `align-self: baseline`) moves with them: its `y` matches when GPUI's,
   moved as far, does, and the screenshots let it move as far.
-- GPUI fades each quad on its own where CSS `opacity` fades a group. A
-  faded box with a border paints the border already blended over its fill
-  (the web side records the box's `opacity` so the two can be compared).
+- GPUI fades each primitive on its own where CSS `opacity` fades a group,
+  so gpui-astryx paints what the faded group shows: a layer over another
+  in the group is painted opaque, mixed with the backdrop. The web side
+  records the `opacity` of each box, glyph and icon; a color that differs
+  matches when the web color, faded over what lies behind it (the last
+  unfaded opaque box under it, else the page), does. A faded box with a
+  border paints the border already blended over its fill.
 
 ## Screenshots
 

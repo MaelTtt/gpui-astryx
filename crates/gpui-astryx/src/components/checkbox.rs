@@ -13,7 +13,10 @@ use super::{
     indicator::{IndicatorColors, with_press_overlay},
     toggle_setters,
 };
-use crate::theme::{ActiveTheme as _, ColorExt as _};
+use crate::{
+    fade::Fade,
+    theme::{ActiveTheme as _, ColorExt as _},
+};
 
 type ChangeHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
@@ -80,6 +83,10 @@ impl RenderOnce for Checkbox {
         let filled = state != CheckboxState::Unchecked;
         let disabled = self.disabled;
         let colors = IndicatorColors::new(filled, disabled, c);
+        let fade = disabled.then(|| Fade::new(0.5, cx));
+        let mark = fade
+            .map_or(c.on_accent, |fade| fade.color(c.on_accent))
+            .hsla();
         let border_width = t.size.border_width;
         let group = hover_group("checkbox", &self.id);
 
@@ -107,16 +114,16 @@ impl RenderOnce for Checkbox {
                     .rounded(px(t.radius.inner))
                     .border(px(border_width))
                     .map(|this| {
-                        colors.paint(this, disabled, t.radius.inner, border_width, group.clone())
+                        colors.paint(this, fade, t.radius.inner, border_width, group.clone())
                     })
                     .map(|this| match state {
-                        CheckboxState::Checked => this.child(checkmark(check, c.on_accent.hsla())),
+                        CheckboxState::Checked => this.child(checkmark(check, mark)),
                         CheckboxState::Indeterminate => this.child(
                             div()
                                 .w(px(side / 2.0))
                                 .h(px(2.0))
                                 .rounded(px(t.radius.full))
-                                .bg(c.on_accent.hsla()),
+                                .bg(mark),
                         ),
                         CheckboxState::Unchecked => this,
                     })

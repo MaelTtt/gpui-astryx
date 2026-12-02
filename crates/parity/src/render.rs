@@ -910,6 +910,7 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
                 what,
                 text: None,
                 glyph,
+                opacity: None,
             });
         }
     };

@@ -1,4 +1,4 @@
-use astryx_tokens::{Component, Property};
+use astryx_tokens::{Color, Component, Property};
 use std::{rc::Rc, time::Duration};
 
 use gpui::{
@@ -10,6 +10,7 @@ use gpui::{
 use crate::{
     AstryxStyled as _,
     components::{AstryxValue as _, astryx_values},
+    fade::{Fade, shown},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -200,6 +201,10 @@ impl RenderOnce for ProgressBar {
         let body = cx.theme().body_font();
         let style = self.style;
 
+        // Astryx dims the track and fill together; GPUI paints what that shows.
+        let fade = self.disabled.then(|| Fade::new(0.5, cx));
+        let fill = shown(fade, fill, track);
+        let track = shown(fade, track, Color::rgba(0));
         let fill_bar = div().h_full().rounded(px(t.radius.full)).bg(fill.hsla());
         let fill_bar = if self.indeterminate {
             if reduce_motion {
@@ -288,10 +293,6 @@ impl RenderOnce for ProgressBar {
                         .rounded(px(t.radius.full))
                         .overflow_hidden()
                         .bg(track.hsla())
-                        // Astryx dims the track and fill together; GPUI fades
-                        // each, so the fill also shows a quarter of the track
-                        // through it, a step too small to see on these tones.
-                        .when(self.disabled, |this| this.opacity(0.5))
                         .when(self.indeterminate || share > 0.0, |this| {
                             this.child(fill_bar)
                         }),

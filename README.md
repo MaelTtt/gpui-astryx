@@ -145,10 +145,16 @@ the pinned packages.
 - GPUI's Linux text system does not apply a variable font's weight axis, so
   stacks prefer families that ship static faces. With only a variable family
   installed, every weight draws as regular.
-- GPUI has no group opacity. A disabled Switch's thumb, a disabled
-  checkbox's checkmark, a disabled radio's dot and a disabled Button's label
-  blend with the faded fill under them, so their tone differs from Astryx
-  web (the label shows half the contrast).
+- GPUI has no group opacity: it fades each primitive on its own, where
+  Astryx fades a disabled control as one group. Components paint what the
+  faded group shows instead (a thumb, checkmark, dot or label over its fill
+  is painted opaque, mixed with the color behind the control), which is
+  exact when that color is the page or an enclosing Card's background. Over
+  anything else, such as an image or a translucent panel, the tone is off.
+  Elements a component cannot recolor still fade on their own: a disabled
+  Button's extra children, a disabled SegmentedControl's icons and a
+  disabled List row's end content (a Badge's label there shows less
+  contrast than on Astryx web).
 - GPUI cannot transform an element, so a pressed `Button` does not shrink
   to 98% as on Astryx web; it looks as Astryx's does under reduced motion
   (the pressed overlay alone). Its parity cases press it with reduced motion.
