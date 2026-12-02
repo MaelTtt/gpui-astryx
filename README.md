@@ -113,6 +113,25 @@ the platform's usual families. On Linux, `monospace` follows fontconfig, as
 Chrome does. After adding fonts with
 `cx.text_system().add_fonts`, call `Theme::refresh_fonts(cx)`.
 
+## Localization
+
+Built-in text, such as a banner's Expand and Dismiss, a field's Optional
+marker, a key's Ctrl and a text area's counter, uses Astryx's message keys
+and its English, exported from Astryx's `locales/en.json` with the tokens.
+An app translates it with a translator that answers the keys it knows; the
+rest stay in English:
+
+```rust
+gpui_astryx::i18n::set_translator(cx, |message, _| match message.key {
+    "@astryx.banner.expand" => Some("Développer".into()),
+    "@astryx.banner.collapse" => Some("Réduire".into()),
+    _ => None,
+});
+```
+
+A message's `args` hold the values its pattern names, and
+`message.english_pattern()` gives Astryx's ICU MessageFormat pattern.
+
 ## Layout
 
 | Path | What |
@@ -166,8 +185,8 @@ the pinned packages.
   leaves the tab order (Astryx web keeps its selected segment focusable). The
   selection slides for pointer and keyboard changes; touch drags and their
   spring, and the disabled message tooltip, are not ported.
-- `Kbd` has no accessible name ("Command + K", spelled out as on Astryx web)
-  and its text is English only. A key whose glyph the body font lacks (⌫ ⇥ ↵)
+- `Kbd` has no accessible name ("Command + K", spelled out as on Astryx
+  web). A key whose glyph the body font lacks (⌫ ⇥ ↵)
   falls back to another font as in Chrome, but parity only moves GPUI's
   baseline onto Chrome's for a case drawn with one font, so each parity case
   holds keys of one font. The arrow keys have no parity case:
@@ -179,9 +198,8 @@ the pinned packages.
   link tabs (`href`), the panel link (`panelId`), the navigation role and
   the "← → to navigate" hint are not ported either. A tab is disabled with
   `Tab::disabled`, which Astryx web has only as `aria-disabled`.
-- `Banner`'s dismiss and expand buttons are labeled in English only. Edge
-  compensation pulls in a ghost `Button` passed as `end_content` directly,
-  not one wrapped in another element.
+- `Banner`'s edge compensation pulls in a ghost `Button` passed as
+  `end_content` directly, not one wrapped in another element.
 - GPUI does not apply a font's kerning between a space and the letter after
   it (Liberation Sans Bold kerns "A" and a space by -0.5px), so text after
   such a pair sits up to a pixel right of Chrome's; parity cases avoid those
@@ -216,6 +234,9 @@ the pinned packages.
   where Chrome keeps them, so a cut label can end a character earlier than
   on Astryx web; the `truncate` parity case cuts mid-word.
 - `ProgressBar` has no marks (goal ticks with tooltips).
+- Astryx's translations (its `locales` catalogs in 31 languages) are not
+  bundled: an app brings its own through `i18n::set_translator`, and
+  Astryx's English applies English plural and digit-group rules.
 - `TextInput` has no start icon, clear button, loading spinner, label
   tooltip, disabled message, or detached and tooltip status variants, and
   does not join an `InputGroup`. Touch-keyboard and autofill hints
@@ -224,8 +245,7 @@ the pinned packages.
 - `TextArea` has the same gaps as `TextInput`, and no resize grip
   (Astryx web lets users drag its height). A word that fills a line exactly,
   followed by a space, wraps to the next line in GPUI, where CSS lets the
-  space hang past the edge. The counter groups digits English-style
-  (`2,000`) in every locale. `htmlMaxLength`, paste, focus and blur
+  space hang past the edge. `htmlMaxLength`, paste, focus and blur
   callbacks, autofocus and spellcheck are not ported.
 
 ### Coverage

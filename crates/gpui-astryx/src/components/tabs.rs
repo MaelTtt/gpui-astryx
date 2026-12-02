@@ -17,6 +17,7 @@ use super::{
 };
 use crate::{
     AstryxStyled as _,
+    i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _, FontStack},
 };
 
@@ -125,7 +126,7 @@ impl Tab {
 #[derive(IntoElement)]
 pub struct TabList {
     id: ElementId,
-    label: SharedString,
+    label: Option<SharedString>,
     value: Option<SharedString>,
     tabs: Vec<Tab>,
     size: ElementSize,
@@ -139,7 +140,7 @@ impl TabList {
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
             id: id.into(),
-            label: "Tabs".into(),
+            label: None,
             value: None,
             tabs: Vec::new(),
             size: ElementSize::default(),
@@ -150,10 +151,11 @@ impl TabList {
         }
     }
 
-    /// Names the list for assistive technology; "Tabs" by default.
+    /// Names the list for assistive technology; Astryx's
+    /// `@astryx.tabList.label`, "Tabs", by default (see [`crate::i18n`]).
     #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
-        self.label = label.into();
+        self.label = Some(label.into());
         self
     }
 
@@ -232,6 +234,9 @@ struct Fade {
 
 impl RenderOnce for TabList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let label = self
+            .label
+            .unwrap_or_else(|| translate(cx, "@astryx.tabList.label", &[]));
         let t = cx.tokens();
         let font = cx.theme().body_font().clone();
         let c = &t.color;
@@ -425,7 +430,7 @@ impl RenderOnce for TabList {
             })
             .child(
                 gpui::base::Tabs::new(self.id)
-                    .aria_label(self.label)
+                    .aria_label(label)
                     .flex()
                     .items_stretch()
                     .self_start()
@@ -523,7 +528,7 @@ mod tests {
             .layout(TabListLayout::Fill)
             .divider(true)
             .on_change(|_, _, _| {});
-        assert_eq!(list.label.as_ref(), "Sections");
+        assert_eq!(list.label.as_deref(), Some("Sections"));
         assert_eq!(list.value.as_deref(), Some("b"));
         assert_eq!(list.tabs.len(), 2);
         assert!(list.tabs[0].icon.is_some() && list.tabs[0].selected_icon.is_some());

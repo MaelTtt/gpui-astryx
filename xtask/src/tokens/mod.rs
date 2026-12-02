@@ -46,7 +46,10 @@ pub(crate) fn export(check: bool) -> util::Result<()> {
 pub(crate) fn run(check: bool) -> util::Result<()> {
     let root = repo_root();
     let json = read_json(&root.join("crates/astryx-tokens/data/tokens.json"))?;
-    let source = rustfmt(&generate(&json, &ported_targets(&root)?)?)?;
+    let components = ported_components(&root)?;
+    let mut source = generate(&json, &ported_targets(&root, &components)?)?;
+    render_messages(&json, &components, &mut source)?;
+    let source = rustfmt(&source)?;
     let output = root.join("crates/astryx-tokens/src/generated.rs");
     let current = std::fs::read_to_string(&output).unwrap_or_default();
     let relative = output.strip_prefix(&root).unwrap_or(&output).display();
@@ -61,12 +64,9 @@ pub(crate) fn run(check: bool) -> util::Result<()> {
     Ok(())
 }
 
-/// The theme targets of the components gpui-astryx ports: the components
-/// with parity cases and what they render inside (`COMPOSED`), from
-/// `parity/contracts.json`, and `UNLISTED_TARGETS`. Only their rules are
-/// generated; `tokens.json` keeps every rule.
-fn ported_targets(root: &Path) -> util::Result<Vec<String>> {
-    let contracts = read_json(&root.join("parity/contracts.json"))?;
+/// The components gpui-astryx ports: those with parity cases, and what they
+/// render inside (`COMPOSED`).
+fn ported_components(root: &Path) -> util::Result<Vec<String>> {
     let mut components: Vec<String> = COMPOSED.iter().map(|c| (*c).to_owned()).collect();
     let dir = root.join("parity/cases");
     for entry in std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))? {
@@ -79,8 +79,18 @@ fn ported_targets(root: &Path) -> util::Result<Vec<String>> {
             components.push(component);
         }
     }
+    components.sort();
+    components.dedup();
+    Ok(components)
+}
+
+/// The theme targets of the ported `components`, from
+/// `parity/contracts.json`, and `UNLISTED_TARGETS`. Only their rules are
+/// generated; `tokens.json` keeps every rule.
+fn ported_targets(root: &Path, components: &[String]) -> util::Result<Vec<String>> {
+    let contracts = read_json(&root.join("parity/contracts.json"))?;
     let mut targets: BTreeSet<String> = UNLISTED_TARGETS.iter().map(|t| (*t).to_owned()).collect();
-    for component in &components {
+    for component in components {
         let list = contracts["components"][component]["themeTargets"]
             .as_array()
             .ok_or_else(|| format!("parity/contracts.json: no theme targets for {component}"))?;
@@ -92,6 +102,38 @@ fn ported_targets(root: &Path) -> util::Result<Vec<String>> {
         }
     }
     Ok(targets.into_iter().collect())
+}
+
+/// Astryx's English for the message keys the ported `components` name,
+/// sorted by key so it can be searched. `tokens.json` keeps the whole
+/// catalog.
+fn render_messages(json: &Value, components: &[String], out: &mut String) -> Result<()> {
+    let messages = &json["messages"];
+    let english = messages["english"]
+        .as_object()
+        .ok_or("tokens.json has no English messages")?;
+    let mut keys = BTreeSet::new();
+    for component in components {
+        // A component without built-in text has no list.
+        if let Some(list) = messages["components"][component].as_array() {
+            for key in list {
+                keys.insert(key.as_str().ok_or("a message key is not a string")?);
+            }
+        }
+    }
+    out.push_str(
+        "\n/// Astryx's English (`locales/en.json`, ICU MessageFormat) for the message \
+         keys the ported components name, sorted by key.\n\
+         pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[\n",
+    );
+    for key in keys {
+        let message = english[key]
+            .as_str()
+            .ok_or_else(|| format!("no English for {key}"))?;
+        writeln!(out, "    ({key:?}, {message:?}),").map_err(|e| e.to_string())?;
+    }
+    out.push_str("];\n");
+    Ok(())
 }
 
 fn rustfmt(source: &str) -> util::Result<String> {

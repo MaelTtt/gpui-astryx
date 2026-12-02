@@ -7,6 +7,7 @@ use gpui::{
 use super::{AstryxValue as _, InputStatusType};
 use crate::{
     AstryxStyled as _,
+    i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -31,13 +32,14 @@ impl Optionality {
         }
     }
 
-    /// Astryx's English `@astryx.field.optional` and `.required` strings.
-    fn text(self) -> Option<&'static str> {
-        match self {
-            Self::Unmarked => None,
-            Self::Optional => Some("Optional"),
-            Self::Required => Some("Required"),
-        }
+    /// Astryx's `@astryx.field.optional` and `.required` messages.
+    fn text(self, cx: &App) -> Option<SharedString> {
+        let key = match self {
+            Self::Unmarked => return None,
+            Self::Optional => "@astryx.field.optional",
+            Self::Required => "@astryx.field.required",
+        };
+        Some(translate(cx, key, &[]))
     }
 }
 
@@ -142,7 +144,7 @@ fn marked_field_label(
         .type_style(&t.text.label)
         .font_weight(FontWeight(t.font.weight.semibold))
         .text_color(color.hsla())
-        .map(|this| match optionality.text() {
+        .map(|this| match optionality.text(cx) {
             None => this.child(label),
             // Astryx's label is a flex row; its marker span starts with
             // " ∙ ", whose leading space collapses at the start of the span.

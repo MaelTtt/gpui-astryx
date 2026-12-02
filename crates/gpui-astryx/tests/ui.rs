@@ -236,6 +236,33 @@ fn banner_controls_show_their_tooltips_on_focus(cx: &mut TestAppContext) {
     assert!(settle(cx).is_some(), "the dismiss button's tooltip shows");
 }
 
+#[cfg(not(target_os = "macos"))]
+#[gpui::test]
+fn built_in_text_follows_the_apps_translator(cx: &mut TestAppContext) {
+    let cx = mount(cx, || Kbd::new("ctrl").into_any_element());
+    let cap_width = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let neutral = gpui::Background::from(cx.tokens().color.neutral.hsla());
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .find(|q| q.background == neutral)
+                .map(|q| q.bounds.size.width.0 / window.scale_factor())
+                .expect("a key cap")
+        })
+    };
+    let ctrl = cap_width(cx);
+    cx.update(|_, cx| {
+        gpui_astryx::i18n::set_translator(cx, |message, _| {
+            (message.key == "@astryx.kbd.key.controlShort").then(|| "Steuerung".into())
+        });
+    });
+    let steuerung = cap_width(cx);
+    assert!(steuerung > ctrl + 20.0, "{ctrl} to {steuerung}");
+}
+
 #[gpui::test]
 fn switch_reports_the_next_value(cx: &mut TestAppContext) {
     let checked = Rc::new(Cell::new(false));

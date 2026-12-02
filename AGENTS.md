@@ -51,6 +51,10 @@ cargo deny check
 - `tools/token-export/vendor/css-values.mjs` is a verbatim copy of Astryx's
   `packages/native/scripts/css-values.mjs`; update it only by copying a newer
   upstream file.
+- Text a component shows or announces on its own (a button label, a
+  marker, a counter) goes through `i18n::translate` with Astryx's message
+  key, never as hard-coded English; the generator exports the English of
+  each ported component's keys.
 - Behavior (focus, keyboard, accessibility) comes from `gpui-base`
   primitives; do not reimplement it. Styling lives in this repository.
 - Pin `gpui-kit` exactly; a GPUI Kit release can move to a new GPUI snapshot.

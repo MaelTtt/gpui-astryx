@@ -21,6 +21,7 @@ use super::{
 };
 use crate::{
     AstryxStyled as _,
+    i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, FontStack},
 };
@@ -116,19 +117,6 @@ fn line_width(
         .width
 }
 
-/// A count in English digit groups, as Astryx's `{count, number}`.
-fn grouped(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, digit) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
-}
-
 impl RenderOnce for TextArea {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
@@ -202,7 +190,11 @@ impl RenderOnce for TextArea {
         let weight = t.font.weight.normal;
         let counter = self.max_length.map(|limit| {
             let count = f.value.graphemes(true).count();
-            let label = SharedString::from(format!("{}/{}", grouped(count), grouped(limit)));
+            let label = translate(
+                cx,
+                "@astryx.textArea.counter",
+                &[("count", count.into()), ("limit", limit.into())],
+            );
             let width = line_width(
                 &label,
                 cx.theme().body_font(),
@@ -327,13 +319,5 @@ mod tests {
         assert_eq!(f.width, Some(px(320.0)));
         assert!(f.on_change.is_some());
         assert_eq!(TextArea::new("a", "A").rows(0).rows, 1);
-    }
-
-    #[test]
-    fn counter_groups_digits() {
-        assert_eq!(grouped(0), "0");
-        assert_eq!(grouped(999), "999");
-        assert_eq!(grouped(2000), "2,000");
-        assert_eq!(grouped(1_234_567), "1,234,567");
     }
 }

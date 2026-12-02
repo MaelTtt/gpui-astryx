@@ -5,6 +5,7 @@ use gpui::{
 
 use crate::{
     AstryxStyled as _,
+    i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -39,9 +40,10 @@ impl Styled for Kbd {
     }
 }
 
-/// What a key cap shows for `key`, one key of a shortcut string. Mirrors
-/// Astryx's `getKeyDisplay` and its English catalog.
-fn key_text(key: &str, apple: bool) -> String {
+/// What a key cap shows for `key`, one key of a shortcut string, with
+/// `message` giving the text of an Astryx message key. Mirrors Astryx's
+/// `getKeyDisplay`.
+fn key_text(key: &str, apple: bool, message: impl Fn(&str) -> SharedString) -> SharedString {
     let key = key.trim().to_lowercase();
     let key = match key.as_str() {
         "esc" => "escape",
@@ -53,11 +55,11 @@ fn key_text(key: &str, apple: bool) -> String {
         ("ctrl", true) => "\u{2303}",
         ("alt", true) => "\u{2325}",
         ("shift", true) => "\u{21E7}",
-        ("mod" | "ctrl", false) => "Ctrl",
-        ("alt", false) => "Alt",
-        ("shift", false) => "Shift",
-        ("meta", false) => "Win",
-        ("escape", _) => "Esc",
+        ("mod" | "ctrl", false) => return message("@astryx.kbd.key.controlShort"),
+        ("alt", false) => return message("@astryx.kbd.key.altShort"),
+        ("shift", false) => return message("@astryx.kbd.key.shiftShort"),
+        ("meta", false) => return message("@astryx.kbd.key.windowsShort"),
+        ("escape", _) => return message("@astryx.kbd.key.escapeShort"),
         ("enter", _) => "\u{21B5}",
         ("backspace", _) => "\u{232B}",
         ("tab", _) => "\u{21E5}",
@@ -66,9 +68,9 @@ fn key_text(key: &str, apple: bool) -> String {
         ("left", _) => "\u{2190}",
         ("right", _) => "\u{2192}",
         ("plus", _) => "+",
-        (other, _) => return other.to_uppercase(),
+        (other, _) => return other.to_uppercase().into(),
     };
-    text.to_owned()
+    text.into()
 }
 
 impl RenderOnce for Kbd {
@@ -106,7 +108,7 @@ impl RenderOnce for Kbd {
                         weight,
                         ..supporting
                     })
-                    .child(key_text(key, apple))
+                    .child(key_text(key, apple, |key| translate(cx, key, &[])))
             }))
             .map(|mut this| {
                 this.style().refine(&style);
@@ -118,6 +120,12 @@ impl RenderOnce for Kbd {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::Message;
+
+    /// A key cap in Astryx's English.
+    fn english_key(key: &str, apple: bool) -> SharedString {
+        key_text(key, apple, |key| Message { key, args: &[] }.english())
+    }
 
     #[test]
     fn kbd_builder() {
@@ -127,28 +135,28 @@ mod tests {
 
     #[test]
     fn modifiers_follow_the_platform() {
-        assert_eq!(key_text("mod", true), "\u{2318}");
-        assert_eq!(key_text("mod", false), "Ctrl");
-        assert_eq!(key_text("meta", true), "\u{2318}");
-        assert_eq!(key_text("meta", false), "Win");
-        assert_eq!(key_text("shift", true), "\u{21E7}");
-        assert_eq!(key_text("Shift", false), "Shift");
-        assert_eq!(key_text("alt", false), "Alt");
+        assert_eq!(english_key("mod", true), "\u{2318}");
+        assert_eq!(english_key("mod", false), "Ctrl");
+        assert_eq!(english_key("meta", true), "\u{2318}");
+        assert_eq!(english_key("meta", false), "Win");
+        assert_eq!(english_key("shift", true), "\u{21E7}");
+        assert_eq!(english_key("Shift", false), "Shift");
+        assert_eq!(english_key("alt", false), "Alt");
     }
 
     #[test]
     fn named_keys_show_symbols_and_aliases() {
-        assert_eq!(key_text("esc", false), "Esc");
-        assert_eq!(key_text("escape", true), "Esc");
-        assert_eq!(key_text("return", false), "\u{21B5}");
-        assert_eq!(key_text("enter", false), "\u{21B5}");
-        assert_eq!(key_text("up", false), "\u{2191}");
-        assert_eq!(key_text("plus", false), "+");
+        assert_eq!(english_key("esc", false), "Esc");
+        assert_eq!(english_key("escape", true), "Esc");
+        assert_eq!(english_key("return", false), "\u{21B5}");
+        assert_eq!(english_key("enter", false), "\u{21B5}");
+        assert_eq!(english_key("up", false), "\u{2191}");
+        assert_eq!(english_key("plus", false), "+");
     }
 
     #[test]
     fn other_keys_are_upper_case_and_trimmed() {
-        assert_eq!(key_text(" k ", false), "K");
-        assert_eq!(key_text("f12", true), "F12");
+        assert_eq!(english_key(" k ", false), "K");
+        assert_eq!(english_key("f12", true), "F12");
     }
 }

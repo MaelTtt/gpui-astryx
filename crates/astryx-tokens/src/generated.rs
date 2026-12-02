@@ -14080,3 +14080,96 @@ pub static ALL: &[&Theme] = &[
 pub(crate) mod bundled {
     pub use super::{ALL, BUTTER, CHOCOLATE, DEFAULT, GOTHIC, MATCHA, NEUTRAL, STONE, Y2K};
 }
+
+/// Astryx's English (`locales/en.json`, ICU MessageFormat) for the message keys the ported components name, sorted by key.
+pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
+    ("@astryx.banner.collapse", "Collapse"),
+    ("@astryx.banner.dismiss", "Dismiss"),
+    ("@astryx.banner.dismissTitled", "{dismiss} {title}"),
+    ("@astryx.banner.expand", "Expand"),
+    ("@astryx.button.loading", "Loading"),
+    ("@astryx.field.errorFallback", "Invalid value"),
+    ("@astryx.field.labelTooltip", "About {label}"),
+    ("@astryx.field.optional", "Optional"),
+    ("@astryx.field.required", "Required"),
+    ("@astryx.inputClearButton.tooltip", "Clear"),
+    ("@astryx.kbd.key.alt", "Alt"),
+    ("@astryx.kbd.key.altShort", "Alt"),
+    ("@astryx.kbd.key.backspace", "Backspace"),
+    ("@astryx.kbd.key.command", "Command"),
+    ("@astryx.kbd.key.control", "Control"),
+    ("@astryx.kbd.key.controlShort", "Ctrl"),
+    ("@astryx.kbd.key.down", "Down arrow"),
+    ("@astryx.kbd.key.enter", "Enter"),
+    ("@astryx.kbd.key.escape", "Escape"),
+    ("@astryx.kbd.key.escapeShort", "Esc"),
+    ("@astryx.kbd.key.left", "Left arrow"),
+    ("@astryx.kbd.key.plus", "Plus"),
+    ("@astryx.kbd.key.right", "Right arrow"),
+    ("@astryx.kbd.key.shift", "Shift"),
+    ("@astryx.kbd.key.shiftShort", "Shift"),
+    ("@astryx.kbd.key.tab", "Tab"),
+    ("@astryx.kbd.key.up", "Up arrow"),
+    ("@astryx.kbd.key.windowsShort", "Win"),
+    ("@astryx.kbd.shortcut", "{shortcut} + {key}"),
+    (
+        "@astryx.list.reorderCancelled",
+        "Reorder cancelled, back to position {position, number} of {total, number}",
+    ),
+    ("@astryx.list.reorderDone", "Done"),
+    (
+        "@astryx.list.reorderDropped",
+        "Dropped, position {position, number} of {total, number}",
+    ),
+    ("@astryx.list.reorderHandle", "Reorder {label}"),
+    (
+        "@astryx.list.reorderHandleAt",
+        "Reorder item {position, number}",
+    ),
+    ("@astryx.list.reorderHandleVerb", "Reorder"),
+    (
+        "@astryx.list.reorderHint",
+        "Drag to move this item, or press Space or Enter, then the arrow keys to move it one place at a time. Press Escape when you are done.",
+    ),
+    ("@astryx.list.reorderItemAt", "Item {position, number}"),
+    (
+        "@astryx.list.reorderModeDone",
+        "Done, {label} at position {position, number} of {total, number}",
+    ),
+    ("@astryx.list.reorderMoveDown", "Move down"),
+    ("@astryx.list.reorderMoveUp", "Move up"),
+    (
+        "@astryx.list.reorderPickedUp",
+        "Picked up, position {position, number} of {total, number}.",
+    ),
+    (
+        "@astryx.list.reorderPlace",
+        "{label}, position {position, number} of {total, number}, after {previous}, before {next}",
+    ),
+    (
+        "@astryx.list.reorderPlaceEnd",
+        "{label}, position {position, number} of {total, number}, after {previous}, at the end",
+    ),
+    (
+        "@astryx.list.reorderPlaceTop",
+        "{label}, position {position, number} of {total, number}, at the top, before {next}",
+    ),
+    ("@astryx.list.reorderRefused", "Can't move past {label}"),
+    ("@astryx.popover.close", "Close popover"),
+    ("@astryx.spinner.loading", "Loading"),
+    ("@astryx.switch.loading", "Loading"),
+    ("@astryx.tabList.label", "Tabs"),
+    (
+        "@astryx.textArea.charactersOverLimit",
+        "{count, number} {count, plural, one {character} other {characters}} over the limit",
+    ),
+    (
+        "@astryx.textArea.charactersRemaining",
+        "{count, number} {count, plural, one {character} other {characters}} remaining",
+    ),
+    (
+        "@astryx.textArea.counter",
+        "{count, number}/{limit, number}",
+    ),
+    ("@astryx.textInput.clearLabel", "Clear {label}"),
+];

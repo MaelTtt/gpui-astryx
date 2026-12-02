@@ -433,7 +433,8 @@ async function main(argv) {
   // `properties` is what a rule can set besides scoped color tokens: Rust
   // generates its `Property` enum from it.
   const properties = Object.keys(PROPERTY_KINDS).map(kebab).sort();
-  const json = `${JSON.stringify({astryx: coreVersion, properties, themes, warnings}, null, 2)}\n`;
+  const messages = exportMessages(path.join(HERE, 'node_modules', '@astryxdesign', 'core'));
+  const json = `${JSON.stringify({astryx: coreVersion, properties, themes, messages, warnings}, null, 2)}\n`;
   const components = await contracts(path.join(HERE, 'node_modules', '@astryxdesign', 'core'));
   const contractsJson = `${JSON.stringify({astryx: coreVersion, components}, null, 1)}\n`;
   const outputs = [
@@ -457,6 +458,38 @@ async function main(argv) {
       console.log(`wrote ${name}: ${summary}`);
     }
   }
+}
+
+/**
+ * Astryx's English messages (`locales/en.json`, ICU MessageFormat), and
+ * the keys each component names: core generates one English map per
+ * component module under `src/i18n/generated-english/<Component>/`, so a
+ * component's keys are those its maps list. Rust keeps the English of the
+ * components it ports.
+ */
+function exportMessages(core) {
+  const catalog = JSON.parse(fs.readFileSync(path.join(core, 'locales', 'en.json'), 'utf8'));
+  const english = Object.fromEntries(
+    Object.entries(catalog)
+      .map(([key, entry]) => [key, entry.defaultMessage])
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+  const dir = path.join(core, 'src', 'i18n', 'generated-english');
+  const components = {};
+  for (const component of fs.readdirSync(dir).sort()) {
+    const folder = path.join(dir, component);
+    if (!fs.statSync(folder).isDirectory()) continue;
+    const keys = new Set();
+    for (const file of fs.readdirSync(folder).filter(f => f.endsWith('.generated.ts'))) {
+      const source = fs.readFileSync(path.join(folder, file), 'utf8');
+      for (const [, key] of source.matchAll(/^\s*"(@astryx\.[^"]+)":/gm)) {
+        if (!(key in english)) throw new Error(`${component}/${file}: ${key} is not in locales/en.json`);
+        keys.add(key);
+      }
+    }
+    components[component] = [...keys].sort();
+  }
+  return {english, components};
 }
 
 // Each warning starts with its theme and mode ("butter light: ..."); the

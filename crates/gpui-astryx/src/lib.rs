@@ -44,6 +44,7 @@ pub extern crate gpui_kit as gpui;
 pub mod components;
 mod container;
 mod fade;
+pub mod i18n;
 mod scope;
 mod styled;
 pub mod theme;

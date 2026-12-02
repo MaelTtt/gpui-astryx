@@ -19,6 +19,7 @@ use super::{
 use crate::{
     AstryxStyled as _,
     components::{AstryxValue as _, astryx_values},
+    i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
@@ -168,7 +169,8 @@ impl Banner {
 
     /// The dismiss button's accessible name and tooltip, already
     /// translated. By default the tooltip says "Dismiss" and the name adds
-    /// the title, so stacked banners are told apart.
+    /// the title, so stacked banners are told apart (Astryx's
+    /// `@astryx.banner.dismiss` and `.dismissTitled`, see [`crate::i18n`]).
     #[must_use]
     pub fn dismiss_label(mut self, label: impl Into<SharedString>) -> Self {
         self.dismiss_label = Some(label.into());
@@ -434,31 +436,42 @@ impl RenderOnce for Banner {
             });
 
         let toggle = has_toggle.then(|| {
-            let label = if is_open { "Collapse" } else { "Expand" };
+            let label = translate(
+                cx,
+                if is_open {
+                    "@astryx.banner.collapse"
+                } else {
+                    "@astryx.banner.expand"
+                },
+                &[],
+            );
             let next = !is_open;
             let state = state.clone();
             let on_open_change = self.on_open_change.clone();
-            let button = Button::new(ElementId::Name(format!("{}-toggle", self.id).into()), label)
-                .variant(ButtonVariant::Ghost)
-                .size(ElementSize::Sm)
-                .icon_only(true)
-                .text_primary(on_fill)
-                .child(current_color_icon(
-                    Glyph::ChevronDown.of(icons),
-                    CONTROL_ICON_SIZE,
-                    chevron,
-                ))
-                .on_click(move |_, window, cx| {
-                    if uncontrolled {
-                        state.update(cx, |state, cx| {
-                            state.open = next;
-                            cx.notify();
-                        });
-                    }
-                    if let Some(handler) = &on_open_change {
-                        handler(&next, window, cx);
-                    }
-                });
+            let button = Button::new(
+                ElementId::Name(format!("{}-toggle", self.id).into()),
+                label.clone(),
+            )
+            .variant(ButtonVariant::Ghost)
+            .size(ElementSize::Sm)
+            .icon_only(true)
+            .text_primary(on_fill)
+            .child(current_color_icon(
+                Glyph::ChevronDown.of(icons),
+                CONTROL_ICON_SIZE,
+                chevron,
+            ))
+            .on_click(move |_, window, cx| {
+                if uncontrolled {
+                    state.update(cx, |state, cx| {
+                        state.open = next;
+                        cx.notify();
+                    });
+                }
+                if let Some(handler) = &on_open_change {
+                    handler(&next, window, cx);
+                }
+            });
             Tooltip::new(
                 ElementId::Name(format!("{}-toggle-tooltip", self.id).into()),
                 button,
@@ -466,10 +479,19 @@ impl RenderOnce for Banner {
             .content(label)
         });
         let dismiss = self.dismissable.then(|| {
-            let tooltip: SharedString = self.dismiss_label.clone().unwrap_or("Dismiss".into());
-            let label = self
-                .dismiss_label
-                .unwrap_or_else(|| format!("Dismiss {}", self.title).into());
+            // The tooltip stays short; the name tells stacked banners apart.
+            let dismiss = translate(cx, "@astryx.banner.dismiss", &[]);
+            let tooltip = self.dismiss_label.clone().unwrap_or(dismiss.clone());
+            let label = self.dismiss_label.unwrap_or_else(|| {
+                translate(
+                    cx,
+                    "@astryx.banner.dismissTitled",
+                    &[
+                        ("dismiss", dismiss.into()),
+                        ("title", self.title.clone().into()),
+                    ],
+                )
+            });
             let button = Button::new(
                 ElementId::Name(format!("{}-dismiss", self.id).into()),
                 label,
