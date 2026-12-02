@@ -840,12 +840,13 @@ fn banner(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: BannerProps = parse(props)?;
-    let (collapsible, open) = match p.collapsible {
-        None | Some(Collapsible::Enabled(true)) => (true, false),
-        Some(Collapsible::Enabled(false)) => (false, true),
+    let (collapsible, open, default_open) = match p.collapsible {
+        None | Some(Collapsible::Enabled(true)) => (true, None, false),
+        Some(Collapsible::Enabled(false)) => (false, None, false),
         Some(Collapsible::Config(config)) => (
             true,
-            config.is_open.or(config.default_is_open).unwrap_or(false),
+            config.is_open,
+            config.default_is_open.unwrap_or(false),
         ),
     };
     let icon = p.icon.map(|e| e.build(&id, "icon")).transpose()?;
@@ -865,7 +866,8 @@ fn banner(
         .container(p.container.0)
         .elevation(p.elevation.0)
         .collapsible(collapsible)
-        .open(open)
+        .default_open(default_open)
+        .when_some(open, Banner::open)
         .when_some(p.description, Banner::description)
         .when_some(p.dismiss_label, Banner::dismiss_label)
         .when_some(icon, Banner::icon)

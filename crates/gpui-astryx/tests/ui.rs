@@ -154,6 +154,89 @@ fn banner_reports_toggle_and_dismiss(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn banner_opens_its_content_itself_unless_controlled(cx: &mut TestAppContext) {
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let reports = reports.clone();
+        move || {
+            let reports = reports.clone();
+            Banner::new("banner", BannerStatus::Info, "Notes")
+                .on_open_change(move |next, _, _| reports.borrow_mut().push(*next))
+                .child(Text::new("Details"))
+                .into_any_element()
+        }
+    });
+    let card = cx.update(|_, cx| cx.tokens().color.background_card.hsla());
+    assert!(!paints(cx, card), "it starts closed");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(paints(cx, card), "the toggle opens it");
+    press(cx, "enter");
+    assert!(!paints(cx, card));
+    assert_eq!(*reports.borrow(), [true, false]);
+}
+
+#[gpui::test]
+fn a_dismissed_banner_hides_and_hands_focus_back(cx: &mut TestAppContext) {
+    let before = Rc::new(Cell::new(0));
+    let dismissed = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let (before, dismissed) = (before.clone(), dismissed.clone());
+        move || {
+            let (before, dismissed) = (before.clone(), dismissed.clone());
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    Button::new("before", "Before")
+                        .on_click(move |_, _, _| before.set(before.get() + 1)),
+                )
+                .child(
+                    Banner::new("banner", BannerStatus::Error, "Failed")
+                        .dismissable(true)
+                        .on_dismiss(move |_, _, _| dismissed.set(dismissed.get() + 1)),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    let fill = cx.update(|_, cx| cx.tokens().color.error_muted.hsla());
+    assert!(paints(cx, fill));
+
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(dismissed.get(), 1);
+    assert!(!paints(cx, fill), "it hides itself");
+    press(cx, "enter");
+    assert_eq!(before.get(), 1, "focus is back on the button it came from");
+}
+
+#[gpui::test]
+fn banner_controls_show_their_tooltips_on_focus(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        Banner::new("banner", BannerStatus::Error, "Failed")
+            .dismissable(true)
+            .child(Text::new("Details"))
+            .into_any_element()
+    });
+    activate(cx);
+    let fast_max = cx.update(|_, cx| cx.tokens().motion.duration.fast_max.as_millis() as u64);
+    let settle = |cx: &mut VisualTestContext| {
+        wait(cx, fast_max);
+        tooltip_surface(cx)
+    };
+    assert!(settle(cx).is_none());
+
+    press(cx, "tab");
+    assert!(settle(cx).is_some(), "the toggle's tooltip shows");
+    press(cx, "escape");
+    assert!(settle(cx).is_none());
+    press(cx, "tab");
+    assert!(settle(cx).is_some(), "the dismiss button's tooltip shows");
+}
+
+#[gpui::test]
 fn switch_reports_the_next_value(cx: &mut TestAppContext) {
     let checked = Rc::new(Cell::new(false));
     let changes = Rc::new(Cell::new(0));

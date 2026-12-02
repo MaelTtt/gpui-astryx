@@ -179,11 +179,9 @@ the pinned packages.
   link tabs (`href`), the panel link (`panelId`), the navigation role and
   the "← → to navigate" hint are not ported either. A tab is disabled with
   `Tab::disabled`, which Astryx web has only as `aria-disabled`.
-- `Banner` is controlled: a dismissed banner stays until the caller stops
-  rendering it, and focus does not return to where it came from as on
-  Astryx web. The dismiss and expand buttons have no tooltips, their labels
-  are English only, and `role="alert"` is not ported. Edge compensation pulls in a ghost `Button` passed as
-  `end_content` directly, not one wrapped in another element.
+- `Banner`'s dismiss and expand buttons are labeled in English only. Edge
+  compensation pulls in a ghost `Button` passed as `end_content` directly,
+  not one wrapped in another element.
 - GPUI does not apply a font's kerning between a space and the letter after
   it (Liberation Sans Bold kerns "A" and a space by -0.5px), so text after
   such a pair sits up to a pixel right of Chrome's; parity cases avoid those

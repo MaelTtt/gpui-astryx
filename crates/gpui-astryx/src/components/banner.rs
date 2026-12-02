@@ -2,8 +2,9 @@ use std::{any::Any, rc::Rc};
 
 use astryx_tokens::{Component, Property, TypeStyle};
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, IntoElement, ParentElement, Refineable as _,
-    RenderOnce, SharedString, StyleRefinement, Styled, Window,
+    AnyElement, App, ClickEvent, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement, Refineable as _, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, WeakFocusHandle, Window,
     base::motion::{self, Transition},
     div,
     prelude::FluentBuilder as _,
@@ -11,7 +12,7 @@ use gpui::{
 };
 
 use super::{
-    Button, ButtonVariant, ElementSize, Elevation, drop_shadows,
+    Button, ButtonVariant, ElementSize, Elevation, Tooltip, drop_shadows,
     icon::{Glyph, current_color_icon, icon},
     padding_box,
 };
@@ -63,11 +64,12 @@ type OpenHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 /// content, and an optional content area below it.
 ///
 /// Children go in the content area, which is collapsible by default: a
-/// chevron button in the header shows and hides it. The banner is
-/// controlled: [`open`](Self::open) says whether the content shows and
-/// [`on_open_change`](Self::on_open_change) reports the next state.
-/// Likewise a dismissable banner reports the dismiss button's click through
-/// [`on_dismiss`](Self::on_dismiss), and the caller stops rendering it.
+/// chevron button in the header shows and hides it, starting closed (see
+/// [`default_open`](Self::default_open)), or as [`open`](Self::open) says
+/// when set. [`on_open_change`](Self::on_open_change) reports the next state.
+/// A dismissable banner hides itself when its dismiss button is clicked,
+/// reports it through [`on_dismiss`](Self::on_dismiss), and returns focus
+/// to where it was before it entered the banner.
 ///
 /// ```no_run
 /// # use gpui_astryx::*;
@@ -93,10 +95,25 @@ pub struct Banner {
     container: BannerContainer,
     elevation: Elevation,
     collapsible: bool,
-    open: bool,
+    open: Option<bool>,
+    default_open: bool,
     on_open_change: Option<OpenHandler>,
+    role: Option<Role>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
+}
+
+/// A banner's state across frames.
+struct BannerState {
+    dismissed: bool,
+    /// Whether an uncontrolled banner shows its content.
+    open: bool,
+    /// Tracked on the frame, to tell focus inside the banner from focus
+    /// outside it.
+    frame: FocusHandle,
+    /// What had focus before it entered the banner: dismissing removes the
+    /// focused button, and Astryx hands focus back there.
+    origin: Option<WeakFocusHandle>,
 }
 
 impl Banner {
@@ -119,8 +136,10 @@ impl Banner {
             container: BannerContainer::default(),
             elevation: Elevation::None,
             collapsible: true,
-            open: false,
+            open: None,
+            default_open: false,
             on_open_change: None,
+            role: None,
             children: Vec::new(),
             style: StyleRefinement::default(),
         }
@@ -147,16 +166,16 @@ impl Banner {
         self
     }
 
-    /// The dismiss button's accessible name, already translated. Defaults to
-    /// "Dismiss" followed by the title.
+    /// The dismiss button's accessible name and tooltip, already
+    /// translated. By default the tooltip says "Dismiss" and the name adds
+    /// the title, so stacked banners are told apart.
     #[must_use]
     pub fn dismiss_label(mut self, label: impl Into<SharedString>) -> Self {
         self.dismiss_label = Some(label.into());
         self
     }
 
-    /// Called when the dismiss button is clicked; stop rendering the banner
-    /// there.
+    /// Called when the dismiss button is clicked, as the banner hides.
     #[must_use]
     pub fn on_dismiss(
         mut self,
@@ -199,10 +218,20 @@ impl Banner {
         self
     }
 
-    /// Whether a collapsible banner shows its children. Closed by default.
+    /// Whether a collapsible banner shows its children, whatever the toggle
+    /// does: the toggle reports the next state through
+    /// [`on_open_change`](Self::on_open_change).
     #[must_use]
     pub fn open(mut self, open: bool) -> Self {
-        self.open = open;
+        self.open = Some(open);
+        self
+    }
+
+    /// Whether a collapsible banner without [`open`](Self::open) starts
+    /// with its children shown. Closed by default.
+    #[must_use]
+    pub fn default_open(mut self, open: bool) -> Self {
+        self.default_open = open;
         self
     }
 
@@ -214,6 +243,16 @@ impl Banner {
         handler: impl Fn(&bool, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_open_change = Some(Rc::new(handler));
+        self
+    }
+
+    /// The banner's accessible role; it has none by default, as the status
+    /// only sets its look. [`Role::Alert`], for an urgent message only, goes
+    /// on the title and description alone, so assistive technology announces
+    /// the message without the controls and the content area.
+    #[must_use]
+    pub fn role(mut self, role: Role) -> Self {
+        self.role = Some(role);
         self
     }
 }
@@ -232,7 +271,29 @@ impl ParentElement for Banner {
 }
 
 impl RenderOnce for Banner {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let default_open = self.default_open;
+        let state = window.use_keyed_state(self.id.clone(), cx, |_, cx| BannerState {
+            dismissed: false,
+            open: default_open,
+            frame: cx.focus_handle(),
+            origin: None,
+        });
+        if state.read(cx).dismissed {
+            return div().hidden().into_any_element();
+        }
+        let frame_focus = state.read(cx).frame.clone();
+        // Astryx remembers the element focus comes from as it enters; here
+        // it is whatever last had focus outside the banner when it drew.
+        if let Some(focused) = window.focused(cx)
+            && !frame_focus.contains_focused(window, cx)
+        {
+            state.update(cx, |state, _| state.origin = Some(focused.downgrade()));
+        }
+        let uncontrolled = self.open.is_none();
+        self.open = Some(self.open.unwrap_or(state.read(cx).open));
+        let is_open = self.open == Some(true);
+
         // The chevron turns over to point up while open, on Astryx's
         // `--duration-fast` and `--ease-standard`; under reduced motion it
         // turns at once.
@@ -241,7 +302,7 @@ impl RenderOnce for Banner {
             let (duration, ease) = (motion.duration.fast, motion.ease.standard);
             motion::transition(
                 ElementId::Name(format!("{}-chevron", self.id).into()),
-                if self.open { 180.0 } else { 0.0 },
+                if is_open { 180.0 } else { 0.0 },
                 Transition::new(duration).ease(move |p| ease.ease(p)),
                 window,
                 cx,
@@ -306,7 +367,7 @@ impl RenderOnce for Banner {
 
         let has_children = !self.children.is_empty();
         let has_toggle = self.collapsible && has_children;
-        let open = !self.collapsible || self.open;
+        let open = !self.collapsible || is_open;
         let show_content = has_children && open;
         let has_end_content = self.end_content.is_some();
         let has_end_area = has_end_content || self.dismissable || has_toggle;
@@ -346,7 +407,10 @@ impl RenderOnce for Banner {
             None => icon(glyph.of(icons), STATUS_ICON_SIZE, icon_color.hsla()).into_any_element(),
         };
 
+        let alert = self.role == Some(Role::Alert);
         let message = div()
+            .id(ElementId::Name(format!("{}-message", self.id).into()))
+            .when(alert, |this| this.role(Role::Alert))
             .flex()
             .flex_col()
             .flex_1()
@@ -370,9 +434,11 @@ impl RenderOnce for Banner {
             });
 
         let toggle = has_toggle.then(|| {
-            let label = if self.open { "Collapse" } else { "Expand" };
-            let next = !self.open;
-            Button::new(ElementId::Name(format!("{}-toggle", self.id).into()), label)
+            let label = if is_open { "Collapse" } else { "Expand" };
+            let next = !is_open;
+            let state = state.clone();
+            let on_open_change = self.on_open_change.clone();
+            let button = Button::new(ElementId::Name(format!("{}-toggle", self.id).into()), label)
                 .variant(ButtonVariant::Ghost)
                 .size(ElementSize::Sm)
                 .icon_only(true)
@@ -382,15 +448,29 @@ impl RenderOnce for Banner {
                     CONTROL_ICON_SIZE,
                     chevron,
                 ))
-                .when_some(self.on_open_change, |this, handler| {
-                    this.on_click(move |_, window, cx| handler(&next, window, cx))
-                })
+                .on_click(move |_, window, cx| {
+                    if uncontrolled {
+                        state.update(cx, |state, cx| {
+                            state.open = next;
+                            cx.notify();
+                        });
+                    }
+                    if let Some(handler) = &on_open_change {
+                        handler(&next, window, cx);
+                    }
+                });
+            Tooltip::new(
+                ElementId::Name(format!("{}-toggle-tooltip", self.id).into()),
+                button,
+            )
+            .content(label)
         });
         let dismiss = self.dismissable.then(|| {
+            let tooltip: SharedString = self.dismiss_label.clone().unwrap_or("Dismiss".into());
             let label = self
                 .dismiss_label
                 .unwrap_or_else(|| format!("Dismiss {}", self.title).into());
-            Button::new(
+            let button = Button::new(
                 ElementId::Name(format!("{}-dismiss", self.id).into()),
                 label,
             )
@@ -403,9 +483,31 @@ impl RenderOnce for Banner {
                 CONTROL_ICON_SIZE,
                 0.0,
             ))
-            .when_some(self.on_dismiss, |this, handler| {
-                this.on_click(move |event, window, cx| handler(event, window, cx))
-            })
+            .on_click({
+                let (state, on_dismiss) = (state.clone(), self.on_dismiss.clone());
+                move |event, window, cx| {
+                    let origin = state.update(cx, |state, cx| {
+                        state.dismissed = true;
+                        cx.notify();
+                        state.origin.take()
+                    });
+                    if let Some(handler) = &on_dismiss {
+                        handler(event, window, cx);
+                    }
+                    // Only to an element still on screen, as Astryx checks
+                    // `isConnected`.
+                    if let Some(origin) = origin.and_then(|origin| origin.upgrade())
+                        && origin.is_rendered(window)
+                    {
+                        window.focus(&origin, cx);
+                    }
+                }
+            });
+            Tooltip::new(
+                ElementId::Name(format!("{}-dismiss-tooltip", self.id).into()),
+                button,
+            )
+            .content(tooltip)
         });
         // Astryx pulls the end area into the header's padding by a spacing
         // step on a side where a ghost button is the first or last element
@@ -485,6 +587,9 @@ impl RenderOnce for Banner {
             .unwrap_or(frame_corners);
         let style = self.style;
         div()
+            .id(self.id)
+            .when_some(self.role.filter(|_| !alert), |this, role| this.role(role))
+            .track_focus(&frame_focus)
             .relative()
             .flex()
             .flex_col()
@@ -509,6 +614,7 @@ impl RenderOnce for Banner {
                 this.style().refine(&style);
                 this
             })
+            .into_any_element()
     }
 }
 
@@ -529,7 +635,9 @@ mod tests {
             .elevation(Elevation::Med)
             .collapsible(false)
             .open(true)
+            .default_open(true)
             .on_open_change(|_, _, _| {})
+            .role(Role::Alert)
             .child("details");
         assert_eq!(banner.status, BannerStatus::Error);
         assert_eq!(banner.title.as_ref(), "Upload failed");
@@ -539,8 +647,9 @@ mod tests {
         assert_eq!(banner.dismiss_label.as_deref(), Some("Close"));
         assert_eq!(banner.container, BannerContainer::Section);
         assert_eq!(banner.elevation, Elevation::Med);
-        assert!(!banner.collapsible && banner.open);
+        assert!(!banner.collapsible && banner.open == Some(true) && banner.default_open);
         assert!(banner.on_open_change.is_some());
+        assert_eq!(banner.role, Some(Role::Alert));
         assert_eq!(banner.children.len(), 1);
     }
 }
