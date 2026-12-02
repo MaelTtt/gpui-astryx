@@ -1,9 +1,10 @@
 use astryx_tokens::{Color, Component, Property};
-use std::{rc::Rc, time::Duration};
+use std::{rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{
-    Animation, AnimationExt as _, App, ElementId, FontWeight, IntoElement, ParentElement as _,
-    Refineable as _, RenderOnce, SharedString, StyleRefinement, Styled, Window,
+    Animation, AnimationExt as _, App, ElementId, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, Refineable as _, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
     base::motion::{self, Transition},
     div, ease_in_out,
     prelude::FluentBuilder as _,
@@ -12,7 +13,7 @@ use gpui::{
 
 use crate::{
     AstryxStyled as _,
-    components::{AstryxValue as _, astryx_values},
+    components::{AstryxValue as _, Tooltip, astryx_values, focus::ControlFocus},
     fade::{Fade, shown},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
@@ -28,6 +29,10 @@ const INDETERMINATE_LOOP: Duration = Duration::from_millis(1500);
 /// Astryx's progress motion table (`motion/uikit/progressBar.ts`).
 const PULSE: Duration = Duration::from_millis(2000);
 const PULSE_FLOOR: f32 = 0.84;
+/// A mark's size: the defaults of `--_progressbar-mark-width` and
+/// `--_progressbar-mark-height` in Astryx's `ProgressBar.tsx`.
+const MARK_WIDTH: f32 = 2.0;
+const MARK_HEIGHT: f32 = 8.0;
 
 type FormatValue = Rc<dyn Fn(f32, f32) -> SharedString>;
 
@@ -49,6 +54,9 @@ astryx_values!(ProgressBarVariant { Accent => "accent", Success => "success", Wa
 /// unknown.
 ///
 /// It fills the width of its container; set a width with [`Styled`].
+///
+/// [`mark`](Self::mark) adds target marks on the track, each named by a
+/// label that a tooltip shows on hover and keyboard focus.
 #[derive(IntoElement)]
 pub struct ProgressBar {
     id: ElementId,
@@ -61,6 +69,7 @@ pub struct ProgressBar {
     variant: ProgressBarVariant,
     indeterminate: bool,
     disabled: bool,
+    marks: Vec<(f32, SharedString)>,
     style: StyleRefinement,
 }
 
@@ -79,6 +88,7 @@ impl ProgressBar {
             variant: ProgressBarVariant::default(),
             indeterminate: false,
             disabled: false,
+            marks: Vec::new(),
             style: StyleRefinement::default(),
         }
     }
@@ -136,6 +146,21 @@ impl ProgressBar {
         self
     }
 
+    /// Add a target mark, such as a goal, at `value` on the same scale as
+    /// [`ProgressBar::value`]; a value off the track sits at its nearest end
+    /// and one that is not a finite number is left out. `label` names the
+    /// mark for assistive technology and shows in a tooltip while the mark
+    /// is hovered or has keyboard focus (it takes Tab focus).
+    ///
+    /// A mark inside the fill takes a color that reads on it, one on the
+    /// bare track the primary text color (secondary when disabled); marks
+    /// do not dim with a disabled bar. An indeterminate bar draws none.
+    #[must_use]
+    pub fn mark(mut self, value: f32, label: impl Into<SharedString>) -> Self {
+        self.marks.push((value, label.into()));
+        self
+    }
+
     /// Keep the label as the accessible name without drawing it.
     #[must_use]
     pub fn label_hidden(mut self, hidden: bool) -> Self {
@@ -155,6 +180,26 @@ impl ProgressBar {
         let share = if max > 0.0 { value / max } else { 0.0 };
         (value, share)
     }
+
+    /// The marks drawn: each one's share of the track and label.
+    fn mark_shares(&self) -> Vec<(f32, SharedString)> {
+        if self.indeterminate {
+            return Vec::new();
+        }
+        let max = if self.max.is_finite() { self.max } else { 0.0 };
+        self.marks
+            .iter()
+            .filter(|(value, _)| value.is_finite())
+            .map(|(value, label)| {
+                let share = if max > 0.0 {
+                    value.max(0.0).min(max) / max
+                } else {
+                    0.0
+                };
+                (share, label.clone())
+            })
+            .collect()
+    }
 }
 
 impl Styled for ProgressBar {
@@ -165,6 +210,17 @@ impl Styled for ProgressBar {
 
 impl RenderOnce for ProgressBar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let marks: Vec<_> = self
+            .mark_shares()
+            .into_iter()
+            .enumerate()
+            .map(|(i, (share, label))| {
+                let id =
+                    ElementId::NamedChild(Arc::new(self.id.clone()), format!("mark-{i}").into());
+                let focus = ControlFocus::new(&id, false, window, cx);
+                (id, share, label, focus)
+            })
+            .collect();
         // A new value slides the fill there, as Astryx's transform
         // transition does; under reduced motion it lands at once.
         let sliding = (!self.indeterminate).then(|| {
@@ -213,6 +269,46 @@ impl RenderOnce for ProgressBar {
         } else {
             (c.text_primary, c.text_secondary)
         };
+        // What a mark sits on picks its color. One at the fill's leading
+        // edge counts as on the fill, except at no progress.
+        let mark_color = |on_fill: bool| {
+            let (placement, color) = match (on_fill, self.variant) {
+                (true, ProgressBarVariant::Accent) if !self.disabled => ("fill", c.on_accent),
+                (true, _) => ("fill", c.background_surface),
+                (false, _) if self.disabled => ("track", c.text_secondary),
+                (false, _) => ("track", c.text_primary),
+            };
+            t.component(
+                Component::ProgressBarMark,
+                &[("variant", fill_variant), ("placement", placement)],
+            )
+            .color(Property::BackgroundColor, color)
+            .unwrap_or(color)
+        };
+        let marks = marks.into_iter().map(|(id, at, label, focus)| {
+            let color = mark_color(share > 0.0 && at <= share);
+            let mark = div()
+                .id(id.clone())
+                .role(Role::Image)
+                .aria_label(label.clone())
+                .track_focus(&focus.handle.clone().tab_index(0).tab_stop(true))
+                .w(px(MARK_WIDTH))
+                .h(px(MARK_HEIGHT))
+                .bg(color.hsla())
+                .children(focus.ring(t, t.focus.outline_color, 0.0, 0.0));
+            // Centered on its value and on the track, as Astryx's
+            // `translate(-50%, -50%)`.
+            div().absolute().top_0().left(relative(at)).child(
+                div()
+                    .absolute()
+                    .left(px(-MARK_WIDTH / 2.0))
+                    .top(px((TRACK_HEIGHT - MARK_HEIGHT) / 2.0))
+                    .child(
+                        Tooltip::new(ElementId::NamedChild(Arc::new(id), "tooltip".into()), mark)
+                            .content(label),
+                    ),
+            )
+        });
         let reduce_motion = cx.reduce_motion();
         let body = cx.theme().body_font();
         let style = self.style;
@@ -304,16 +400,24 @@ impl RenderOnce for ProgressBar {
                     )
                 })
                 .child(
+                    // Marks sit outside the clipped track, so a tall one
+                    // could overhang it.
                     div()
                         .relative()
                         .w_full()
-                        .h(px(TRACK_HEIGHT))
-                        .rounded(px(t.radius.full))
-                        .overflow_hidden()
-                        .bg(track.hsla())
-                        .when(self.indeterminate || share > 0.0, |this| {
-                            this.child(fill_bar)
-                        }),
+                        .child(
+                            div()
+                                .relative()
+                                .w_full()
+                                .h(px(TRACK_HEIGHT))
+                                .rounded(px(t.radius.full))
+                                .overflow_hidden()
+                                .bg(track.hsla())
+                                .when(self.indeterminate || share > 0.0, |this| {
+                                    this.child(fill_bar)
+                                }),
+                        )
+                        .children(marks),
                 )
                 .map(|mut this| {
                     this.style().refine(&style);
@@ -337,8 +441,11 @@ mod tests {
             .variant(ProgressBarVariant::Success)
             .indeterminate(true)
             .disabled(true)
-            .label_hidden(true);
+            .label_hidden(true)
+            .mark(2.0, "Goal");
         assert_eq!(bar.share(), (3.0, 0.75));
+        assert_eq!(bar.marks, [(2.0, SharedString::from("Goal"))]);
+        assert!(bar.mark_shares().is_empty(), "no marks while indeterminate");
         assert!(bar.value_label && bar.indeterminate && bar.disabled && bar.label_hidden);
         assert_eq!(bar.variant, ProgressBarVariant::Success);
         assert_eq!(
@@ -355,5 +462,19 @@ mod tests {
         assert_eq!(share(5.0, 0.0), 0.0);
         assert_eq!(share(f32::NAN, 100.0), 0.0);
         assert_eq!(share(5.0, f32::INFINITY), 0.0);
+    }
+
+    #[test]
+    fn progress_bar_places_marks_on_the_track() {
+        let bar = ProgressBar::new("p", "P")
+            .max(200.0)
+            .mark(50.0, "Quarter")
+            .mark(-10.0, "Before")
+            .mark(500.0, "After")
+            .mark(f32::NAN, "Nowhere");
+        let shares: Vec<_> = bar.mark_shares().into_iter().map(|(s, _)| s).collect();
+        assert_eq!(shares, [0.25, 0.0, 1.0]);
+        let unscaled = ProgressBar::new("p", "P").max(0.0).mark(5.0, "M");
+        assert_eq!(unscaled.mark_shares()[0].0, 0.0);
     }
 }

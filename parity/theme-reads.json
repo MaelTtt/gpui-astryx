@@ -159,10 +159,9 @@
       ]
     },
     "progress-bar-mark": {
-      "reads": [],
-      "unread": {
-        "background-color": "ProgressBar's marks are not ported yet (README, Known gaps)"
-      }
+      "reads": [
+        "background-color"
+      ]
     },
     "progress-bar-track": {
       "reads": [

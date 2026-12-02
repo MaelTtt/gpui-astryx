@@ -573,7 +573,9 @@ impl Render for Gallery {
             .child(
                 ProgressBar::new("upload", "Uploading")
                     .value(64.0)
-                    .value_label(true),
+                    .value_label(true)
+                    .mark(50.0, "Halfway")
+                    .mark(80.0, "Goal"),
             )
             .child(
                 ProgressBar::new("disk", "Disk usage")
@@ -937,7 +939,7 @@ impl Render for Gallery {
                                     ))
                                     .child(section(
                                         "ProgressBar",
-                                        "Determinate, variants, indeterminate and disabled.",
+                                        "Determinate with marks, variants, indeterminate and disabled.",
                                         progress,
                                     ))
                                     .child(section("Card", "Variants and elevation.", cards))

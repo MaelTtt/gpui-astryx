@@ -12,6 +12,17 @@
     {"name": "neutral", "width": 240, "props": {"label": "Indexing", "value": 50, "variant": "neutral"}},
     {"name": "disabled", "width": 240, "props": {"label": "Canceled", "value": 30, "hasValueLabel": true, "isDisabled": true}},
     {"name": "label-hidden", "width": 240, "props": {"label": "Hidden", "value": 55, "isLabelHidden": true}},
-    {"name": "label-hidden-value", "width": 240, "props": {"label": "Hidden", "value": 55, "isLabelHidden": true, "hasValueLabel": true}}
+    {"name": "label-hidden-value", "width": 240, "props": {"label": "Hidden", "value": 55, "isLabelHidden": true, "hasValueLabel": true}},
+    {"name": "marks-track", "width": 240, "props": {"label": "Fundraiser", "value": 30, "marks": [{"value": 50, "label": "Halfway"}, {"value": 80, "label": "Goal"}]}},
+    {"name": "marks-fill", "width": 240, "props": {"label": "Fundraiser", "value": 70, "hasValueLabel": true, "marks": [{"value": 25, "label": "Q1"}, {"value": 50, "label": "Q2"}, {"value": 90, "label": "Goal"}]}},
+    {"name": "marks-at-value", "width": 240, "props": {"label": "Reached", "value": 50, "marks": [{"value": 50, "label": "Target"}]}},
+    {"name": "marks-success", "width": 240, "props": {"label": "Passed", "value": 70, "variant": "success", "marks": [{"value": 40, "label": "Floor"}, {"value": 90, "label": "Goal"}]}},
+    {"name": "marks-warning", "width": 240, "props": {"label": "Quota", "value": 70, "variant": "warning", "marks": [{"value": 40, "label": "Soft"}, {"value": 90, "label": "Hard"}]}},
+    {"name": "marks-error", "width": 240, "props": {"label": "Errors", "value": 70, "variant": "error", "marks": [{"value": 40, "label": "Alert"}, {"value": 90, "label": "Limit"}]}},
+    {"name": "marks-neutral", "width": 240, "props": {"label": "Indexing", "value": 70, "variant": "neutral", "marks": [{"value": 40, "label": "Half"}, {"value": 90, "label": "Most"}]}},
+    {"name": "marks-disabled", "width": 240, "props": {"label": "Canceled", "value": 60, "isDisabled": true, "marks": [{"value": 40, "label": "Before"}, {"value": 80, "label": "After"}]}},
+    {"name": "marks-edges", "width": 240, "props": {"label": "Range", "value": 3, "max": 5, "marks": [{"value": -1, "label": "Start"}, {"value": 0, "label": "Zero"}, {"value": 2.5, "label": "Middle"}, {"value": 9, "label": "End"}]}},
+    {"name": "marks-empty", "width": 240, "props": {"label": "Not started", "value": 0, "marks": [{"value": 0, "label": "Start"}, {"value": 50, "label": "Half"}]}},
+    {"name": "marks-focus", "width": 240, "state": "focus", "keys": ["Escape"], "props": {"label": "Fundraiser", "value": 70, "marks": [{"value": 50, "label": "Halfway"}]}}
   ]
 }

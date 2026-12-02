@@ -1816,6 +1816,113 @@ fn a_disabled_switch_paints_its_thumb_as_the_faded_group_shows(cx: &mut TestAppC
 }
 
 #[gpui::test]
+fn progress_bar_marks_read_on_what_they_sit_on_and_show_their_labels(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        ProgressBar::new("raise", "Fundraiser")
+            .value(70.0)
+            .mark(50.0, "Halfway")
+            .mark(90.0, "Goal")
+            .into_any_element()
+    });
+    // Each mark-sized quad's left edge and color.
+    let marks = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            let c = &cx.tokens().color;
+            let (on_fill, on_track) = (
+                gpui::Background::from(c.on_accent.hsla()),
+                gpui::Background::from(c.text_primary.hsla()),
+            );
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .filter(|q| {
+                    (q.bounds.size.width.0 / scale - 2.0).abs() < 0.01
+                        && (q.bounds.size.height.0 / scale - 8.0).abs() < 0.01
+                })
+                .map(|q| {
+                    let place = if q.background == on_fill {
+                        "fill"
+                    } else if q.background == on_track {
+                        "track"
+                    } else {
+                        "other"
+                    };
+                    (q.bounds.origin.x.0 / scale, place)
+                })
+                .collect::<Vec<_>>()
+        })
+    };
+    // The bar is 300px wide: marks center on 150 and 270.
+    assert_eq!(marks(cx), [(149.0, "fill"), (269.0, "track")]);
+
+    // The inverted surface, fading in or not, and bigger than a mark, which
+    // may share its color.
+    let label_shown = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let surface = cx.tokens().color.background_inverted.hsla();
+            window.rendered_scene().quads.iter().any(|q| {
+                q.background
+                    .as_solid()
+                    .is_some_and(|c| (c.h, c.s, c.l) == (surface.h, surface.s, surface.l))
+                    && q.bounds.size.height.0 > 12.0 * window.scale_factor()
+            })
+        })
+    };
+    assert!(!label_shown(cx));
+    let y = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let muted = gpui::Background::from(cx.tokens().color.background_muted.hsla());
+        let track = window
+            .rendered_scene()
+            .quads
+            .iter()
+            .find(|q| q.background == muted)
+            .map(|q| q.bounds)
+            .expect("the track");
+        (track.origin.y.0 + track.size.height.0 / 2.0) / scale
+    });
+    hover(cx, 270.0, y);
+    wait(cx, 250);
+    assert!(label_shown(cx), "the pointer rested on a mark");
+    hover(cx, 20.0, 290.0);
+    wait(cx, 150);
+    assert!(!label_shown(cx), "the pointer left");
+
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 50);
+    assert!(label_shown(cx), "keyboard focus shows the label");
+    // A square outline paints as plain strips of the ring's color, each the
+    // ring's bounds clipped to its edge, taller than the track and its fill:
+    // where they are centered.
+    let ring = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            let color = gpui::Background::from(cx.tokens().focus.outline_color.hsla());
+            let mut lefts: Vec<f32> = window
+                .rendered_scene()
+                .quads
+                .iter()
+                .filter(|q| q.background == color && q.bounds.size.height.0 / scale > 8.0)
+                .map(|q| q.bounds.center().x.0 / scale)
+                .collect();
+            lefts.dedup();
+            lefts
+        })
+    };
+    assert_eq!(ring(cx), [150.0], "the focused mark shows its outline");
+    press(cx, "tab");
+    wait(cx, 50);
+    assert_eq!(ring(cx), [270.0], "Tab moves on to the next mark");
+}
+#[gpui::test]
 fn progress_bar_fill_eases_to_a_new_value(cx: &mut TestAppContext) {
     let value = Rc::new(Cell::new(20.0));
     let cx = mount(cx, {

@@ -68,7 +68,7 @@ cargo run -- --theme matcha --mode dark
 | `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label |
 | `SegmentedControl` | controlled; sm, md, lg; hug, fill; icons, icon-only segments; disabled group or segment; the selection slides between segments (reduced motion moves it at once) |
 | `TabList`, `Tab` | controlled; sm, md, lg; hug, fill; divider; icons, selected icons, end content, icon-only tabs; disabled tab; the underline and label color fade to the new tab; arrow keys, Home and End move between tabs; tabs that do not fit scroll, with faded edges and arrows that page smoothly, and the selected or focused tab scrolls into view; full bleed in a `Card` |
-| `ProgressBar` | value, max; accent, success, warning, error, neutral; value label with custom format; indeterminate (reduced motion pulses); disabled; hidden label |
+| `ProgressBar` | value, max; accent, success, warning, error, neutral; value label with custom format; indeterminate (reduced motion pulses); disabled; hidden label; marks colored by what they sit on, which take Tab focus and show their label in a tooltip |
 | `TextInput` | controlled; placeholder; description; sm, md, lg; disabled, read-only; password (masked); optional, required marker; error, warning, success status with message; width; hidden label; on Enter; autofocus; touch-keyboard Enter hint, capitalization, autocorrect |
 | `Popover` | controlled or uncontrolled; above, below, start, end; start, center, end alignment; at least the trigger's width, or a fixed width; padding; light dismiss; Escape closes; focus moves in and back |
 | `Tooltip` | controlled or uncontrolled; above, below, start, end; start, center, end alignment; flips and stays inside the window; show and hide delays; opens on hover and keyboard focus, hides on press and Escape; disabled; text triggers with a dashed underline |
@@ -252,7 +252,10 @@ the pinned packages.
   A cut label keeps the spaces and punctuation before its ellipsis, as
   Chrome does; GPUI's own truncation drops them, so List and
   SegmentedControl draw their own.
-- `ProgressBar` has no marks (goal ticks with tooltips).
+- `ProgressBar` marks keep Astryx's default 2 by 8 pixel tick: no bundled
+  theme sizes the `progress-bar-mark` target, so none is exported to read.
+  The tooltip a focused mark shows has no parity case, as an overlay case
+  takes no focus state yet; it is the ported `Tooltip`, which has its own.
 - Astryx's translations (its `locales` catalogs in 31 languages) are not
   bundled: an app brings its own through `i18n::set_translator`, and
   Astryx's English applies English plural and digit-group rules.
@@ -292,7 +295,7 @@ ported (see above) or ported without a parity mapping yet:
 | `CheckboxInput` | `label`, `isLabelHidden`, `value`, `isDisabled`, `size` | `ref`, `description`, `onChange`, `changeAction`, `isLoading`, `htmlName`, `disabledMessage`, `isReadOnly`, `isOptional`, `isRequired`, `onFocus`, `onBlur`, `labelIcon`, `status`, `width` |
 | `Divider` | `orientation`, `label`, `variant` | `isFullBleed`, `xstyle` |
 | `RadioList` | `label`, `value`, `children`, `isLabelHidden`, `description`, `orientation`, `isDisabled`, `size` | `onChange`, `htmlName`, `disabledMessage`, `isRequired`, `isOptional`, `status`, `labelTooltip`, `width`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
-| `ProgressBar` | `label`, `value`, `max`, `isLabelHidden`, `hasValueLabel`, `variant`, `isIndeterminate`, `isDisabled` | `formatValueLabel`, `marks`, `xstyle` |
+| `ProgressBar` | `label`, `value`, `max`, `isLabelHidden`, `hasValueLabel`, `variant`, `isIndeterminate`, `marks`, `isDisabled` | `formatValueLabel`, `xstyle` |
 | `SegmentedControl` | `value`, `label`, `size`, `layout`, `isDisabled`, `children` | `onChange`, `disabledMessage`, `xstyle` |
 | `TabList` | `value`, `size`, `layout`, `hasDivider`, `isFullBleed`, `overflow`, `children` | `onChange`, `role`, `xstyle` |
 | `List` | `children`, `density`, `hasDividers`, `edge`, `header`, `listStyle`, `start` | `animatedLayout`, `reorderable`, `edgeCompensation`, `xstyle` |

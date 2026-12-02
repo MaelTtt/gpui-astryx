@@ -417,6 +417,16 @@ struct ProgressBarProps {
     is_disabled: bool,
     #[serde(default)]
     is_label_hidden: bool,
+    #[serde(default)]
+    marks: Vec<ProgressBarMarkProps>,
+}
+
+/// An Astryx `ProgressBarMark`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProgressBarMarkProps {
+    value: f32,
+    label: String,
 }
 
 fn progress_bar(
@@ -425,7 +435,13 @@ fn progress_bar(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: ProgressBarProps = parse(props)?;
-    Ok(ProgressBar::new(id, p.label)
+    let bar = p
+        .marks
+        .into_iter()
+        .fold(ProgressBar::new(id, p.label), |bar, mark| {
+            bar.mark(mark.value, mark.label)
+        });
+    Ok(bar
         .variant(p.variant.0)
         .value_label(p.has_value_label)
         .indeterminate(p.is_indeterminate)
