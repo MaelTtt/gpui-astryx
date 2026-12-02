@@ -3,7 +3,10 @@ use std::{any::Any, rc::Rc};
 use astryx_tokens::{Component, Property, TypeStyle};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, IntoElement, ParentElement, Refineable as _,
-    RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
+    RenderOnce, SharedString, StyleRefinement, Styled, Window,
+    base::motion::{self, Transition},
+    div,
+    prelude::FluentBuilder as _,
     px, rems,
 };
 
@@ -229,7 +232,21 @@ impl ParentElement for Banner {
 }
 
 impl RenderOnce for Banner {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // The chevron turns over to point up while open, on Astryx's
+        // `--duration-fast` and `--ease-standard`; under reduced motion it
+        // turns at once.
+        let chevron = {
+            let motion = &cx.tokens().motion;
+            let (duration, ease) = (motion.duration.fast, motion.ease.standard);
+            motion::transition(
+                ElementId::Name(format!("{}-chevron", self.id).into()),
+                if self.open { 180.0 } else { 0.0 },
+                Transition::new(duration).ease(move |p| ease.ease(p)),
+                window,
+                cx,
+            )
+        };
         let theme = cx.theme();
         let icons = &theme.astryx().icons;
         let t = cx.tokens();
@@ -363,7 +380,7 @@ impl RenderOnce for Banner {
                 .child(current_color_icon(
                     Glyph::ChevronDown.of(icons),
                     CONTROL_ICON_SIZE,
-                    self.open,
+                    chevron,
                 ))
                 .when_some(self.on_open_change, |this, handler| {
                     this.on_click(move |_, window, cx| handler(&next, window, cx))
@@ -384,7 +401,7 @@ impl RenderOnce for Banner {
             .child(current_color_icon(
                 Glyph::Close.of(icons),
                 CONTROL_ICON_SIZE,
-                false,
+                0.0,
             ))
             .when_some(self.on_dismiss, |this, handler| {
                 this.on_click(move |event, window, cx| handler(event, window, cx))

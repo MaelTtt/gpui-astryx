@@ -1,11 +1,14 @@
-use std::{rc::Rc, time::Duration};
+use std::{rc::Rc, sync::Arc, time::Duration};
 
 use astryx_tokens::Component;
 use gpui::{
     AnyElement, App, Bounds, Context, ElementId, FocusHandle, Hsla, InteractiveElement as _,
     IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window,
-    base::{Align, LayoutDirection, Placement, Positioner, TestSupportExt as _},
+    base::{
+        Align, LayoutDirection, Placement, Positioner, TestSupportExt as _,
+        motion::{self, Transition},
+    },
     canvas, deferred, div, point,
     prelude::FluentBuilder as _,
     px,
@@ -426,6 +429,8 @@ impl RenderOnce for Tooltip {
             ),
         };
         let measure = state.clone();
+        let entering = entrance(self.id.clone(), shown, t.space.s1, window, cx);
+        let t = cx.tokens();
         let surface = (shown && trigger_bounds.is_some()).then(|| {
             let (placement, align) =
                 position(self.placement, self.alignment, LayoutDirection::global(cx));
@@ -433,6 +438,9 @@ impl RenderOnce for Tooltip {
             let room = window.viewport_size().width - px(2.0 * t.space.s4);
             let surface = div()
                 .id((self.id.clone(), "surface"))
+                .when(entering.opacity < 1.0, |this| {
+                    this.opacity(entering.opacity)
+                })
                 .on_hover(
                     window.listener_for(&state, |state, hovered: &bool, window, cx| {
                         state.hover_surface(*hovered, window, cx);
@@ -456,7 +464,7 @@ impl RenderOnce for Tooltip {
                 Positioner::side(trigger_bounds.unwrap_or_default())
                     .placement(placement)
                     .align(align)
-                    .offset(px(t.space.s1))
+                    .offset(px(t.space.s1 - entering.step))
                     .margin(px(t.space.s4))
                     .occlude()
                     // Themes recolor what is inside the tooltip
@@ -506,6 +514,55 @@ impl RenderOnce for Tooltip {
                 .size_full(),
             )
             .children(surface)
+    }
+}
+
+/// Where a layer is in Astryx's entrance (`layerAnimations`): its opacity,
+/// and how far short of its place it still is, toward its trigger.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Entrance {
+    pub opacity: f32,
+    pub step: f32,
+}
+
+/// Astryx's layer entrance, keyed by `id`: a shown layer fades in and slides
+/// one step (`--spacing-2`, or the room to the trigger, `gap`, when less)
+/// away from its trigger over `--duration-fast-max` on `--ease-standard`. It
+/// also grows from 95%, which GPUI cannot do: it cannot scale an element.
+/// Under reduced motion the layer appears at once; a hidden one resets, and
+/// one shown from the first frame enters too, as a CSS animation plays.
+pub(crate) fn entrance(
+    id: ElementId,
+    shown: bool,
+    gap: f32,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entrance {
+    let id = ElementId::NamedChild(Arc::new(id), "entrance".into());
+    let seen = window.use_keyed_state(
+        ElementId::NamedChild(Arc::new(id.clone()), "seen".into()),
+        cx,
+        |_, _| false,
+    );
+    if !*seen.read(cx) {
+        seen.update(cx, |seen, _| *seen = true);
+        motion::transition(id.clone(), 0.0, Transition::new(Duration::ZERO), window, cx);
+    }
+    let t = cx.tokens();
+    let (duration, ease, step) = (
+        t.motion.duration.fast_max,
+        t.motion.ease.standard,
+        t.space.s2.min(gap),
+    );
+    let policy = if shown {
+        Transition::new(duration).ease(move |p| ease.ease(p))
+    } else {
+        Transition::new(Duration::ZERO)
+    };
+    let progress = motion::transition(id, f32::from(u8::from(shown)), policy, window, cx);
+    Entrance {
+        opacity: progress,
+        step: step * (1.0 - progress),
     }
 }
 

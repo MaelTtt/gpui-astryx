@@ -182,8 +182,7 @@ the pinned packages.
 - `Banner` is controlled: a dismissed banner stays until the caller stops
   rendering it, and focus does not return to where it came from as on
   Astryx web. The dismiss and expand buttons have no tooltips, their labels
-  are English only, the chevron flips without turning, and `role="alert"`
-  is not ported. Edge compensation pulls in a ghost `Button` passed as
+  are English only, and `role="alert"` is not ported. Edge compensation pulls in a ghost `Button` passed as
   `end_content` directly, not one wrapped in another element.
 - GPUI does not apply a font's kerning between a space and the letter after
   it (Liberation Sans Bold kerns "A" and a space by -0.5px), so text after
@@ -197,13 +196,14 @@ the pinned packages.
   window edge it slides to stay 8px inside instead of flipping to the other
   side of the trigger and keeping Astryx's `--spacing-4` gutter, and a
   popover taller than the window is not capped to it. A fixed width keeps the
-  gutter. There is no bottom-sheet presentation, no entry motion, no
-  accessible label (`label`, `role`, `isModal`), no hidden close button
+  gutter. It fades and slides in as Astryx's does, but does not grow from
+  95% (GPUI cannot scale an element). There is no bottom-sheet
+  presentation, no accessible label (`label`, `role`, `isModal`), no hidden close button
   for screen readers, and no separate anchor (`anchorRef`); Escape always
   closes it (`hasEscapeDismiss`), opening always moves focus into it
   (`hasAutoFocus`), and `isEnabled` is not ported.
-- `Tooltip` appears and disappears at once, without Astryx's fade, and
-  does not describe its trigger to screen readers (`aria-describedby`).
+- `Tooltip` fades and slides in as Astryx's does, but does not grow from
+  95% (GPUI cannot scale an element), and does not describe its trigger to screen readers (`aria-describedby`).
   It opens on keyboard focus only (Astryx's `focusTrigger` `auto`) and
   has no touch behavior (`touchTrigger`) or separate anchor (`anchorRef`).
   A text trigger's dashed underline follows Chrome's dash pattern and
@@ -217,8 +217,7 @@ the pinned packages.
   GPUI trims trailing spaces and punctuation before a truncation ellipsis
   where Chrome keeps them, so a cut label can end a character earlier than
   on Astryx web; the `truncate` parity case cuts mid-word.
-- `ProgressBar` has no marks (goal ticks with tooltips), and a determinate
-  fill jumps to a new value instead of easing to it as on the web.
+- `ProgressBar` has no marks (goal ticks with tooltips).
 - `TextInput` has no start icon, clear button, loading spinner, label
   tooltip, disabled message, or detached and tooltip status variants, and
   does not join an `InputGroup`. Touch-keyboard and autofill hints

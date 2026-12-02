@@ -3,8 +3,11 @@ use std::{rc::Rc, time::Duration};
 
 use gpui::{
     Animation, AnimationExt as _, App, ElementId, FontWeight, IntoElement, ParentElement as _,
-    Refineable as _, RenderOnce, SharedString, StyleRefinement, Styled, Window, div, ease_in_out,
-    prelude::FluentBuilder as _, px, relative,
+    Refineable as _, RenderOnce, SharedString, StyleRefinement, Styled, Window,
+    base::motion::{self, Transition},
+    div, ease_in_out,
+    prelude::FluentBuilder as _,
+    px, relative,
 };
 
 use crate::{
@@ -161,7 +164,20 @@ impl Styled for ProgressBar {
 }
 
 impl RenderOnce for ProgressBar {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // A new value slides the fill there, as Astryx's transform
+        // transition does; under reduced motion it lands at once.
+        let sliding = (!self.indeterminate).then(|| {
+            let motion = &cx.tokens().motion;
+            let (duration, ease) = (motion.duration.medium, motion.ease.standard);
+            motion::transition(
+                (self.id.clone(), "fill"),
+                self.share().1,
+                Transition::new(duration).ease(move |p| ease.ease(p)),
+                window,
+                cx,
+            )
+        });
         let base = cx.tokens();
         let variant = self.variant.astryx_name();
         // A theme can scope tokens to the whole bar (neutral's track color).
@@ -244,7 +260,9 @@ impl RenderOnce for ProgressBar {
                     .into_any_element()
             }
         } else {
-            fill_bar.w(relative(share)).into_any_element()
+            fill_bar
+                .w(relative(sliding.unwrap_or(share)))
+                .into_any_element()
         };
 
         scope(

@@ -1375,3 +1375,148 @@ fn a_disabled_switch_paints_its_thumb_as_the_faded_group_shows(cx: &mut TestAppC
     assert!(paints(cx, in_card), "the thumb in the card");
     assert!(!paints(cx, unfaded), "no thumb is left unfaded");
 }
+
+#[gpui::test]
+fn progress_bar_fill_eases_to_a_new_value(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(20.0));
+    let cx = mount(cx, {
+        let value = value.clone();
+        move || {
+            ProgressBar::new("upload", "Upload")
+                .value(value.get())
+                .into_any_element()
+        }
+    });
+    // The fill's share of the track: the accent quad's width over the
+    // track's.
+    let share = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let c = &cx.tokens().color;
+            let width = |color: gpui_astryx::Hsla| {
+                let color = gpui::Background::from(color);
+                window
+                    .rendered_scene()
+                    .quads
+                    .iter()
+                    .filter(|q| q.background == color)
+                    .map(|q| q.bounds.size.width.0)
+                    .fold(0.0_f32, f32::max)
+            };
+            width(c.accent.hsla()) / width(c.background_muted.hsla())
+        })
+    };
+    assert!((share(cx) - 0.2).abs() < 0.01, "{}", share(cx));
+
+    value.set(80.0);
+    let start = share(cx);
+    assert!(
+        (start - 0.2).abs() < 0.01,
+        "the fill starts where it was: {start}"
+    );
+    let medium = cx.update(|_, cx| cx.tokens().motion.duration.medium.as_millis() as u64);
+    wait(cx, medium / 2);
+    let midway = share(cx);
+    assert!(
+        midway > 0.25 && midway < 0.8,
+        "the fill is on its way: {midway}"
+    );
+    wait(cx, medium);
+    assert!((share(cx) - 0.8).abs() < 0.01, "{}", share(cx));
+
+    // Under reduced motion a new value lands at once.
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    value.set(40.0);
+    assert!((share(cx) - 0.4).abs() < 0.01, "{}", share(cx));
+}
+
+/// The opacity and top edge of the layer surface painted in `color`, at
+/// whatever alpha. A layer shows from the frame after it opens, so this
+/// draws twice.
+fn layer_surface(
+    cx: &mut VisualTestContext,
+    color: impl Fn(&gpui_astryx::tokens::Tokens) -> gpui_astryx::tokens::Color,
+) -> Option<(f32, f32)> {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let surface = color(cx.tokens()).hsla();
+        window.rendered_scene().quads.iter().find_map(|q| {
+            let color = q.background.as_solid()?;
+            let same = (color.h - surface.h).abs() < 1e-4
+                && (color.s - surface.s).abs() < 1e-4
+                && (color.l - surface.l).abs() < 1e-4;
+            same.then(|| {
+                (
+                    color.a / surface.a,
+                    q.bounds.origin.y.0 / window.scale_factor(),
+                )
+            })
+        })
+    })
+}
+
+fn tooltip_surface(cx: &mut VisualTestContext) -> Option<(f32, f32)> {
+    layer_surface(cx, |t| t.color.background_inverted)
+}
+
+#[gpui::test]
+fn popover_fades_and_slides_in_each_time_it_opens(cx: &mut TestAppContext) {
+    let painted = Rc::new(Cell::new(false));
+    let cx = mount(cx, popover(&painted, |popover| popover));
+    let fast_max = cx.update(|_, cx| cx.tokens().motion.duration.fast_max.as_millis() as u64);
+    let step = cx.update(|_, cx| cx.tokens().space.s1);
+    let surface = |cx: &mut VisualTestContext| layer_surface(cx, |t| t.color.background_popover);
+    for _ in 0..2 {
+        click(cx, 10.0, 10.0);
+        wait(cx, 10);
+        let (opacity, start) = surface(cx).expect("open");
+        assert!(opacity > 0.0 && opacity < 0.5, "it starts faded: {opacity}");
+        wait(cx, fast_max);
+        let (opacity, end) = surface(cx).expect("open");
+        assert_eq!(opacity, 1.0);
+        assert!(
+            end > start && end - start <= step + 0.01,
+            "below its trigger, it slides down: {start} to {end}"
+        );
+        press(cx, "escape");
+        assert!(surface(cx).is_none());
+    }
+}
+
+#[gpui::test]
+fn tooltip_fades_and_slides_in_unless_motion_is_reduced(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let cx = mount(cx, tooltip(&shown, button_tooltip, |tooltip| tooltip));
+    let fast_max = cx.update(|_, cx| cx.tokens().motion.duration.fast_max.as_millis() as u64);
+    hover(cx, 10.0, 10.0);
+    wait(cx, 200);
+    // It shows fully transparent, which paints nothing, so look a moment on.
+    assert!(tooltip_surface(cx).is_none());
+    wait(cx, 10);
+    let (opacity, start) = tooltip_surface(cx).expect("shown");
+    assert!(opacity > 0.0 && opacity < 0.5, "it starts faded: {opacity}");
+    wait(cx, fast_max);
+    let (opacity, end) = tooltip_surface(cx).expect("shown");
+    assert_eq!(opacity, 1.0);
+    // The button sits at the window's top, so the tooltip flips below it
+    // and slides down, away from it, by the room to the trigger
+    // (`--spacing-1`, less than a `--spacing-2` step).
+    let step = cx.update(|_, cx| cx.tokens().space.s1);
+    assert!(
+        end > start && end - start <= step + 0.01,
+        "it slides away from the trigger: {start} to {end}"
+    );
+
+    hover(cx, 290.0, 290.0);
+    wait(cx, 500);
+    assert!(tooltip_surface(cx).is_none());
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    hover(cx, 10.0, 10.0);
+    wait(cx, 200);
+    assert_eq!(
+        tooltip_surface(cx),
+        Some((1.0, end)),
+        "under reduced motion it appears in place at once"
+    );
+}

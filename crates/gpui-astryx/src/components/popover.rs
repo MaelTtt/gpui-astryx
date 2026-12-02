@@ -1,15 +1,17 @@
-use std::rc::Rc;
+use std::{cell::Cell, rc::Rc};
 
 use astryx_tokens::Component;
 use gpui::{
     Anchor, AnyElement, App, ElementId, Focusable as _, IntoElement, ParentElement as _, Pixels,
-    RenderOnce, Styled as _, Window, canvas, div, prelude::FluentBuilder as _, px,
+    RenderOnce, Styled as _, Window, base::LayoutDirection, canvas, div,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{
     drop_shadows,
     focus::{ControlFocus, is_focus_visible},
     padding_box,
+    tooltip::entrance,
 };
 use crate::{
     components::astryx_values,
@@ -180,6 +182,28 @@ impl RenderOnce for Popover {
         let trigger = self.trigger;
         let content = self.content;
         let (width, padding) = (self.width, self.padding);
+        // Whether the popover was open in the last frame: the entrance plays
+        // again on each open, so it resets while the popover is closed.
+        let was_open = window
+            .use_keyed_state((self.id.clone(), "open"), cx, |_, _| {
+                Rc::new(Cell::new(false))
+            })
+            .read(cx)
+            .clone();
+        let entrance_id = self.id.clone();
+        let gap = cx.tokens().space.s1;
+        if !was_open.get() {
+            entrance(entrance_id.clone(), false, gap, window, cx);
+        }
+        // The step toward the trigger, as a direction on each axis.
+        let rtl = LayoutDirection::global(cx).is_rtl();
+        let toward = match self.placement {
+            PopoverPlacement::Below => (0.0, -1.0),
+            PopoverPlacement::Above => (0.0, 1.0),
+            PopoverPlacement::End if !rtl => (-1.0, 0.0),
+            PopoverPlacement::Start if rtl => (-1.0, 0.0),
+            PopoverPlacement::End | PopoverPlacement::Start => (1.0, 0.0),
+        };
         gpui::base::Popover::new(self.id)
             .anchor(anchor(self.placement, self.alignment))
             .offset(px(cx.tokens().space.s1))
@@ -188,7 +212,8 @@ impl RenderOnce for Popover {
             .when_some(self.on_open_change, |popover, handler| {
                 popover.on_open_change(move |open, window, cx| handler(open, window, cx))
             })
-            .trigger_with(move |_, _, _| {
+            .trigger_with(move |open, _, _| {
+                was_open.set(open);
                 div()
                     .relative()
                     .flex()
@@ -206,6 +231,7 @@ impl RenderOnce for Popover {
                     .into_any_element()
             })
             .content(move |state, window, cx| {
+                let entering = entrance(entrance_id, true, gap, window, cx);
                 let t = cx.tokens();
                 let radius = t.radius.container;
                 let handle = state.focus_handle(cx);
@@ -220,6 +246,11 @@ impl RenderOnce for Popover {
                     .partition(|shadow| shadow.inset);
                 let surface = div()
                     .relative()
+                    .left(px(toward.0 * entering.step))
+                    .top(px(toward.1 * entering.step))
+                    .when(entering.opacity < 1.0, |this| {
+                        this.opacity(entering.opacity)
+                    })
                     .flex()
                     .flex_col()
                     .p(px(padding.unwrap_or(t.space.s3)))

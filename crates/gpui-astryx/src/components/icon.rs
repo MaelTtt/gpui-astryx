@@ -36,22 +36,22 @@ impl Glyph {
 /// `icon` painted with `color` in a `size` pixel square, as an SVG at
 /// `width`/`height` `size` scales its view box.
 pub(crate) fn icon(icon: &'static Icon, size: f32, color: Hsla) -> impl IntoElement {
-    painted(icon, size, Some(color), false)
+    painted(icon, size, Some(color), 0.0)
 }
 
 /// [`icon`] in the inherited text color, as Astryx's `color="inherit"`
-/// paints `currentColor`, turned half a turn about its center when
-/// `turned`, as CSS `rotate(180deg)` turns it.
-pub(crate) fn current_color_icon(icon: &'static Icon, size: f32, turned: bool) -> impl IntoElement {
-    painted(icon, size, None, turned)
+/// paints `currentColor`, turned clockwise about its center by `degrees`,
+/// as CSS `rotate()` turns it.
+pub(crate) fn current_color_icon(icon: &'static Icon, size: f32, degrees: f32) -> impl IntoElement {
+    painted(icon, size, None, degrees)
 }
 
-fn painted(icon: &'static Icon, size: f32, color: Option<Hsla>, turned: bool) -> impl IntoElement {
+fn painted(icon: &'static Icon, size: f32, color: Option<Hsla>, degrees: f32) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |bounds, (), window, _| {
             let color = color.unwrap_or_else(|| window.text_style().color);
-            paint(icon, bounds, size, color, turned, window);
+            paint(icon, bounds, size, color, degrees, window);
         },
     )
     .flex_none()
@@ -63,7 +63,7 @@ fn paint(
     bounds: Bounds<Pixels>,
     size: f32,
     color: Hsla,
-    turned: bool,
+    degrees: f32,
     window: &mut Window,
 ) {
     let scale = size / icon.view_box;
@@ -93,13 +93,10 @@ fn paint(
         }),
     };
     let origin = bounds.origin;
-    // A half turn keeps an arc's sweep direction, so only points move.
-    let at = |[x, y]: [f32; 2]| {
-        let [x, y] = if turned {
-            [icon.view_box - x, icon.view_box - y]
-        } else {
-            [x, y]
-        };
+    // A turn keeps an arc's sweep direction: its points move, and its
+    // ellipse turns with them.
+    let at = |p: [f32; 2]| {
+        let [x, y] = turn(p, icon.view_box / 2.0, degrees);
         point(origin.x + px(x * scale), origin.y + px(y * scale))
     };
     let trace = |path: &mut PathBuilder, data: &str| {
@@ -116,7 +113,7 @@ fn paint(
                     to,
                 } => path.arc_to(
                     Point::new(px(radii[0] * scale), px(radii[1] * scale)),
-                    px(rotation),
+                    px(rotation + degrees),
                     large_arc,
                     sweep,
                     at(to),
@@ -147,6 +144,18 @@ fn paint(
         }
     }
 }
+
+/// `p` turned clockwise on screen (where y points down) by `degrees` about
+/// (`center`, `center`), as CSS `rotate()` turns it.
+fn turn([x, y]: [f32; 2], center: f32, degrees: f32) -> [f32; 2] {
+    if degrees == 0.0 {
+        return [x, y];
+    }
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let (dx, dy) = (x - center, y - center);
+    [center + dx * cos - dy * sin, center + dx * sin + dy * cos]
+}
+
 /// An SVG path command in absolute view-box coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Command {
@@ -308,6 +317,17 @@ impl Reader<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn turns_clockwise_as_css_rotate() {
+        let close =
+            |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 1e-4 && (a[1] - b[1]).abs() < 1e-4;
+        // A chevron's tip at the bottom of a 24 box turns to the left at a
+        // quarter turn, and to the top at a half turn.
+        assert!(close(turn([12.0, 20.0], 12.0, 90.0), [4.0, 12.0]));
+        assert!(close(turn([12.0, 20.0], 12.0, 180.0), [12.0, 4.0]));
+        assert_eq!(turn([3.0, 7.0], 12.0, 0.0), [3.0, 7.0]);
+    }
 
     #[test]
     fn parses_compact_path_data() {

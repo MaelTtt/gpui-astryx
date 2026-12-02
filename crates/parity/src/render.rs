@@ -277,6 +277,17 @@ pub(crate) fn render(
             for (k, &i) in overlays.iter().enumerate() {
                 // Left drawn alone, open, for the capture.
                 let fonts = overlay_page.record_fonts(&mut cx, &text_system, k, 2)?;
+                // The web side turns animations off; here a layer's entrance
+                // runs on the app's clock, so the capture moves it past the
+                // entrance's end.
+                let entrance = cx.update(|cx| {
+                    gpui_astryx::ActiveTheme::tokens(cx)
+                        .motion
+                        .duration
+                        .fast_max
+                });
+                cx.advance_clock(entrance);
+                overlay_page.frame(&mut cx)?;
                 let paint = capture(&mut cx, overlay_page, k, i, &file.cases[i], fonts, &dir)?;
                 paints[position(i)] = Some(paint);
             }
