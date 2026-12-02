@@ -23,6 +23,7 @@ mod text;
 mod text_area;
 mod text_field;
 mod text_input;
+mod tooltip;
 
 pub use badge::{Badge, BadgeVariant};
 pub use banner::{Banner, BannerContainer, BannerStatus};
@@ -41,6 +42,7 @@ pub use tabs::{Tab, TabList, TabListLayout};
 pub use text::{Heading, Text, TextColor, TextRole};
 pub use text_area::TextArea;
 pub use text_input::{InputStatus, InputStatusType, TextInput};
+pub use tooltip::Tooltip;
 
 use astryx_tokens::{Color, ComponentStyle, Property, ShadowLayer, Tokens};
 use gpui::{

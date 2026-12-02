@@ -8,7 +8,10 @@ use image::{Rgba, RgbaImage};
 use serde::Serialize;
 
 use crate::{
-    format::{Capture, Case, CasePaint, Fuzzy, Ink, PaintBox, PaintShadow, RunWidth, parse_hex},
+    format::{
+        Capture, Case, CasePaint, Decoration, Fuzzy, Ink, PaintBox, PaintShadow, RunWidth,
+        parse_hex,
+    },
     render::SCALE,
 };
 
@@ -90,21 +93,41 @@ pub(crate) fn compare(
             ]
             .map(|v| v * SCALE)
         };
+        // An overlay's screenshot runs from the whole pixel before what it
+        // paints to the one after, so a box Chrome places 0.06px left of
+        // GPUI's can start or end the web's a pixel further out. The boxes
+        // are compared on their own; the screenshots over the same area.
         let gpui_origin = g.shot_origin(gpui.margin);
-        if gpui_origin != origin {
+        if (0..2).any(|k| (gpui_origin[k] - origin[k]).abs() > 1.0) {
             findings.push(format!(
                 "screenshot origin: web {origin:?}, gpui {gpui_origin:?} from the case's corner"
             ));
         }
         compare_case(w, g, &runs, origin, &mut findings, &mut notes);
         let diff_image = w.shot.replacen("web-", "diff-", 1);
-        let (web_shot, gpui_shot) = (load(&dir.join(&w.shot))?, load(&dir.join(&g.shot))?);
+        let (web_shot, mut gpui_shot) = (load(&dir.join(&w.shot))?, load(&dir.join(&g.shot))?);
+        if g.shot_origin.is_some() {
+            #[expect(clippy::cast_possible_truncation, reason = "whole CSS pixels")]
+            let by = [0, 1].map(|k| ((gpui_origin[k] - origin[k]) * SCALE).round() as i64);
+            gpui_shot = reframe(&gpui_shot, by, web_shot.dimensions());
+        }
         let masks = text_masks(w, g, font_metrics(g));
+        // A decoration's line crosses its text's masks; the glyphs' ink is
+        // what lies off it.
+        let bands = decoration_bands(&w.decorations, &g.decorations);
+        let ink_masks: Vec<TextMask> = masks
+            .iter()
+            .map(|m| TextMask {
+                areas: without_bands(&m.areas, &bands),
+                text: m.text.clone(),
+                ..*m
+            })
+            .collect();
         text_ink(
             &mut findings,
             &mut notes,
             &runs,
-            &masks,
+            &ink_masks,
             &web_shot,
             &gpui_shot,
             origin,
@@ -268,6 +291,117 @@ fn compare_case(
     }
 
     compare_ink(findings, notes, runs, &w.ink, &g.ink, font_metrics(g));
+    compare_decorations(findings, &w.decorations, &g.decorations);
+}
+
+/// GPUI's strokes for the web decoration `d`: those centred on the
+/// decorated element's rows and within a pixel of its sides.
+fn decoration_strokes(d: &Decoration, g: &[Decoration]) -> Vec<usize> {
+    let [x, y, width, height] = d.rect;
+    (0..g.len())
+        .filter(|&i| {
+            let [sx, sy, sw, sh] = g[i].rect;
+            let (cx, cy) = (sx + sw / 2.0, sy + sh / 2.0);
+            cx >= x - 1.0 && cx <= x + width + 1.0 && cy >= y && cy <= y + height
+        })
+        .collect()
+}
+
+/// The band each decoration's strokes cover, grown by half a pixel for
+/// the antialiased rows beside them, in CSS pixels.
+fn decoration_bands(w: &[Decoration], g: &[Decoration]) -> Vec<[f32; 4]> {
+    w.iter()
+        .filter_map(|d| {
+            let strokes = decoration_strokes(d, g);
+            let rects = || strokes.iter().map(|&i| g[i].rect);
+            let left = rects().map(|r| r[0]).reduce(f32::min)?;
+            let top = rects().map(|r| r[1]).reduce(f32::min)? - 0.5;
+            let right = rects().map(|r| r[0] + r[2]).reduce(f32::max)?;
+            let bottom = rects().map(|r| r[1] + r[3]).reduce(f32::max)? + 0.5;
+            Some([left, top, right - left, bottom - top])
+        })
+        .collect()
+}
+
+/// `areas` without the rows of each band they cross: a glyph's mask over a
+/// decoration's line keeps what lies above and below it.
+fn without_bands(areas: &[[f32; 4]], bands: &[[f32; 4]]) -> Vec<[f32; 4]> {
+    let mut out = areas.to_vec();
+    for &[bx, by, bw, bh] in bands {
+        out = out
+            .into_iter()
+            .flat_map(|a @ [x, y, w, h]| {
+                let crosses = x < bx + bw && bx < x + w && y < by + bh && by < y + h;
+                if !crosses {
+                    return vec![a];
+                }
+                let above = [x, y, w, by - y];
+                let below = [x, by + bh, w, y + h - (by + bh)];
+                [above, below].into_iter().filter(|r| r[3] > 0.0).collect()
+            })
+            .collect();
+    }
+    out
+}
+
+/// GPUI's strokes for each web decoration lie on the decorated element's
+/// rows, span its text to within a pixel at each end (Chrome strokes from
+/// and to whole pixels) and have its color: that of the most opaque stroke,
+/// as the rest are the antialiased rows beside it. Where on those rows the
+/// line lies, and how it is dashed, the screenshots compare.
+fn compare_decorations(findings: &mut Vec<String>, w: &[Decoration], g: &[Decoration]) {
+    let mut used = vec![false; g.len()];
+    for d in w {
+        let [x, _, width, _] = d.rect;
+        let strokes = decoration_strokes(d, g);
+        if strokes.is_empty() {
+            findings.push(format!(
+                "missing in GPUI: {} {:?} {}",
+                d.what, d.rect, d.color
+            ));
+            continue;
+        }
+        for &i in &strokes {
+            used[i] = true;
+        }
+        let left = strokes
+            .iter()
+            .map(|&i| g[i].rect[0])
+            .fold(f32::MAX, f32::min);
+        let right = strokes
+            .iter()
+            .map(|&i| g[i].rect[0] + g[i].rect[2])
+            .fold(f32::MIN, f32::max);
+        num(findings, &format!("{} left", d.what), x, left, 1.0);
+        num(
+            findings,
+            &format!("{} right", d.what),
+            x + width,
+            right,
+            1.0,
+        );
+        let alpha = |c: &str| parse_hex(c).map_or(0, |c| c[3]);
+        let opaque = strokes
+            .iter()
+            .map(|&i| g[i].color.as_str())
+            .max_by_key(|c| alpha(c));
+        color(
+            findings,
+            &format!("{} color", d.what),
+            Some(&d.color),
+            opaque,
+        );
+    }
+    let extra: Vec<&Decoration> = (0..g.len()).filter(|&i| !used[i]).map(|i| &g[i]).collect();
+    if let Some(first) = extra.first() {
+        findings.push(format!(
+            "extra in GPUI: {} decoration stroke(s), the first {} {:?} {}",
+            extra.len(),
+            first.what,
+            first.rect,
+            first.color
+        ));
+    }
 }
 
 /// GPUI's font metrics (ascent and descent per em) when it drew the case
@@ -277,6 +411,23 @@ fn font_metrics(g: &CasePaint) -> Option<[f32; 2]> {
         [only] => Some(**only),
         _ => None,
     }
+}
+
+/// `img`, a screenshot that starts `by` device pixels right of and below
+/// another, redrawn over that one's area, `size`. What it did not capture
+/// repeats its edge: the margin's page background.
+fn reframe(img: &RgbaImage, [dx, dy]: [i64; 2], (width, height): (u32, u32)) -> RgbaImage {
+    let (w, h) = (i64::from(img.width()), i64::from(img.height()));
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped to the image"
+    )]
+    RgbaImage::from_fn(width, height, |x, y| {
+        let x = (i64::from(x) - dx).clamp(0, w - 1);
+        let y = (i64::from(y) - dy).clamp(0, h - 1);
+        *img.get_pixel(x as u32, y as u32)
+    })
 }
 
 fn load(path: &Path) -> Result<RgbaImage, String> {
@@ -2220,6 +2371,54 @@ mod tests {
         let diff = pixel_diff(&square(5), gpui, &out, glyphs, moved, fuzzy).unwrap();
         let _ = fs::remove_file(out);
         diff
+    }
+
+    #[test]
+    fn decoration_bands_cut_glyph_masks() {
+        let decoration = |rect, what: &str| Decoration {
+            rect,
+            color: "#000000FF".into(),
+            what: what.into(),
+        };
+        let web = [decoration([0.0, 0.0, 100.0, 20.0], "<span> underline")];
+        let gpui = [
+            decoration([0.0, 17.0, 3.0, 1.0], "underline #0"),
+            decoration([96.0, 17.0, 3.0, 1.0], "underline #1"),
+            decoration([0.0, 40.0, 3.0, 1.0], "underline #2"),
+        ];
+        assert_eq!(decoration_strokes(&web[0], &gpui), vec![0, 1]);
+        let bands = decoration_bands(&web, &gpui);
+        assert_eq!(bands, vec![[0.0, 16.5, 99.0, 2.0]]);
+        assert_eq!(
+            without_bands(&[[10.0, 4.0, 8.0, 16.0], [120.0, 4.0, 8.0, 16.0]], &bands),
+            vec![
+                [10.0, 4.0, 8.0, 12.5],
+                [10.0, 18.5, 8.0, 1.5],
+                [120.0, 4.0, 8.0, 16.0]
+            ]
+        );
+    }
+
+    #[test]
+    fn reframe_redraws_a_screenshot_over_another_area() {
+        // GPUI's starts a device pixel right of the web's: its square, 5
+        // pixels in, is 6 in from the web's corner.
+        let moved = reframe(&square(5), [1, 0], (20, 20));
+        assert_eq!(*moved.get_pixel(0, 0), Rgba([255; 4]), "the edge repeats");
+        assert_eq!(*moved.get_pixel(5, 10), Rgba([255; 4]));
+        assert_eq!(*moved.get_pixel(6, 10), Rgba([0, 0, 0, 255]));
+        assert_eq!(
+            pixels(&reframe(&square(4), [1, 0], (20, 20)), &[], &[], None).pixels,
+            0
+        );
+        // A narrower one is widened with its edge.
+        let narrow = image::imageops::crop_imm(&square(5), 0, 0, 18, 20).to_image();
+        assert_eq!(
+            pixels(&reframe(&narrow, [0, 0], (20, 20)), &[], &[], None).pixels,
+            0
+        );
+        let left = reframe(&square(6), [-1, -1], (20, 20));
+        assert_eq!(*left.get_pixel(5, 4), Rgba([0, 0, 0, 255]));
     }
 
     #[test]

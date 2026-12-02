@@ -305,7 +305,7 @@ export function extractCase(root) {
   if (!root) throw new Error('no such case');
   const rr = root.getBoundingClientRect();
   const origin = {x: rr.left, y: rr.top};
-  const out = {size: [round(rr.width), round(rr.height)], boxes: [], shadows: [], ink: [], runs: [], warnings: []};
+  const out = {size: [round(rr.width), round(rr.height)], boxes: [], shadows: [], ink: [], decorations: [], runs: [], warnings: []};
   let runs = 0;
   // Top-layer elements met during the walk, painted after it.
   const layers = [];
@@ -625,6 +625,13 @@ export function extractCase(root) {
     let before = null;
     if (boxed) {
       paintBox(cs, r, opacity, clip, what);
+      // Chrome draws a decoration inside its element, for the text in it;
+      // where cannot be measured, so the comparator gets the element.
+      const lines = cs.textDecorationLine;
+      const decorationColor = color(cs.textDecorationColor, opacity);
+      if (lines && lines !== 'none' && decorationColor && el.textContent.trim()) {
+        out.decorations.push({rect: rectOf(r, origin), color: decorationColor, what: `${what} ${cs.textDecorationStyle} ${lines}`});
+      }
       before = materializePseudo(el, '::before');
       if (!before) visitPseudo(el, cs, r, '::before', opacity, clip, what);
     }

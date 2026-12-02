@@ -127,11 +127,13 @@ pub enum Component {
     TextAreaCounter,
     /// `text-input`
     TextInput,
+    /// `tooltip`
+    Tooltip,
 }
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 56;
+    pub const COUNT: usize = 57;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -191,6 +193,7 @@ impl Component {
         Self::TextAreaControl,
         Self::TextAreaCounter,
         Self::TextInput,
+        Self::Tooltip,
     ];
 
     /// The Astryx theme target name, such as `"button"`.
@@ -253,6 +256,7 @@ impl Component {
             Self::TextAreaControl => "text-area-control",
             Self::TextAreaCounter => "text-area-counter",
             Self::TextInput => "text-input",
+            Self::Tooltip => "tooltip",
         }
     }
 }
@@ -1154,6 +1158,7 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
     &[],
     &[],
     &[],
@@ -3453,6 +3458,7 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_LIGHT_TEXT_AREA_RULES,
+    &[],
 ];
 const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_BADGE_RULES,
@@ -3511,6 +3517,7 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_DARK_TEXT_AREA_RULES,
+    &[],
 ];
 const BUTTER_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0x225BFFFF),
@@ -4747,6 +4754,7 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -4801,6 +4809,7 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -6402,6 +6411,7 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     GOTHIC_BANNER_CONTENT_RULES,
+    &[],
 ];
 const GOTHIC_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0xE8F1F6FF),
@@ -7652,6 +7662,7 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -7706,6 +7717,7 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -9426,6 +9438,7 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     NEUTRAL_DARK_BADGE_RULES,
@@ -9480,6 +9493,7 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -11441,6 +11455,7 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_LIGHT_TEXT_AREA_RULES,
+    &[],
 ];
 const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     STONE_DARK_BADGE_RULES,
@@ -11499,6 +11514,7 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_DARK_TEXT_AREA_RULES,
+    &[],
 ];
 const STONE_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0x25252AFF),
@@ -13317,6 +13333,7 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_LIGHT_BANNER_CONTENT_RULES,
+    &[],
 ];
 const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     Y2K_DARK_BADGE_RULES,
@@ -13375,6 +13392,7 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_DARK_BANNER_CONTENT_RULES,
+    &[],
 ];
 const Y2K_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0x2D241BFF),

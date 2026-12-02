@@ -741,6 +741,53 @@ impl Render for Gallery {
                     ),
             );
 
+        let tooltips = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                row()
+                    .child(
+                        Tooltip::new("tooltip-above", Button::new("tip-above", "Above"))
+                            .content("Saves a copy to your drafts"),
+                    )
+                    .child(
+                        Tooltip::new("tooltip-below", Button::new("tip-below", "Below"))
+                            .placement(PopoverPlacement::Below)
+                            .alignment(PopoverAlignment::Start)
+                            .content("Lines up with the trigger's start"),
+                    )
+                    .child(
+                        Tooltip::new("tooltip-end", Button::new("tip-end", "Beside"))
+                            .placement(PopoverPlacement::End)
+                            .content("Opens at the trigger's end"),
+                    ),
+            )
+            .child(
+                row().child(Text::new("Median latency is")).child(
+                    Tooltip::text("tooltip-latency", "120 ms")
+                        .content("Measured over the last 24 hours"),
+                ),
+            )
+            .child(
+                row()
+                    .child(
+                        Tooltip::new("tooltip-off", Button::new("tip-off", "Disabled"))
+                            .enabled(false)
+                            .content("Never shows"),
+                    )
+                    .child(
+                        Tooltip::new(
+                            "tooltip-shown",
+                            Button::new("tip-shown", "Shown at start")
+                                .variant(ButtonVariant::Secondary),
+                        )
+                        .placement(PopoverPlacement::End)
+                        .default_open(true)
+                        .content("Hover and leave to hide it"),
+                    ),
+            );
+
         let dividers = div()
             .flex()
             .flex_col()
@@ -805,6 +852,11 @@ impl Render for Gallery {
                                         "Popover",
                                         "Click a trigger or press Enter; Escape closes.",
                                         popovers,
+                                    ))
+                                    .child(section(
+                                        "Tooltip",
+                                        "Rest the pointer on a trigger, or Tab to it.",
+                                        tooltips,
                                     )),
                             )
                             .child(

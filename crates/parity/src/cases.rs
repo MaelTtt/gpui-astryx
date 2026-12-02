@@ -16,7 +16,7 @@ use gpui_astryx::{
     ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem, ListStyle, ParentElement as _, Popover,
     PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
     SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Styled as _, Switch, Tab,
-    TabList, TabListLayout, Text, TextArea, TextColor, TextInput, TextRole,
+    TabList, TabListLayout, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
     prelude::FluentBuilder as _, px,
 };
 
@@ -55,6 +55,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TextInputProps>("TextInput", false, text_input),
     mapping::<TextAreaProps>("TextArea", false, text_area),
     mapping::<PopoverProps>("Popover", true, popover),
+    mapping::<TooltipProps>("Tooltip", true, tooltip),
 ];
 
 const fn mapping<T: DeserializeOwned>(
@@ -928,6 +929,60 @@ fn popover(
         .into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TooltipProps {
+    content: Value,
+    placement: Option<Astryx<PopoverPlacement>>,
+    alignment: Option<Astryx<PopoverAlignment>>,
+    is_open: Option<bool>,
+    has_hover_indication: Option<bool>,
+}
+
+fn tooltip(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TooltipProps = parse(props)?;
+    let tooltip = if let Some(Value::String(text)) = children.value {
+        children.used = true;
+        Tooltip::text(id.clone(), text.clone())
+    } else {
+        let mut trigger = children.elements(&id)?;
+        match (trigger.pop(), trigger.is_empty()) {
+            (Some(trigger), true) => Tooltip::new(id.clone(), trigger),
+            _ => return Err("children must be text or one trigger component".into()),
+        }
+    };
+    let tooltip = match &p.content {
+        Value::String(text) => tooltip.content(text.clone()),
+        content => {
+            let content_id = ElementId::Name(format!("{id}-content").into());
+            let mut content = Children {
+                value: Some(content),
+                used: false,
+            }
+            .elements(&content_id)
+            .map_err(|e| format!("content: {e}"))?;
+            match (content.pop(), content.is_empty()) {
+                (Some(content), true) => tooltip.content(content),
+                _ => return Err("content must be text or one component".into()),
+            }
+        }
+    };
+    Ok(tooltip
+        .when_some(p.placement, |tooltip, placement| {
+            tooltip.placement(placement.0)
+        })
+        .when_some(p.alignment, |tooltip, alignment| {
+            tooltip.alignment(alignment.0)
+        })
+        .when_some(p.is_open, Tooltip::open)
+        .when_some(p.has_hover_indication, Tooltip::hover_indication)
+        .into_any_element())
+}
+
 /// A divider fills its parent, which a case shrinks to fit; `style` gives
 /// it a size, as a page would.
 #[derive(Deserialize)]
@@ -1175,6 +1230,8 @@ mod tests {
             ("TextArea", "size", names::<ElementSize>()),
             ("Popover", "placement", names::<PopoverPlacement>()),
             ("Popover", "alignment", names::<PopoverAlignment>()),
+            ("Tooltip", "placement", names::<PopoverPlacement>()),
+            ("Tooltip", "alignment", names::<PopoverAlignment>()),
         ];
         let mut problems = Vec::new();
         for (component, prop, ours) in checks {

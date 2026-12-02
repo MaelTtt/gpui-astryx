@@ -102,6 +102,8 @@ pub(crate) struct CasePaint {
     pub shadows: Vec<PaintShadow>,
     /// Glyphs and icons: the pixels a rasterizer inks.
     pub ink: Vec<Ink>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub decorations: Vec<Decoration>,
     /// Each text element's unrounded width (web only).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub runs: Vec<RunWidth>,
@@ -165,6 +167,16 @@ pub(crate) struct RunWidth {
     /// The `TextLine::run` it measures.
     pub run: u32,
     pub width: f32,
+}
+
+/// A text decoration. Chrome draws one inside the decorated element where
+/// the page cannot measure it, so the web side reports that element's box
+/// and the decoration's color; GPUI's side reports each stroke it painted.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub(crate) struct Decoration {
+    pub rect: [f32; 4],
+    pub color: String,
+    pub what: String,
 }
 
 /// A filled or bordered rectangle.

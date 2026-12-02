@@ -16,7 +16,7 @@ use gpui_astryx::{
     Modifiers, ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList,
     RadioListItem, Render, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
     SharedString, Styled as _, Switch, Tab, TabList, TestAppContext, Text, TextArea, TextInput,
-    TextRole, Theme, VisualTestContext, Window,
+    TextRole, Theme, Tooltip, VisualTestContext, Window,
     base::Root,
     div, point, px,
     tokens::{Mode, themes},
@@ -899,6 +899,252 @@ fn controlled_popover_reports_requests(cx: &mut TestAppContext) {
     press(cx, "escape");
     assert_eq!(*requests.borrow(), [true, false]);
     assert!(popover_shown(cx, &painted));
+}
+
+/// Where a tooltip's content painted in the last frame, if it showed.
+type Shown = Rc<Cell<Option<gpui::Point<gpui::Pixels>>>>;
+
+/// A tooltip whose content records where it paints.
+fn tooltip(
+    shown: &Shown,
+    trigger: impl Fn() -> Tooltip + 'static,
+    configure: impl Fn(Tooltip) -> Tooltip + 'static,
+) -> impl Fn() -> AnyElement + 'static {
+    let shown = shown.clone();
+    move || {
+        let shown = shown.clone();
+        configure(
+            trigger().content(
+                div().size(px(40.0)).child(
+                    gpui_astryx::canvas(
+                        move |bounds, _, _| shown.set(Some(bounds.center())),
+                        |_, _, _, _| {},
+                    )
+                    .size_full(),
+                ),
+            ),
+        )
+        .into_any_element()
+    }
+}
+
+fn button_tooltip() -> Tooltip {
+    Tooltip::new("hint", Button::new("trigger", "Save"))
+}
+
+/// Where the tooltip's content shows, if it does. Like a popover, it shows
+/// from the frame after it opens, so this draws twice.
+fn tooltip_shown(cx: &mut VisualTestContext, shown: &Shown) -> Option<(f32, f32)> {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    shown.set(None);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    shown.get().map(|p| (f32::from(p.x), f32::from(p.y)))
+}
+
+fn hover(cx: &mut VisualTestContext, x: f32, y: f32) {
+    cx.simulate_mouse_move(point(px(x), px(y)), None, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+/// GPUI reports focus moves only in the active window, which a test window
+/// is not until asked.
+fn activate(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        window.activate_window();
+        window.draw(cx).clear(cx);
+    });
+}
+
+fn wait(cx: &mut VisualTestContext, ms: u64) {
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(ms));
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn tooltip_shows_after_the_pointer_rests_and_hides_when_it_leaves(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let cx = mount(cx, tooltip(&shown, button_tooltip, |tooltip| tooltip));
+    assert!(tooltip_shown(cx, &shown).is_none());
+
+    hover(cx, 10.0, 10.0);
+    wait(cx, 100);
+    assert!(
+        tooltip_shown(cx, &shown).is_none(),
+        "it waits for the delay"
+    );
+    wait(cx, 150);
+    assert!(tooltip_shown(cx, &shown).is_some(), "200 ms on, it shows");
+
+    hover(cx, 290.0, 290.0);
+    wait(cx, 50);
+    assert!(
+        tooltip_shown(cx, &shown).is_some(),
+        "the pointer has a moment to reach the tooltip"
+    );
+    wait(cx, 100);
+    assert!(tooltip_shown(cx, &shown).is_none(), "then it hides");
+}
+
+#[gpui::test]
+fn tooltip_stays_while_the_pointer_is_over_it(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let cx = mount(cx, tooltip(&shown, button_tooltip, |tooltip| tooltip));
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    let (x, y) = tooltip_shown(cx, &shown).expect("shown");
+
+    hover(cx, x, y);
+    wait(cx, 500);
+    assert!(tooltip_shown(cx, &shown).is_some());
+
+    hover(cx, 290.0, 290.0);
+    wait(cx, 150);
+    assert!(tooltip_shown(cx, &shown).is_none());
+}
+
+#[gpui::test]
+fn pressing_the_trigger_hides_its_tooltip(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount(
+        cx,
+        tooltip(
+            &shown,
+            {
+                let clicks = clicks.clone();
+                move || {
+                    let clicks = clicks.clone();
+                    Tooltip::new(
+                        "hint",
+                        Button::new("trigger", "Save")
+                            .on_click(move |_, _, _| clicks.set(clicks.get() + 1)),
+                    )
+                }
+            },
+            |tooltip| tooltip,
+        ),
+    );
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    assert!(tooltip_shown(cx, &shown).is_some());
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 1, "the trigger still takes the click");
+    assert!(tooltip_shown(cx, &shown).is_none());
+}
+
+#[gpui::test]
+fn text_tooltip_shows_on_keyboard_focus_and_takes_escape(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let escapes = Rc::new(Cell::new(0));
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let build = tooltip(&shown, || Tooltip::text("hint", "Latency"), {
+        let changes = changes.clone();
+        move |tooltip| {
+            let changes = changes.clone();
+            tooltip.on_open_change(move |open, _, _| changes.borrow_mut().push(*open))
+        }
+    });
+    let cx = mount_in_root(cx, {
+        let escapes = escapes.clone();
+        move || {
+            let escapes = escapes.clone();
+            div()
+                .on_key_down(move |event, _, _| {
+                    if event.keystroke.key == "escape" {
+                        escapes.set(escapes.get() + 1);
+                    }
+                })
+                .child(build())
+                .into_any_element()
+        }
+    });
+
+    activate(cx);
+    press(cx, "tab");
+    assert!(
+        tooltip_shown(cx, &shown).is_some(),
+        "Tab focuses the text and shows its tooltip at once"
+    );
+    press(cx, "escape");
+    assert!(tooltip_shown(cx, &shown).is_none(), "Escape hides it");
+    assert_eq!(escapes.get(), 0, "and goes no further");
+    press(cx, "escape");
+    assert_eq!(escapes.get(), 1, "a hidden tooltip lets Escape through");
+    assert_eq!(*changes.borrow(), [true, false]);
+}
+
+#[gpui::test]
+fn tooltip_ignores_focus_from_a_click(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let cx = mount(
+        cx,
+        tooltip(
+            &shown,
+            || Tooltip::text("hint", "Latency"),
+            |tooltip| tooltip,
+        ),
+    );
+    activate(cx);
+    click(cx, 10.0, 10.0);
+    assert!(cx.update(|window, cx| window.focused(cx).is_some()));
+    assert!(
+        tooltip_shown(cx, &shown).is_none(),
+        "focus that is not visible shows nothing"
+    );
+}
+
+#[gpui::test]
+fn controlled_tooltip_reports_requests(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let shown = Shown::default();
+    let cx = mount_in_root(
+        cx,
+        tooltip(&shown, || Tooltip::text("hint", "Latency"), {
+            let (open, requests) = (open.clone(), requests.clone());
+            move |tooltip| {
+                let requests = requests.clone();
+                tooltip
+                    .open(open.get())
+                    .on_open_change(move |next, _, _| requests.borrow_mut().push(*next))
+            }
+        }),
+    );
+
+    activate(cx);
+    press(cx, "tab");
+    assert_eq!(*requests.borrow(), [true]);
+    assert!(
+        tooltip_shown(cx, &shown).is_none(),
+        "it shows what `open` says"
+    );
+
+    open.set(true);
+    assert!(tooltip_shown(cx, &shown).is_some());
+    press(cx, "escape");
+    assert_eq!(*requests.borrow(), [true, false]);
+    assert!(tooltip_shown(cx, &shown).is_some());
+
+    hover(cx, 290.0, 290.0);
+    wait(cx, 500);
+    assert!(
+        tooltip_shown(cx, &shown).is_some(),
+        "leaving changes nothing"
+    );
+}
+
+#[gpui::test]
+fn disabled_tooltip_does_not_open(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let cx = mount(
+        cx,
+        tooltip(&shown, button_tooltip, |tooltip| tooltip.enabled(false)),
+    );
+    hover(cx, 10.0, 10.0);
+    wait(cx, 500);
+    assert!(tooltip_shown(cx, &shown).is_none());
 }
 
 #[gpui::test]

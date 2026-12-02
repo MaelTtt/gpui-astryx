@@ -72,6 +72,13 @@ top-left corner:
 - `fonts`: the font families each side drew the case's text with, and how
   many characters each. A case whose two sides used different fonts fails,
   and so does a side that drew glyphs but recorded no font.
+- `decorations`: a text decoration line (an underline) and its color. On
+  the web, the decorated element's rect; in GPUI, each stroke it painted.
+  GPUI's strokes for a decoration must lie on the element's rows, span its
+  text to within a pixel at each end and have its color (that of the most
+  opaque stroke; the others are the antialiased rows beside it). The
+  screenshots compare the rest, dashes included. A glyph's ink in the
+  screenshots is measured off the decoration's rows.
 - `warnings`: paint the extractor cannot measure, such as pseudo-element
   content. A case with a warning fails.
 
@@ -204,8 +211,11 @@ A case with `"overlay": true` opens something over the page, such as an open
   whole pixels, grown by the margin (`overlay_shot` in `format.rs`, and
   `captureRect` in `run.mjs`). Each side records where its screenshot
   starts (`shotOrigin`, from the case's corner), and the comparison maps
-  CSS pixels into the screenshots from the web side's. When the two origins
-  differ, the overlay opened somewhere else, which is a finding.
+  CSS pixels into the screenshots from the web side's. Chrome can place an
+  overlay at a fractional position, so the origins can differ by a whole
+  pixel; GPUI's screenshot is then redrawn over the web's area. Origins
+  more than a pixel apart mean the overlay opened somewhere else, which is
+  a finding.
 - A popover opened by a click takes focus without a focus ring. On the web,
   focus first moves by a pointer click to a throwaway button before the case
   renders, as Chrome would otherwise ring the focus the popover takes; GPUI

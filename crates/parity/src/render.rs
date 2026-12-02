@@ -25,8 +25,8 @@ use crate::{
     cases,
     fonts::RecordingTextSystem,
     format::{
-        Capture, Case, CaseFile, CasePaint, Ink, PaintBox, PaintShadow, State, VIEWPORT, hex,
-        normalize_radii, overlay_shot, round2,
+        Capture, Case, CaseFile, CasePaint, Decoration, Ink, PaintBox, PaintShadow, State,
+        VIEWPORT, hex, normalize_radii, overlay_shot, round2,
     },
 };
 
@@ -953,15 +953,32 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
             );
         }
     }
-    let underlines = scene
-        .underlines
-        .iter()
-        .filter(|u| within(&u.bounds))
-        .count();
-    if underlines > 0 {
-        paint.warnings.push(format!(
-            "{underlines} underline(s) painted; underlines are not compared yet"
-        ));
+    for (n, u) in scene.underlines.iter().enumerate() {
+        if !within(&u.bounds) || !shown(&u.bounds, &u.content_mask) {
+            continue;
+        }
+        if u.wavy.as_bool() {
+            paint.warnings.push(format!(
+                "underline #{n} is wavy; wavy underlines are not compared yet"
+            ));
+        }
+        // gpui-pre-wgpu's shader applies a straight underline's alpha twice
+        // (`fs_underline`): that is what shows.
+        let shown_color = if u.wavy.as_bool() {
+            u.color
+        } else {
+            gpui_astryx::Hsla {
+                a: u.color.a * u.color.a,
+                ..u.color
+            }
+        };
+        if let Some(c) = color(shown_color) {
+            paint.decorations.push(Decoration {
+                rect: rect(&u.bounds),
+                color: c,
+                what: format!("underline #{n}"),
+            });
+        }
     }
     paint
 }
