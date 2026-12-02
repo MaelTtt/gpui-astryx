@@ -10,14 +10,14 @@ use serde::{
 use serde_json::{Map, Value};
 
 use gpui_astryx::{
-    AnyElement, AstryxValue, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
-    Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Divider, DividerVariant,
-    ElementId, ElementSize, Elevation, Heading, InputStatus, InputStatusType, IntoElement as _,
-    ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem, ListStyle, ParentElement as _, Popover,
-    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Styled as _, Switch, Tab,
-    TabList, TabListLayout, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
-    prelude::FluentBuilder as _, px,
+    AnyElement, AstryxValue, AutoCapitalize, Axis, Badge, BadgeVariant, Banner, BannerContainer,
+    BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Divider,
+    DividerVariant, ElementId, ElementSize, Elevation, EnterKeyHint, Heading, InputStatus,
+    InputStatusType, IntoElement as _, ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem,
+    ListStyle, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, Styled as _, Switch, Tab, TabList, TabListLayout, Text, TextArea,
+    TextColor, TextInput, TextRole, Tooltip, prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -478,6 +478,11 @@ struct TextInputProps {
     is_required: bool,
     #[serde(default)]
     is_label_hidden: bool,
+    enter_key_hint: Option<Astryx<EnterKeyHint>>,
+    auto_capitalize: Option<Astryx<AutoCapitalize>>,
+    has_auto_correct: Option<bool>,
+    #[serde(default)]
+    has_auto_focus: bool,
 }
 
 fn text_input(
@@ -495,6 +500,12 @@ fn text_input(
         .optional(p.is_optional)
         .required(p.is_required)
         .label_hidden(p.is_label_hidden)
+        .autofocus(p.has_auto_focus)
+        .when_some(p.enter_key_hint, |input, hint| input.enter_key_hint(hint.0))
+        .when_some(p.auto_capitalize, |input, capitalize| {
+            input.auto_capitalize(capitalize.0)
+        })
+        .when_some(p.has_auto_correct, TextInput::auto_correct)
         .when_some(p.placeholder, TextInput::placeholder)
         .when_some(p.description, TextInput::description)
         .when_some(p.width, |input, width| input.width(px(width)))
@@ -525,6 +536,11 @@ struct TextAreaProps {
     is_required: bool,
     #[serde(default)]
     is_label_hidden: bool,
+    enter_key_hint: Option<Astryx<EnterKeyHint>>,
+    auto_capitalize: Option<Astryx<AutoCapitalize>>,
+    has_auto_correct: Option<bool>,
+    #[serde(default)]
+    has_auto_focus: bool,
 }
 
 fn text_area(
@@ -541,6 +557,12 @@ fn text_area(
         .optional(p.is_optional)
         .required(p.is_required)
         .label_hidden(p.is_label_hidden)
+        .autofocus(p.has_auto_focus)
+        .when_some(p.enter_key_hint, |area, hint| area.enter_key_hint(hint.0))
+        .when_some(p.auto_capitalize, |area, capitalize| {
+            area.auto_capitalize(capitalize.0)
+        })
+        .when_some(p.has_auto_correct, TextArea::auto_correct)
         .when_some(p.rows, TextArea::rows)
         .when_some(p.max_length, TextArea::max_length)
         .when_some(p.placeholder, TextArea::placeholder)
@@ -1130,10 +1152,11 @@ mod tests {
     use std::collections::BTreeSet;
 
     use gpui_astryx::{
-        AstryxValue, Axis, BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant,
-        ControlSize, DividerVariant, ElementSize, Elevation, InputStatusType, ItemAlign,
-        ListDensity, ListEdge, ListStyle, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
-        SegmentedControlLayout, TabListLayout, TextColor, TextRole,
+        AstryxValue, AutoCapitalize, Axis, BadgeVariant, BannerContainer, BannerStatus,
+        ButtonVariant, CardVariant, ControlSize, DividerVariant, ElementSize, Elevation,
+        EnterKeyHint, InputStatusType, ItemAlign, ListDensity, ListEdge, ListStyle,
+        PopoverAlignment, PopoverPlacement, ProgressBarVariant, SegmentedControlLayout,
+        TabListLayout, TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -1234,6 +1257,10 @@ mod tests {
             ("ListItem", "align", names::<ItemAlign>()),
             ("TextInput", "size", names::<ElementSize>()),
             ("TextArea", "size", names::<ElementSize>()),
+            ("TextInput", "enterKeyHint", names::<EnterKeyHint>()),
+            ("TextInput", "autoCapitalize", names::<AutoCapitalize>()),
+            ("TextArea", "enterKeyHint", names::<EnterKeyHint>()),
+            ("TextArea", "autoCapitalize", names::<AutoCapitalize>()),
             ("Popover", "placement", names::<PopoverPlacement>()),
             ("Popover", "alignment", names::<PopoverAlignment>()),
             ("Tooltip", "placement", names::<PopoverPlacement>()),

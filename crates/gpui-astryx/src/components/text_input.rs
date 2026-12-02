@@ -135,8 +135,10 @@ impl RenderOnce for TextInput {
         let icons = &cx.theme().astryx().icons;
         let themed = base.component(Component::TextInput, &props);
 
-        let slot = window.use_keyed_state(f.id.clone(), cx, EditorSlot::<InputState>::new);
-        let editor = slot.read(cx).editor.clone();
+        let traits = f.traits;
+        let slot = window.use_keyed_state(f.id.clone(), cx, move |window, cx| {
+            EditorSlot::<InputState>::new(traits, window, cx)
+        });
         let sync = Sync {
             config: f.engine_config(self.masked, 1),
             style: editor_style(t),
@@ -145,9 +147,13 @@ impl RenderOnce for TextInput {
             handlers: Handlers {
                 change: f.on_change.clone(),
                 enter: self.on_enter.clone().filter(|_| !f.disabled),
+                ..Handlers::default()
             },
+            traits,
+            autofocus: f.autofocus,
         };
         slot.update(cx, |slot, cx| slot.sync(sync, window, cx));
+        let editor = slot.read(cx).editor.clone();
 
         let focus = editor.read(cx).focus_handle(cx);
         let disabled = f.disabled;
@@ -225,7 +231,11 @@ mod tests {
             .label_hidden(true)
             .width(px(320.0))
             .on_change(|_, _, _| {})
-            .on_enter(|_, _| {});
+            .on_enter(|_, _| {})
+            .enter_key_hint(crate::EnterKeyHint::Go)
+            .auto_capitalize(crate::AutoCapitalize::Words)
+            .auto_correct(false)
+            .autofocus(true);
         let f = &input.field;
         assert_eq!(f.value.as_ref(), "Ada");
         assert_eq!(f.placeholder.as_ref(), "Your name");
@@ -239,5 +249,9 @@ mod tests {
         );
         assert_eq!(f.width, Some(px(320.0)));
         assert!(f.on_change.is_some() && input.on_enter.is_some());
+        assert_eq!(f.traits.enter_key_hint, Some(crate::EnterKeyHint::Go));
+        assert_eq!(f.traits.auto_capitalize, Some(crate::AutoCapitalize::Words));
+        assert_eq!(f.traits.auto_correct, Some(false));
+        assert!(f.autofocus);
     }
 }

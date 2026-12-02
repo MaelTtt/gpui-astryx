@@ -69,10 +69,10 @@ cargo run -- --theme matcha --mode dark
 | `SegmentedControl` | controlled; sm, md, lg; hug, fill; icons, icon-only segments; disabled group or segment; the selection slides between segments (reduced motion moves it at once) |
 | `TabList`, `Tab` | controlled; sm, md, lg; hug, fill; divider; icons, selected icons, end content, icon-only tabs; disabled tab; the underline and label color fade to the new tab; arrow keys, Home and End move between tabs |
 | `ProgressBar` | value, max; accent, success, warning, error, neutral; value label with custom format; indeterminate (reduced motion pulses); disabled; hidden label |
-| `TextInput` | controlled; placeholder; description; sm, md, lg; disabled, read-only; password (masked); optional, required marker; error, warning, success status with message; width; hidden label; on Enter |
+| `TextInput` | controlled; placeholder; description; sm, md, lg; disabled, read-only; password (masked); optional, required marker; error, warning, success status with message; width; hidden label; on Enter; autofocus; touch-keyboard Enter hint, capitalization, autocorrect |
 | `Popover` | controlled or uncontrolled; above, below, start, end; start, center, end alignment; at least the trigger's width, or a fixed width; padding; light dismiss; Escape closes; focus moves in and back |
 | `Tooltip` | controlled or uncontrolled; above, below, start, end; start, center, end alignment; flips and stays inside the window; show and hide delays; opens on hover and keyboard focus, hides on press and Escape; disabled; text triggers with a dashed underline |
-| `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message; width; hidden label; Tab moves focus |
+| `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message; width; hidden label; Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
 
 Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
 from `gpui-base`, GPUI Kit's unstyled layer. Astryx's focus outline is drawn
@@ -247,14 +247,19 @@ the pinned packages.
   Astryx's English applies English plural and digit-group rules.
 - `TextInput` has no start icon, clear button, loading spinner, label
   tooltip, disabled message, or detached and tooltip status variants, and
-  does not join an `InputGroup`. Touch-keyboard and autofill hints
-  (`inputMode`, `enterKeyHint`, `autoCapitalize`, `autoComplete`,
-  autocorrect, spellcheck) have no GPUI counterpart.
+  does not join an `InputGroup`. It passes `enterKeyHint`,
+  `autoCapitalize` and `hasAutoCorrect` to a touch keyboard, but GPUI
+  asks for no keyboard layout (`inputMode`), knows no autofill
+  (`autoComplete`), and ties spellcheck to autocorrect (`hasSpellCheck`).
+  Unset, GPUI Kit turns capitalization and autocorrect off, where a browser
+  keeps its own defaults.
 - `TextArea` has the same gaps as `TextInput`, and no resize grip
   (Astryx web lets users drag its height). A word that fills a line exactly,
   followed by a space, wraps to the next line in GPUI, where CSS lets the
-  space hang past the edge. `htmlMaxLength`, paste, focus and blur
-  callbacks, autofocus and spellcheck are not ported.
+  space hang past the edge. `on_paste` reports the pasted text but cannot
+  stop the paste. `htmlMaxLength` is not ported: GPUI Kit's multi-line
+  state has no length cap or edit validator, and refusing an edit after the
+  fact would move the caret.
 
 ### Coverage
 
@@ -280,8 +285,8 @@ ported (see above) or ported without a parity mapping yet:
 | `SegmentedControl` | `value`, `label`, `size`, `layout`, `isDisabled`, `children` | `onChange`, `disabledMessage`, `xstyle` |
 | `TabList` | `value`, `size`, `layout`, `hasDivider`, `children` | `onChange`, `isFullBleed`, `role`, `overflow`, `xstyle` |
 | `List` | `children`, `density`, `hasDividers`, `edge`, `header`, `listStyle`, `start` | `animatedLayout`, `reorderable`, `edgeCompensation`, `xstyle` |
-| `TextInput` | `type`, `label`, `value`, `size`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `placeholder`, `status`, `width` | `onChange`, `changeAction`, `onEnter`, `onKeyDown`, `disabledMessage`, `isLoading`, `labelTooltip`, `startIcon`, `statusVariant`, `hasClear`, `hasAutoFocus`, `htmlName`, `autoComplete`, `enterKeyHint`, `inputMode`, `autoCapitalize`, `hasAutoCorrect`, `hasSpellCheck`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
-| `TextArea` | `label`, `value`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `placeholder`, `rows`, `maxLength`, `status`, `size`, `width` | `ref`, `onChange`, `changeAction`, `disabledMessage`, `isLoading`, `htmlMaxLength`, `statusVariant`, `labelTooltip`, `startIcon`, `hasSpellCheck`, `hasAutoFocus`, `onPaste`, `htmlName`, `onFocus`, `onBlur`, `autoComplete`, `enterKeyHint`, `inputMode`, `autoCapitalize`, `hasAutoCorrect`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `TextInput` | `type`, `label`, `value`, `size`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `placeholder`, `status`, `hasAutoFocus`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `onChange`, `changeAction`, `onEnter`, `onKeyDown`, `disabledMessage`, `isLoading`, `labelTooltip`, `startIcon`, `statusVariant`, `hasClear`, `htmlName`, `autoComplete`, `inputMode`, `hasSpellCheck`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `TextArea` | `label`, `value`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `placeholder`, `rows`, `maxLength`, `status`, `hasAutoFocus`, `size`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `ref`, `onChange`, `changeAction`, `disabledMessage`, `isLoading`, `htmlMaxLength`, `statusVariant`, `labelTooltip`, `startIcon`, `hasSpellCheck`, `onPaste`, `htmlName`, `onFocus`, `onBlur`, `autoComplete`, `inputMode`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `Popover` | `children`, `content`, `placement`, `alignment`, `isOpen`, `width`, `hasCloseButton`, `closeButtonLabel` | `anchorRef`, `onOpenChange`, `isEnabled`, `padding`, `label`, `role`, `isModal`, `hasAutoFocus`, `hasLightDismiss`, `hasEscapeDismiss`, `presentation`, `xstyle` |
 | `Tooltip` | `children`, `content`, `placement`, `alignment`, `hasHoverIndication`, `isOpen` | `anchorRef`, `delay`, `hideDelay`, `focusTrigger`, `touchTrigger`, `isEnabled`, `onOpenChange`, `isDefaultOpen` |
 | `RadioListItem` | `label`, `value`, `description`, `isDisabled` | `aria-label`, `align`, `startContent`, `endContent` |

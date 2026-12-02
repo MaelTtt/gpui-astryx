@@ -10,13 +10,13 @@ use std::{
 
 use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Badge, BadgeVariant, Banner,
-    BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ColorExt as _, Context,
-    ControlSize, Divider, DividerVariant, Elevation, Heading, InputStatus, InteractiveElement as _,
-    IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, List, ListItem, ListStyle,
-    Modifiers, ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList,
-    RadioListItem, Render, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    SharedString, Styled as _, Switch, Tab, TabList, TestAppContext, Text, TextArea, TextInput,
-    TextRole, Theme, Tooltip, VisualTestContext, Window,
+    BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem, ColorExt as _,
+    Context, ControlSize, Divider, DividerVariant, Elevation, EnterKeyHint, Heading, InputStatus,
+    InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
+    List, ListItem, ListStyle, Modifiers, ParentElement as _, Popover, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, Render, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, SharedString, Styled as _, Switch, Tab, TabList, TestAppContext, Text,
+    TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
     base::Root,
     div, point, px,
     tokens::{Mode, themes},
@@ -772,6 +772,88 @@ fn text_area(
         )
         .into_any_element()
     }
+}
+
+#[gpui::test]
+fn a_new_keyboard_trait_keeps_the_text_and_focus(cx: &mut TestAppContext) {
+    // gpui-base fixes the traits when it builds an engine, so the field
+    // builds a new one for them.
+    let hint = Rc::new(Cell::new(EnterKeyHint::Search));
+    let value = Rc::new(RefCell::new(SharedString::from("Ad")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        text_input(&value, &reported, true, {
+            let hint = hint.clone();
+            move |input| input.enter_key_hint(hint.get())
+        }),
+    );
+    click(cx, FIELD.0, FIELD.1);
+    hint.set(EnterKeyHint::Send);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "end");
+    cx.simulate_input("a");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*value.borrow(), "Ada");
+}
+
+#[gpui::test]
+fn an_autofocused_field_takes_focus_once(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("Ad")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        text_input(&value, &reported, true, |input| input.autofocus(true)),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "end");
+    cx.simulate_input("a");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*value.borrow(), "Ada", "typing reaches the field");
+
+    cx.update(|window, cx| window.blur(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_input("m");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*value.borrow(), "Ada", "it does not take focus back");
+}
+
+#[gpui::test]
+fn text_area_reports_focus_blur_and_paste(cx: &mut TestAppContext) {
+    let events = Rc::new(RefCell::new(Vec::<String>::new()));
+    let value = Rc::new(RefCell::new(SharedString::from("Ad")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        text_area(&value, &reported, true, {
+            let events = events.clone();
+            move |area| {
+                let (focus, blur, paste) = (events.clone(), events.clone(), events.clone());
+                area.on_focus(move |_, _| focus.borrow_mut().push("focus".into()))
+                    .on_blur(move |_, _| blur.borrow_mut().push("blur".into()))
+                    .on_paste(move |text, _, _| paste.borrow_mut().push(format!("paste {text}")))
+            }
+        }),
+    );
+    activate(cx);
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "end");
+    cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("a".into())));
+    press(
+        cx,
+        if cfg!(target_os = "macos") {
+            "cmd-v"
+        } else {
+            "ctrl-v"
+        },
+    );
+    assert_eq!(&*value.borrow(), "Ada", "the paste goes ahead");
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.draw(cx).clear(cx);
+    });
+    assert_eq!(*events.borrow(), ["focus", "paste a", "blur"]);
 }
 
 #[gpui::test]

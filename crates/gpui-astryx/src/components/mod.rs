@@ -41,6 +41,7 @@ pub use switch::Switch;
 pub use tabs::{Tab, TabList, TabListLayout};
 pub use text::{Heading, Text, TextColor, TextRole};
 pub use text_area::TextArea;
+pub use text_field::{AutoCapitalize, EnterKeyHint};
 pub use text_input::{InputStatus, InputStatusType, TextInput};
 pub use tooltip::Tooltip;
 

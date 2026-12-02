@@ -3,7 +3,7 @@ use gpui::{
     App, Edges, ElementId, Focusable as _, Font, FontWeight, Hsla, InteractiveElement as _,
     IntoElement, MouseButton, ParentElement as _, Pixels, RenderOnce, SharedString, Styled as _,
     TextRun, Window,
-    base::input::{IndentInline, OutdentInline, Textarea, TextareaState},
+    base::input::{IndentInline, OutdentInline, Paste, Textarea, TextareaState},
     div,
     prelude::FluentBuilder as _,
     px,
@@ -15,8 +15,8 @@ use super::{
     focus::hover_group,
     icon::{Glyph, icon},
     text_field::{
-        EditorSlot, FieldFrame, FieldProps, Handlers, Sync, editor_style, field_setters,
-        shows_focus, status_icon,
+        ChangeHandler, EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync,
+        editor_style, field_setters, shows_focus, status_icon,
     },
 };
 use crate::{
@@ -38,6 +38,9 @@ pub struct TextArea {
     field: FieldProps,
     rows: usize,
     max_length: Option<usize>,
+    on_focus: Option<FocusChangeHandler>,
+    on_blur: Option<FocusChangeHandler>,
+    on_paste: Option<ChangeHandler>,
 }
 
 impl TextArea {
@@ -47,6 +50,9 @@ impl TextArea {
             field: FieldProps::new(id.into(), label.into()),
             rows: 3,
             max_length: None,
+            on_focus: None,
+            on_blur: None,
+            on_paste: None,
         }
     }
 
@@ -64,6 +70,33 @@ impl TextArea {
     #[must_use]
     pub fn max_length(mut self, max_length: usize) -> Self {
         self.max_length = Some(max_length);
+        self
+    }
+
+    /// Called when the field gains focus.
+    #[must_use]
+    pub fn on_focus(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(std::rc::Rc::new(handler));
+        self
+    }
+
+    /// Called when the field loses focus.
+    #[must_use]
+    pub fn on_blur(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(std::rc::Rc::new(handler));
+        self
+    }
+
+    /// Called with the clipboard's text when the user pastes into the
+    /// field, before it is inserted; not while the field is disabled. The
+    /// paste still goes ahead, and [`on_change`](Self::on_change) reports
+    /// the result.
+    #[must_use]
+    pub fn on_paste(
+        mut self,
+        handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_paste = Some(std::rc::Rc::new(handler));
         self
     }
 }
@@ -151,8 +184,10 @@ impl RenderOnce for TextArea {
         let engine_pad_end = (pad_end - ENGINE_WRAP_MARGIN).max(0.0);
         let overhang = (ENGINE_WRAP_MARGIN - pad_end).max(0.0);
 
-        let slot = window.use_keyed_state(f.id.clone(), cx, EditorSlot::<TextareaState>::new);
-        let editor = slot.read(cx).editor.clone();
+        let traits = f.traits;
+        let slot = window.use_keyed_state(f.id.clone(), cx, move |window, cx| {
+            EditorSlot::<TextareaState>::new(traits, window, cx)
+        });
         let sync = Sync {
             config: f.engine_config(false, self.rows),
             style: editor_style(t),
@@ -166,9 +201,14 @@ impl RenderOnce for TextArea {
             handlers: Handlers {
                 change: f.on_change.clone(),
                 enter: None,
+                focus: self.on_focus.clone(),
+                blur: self.on_blur.clone(),
             },
+            traits,
+            autofocus: f.autofocus,
         };
         slot.update(cx, |slot, cx| slot.sync(sync, window, cx));
+        let editor = slot.read(cx).editor.clone();
 
         let focus = editor.read(cx).focus_handle(cx);
         let disabled = f.disabled;
@@ -274,6 +314,17 @@ impl RenderOnce for TextArea {
                 cx.stop_propagation();
                 tab_away(false, window, cx);
             })
+            .when_some(
+                self.on_paste.clone().filter(|_| !disabled),
+                |this, handler| {
+                    this.capture_action(move |_: &Paste, window, cx| {
+                        let text = cx.read_from_clipboard().and_then(|item| item.text());
+                        if let Some(text) = text {
+                            handler(&text.into(), window, cx);
+                        }
+                    })
+                },
+            )
             .when(!disabled, |this| {
                 // A press anywhere on the frame (padding, icons) focuses the
                 // field, as Astryx's `useInputContainer`.
@@ -306,7 +357,12 @@ mod tests {
             .status(InputStatus::error("Too long"))
             .label_hidden(true)
             .width(px(320.0))
-            .on_change(|_, _, _| {});
+            .on_change(|_, _, _| {})
+            .on_focus(|_, _| {})
+            .on_blur(|_, _| {})
+            .on_paste(|_, _, _| {})
+            .enter_key_hint(crate::EnterKeyHint::Send)
+            .autofocus(true);
         let f = &area.field;
         assert_eq!(f.value.as_ref(), "Ada");
         assert_eq!(f.placeholder.as_ref(), "About you");
@@ -318,6 +374,9 @@ mod tests {
         assert_eq!(f.status, Some(InputStatus::error("Too long")));
         assert_eq!(f.width, Some(px(320.0)));
         assert!(f.on_change.is_some());
+        assert!(area.on_focus.is_some() && area.on_blur.is_some() && area.on_paste.is_some());
+        assert_eq!(f.traits.enter_key_hint, Some(crate::EnterKeyHint::Send));
+        assert!(f.autofocus);
         assert_eq!(TextArea::new("a", "A").rows(0).rows, 1);
     }
 }
