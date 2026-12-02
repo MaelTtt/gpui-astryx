@@ -65,6 +65,37 @@
           "children": {"component": "Text", "props": {"display": "block"}, "children": "Inner"}
         }
       ]
+    },
+    {
+      "name": "tab-list-full-bleed",
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "activity", "isFullBleed": true, "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-full-bleed-overflow",
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "security", "isFullBleed": true, "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+          {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+          {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+          {"component": "Tab", "props": {"label": "Integrations", "value": "integrations"}},
+          {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+          {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+        ]
+      }
     }
   ]
 }

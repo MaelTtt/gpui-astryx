@@ -193,6 +193,17 @@ its layout cache misses).
 
 Both sides report a box cut down to what an ancestor's overflow clip lets
 show, so a fill slid partly out of its track compares by its visible part.
+A glyph counts when more than a device pixel of its ink shows inside its
+clip and the case's screenshot. Glyphs that show nothing on the web, under
+an opaque box painted after them (a TabList's scroll arrow) or in the
+transparent edge of a `mask-image` (`hidden` in the web capture), are left
+out of both sides' ink and to the screenshots, as either side may keep a
+sliver of one. GPUI has no masks; the gradients gpui-astryx paints over a
+masked element's faded edge are compared in the screenshots alone.
+
+Each theme is drawn anew in the browser, after its fonts load, as GPUI
+draws it: a component that measures its text as it mounts (a TabList
+scrolling its selected tab into view) sees the text it shows.
 
 ## Overlay cases
 

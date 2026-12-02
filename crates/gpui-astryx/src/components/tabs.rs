@@ -1,24 +1,34 @@
 //! Astryx's `TabList` and `Tab`: a strip of tabs with an underline under the
 //! selected one.
 
-use std::{any::type_name, rc::Rc, time::Instant};
+use std::{
+    any::type_name,
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::Instant,
+};
 
-use astryx_tokens::{Color, TypeStyle};
+use astryx_tokens::{Color, CubicBezier, TypeStyle};
 use gpui::{
-    AnyElement, App, ElementId, FocusHandle, Font, FontFeatures, FontStyle, FontWeight,
-    InteractiveElement as _, IntoElement, ParentElement as _, Refineable as _, RenderOnce,
-    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, TextRun, Window, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, Bounds, Element, ElementId, Entity, FocusHandle, Font, FontFeatures,
+    FontStyle, FontWeight, GlobalElementId, InspectorElementId, InteractiveElement as _,
+    IntoElement, LayoutId, MouseButton, ParentElement as _, Pixels, Refineable as _, RenderOnce,
+    ScrollHandle, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, TextRun,
+    Window, canvas, div, fill, linear_color_stop, linear_gradient, point,
+    prelude::FluentBuilder as _, px, size,
 };
 
 use super::{
     ElementSize, astryx_values,
     focus::{ControlFocus, hover_group, is_focus_visible},
+    icon::{Glyph, current_color_icon},
 };
 use crate::{
     AstryxStyled as _,
+    container::{self, Container},
+    fade::current_backdrop,
     i18n::translate,
-    theme::{ActiveTheme as _, ColorExt as _, FontStack},
+    theme::{ActiveTheme as _, ColorExt as _, FontStack, shadows},
 };
 
 type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
@@ -40,6 +50,40 @@ pub enum TabListLayout {
 }
 
 astryx_values!(TabListLayout { Hug => "hug", Fill => "fill" });
+
+/// What a [`TabList`] narrower than its tabs does, as in Astryx.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TabListOverflow {
+    /// Astryx picks the strategy; today that is always [`Self::Scroll`].
+    #[default]
+    Auto,
+    /// The tabs scroll sideways, with faded edges and arrows that scroll by
+    /// a page. The selected tab, and a tab taking focus, scroll into view.
+    Scroll,
+    /// No overflow handling: the tabs keep their widths and spill out.
+    Visible,
+}
+
+astryx_values!(TabListOverflow {
+    Auto => "auto",
+    Scroll => "scroll",
+    Visible => "visible",
+});
+
+/// How much of the visible strip an arrow press scrolls, Astryx's
+/// `SCROLL_PAGE_RATIO` in `TabList.tsx`.
+const SCROLL_PAGE_RATIO: f32 = 0.8;
+/// How far past an edge the strip must be scrolled to fade that edge and
+/// show its arrow, the tolerance of Astryx's `useScrollOverflow`.
+const EDGE_TOLERANCE: f32 = 1.0;
+/// Chrome's curve for a smooth `scrollBy` on desktop
+/// (`ScrollOffsetAnimationCurve`), which an arrow press runs.
+const SMOOTH_SCROLL: CubicBezier = CubicBezier {
+    x1: 0.4,
+    y1: 0.0,
+    x2: 0.0,
+    y2: 1.0,
+};
 
 /// One tab of a [`TabList`]: a value, its label, and optional icons and
 /// trailing content.
@@ -132,6 +176,8 @@ pub struct TabList {
     size: ElementSize,
     layout: TabListLayout,
     divider: bool,
+    overflow: TabListOverflow,
+    full_bleed: bool,
     on_change: Option<ChangeHandler>,
     style: StyleRefinement,
 }
@@ -146,6 +192,8 @@ impl TabList {
             size: ElementSize::default(),
             layout: TabListLayout::default(),
             divider: false,
+            overflow: TabListOverflow::default(),
+            full_bleed: false,
             on_change: None,
             style: StyleRefinement::default(),
         }
@@ -199,6 +247,24 @@ impl TabList {
         self
     }
 
+    /// What happens when the tabs are wider than the list; they scroll by
+    /// default.
+    #[must_use]
+    pub fn overflow(mut self, overflow: TabListOverflow) -> Self {
+        self.overflow = overflow;
+        self
+    }
+
+    /// Reach out through the inline padding of the container the list sits
+    /// in (a [`Card`](crate::Card)), so a divider spans the container's
+    /// width; the first and last labels stay on the container's content
+    /// edge. Outside a container it changes nothing.
+    #[must_use]
+    pub fn full_bleed(mut self, full_bleed: bool) -> Self {
+        self.full_bleed = full_bleed;
+        self
+    }
+
     /// Called with the value of the tab picked, by reference so
     /// `cx.listener` fits. As in Astryx, picking the selected tab calls it
     /// too.
@@ -232,11 +298,59 @@ struct Fade {
     started: Instant,
 }
 
+/// What a scrolling list keeps across frames.
+struct StripScroll {
+    handle: ScrollHandle,
+    /// The selected value it last scrolled into view, once it has drawn.
+    revealed: Option<Option<SharedString>>,
+    /// The tab that had focus when it last drew; a tab taking focus is
+    /// scrolled into view.
+    focused: Option<SharedString>,
+    /// The strip's width when it last drew: a list that narrows scrolls its
+    /// selected tab back into view.
+    width: Option<Pixels>,
+    /// How far the strip scrolls, as Chrome rounds it.
+    furthest: f32,
+    glide: Option<Glide>,
+}
+
+/// An arrow press's smooth scroll, in pixels scrolled from the start.
+#[derive(Clone, Copy)]
+struct Glide {
+    from: f32,
+    to: f32,
+    started: Instant,
+    /// In seconds.
+    duration: f32,
+}
+
+impl Glide {
+    /// Where the scroll is at `now`, and whether it has arrived.
+    fn at(&self, now: Instant) -> (f32, bool) {
+        let progress = if self.duration > 0.0 {
+            ((now - self.started).as_secs_f32() / self.duration).min(1.0)
+        } else {
+            1.0
+        };
+        (
+            self.from + (self.to - self.from) * SMOOTH_SCROLL.ease(progress),
+            progress >= 1.0,
+        )
+    }
+}
+
 impl RenderOnce for TabList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let label = self
             .label
             .unwrap_or_else(|| translate(cx, "@astryx.tabList.label", &[]));
+        let backdrop = current_backdrop(cx);
+        let reach = if self.full_bleed {
+            container::current(cx).unwrap_or_default()
+        } else {
+            Container::default()
+        };
+        let icons = &cx.theme().astryx().icons;
         let t = cx.tokens();
         let font = cx.theme().body_font().clone();
         let c = &t.color;
@@ -290,22 +404,138 @@ impl RenderOnce for TabList {
             window.request_animation_frame();
         }
 
-        let count = self.tabs.len();
+        let ids: Vec<ElementId> = self
+            .tabs
+            .iter()
+            .map(|tab| ElementId::Name(format!("{}-{}", self.id, tab.value).into()))
+            .collect();
+        let handles: Vec<FocusHandle> = ids
+            .iter()
+            .map(|id| tab_focus(&self.id, id, window, cx))
+            .collect();
+        let selected = self
+            .value
+            .as_ref()
+            .and_then(|value| self.tabs.iter().position(|tab| &tab.value == value));
+        let focused = handles.iter().position(|handle| handle.is_focused(window));
+        let ring_shown = self
+            .tabs
+            .iter()
+            .zip(&handles)
+            .any(|(tab, handle)| !tab.disabled && is_focus_visible(handle, window));
+
+        // A scrolling strip clips at its padding box, and the focus ring and
+        // the indicator paint outside a tab. As in Astryx, the strip pads by
+        // what they need, the ring's share only while a ring shows, and takes
+        // the padding back with a negative margin, so the tabs stay put.
+        let scrolls = self.overflow != TabListOverflow::Visible;
+        let ring_bleed = if scrolls && ring_shown {
+            t.focus.outline_width + t.focus.outline_offset
+        } else {
+            0.0
+        };
+        let end_bleed = ring_bleed.max(drop);
+        // A full-bleed strip pads back in by what the container's padding
+        // exceeds a tab's own, so the end labels stay on its content edge.
+        let [_, reach_end, _, reach_start] = reach.padding;
+        let pad_start = ring_bleed + (reach_start - t.space.s3).max(0.0);
+        let pad_end = ring_bleed + (reach_end - t.space.s3).max(0.0);
+        let strip = scrolls.then(|| {
+            let id = ElementId::Name(format!("{}-strip", self.id).into());
+            let state = window.use_keyed_state(id, cx, |_, _| StripScroll {
+                handle: ScrollHandle::new(),
+                revealed: None,
+                focused: None,
+                width: None,
+                furthest: 0.0,
+                glide: None,
+            });
+            let focused_value = focused.map(|i| self.tabs[i].value.clone());
+            let value = self.value.clone();
+            let (reveal, gliding) = state.update(cx, |s, _| {
+                let mut reveal = None;
+                if s.focused != focused_value {
+                    s.focused = focused_value;
+                    reveal = focused;
+                }
+                if s.revealed.as_ref() != Some(&value) {
+                    s.revealed = Some(value);
+                    reveal = selected.or(reveal);
+                }
+                let gliding = s.glide.is_some_and(|glide| {
+                    let (scrolled, arrived) = glide.at(now);
+                    s.handle
+                        .set_offset(point(px(-scrolled), s.handle.offset().y));
+                    if arrived {
+                        s.glide = None;
+                    }
+                    !arrived
+                });
+                (reveal, gliding)
+            });
+            if gliding {
+                window.request_animation_frame();
+            }
+            (state, reveal)
+        });
+        let slots: Slots = Rc::new(RefCell::new(vec![None; self.tabs.len()]));
+        let edges = Rc::new(Cell::new([false; 2]));
+
+        let cells: Vec<Option<f32>> = self
+            .tabs
+            .iter()
+            .map(|tab| {
+                (!tab.label_hidden && !tab.label.is_empty()).then(|| {
+                    let width_at = |w| advance(&tab.label, &font, label_style, w, window);
+                    width_at(t.font.weight.normal).max(width_at(t.font.weight.semibold))
+                })
+            })
+            .collect();
+        // Chrome lays each label out at its exact advance and snaps edges to
+        // device pixels where they fall along the row. A label cell here
+        // takes the width between its edges so snapped, so the rounding does
+        // not add up along the row, unless the tabs fill the list and are
+        // placed by their share of it. `snapping` is how far each tab's
+        // edges then sit past Chrome's.
         let fill = self.layout == TabListLayout::Fill;
+        let scale = window.scale_factor();
+        let (mut along, mut laid) = (0.0, 0.0);
+        let (cells, snapping): (Vec<Option<(f32, f32, f32)>>, Vec<[f32; 2]>) = cells
+            .into_iter()
+            .map(|cell| {
+                let (start, laid_start) = (along, laid);
+                along += cell.unwrap_or(0.0);
+                let shift = if fill { 0.0 } else { laid_start - start };
+                let cell = cell.map(|cell| {
+                    let width = if fill {
+                        device_pixels(cell, scale)
+                    } else {
+                        // Chrome snaps an edge on a half device pixel forward.
+                        let snap = |edge: f32| (edge * scale).round() / scale;
+                        snap(along) - snap(start)
+                    };
+                    (cell, width, shift)
+                });
+                laid += cell.map_or(0.0, |(_, width, _)| width);
+                (cell, [laid_start - start, laid - along])
+            })
+            .unzip();
+
+        let count = self.tabs.len();
         let tabs: Vec<AnyElement> = self
             .tabs
             .into_iter()
+            .zip(ids.into_iter().zip(handles))
+            .zip(cells)
             .enumerate()
-            .map(|(i, tab)| {
-                let is_selected = self.value.as_ref() == Some(&tab.value);
+            .map(|(i, ((tab, (id, handle)), cell))| {
+                let is_selected = selected == Some(i);
                 // How selected the tab looks, 0 to 1, while the fade runs.
                 let shown = match &fading {
                     Some((_, p)) if is_selected => *p,
                     Some((Some(previous), p)) if *previous == tab.value => 1.0 - p,
                     _ => f32::from(u8::from(is_selected)),
                 };
-                let id = ElementId::Name(format!("{}-{}", self.id, tab.value).into());
-                let handle = tab_focus(&self.id, &id, window, cx);
                 let focus = ControlFocus {
                     visible: !tab.disabled && is_focus_visible(&handle, window),
                     handle,
@@ -322,22 +552,20 @@ impl RenderOnce for TabList {
                 } else {
                     tab.icon
                 };
-                let label = (!tab.label_hidden && !tab.label.is_empty()).then(|| {
+                let label = cell.map(|(cell, snapped, shift)| {
                     // Astryx sizes the label by a hidden semibold copy, so
                     // selecting a tab does not change its width, and centers
                     // the text in it. The cell takes the wider weight's exact
                     // advance; the text is offset by exact advances too, as
                     // GPUI rounds a text element's width up to a pixel.
-                    let width_at = |w| advance(&tab.label, &font, label_style, w, window);
-                    let shown = width_at(weight);
-                    let cell = width_at(t.font.weight.normal).max(width_at(t.font.weight.semibold));
+                    let shown = advance(&tab.label, &font, label_style, weight, window);
                     div()
-                        .w(px(cell))
-                        .pl(px((cell - shown) / 2.0))
+                        .w(px(snapped))
+                        .pl(px(((cell - shown) / 2.0 - shift).max(0.0)))
                         .child(tab.label.clone())
                 });
                 let value = tab.value;
-                gpui::base::Tab::new(id.clone())
+                let tab = gpui::base::Tab::new(id.clone())
                     .selected(is_selected)
                     .disabled(tab.disabled)
                     .accessibility_label(tab.label)
@@ -401,20 +629,144 @@ impl RenderOnce for TabList {
                     .when(shown > 0.0, |this| {
                         this.child(indicator(c.accent, shown, drop, t.space.s3, t.radius.full))
                     })
-                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
+                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0));
+                if scrolls {
+                    Measured {
+                        child: tab.into_any_element(),
+                        slots: slots.clone(),
+                        index: i,
+                    }
                     .into_any_element()
+                } else {
+                    tab.into_any_element()
+                }
             })
             .collect();
+
+        let tab_strip = gpui::base::Tabs::new(self.id.clone())
+            .aria_label(label)
+            .flex()
+            .items_stretch()
+            .self_start()
+            .gap(px(t.space.s0_5))
+            .flex_grow(1.0)
+            .flex_shrink(1.0)
+            .min_w_0()
+            .pl(px(pad_start))
+            .pr(px(pad_end))
+            .when_some(strip.as_ref(), |this, (state, _)| {
+                this.overflow_x_scroll()
+                    // Chrome scrolls a sideways strip only by a sideways
+                    // wheel; an upright one is left to the page.
+                    .restrict_scroll_to_axis()
+                    .track_scroll(&state.read(cx).handle)
+                    .ml(px(-ring_bleed))
+                    .mr(px(-ring_bleed))
+                    .pt(px(ring_bleed))
+                    .mt(px(-ring_bleed))
+                    .pb(px(end_bleed))
+                    .mb(px(-end_bleed))
+            })
+            .children(tabs);
+        let tab_strip = match &strip {
+            Some((state, reveal)) => Strip {
+                child: tab_strip.into_any_element(),
+                state: state.clone(),
+                slots,
+                reveal: *reveal,
+                selected,
+                inset: ring_bleed + t.space.s8,
+                end_padding: pad_end,
+                snapping,
+                edges: edges.clone(),
+            }
+            .into_any_element(),
+            None => tab_strip.into_any_element(),
+        };
+
+        // Astryx masks the strip's faded edges; GPUI has no masks, so the
+        // edges are painted over in what is behind the list, and the
+        // divider's color where the strip crosses the divider.
+        let wrapper_pb = if self.divider { drop } else { 0.0 };
+        let fades = strip.as_ref().map(|_| {
+            let geometry = EdgeFade {
+                bleed: ring_bleed,
+                width: t.space.s8,
+                below: end_bleed - wrapper_pb,
+                divider: self
+                    .divider
+                    .then(|| (t.size.border_width, c.border.over(backdrop))),
+                backdrop,
+            };
+            [Side::Start, Side::End].map(|side| Shown {
+                child: geometry.element(side),
+                edges: edges.clone(),
+                side,
+            })
+        });
+        let arrows = strip.as_ref().map(|(state, _)| {
+            [Side::Start, Side::End].map(|side| {
+                let state = state.clone();
+                let (name, glyph, direction) = match side {
+                    Side::Start => ("start", Glyph::ChevronLeft, -1.0),
+                    Side::End => ("end", Glyph::ChevronRight, 1.0),
+                };
+                let text_primary = c.text_primary.hsla();
+                Shown {
+                    // Astryx hides the arrows from assistive technology and
+                    // keeps them out of the tab order: the arrow keys reach
+                    // every tab and scroll it into view.
+                    child: div()
+                        .id(ElementId::Name(format!("{}-scroll-{name}", self.id).into()))
+                        .absolute()
+                        .top_0()
+                        .map(|this| match side {
+                            Side::Start => this.left_0(),
+                            Side::End => this.right_0(),
+                        })
+                        .size(px(element))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(t.radius.full))
+                        .bg(c.background_popover.hsla())
+                        .shadow(shadows(t.shadow.low))
+                        .text_color(c.text_secondary.hsla())
+                        .hover(move |s| s.text_color(text_primary))
+                        .cursor_pointer()
+                        .occlude()
+                        .child(current_color_icon(
+                            glyph.of(icons),
+                            f32::from(window.rem_size()),
+                            0.0,
+                        ))
+                        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+                        .on_click(move |_, window, cx| {
+                            scroll_by_page(&state, direction, window, cx)
+                        })
+                        .into_any_element(),
+                    edges: edges.clone(),
+                    side,
+                }
+            })
+        });
 
         let style = self.style;
         div()
             .relative()
             .flex()
             .items_stretch()
-            .max_w_full()
             .min_w_0()
             .font_stack(&font)
-            .when(fill, |this| this.w_full())
+            .map(|this| {
+                if self.full_bleed {
+                    // Out through the container's inline padding; Astryx
+                    // lifts the list's 100% width cap for it.
+                    this.ml(px(-reach_start)).mr(px(-reach_end))
+                } else {
+                    this.max_w_full().when(fill, |this| this.w_full())
+                }
+            })
             // CSS paints a box's border under its content and GPUI over it,
             // so the divider is a layer of its own under the tabs, where the
             // selected tab's indicator covers it. The padding makes room for
@@ -428,18 +780,9 @@ impl RenderOnce for TabList {
                         .border_color(c.border.hsla()),
                 )
             })
-            .child(
-                gpui::base::Tabs::new(self.id)
-                    .aria_label(label)
-                    .flex()
-                    .items_stretch()
-                    .self_start()
-                    .gap(px(t.space.s0_5))
-                    .flex_grow(1.0)
-                    .flex_shrink(1.0)
-                    .min_w_0()
-                    .children(tabs),
-            )
+            .child(tab_strip)
+            .children(fades.into_iter().flatten())
+            .children(arrows.into_iter().flatten())
             .map(|mut this| {
                 this.style().refine(&style);
                 this
@@ -447,6 +790,398 @@ impl RenderOnce for TabList {
     }
 }
 
+/// Scrolls the strip by most of its width toward `direction` (-1 to the
+/// start, 1 to the end): smoothly, as Chrome runs a smooth `scrollBy`,
+/// or at once under reduced motion. A press while one runs extends it.
+fn scroll_by_page(state: &Entity<StripScroll>, direction: f32, window: &mut Window, cx: &mut App) {
+    let now = cx.background_executor().now();
+    let reduce_motion = cx.reduce_motion();
+    state.update(cx, |s, _| {
+        let width = f32::from(s.handle.bounds().size.width);
+        let from = -f32::from(s.handle.offset().x);
+        let base = s.glide.map_or(from, |glide| glide.to);
+        let to = (base + direction * width * SCROLL_PAGE_RATIO)
+            .round()
+            .clamp(0.0, s.furthest);
+        if reduce_motion {
+            s.glide = None;
+            s.handle.set_offset(point(px(-to), s.handle.offset().y));
+        } else {
+            // Chrome's duration for a programmatic smooth scroll: the
+            // square root of the distance, in frames at 60 Hz, at most 1.5s.
+            s.glide = Some(Glide {
+                from,
+                to,
+                started: now,
+                duration: (to - from).abs().sqrt().min(90.0) / 60.0,
+            });
+        }
+    });
+    window.refresh();
+}
+
+/// A length as GPUI lays it out: on device pixels, a half rounded toward
+/// zero.
+fn device_pixels(length: f32, scale: f32) -> f32 {
+    let scaled = length * scale;
+    (scaled.abs() - 0.5).ceil().copysign(scaled) / scale
+}
+
+/// How far to scroll so the tab at `tab` (laid out, before scrolling) shows
+/// in `strip` scrolled by `offset`, `inset` clear of either edge: Astryx's
+/// `revealStop`. A tab too wide for that shows its start.
+fn reveal_delta(
+    strip: Bounds<Pixels>,
+    tab: Bounds<Pixels>,
+    offset: Pixels,
+    inset: Pixels,
+) -> Pixels {
+    let past_end = tab.right() + offset - (strip.right() - inset);
+    let past_start = tab.left() + offset - (strip.left() + inset);
+    if tab.size.width > strip.size.width - inset * 2.0 {
+        past_start
+    } else if past_end > px(0.) {
+        past_end
+    } else if past_start < px(0.) {
+        past_start
+    } else {
+        px(0.)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Side {
+    Start,
+    End,
+}
+
+/// The tabs' layout nodes, by index, for [`Strip`] to measure.
+type Slots = Rc<RefCell<Vec<Option<LayoutId>>>>;
+
+/// A tab in a scrolling strip, which notes its layout node in `slots`.
+struct Measured {
+    child: AnyElement,
+    slots: Slots,
+    index: usize,
+}
+
+impl Element for Measured {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let layout_id = self.child.request_layout(window, cx);
+        if let Some(slot) = self.slots.borrow_mut().get_mut(self.index) {
+            *slot = Some(layout_id);
+        }
+        (layout_id, ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
+}
+
+/// The scrolling strip. Once this frame's layout is known, and before the
+/// strip places its tabs, it scrolls the tab to reveal into view; after,
+/// it notes which edges are scrolled past for the fades and arrows drawn
+/// over it later in the frame.
+struct Strip {
+    child: AnyElement,
+    state: Entity<StripScroll>,
+    slots: Slots,
+    /// The tab that took focus or selection since the last frame.
+    reveal: Option<usize>,
+    /// The selected tab, revealed again when the strip changes width.
+    selected: Option<usize>,
+    /// How far from an edge a revealed tab is kept: past the fade.
+    inset: f32,
+    /// The strip's padding after its last tab.
+    end_padding: f32,
+    /// How far each tab's start and end edges sit past Chrome's: GPUI lays
+    /// labels out on device pixels, where Chrome keeps them fractional.
+    snapping: Vec<[f32; 2]>,
+    edges: Rc<Cell<[bool; 2]>>,
+}
+
+impl Element for Strip {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let (handle, last_width) = {
+            let state = self.state.read(cx);
+            (state.handle.clone(), state.width)
+        };
+        // Where Chrome lays the tabs out, which is where its scroll offset,
+        // a whole pixel, is rounded from: GPUI's own bounds can sit across
+        // a half pixel from them.
+        let tabs: Vec<Option<Bounds<Pixels>>> = self
+            .slots
+            .borrow()
+            .iter()
+            .zip(&self.snapping)
+            .map(|(slot, [start, end])| {
+                slot.map(|layout_id| {
+                    let laid = window.layout_bounds(layout_id);
+                    Bounds::from_corners(
+                        point(laid.left() - px(*start), laid.top()),
+                        point(laid.right() - px(*end), laid.bottom()),
+                    )
+                })
+            })
+            .collect();
+        let tab_bounds = |index: usize| tabs.get(index).copied().flatten();
+        // Chrome keeps a scroll offset on whole CSS pixels, and its furthest
+        // at the content's width, rounded, less the strip's.
+        let content = tabs
+            .len()
+            .checked_sub(1)
+            .and_then(tab_bounds)
+            .map_or(bounds.size.width, |last| {
+                last.right() + px(self.end_padding) - bounds.left()
+            });
+        let furthest = (f32::from(content).round() - f32::from(bounds.size.width)).max(0.0);
+        let offset = handle.offset();
+        let mut scrolled = -f32::from(offset.x);
+        let resized = last_width.is_some_and(|width| width != bounds.size.width);
+        let target = self.reveal.or(self.selected.filter(|_| resized));
+        if let Some(tab) = target.and_then(tab_bounds) {
+            let delta = f32::from(reveal_delta(bounds, tab, offset.x, px(self.inset)));
+            if delta != 0.0 {
+                // At once, as Astryx reveals: the strip arrives showing it.
+                scrolled = (scrolled + delta).round();
+                self.state.update(cx, |state, _| state.glide = None);
+            }
+        }
+        scrolled = scrolled.clamp(0.0, furthest);
+        if scrolled != -f32::from(offset.x) {
+            handle.set_offset(point(px(-scrolled), offset.y));
+        }
+        self.child.prepaint(window, cx);
+        let scrolled = -f32::from(handle.offset().x);
+        self.edges.set([
+            scrolled > EDGE_TOLERANCE,
+            scrolled < furthest - EDGE_TOLERANCE,
+        ]);
+        self.state.update(cx, |state, _| {
+            state.width = Some(bounds.size.width);
+            state.furthest = furthest;
+        });
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
+}
+
+/// An overlay drawn only while the strip is scrolled past its `side`.
+struct Shown {
+    child: AnyElement,
+    edges: Rc<Cell<[bool; 2]>>,
+    side: Side,
+}
+
+impl Element for Shown {
+    type RequestLayoutState = ();
+    type PrepaintState = bool;
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) -> bool {
+        let shown = self.edges.get()[self.side as usize];
+        if shown {
+            self.child.prepaint(window, cx);
+        }
+        shown
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        shown: &mut bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if *shown {
+            self.child.paint(window, cx);
+        }
+    }
+}
+
+/// Where and in what colors a faded edge paints, in the list's box.
+#[derive(Clone, Copy)]
+struct EdgeFade {
+    /// How far the strip reaches past the list's box: the fade is solid
+    /// there, as Astryx's mask is transparent up to the list's edge.
+    bleed: f32,
+    /// How far the fade runs in from the list's edge.
+    width: f32,
+    /// How far the strip reaches below the list's box.
+    below: f32,
+    /// The divider's width and its color over the backdrop.
+    divider: Option<(f32, Color)>,
+    backdrop: Color,
+}
+
+impl EdgeFade {
+    fn element(self, side: Side) -> AnyElement {
+        let Self {
+            bleed,
+            width,
+            below,
+            divider,
+            backdrop,
+        } = self;
+        canvas(
+            |_, _, _| {},
+            move |bounds, (), window, _| {
+                // Solid over the bleed, then fading out over `width`.
+                let solid = bleed / (bleed + width);
+                let angle = match side {
+                    Side::Start => 90.0,
+                    Side::End => 270.0,
+                };
+                let band = |top: Pixels, bottom: Pixels, color: Color, window: &mut Window| {
+                    if bottom <= top {
+                        return;
+                    }
+                    let opaque = color.hsla();
+                    window.paint_quad(fill(
+                        Bounds::new(
+                            point(bounds.left(), top),
+                            size(bounds.size.width, bottom - top),
+                        ),
+                        linear_gradient(
+                            angle,
+                            linear_color_stop(opaque, solid),
+                            linear_color_stop(opaque.opacity(0.0), 1.0),
+                        ),
+                    ));
+                };
+                // From the bottom: the strip below the list, the divider,
+                // and the rest, over the backdrop.
+                let bottom = bounds.bottom();
+                let rest = bottom - px(below);
+                match divider {
+                    Some((line, color)) => {
+                        let line_top = rest - px(line);
+                        band(bounds.top(), line_top, backdrop, window);
+                        band(line_top, rest, color, window);
+                    }
+                    None => band(bounds.top(), rest, backdrop, window),
+                }
+                band(rest, bottom, backdrop, window);
+            },
+        )
+        .absolute()
+        .top(px(-bleed))
+        .bottom(px(-below))
+        .w(px(bleed + width))
+        .map(|this| match side {
+            Side::Start => this.left(px(-bleed)),
+            Side::End => this.right(px(-bleed)),
+        })
+        .into_any_element()
+    }
+}
 /// The focus handle `gpui-base` gives the tab `tab` of the list `list`, read
 /// here to draw the focus outline. The tab keys it by its id where it
 /// renders: GPUI renders each component under its type name, so that is

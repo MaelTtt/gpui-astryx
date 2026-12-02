@@ -20,6 +20,7 @@ pub struct Gallery {
     range: SharedString,
     section: SharedString,
     layout: SharedString,
+    topic: SharedString,
     name: SharedString,
     email: SharedString,
     password: SharedString,
@@ -52,6 +53,7 @@ impl Gallery {
             range: "30d".into(),
             section: "overview".into(),
             layout: "grid".into(),
+            topic: "security".into(),
             name: "Ada Lovelace".into(),
             email: "ada@example".into(),
             password: "hunter2".into(),
@@ -451,6 +453,27 @@ impl Render for Gallery {
                         this.layout = value.clone();
                         cx.notify();
                     })),
+            )
+            .child(
+                [
+                    "Overview",
+                    "Activity",
+                    "Members",
+                    "Integrations",
+                    "Security",
+                    "Notifications",
+                ]
+                .into_iter()
+                .fold(
+                    TabList::new("topics")
+                        .divider(true)
+                        .value(self.topic.clone()),
+                    |list, label| list.tab(Tab::new(label.to_lowercase(), label)),
+                )
+                .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                    this.topic = value.clone();
+                    cx.notify();
+                })),
             );
 
         let inputs = div()
@@ -899,7 +922,7 @@ impl Render for Gallery {
                                     ))
                                     .child(section(
                                         "TabList",
-                                        "Controlled; arrows move between tabs, Enter picks.",
+                                        "Controlled; arrows move between tabs, Enter picks; too many tabs scroll.",
                                         tabs,
                                     ))
                                     .child(section(

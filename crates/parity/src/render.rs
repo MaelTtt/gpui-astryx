@@ -412,6 +412,8 @@ fn apply_state(
 fn gpui_key(web: &str) -> Result<&'static str, String> {
     match web {
         "Escape" => Ok("escape"),
+        "ArrowLeft" => Ok("left"),
+        "ArrowRight" => Ok("right"),
         _ => Err(format!(
             "keys: no GPUI name for `{web}` in crates/parity/src/render.rs"
         )),
@@ -911,8 +913,14 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
                    c: Option<String>,
                    what: String,
                    glyph: bool| {
+        // A glyph counts when more than a device pixel of its ink shows
+        // inside its clip, as in the web capture; one clipped to a sliver at
+        // the edge does not. A sprite's bounds are its ink rounded out to
+        // device pixels, so that is two of them.
+        let showing = bounds.intersect(&mask.bounds);
         if within(bounds)
-            && shown(bounds, mask)
+            && showing.size.width.0 >= 2.0
+            && showing.size.height.0 >= 2.0
             && let Some(color) = c
         {
             paint.ink.push(Ink {
@@ -922,6 +930,8 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
                 text: None,
                 glyph,
                 opacity: None,
+                covered: false,
+                shown: (showing != *bounds).then(|| rect(&showing)),
             });
         }
     };

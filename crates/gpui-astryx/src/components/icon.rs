@@ -17,6 +17,8 @@ pub(crate) enum Glyph {
     Info,
     Close,
     ChevronDown,
+    ChevronLeft,
+    ChevronRight,
 }
 
 impl Glyph {
@@ -29,6 +31,8 @@ impl Glyph {
             Self::Info => &icons.info,
             Self::Close => &icons.close,
             Self::ChevronDown => &icons.chevron_down,
+            Self::ChevronLeft => &icons.chevron_left,
+            Self::ChevronRight => &icons.chevron_right,
         }
     }
 }
@@ -371,6 +375,8 @@ mod tests {
                 Glyph::Info,
                 Glyph::Close,
                 Glyph::ChevronDown,
+                Glyph::ChevronLeft,
+                Glyph::ChevronRight,
             ] {
                 for data in glyph.of(&theme.icons).paths {
                     let commands = parse(data);

@@ -15,8 +15,8 @@ use gpui_astryx::{
     InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
     List, ListItem, ListStyle, Modifiers, ParentElement as _, Popover, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, Render, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, SharedString, Styled as _, Switch, Tab, TabList, TestAppContext, Text,
-    TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
+    SegmentedControlLayout, SharedString, Styled as _, Switch, Tab, TabList, TabListOverflow,
+    TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
     base::Root,
     div, point, px,
     tokens::{Mode, themes},
@@ -676,6 +676,140 @@ fn tab_indicator_fades_to_the_picked_tab(cx: &mut TestAppContext) {
     let after = indicators(cx);
     assert_eq!(after.len(), 1, "{after:?}");
     assert!(after[0].0 > rest[0].0, "under Activity: {after:?}");
+}
+
+/// A 200px tab list of eight tabs that scrolls, with `value` selected.
+fn scrolling_tab_list(value: &'static str) -> impl Fn() -> AnyElement + 'static {
+    move || {
+        let tabs = [
+            "Overview",
+            "Activity",
+            "Members",
+            "Settings",
+            "Billing",
+            "Integrations",
+            "Security",
+            "Notifications",
+        ];
+        div()
+            .w(px(200.0))
+            .child(tabs.into_iter().fold(
+                TabList::new("sections").value(value.to_lowercase()),
+                |list, label| list.tab(Tab::new(label.to_lowercase(), label)),
+            ))
+            .into_any_element()
+    }
+}
+
+/// Where the selected tab's underline starts, and the scroll arrows shown,
+/// as the x of each: quads in the popover background, element-sized.
+fn strip_at(cx: &mut VisualTestContext) -> (Option<f32>, Vec<f32>) {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let accent = cx.tokens().color.accent.hsla();
+        let popover = cx.tokens().color.background_popover.hsla();
+        let quads = &window.rendered_scene().quads;
+        let underline = quads
+            .iter()
+            .find(|q| {
+                q.background.as_solid().is_some_and(|c| c == accent)
+                    && (q.bounds.size.height.0 - 2.0 * scale).abs() < 0.01
+            })
+            .map(|q| q.bounds.origin.x.0 / scale);
+        let mut arrows: Vec<f32> = quads
+            .iter()
+            .filter(|q| {
+                q.background.as_solid() == Some(popover)
+                    && (q.bounds.size.width.0 - 32.0 * scale).abs() < 0.01
+            })
+            .map(|q| q.bounds.origin.x.0 / scale)
+            .collect();
+        arrows.dedup();
+        (underline, arrows)
+    })
+}
+
+#[gpui::test]
+fn a_scrolling_tab_list_shows_the_selected_tab_and_scrolls_by_its_arrows(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, scrolling_tab_list("Notifications"));
+    // The last tab is scrolled into view, past the end fade, so only the
+    // start arrow shows.
+    let (underline, arrows) = strip_at(cx);
+    let revealed = underline.expect("the selected tab's underline");
+    assert!(revealed > 32.0 && revealed < 200.0 - 32.0, "{revealed}");
+    assert_eq!(arrows, [0.0], "only the start arrow");
+
+    // An arrow press scrolls most of the strip's width (160px), smoothly.
+    click(cx, 16.0, 16.0);
+    wait(cx, 20);
+    let (moving, _) = strip_at(cx);
+    let moving = moving.expect("still in view early on");
+    assert!(
+        moving > revealed + 1.0 && moving < revealed + 100.0,
+        "{moving}"
+    );
+    wait(cx, 500);
+    let (paged, arrows) = strip_at(cx);
+    assert_eq!(paged, None, "scrolled out of view");
+    assert_eq!(arrows, [0.0, 168.0], "both edges overflow");
+
+    // Under reduced motion it scrolls at once.
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    click(cx, 184.0, 16.0);
+    let (back, _) = strip_at(cx);
+    assert_eq!(back, Some(revealed));
+
+    // A tab taking focus scrolls into view: Home reaches the first tab and
+    // the strip back to its start.
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.focus_next(cx);
+    });
+    press(cx, "home");
+    let (_, arrows) = strip_at(cx);
+    assert_eq!(arrows, [168.0], "only the end arrow");
+}
+
+#[gpui::test]
+fn a_tab_list_scrolls_a_newly_selected_tab_into_view(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new("Overview"));
+    let cx = mount(cx, {
+        let value = value.clone();
+        move || scrolling_tab_list(*value.borrow())()
+    });
+    let (underline, arrows) = strip_at(cx);
+    assert_eq!(underline, Some(12.0));
+    assert_eq!(arrows, [168.0]);
+
+    *value.borrow_mut() = "Security";
+    cx.update(|window, _| window.refresh());
+    // Once the underline has faded in under Security.
+    wait(cx, 500);
+    let (underline, _) = strip_at(cx);
+    let shown = underline.unwrap();
+    assert!(shown > 32.0 && shown < 200.0 - 32.0, "{shown}");
+}
+
+#[gpui::test]
+fn a_visible_overflow_tab_list_does_not_scroll(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .w(px(200.0))
+            .child(
+                TabList::new("sections")
+                    .overflow(TabListOverflow::Visible)
+                    .value("security")
+                    .tab(Tab::new("overview", "Overview"))
+                    .tab(Tab::new("activity", "Activity"))
+                    .tab(Tab::new("members", "Members"))
+                    .tab(Tab::new("security", "Security")),
+            )
+            .into_any_element()
+    });
+    let (underline, arrows) = strip_at(cx);
+    assert!(underline.unwrap() > 200.0, "spills out: {underline:?}");
+    assert!(arrows.is_empty());
 }
 /// A text input whose value lives in `value`; `accept` decides whether an
 /// edit is stored. Reports every edit to `reported`.

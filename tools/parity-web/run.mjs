@@ -251,6 +251,14 @@ async function capture(browser, url, spec, out, combos) {
       const rect = c.overlay
         ? captureRect(paint)
         : {x: -MARGIN, y: -MARGIN, width: snapped(box.width) + 2 * MARGIN, height: snapped(box.height) + 2 * MARGIN};
+      // The GPUI capture keeps the glyphs its screenshot holds whole
+      // (`within` in crates/parity/src/render.rs); text spilling out of a
+      // case is left out of both.
+      if (!c.overlay) {
+        const [right, bottom] = [rect.x + rect.width, rect.y + rect.height];
+        paint.ink = paint.ink.filter(({rect: [x, y, w, h]}) =>
+          x >= rect.x - 0.01 && y >= rect.y - 0.01 && x + w <= right + 0.01 && y + h <= bottom + 0.01);
+      }
       const shot = `web-${i}.png`;
       await page.screenshot({
         path: path.join(dir, shot),

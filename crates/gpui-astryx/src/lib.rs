@@ -60,8 +60,8 @@ pub use components::{
     ElementSize, Elevation, EnterKeyHint, Heading, InputStatus, InputStatusType, ItemAlign, Kbd,
     List, ListDensity, ListEdge, ListItem, ListStyle, Popover, PopoverAlignment, PopoverPlacement,
     ProgressBar, ProgressBarVariant, RadioList, RadioListItem, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, Switch, Tab, TabList, TabListLayout, Text,
-    TextArea, TextColor, TextInput, TextRole, Tooltip,
+    SegmentedControlItem, SegmentedControlLayout, Switch, Tab, TabList, TabListLayout,
+    TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

@@ -67,7 +67,7 @@ cargo run -- --theme matcha --mode dark
 | `Checkbox` | controlled; checked, indeterminate; sm, md; disabled; hidden label |
 | `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label |
 | `SegmentedControl` | controlled; sm, md, lg; hug, fill; icons, icon-only segments; disabled group or segment; the selection slides between segments (reduced motion moves it at once) |
-| `TabList`, `Tab` | controlled; sm, md, lg; hug, fill; divider; icons, selected icons, end content, icon-only tabs; disabled tab; the underline and label color fade to the new tab; arrow keys, Home and End move between tabs |
+| `TabList`, `Tab` | controlled; sm, md, lg; hug, fill; divider; icons, selected icons, end content, icon-only tabs; disabled tab; the underline and label color fade to the new tab; arrow keys, Home and End move between tabs; tabs that do not fit scroll, with faded edges and arrows that page smoothly, and the selected or focused tab scrolls into view; full bleed in a `Card` |
 | `ProgressBar` | value, max; accent, success, warning, error, neutral; value label with custom format; indeterminate (reduced motion pulses); disabled; hidden label |
 | `TextInput` | controlled; placeholder; description; sm, md, lg; disabled, read-only; password (masked); optional, required marker; error, warning, success status with message; width; hidden label; on Enter; autofocus; touch-keyboard Enter hint, capitalization, autocorrect |
 | `Popover` | controlled or uncontrolled; above, below, start, end; start, center, end alignment; at least the trigger's width, or a fixed width; padding; light dismiss; Escape closes; focus moves in and back |
@@ -200,11 +200,16 @@ the pinned packages.
   holds keys of one font. The arrow keys have no parity case:
   Chrome spreads an arrow's one-pixel shaft over two device rows and GPUI
   snaps it to one, which moves the measured ink bounds by up to 5px.
-- `TabList` has no overflow handling: the `overflow` modes (scroll, edge
-  fades, scroll arrows) and the overflow menu (`TabMenu`) are not ported,
-  so tabs that do not fit are cut off. Full-bleed lists (`isFullBleed`),
-  link tabs (`href`), the panel link (`panelId`), the navigation role and
-  the "← → to navigate" hint are not ported either. A tab is disabled with
+- `TabList` paints its scrolled edges' fades over the tabs in what lies
+  behind the list, since GPUI has no masks: over a backdrop that is not one
+  flat color (an image, a gradient) the fade shows as a band of the
+  nearest flat color. The arrows show whenever an edge is scrolled past;
+  Astryx shows them only to a hovering pointer (`@media (hover: hover)`),
+  which GPUI cannot query. Link tabs (`href`) and the navigation pattern
+  (`role="navigation"`) are not ported: gpui-base's `Tab` sets its
+  accessibility role itself, after the caller's, so a tab cannot become a
+  link. The overflow menu (`TabMenu`), the panel link (`panelId`) and the
+  "← → to navigate" hint are not ported either. A tab is disabled with
   `Tab::disabled`, which Astryx web has only as `aria-disabled`.
 - `Banner`'s edge compensation pulls in a ghost `Button` passed as
   `end_content` directly, not one wrapped in another element.
@@ -289,7 +294,7 @@ ported (see above) or ported without a parity mapping yet:
 | `RadioList` | `label`, `value`, `children`, `isLabelHidden`, `description`, `orientation`, `isDisabled`, `size` | `onChange`, `htmlName`, `disabledMessage`, `isRequired`, `isOptional`, `status`, `labelTooltip`, `width`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `ProgressBar` | `label`, `value`, `max`, `isLabelHidden`, `hasValueLabel`, `variant`, `isIndeterminate`, `isDisabled` | `formatValueLabel`, `marks`, `xstyle` |
 | `SegmentedControl` | `value`, `label`, `size`, `layout`, `isDisabled`, `children` | `onChange`, `disabledMessage`, `xstyle` |
-| `TabList` | `value`, `size`, `layout`, `hasDivider`, `children` | `onChange`, `isFullBleed`, `role`, `overflow`, `xstyle` |
+| `TabList` | `value`, `size`, `layout`, `hasDivider`, `isFullBleed`, `overflow`, `children` | `onChange`, `role`, `xstyle` |
 | `List` | `children`, `density`, `hasDividers`, `edge`, `header`, `listStyle`, `start` | `animatedLayout`, `reorderable`, `edgeCompensation`, `xstyle` |
 | `TextInput` | `type`, `label`, `value`, `size`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `placeholder`, `status`, `hasAutoFocus`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `onChange`, `changeAction`, `onEnter`, `onKeyDown`, `disabledMessage`, `isLoading`, `labelTooltip`, `startIcon`, `statusVariant`, `hasClear`, `htmlName`, `autoComplete`, `inputMode`, `hasSpellCheck`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `TextArea` | `label`, `value`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `placeholder`, `rows`, `maxLength`, `status`, `hasAutoFocus`, `size`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `ref`, `onChange`, `changeAction`, `disabledMessage`, `isLoading`, `htmlMaxLength`, `statusVariant`, `labelTooltip`, `startIcon`, `hasSpellCheck`, `onPaste`, `htmlName`, `onFocus`, `onBlur`, `autoComplete`, `inputMode`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |

@@ -16,8 +16,8 @@ use gpui_astryx::{
     InputStatusType, IntoElement as _, ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem,
     ListStyle, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Styled as _, Switch, Tab, TabList, TabListLayout, Text, TextArea,
-    TextColor, TextInput, TextRole, Tooltip, prelude::FluentBuilder as _, px,
+    SegmentedControlLayout, Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow,
+    Text, TextArea, TextColor, TextInput, TextRole, Tooltip, prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -706,6 +706,10 @@ struct TabListProps {
     layout: Astryx<TabListLayout>,
     #[serde(default)]
     has_divider: bool,
+    #[serde(default)]
+    overflow: Astryx<TabListOverflow>,
+    #[serde(default)]
+    is_full_bleed: bool,
 }
 
 #[derive(Deserialize)]
@@ -729,7 +733,9 @@ fn tab_list(
         .value(p.value)
         .size(p.size.0)
         .layout(p.layout.0)
-        .divider(p.has_divider);
+        .divider(p.has_divider)
+        .overflow(p.overflow.0)
+        .full_bleed(p.is_full_bleed);
     for child in children.components()? {
         if child.component != "Tab" {
             return Err(format!("a child must be a Tab, got {}", child.component));
@@ -1165,7 +1171,7 @@ mod tests {
         ButtonVariant, CardVariant, ControlSize, DividerVariant, ElementSize, Elevation,
         EnterKeyHint, InputStatusType, ItemAlign, ListDensity, ListEdge, ListStyle,
         PopoverAlignment, PopoverPlacement, ProgressBarVariant, SegmentedControlLayout,
-        TabListLayout, TextColor, TextRole,
+        TabListLayout, TabListOverflow, TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -1270,6 +1276,7 @@ mod tests {
             ),
             ("TabList", "size", names::<ElementSize>()),
             ("TabList", "layout", names::<TabListLayout>()),
+            ("TabList", "overflow", names::<TabListOverflow>()),
             ("List", "density", names::<ListDensity>()),
             ("List", "edge", names::<ListEdge>()),
             ("List", "listStyle", names::<ListStyle>()),

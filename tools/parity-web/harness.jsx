@@ -94,31 +94,36 @@ window.__parityRender = async ({component, cases, theme, mode, only}) => {
     .map((c, i) => [c, i])
     .filter(([c, i]) => (only == null ? !c.overlay : i === only));
   const at = only == null ? null : cases[only].at;
-  flushSync(() => {
-    root.render(
+  const tree = () =>
+    h(
+      Core.Theme,
+      {theme: THEMES[theme], mode},
       h(
-        Core.Theme,
-        {theme: THEMES[theme], mode},
-        h(
-          'div',
-          {
-            id: 'parity-page',
-            style: {
-              backgroundColor: 'var(--color-background-body)',
-              padding: at ? `${at[1]}px 24px 24px ${at[0]}px` : '24px',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'flex-start',
-              gap: '24px',
-              minHeight: '100vh',
-              boxSizing: 'border-box',
-            },
+        'div',
+        {
+          id: 'parity-page',
+          style: {
+            backgroundColor: 'var(--color-background-body)',
+            padding: at ? `${at[1]}px 24px 24px ${at[0]}px` : '24px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: '24px',
+            minHeight: '100vh',
+            boxSizing: 'border-box',
           },
-          shown.map(([c, i]) => caseElement(component, c, i)),
-        ),
+        },
+        shown.map(([c, i]) => caseElement(component, c, i)),
       ),
     );
-  });
+  flushSync(() => root.render(tree()));
+  await document.fonts.ready;
+  // Mounted again now that the theme's fonts are in, and anew for each
+  // theme, as GPUI draws each: a component that measures itself as it
+  // mounts (a TabList scrolling its selected tab into view) measures the
+  // text it shows.
+  flushSync(() => root.render(null));
+  flushSync(() => root.render(tree()));
   await document.fonts.ready;
   for (const slot of document.querySelectorAll('[data-parity-slot]')) {
     slot.style.height = `${Math.ceil(slot.firstElementChild.getBoundingClientRect().height)}px`;

@@ -92,6 +92,111 @@
      "children": [
        {"component": "Tab", "props": {"label": "Newest", "value": "new"}},
        {"component": "Tab", "props": {"label": "Oldest", "value": "old"}}
+     ]},
+    {"name": "overflow-end", "props": {"value": "overview"}, "width": 240,
+     "children": [
+       {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+       {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+       {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+       {"component": "Tab", "props": {"label": "Integrations", "value": "integrations"}},
+       {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+       {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+     ]},
+    {"name": "overflow-both", "props": {"value": "billing"}, "width": 240,
+     "children": [
+       {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+       {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+       {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+       {"component": "Tab", "props": {"label": "Integrations", "value": "integrations"}},
+       {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+       {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+     ]},
+    {"name": "overflow-start", "props": {"value": "notifications"}, "width": 240,
+     "children": [
+       {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+       {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+       {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+       {"component": "Tab", "props": {"label": "Integrations", "value": "integrations"}},
+       {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+       {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+     ]},
+    {"name": "overflow-divider", "props": {"value": "settings", "hasDivider": true}, "width": 240,
+     "children": [
+       {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+       {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+       {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+       {"component": "Tab", "props": {"label": "Integrations", "value": "integrations"}},
+       {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+       {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+     ]},
+    {"name": "overflow-sm", "props": {"value": "integrations", "size": "sm"}, "width": 240,
+     "children": [
+       {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+       {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+       {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+       {"component": "Tab", "props": {"label": "Integrations", "value": "integrations"}},
+       {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+       {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+     ]},
+    {"name": "overflow-lg", "props": {"value": "members", "size": "lg", "hasDivider": true}, "width": 240,
+     "children": [
+       {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+       {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+       {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+       {"component": "Tab", "props": {"label": "Integrations", "value": "integrations"}},
+       {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+       {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+     ]},
+    {"name": "overflow-fill", "props": {"value": "security", "layout": "fill"}, "width": 240,
+     "children": [
+       {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+       {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+       {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+       {"component": "Tab", "props": {"label": "Integrations", "value": "integrations"}},
+       {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+       {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+     ]},
+    {"name": "overflow-focus", "props": {"value": "overview"}, "width": 240, "state": "focus", "keys": ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "Escape"],
+     "children": [
+       {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+       {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+       {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+       {"component": "Tab", "props": {"label": "Integrations", "value": "integrations"}},
+       {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+       {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+     ]},
+    {"name": "overflow-focus-divider", "props": {"value": "overview", "hasDivider": true}, "width": 240, "state": "focus", "keys": ["Escape"],
+     "children": [
+       {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+       {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+       {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+       {"component": "Tab", "props": {"label": "Integrations", "value": "integrations"}},
+       {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+       {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+     ]},
+    {"name": "overflow-visible", "props": {"value": "overview", "overflow": "visible"}, "width": 228,
+     "children": [
+       {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "Tab", "props": {"label": "Members", "value": "members"}}
      ]}
   ]
 }

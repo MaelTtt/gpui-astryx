@@ -1156,6 +1156,24 @@ const DEFAULT_ICONS: Icons = Icons {
         },
         paths: &["M6 9l6 6 6-6"],
     },
+    chevron_left: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M15 6l-6 6 6 6"],
+    },
+    chevron_right: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M9 6l6 6-6 6"],
+    },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -2053,6 +2071,24 @@ const BUTTER_ICONS: Icons = Icons {
             join: StrokeJoin::Round,
         },
         paths: &["m6 9 6 6 6-6"],
+    },
+    chevron_left: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["m15 18-6-6 6-6"],
+    },
+    chevron_right: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["m9 18 6-6-6-6"],
     },
 };
 const BADGE_0: &[Declaration] = &[

@@ -39,7 +39,7 @@ pub use progress_bar::{ProgressBar, ProgressBarVariant};
 pub use radio::{RadioList, RadioListItem};
 pub use segmented::{SegmentedControl, SegmentedControlItem, SegmentedControlLayout};
 pub use switch::Switch;
-pub use tabs::{Tab, TabList, TabListLayout};
+pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow};
 pub use text::{Heading, Text, TextColor, TextRole};
 pub use text_area::TextArea;
 pub use text_field::{AutoCapitalize, EnterKeyHint};

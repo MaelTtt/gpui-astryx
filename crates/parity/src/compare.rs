@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::{
     format::{
-        Capture, Case, CasePaint, Decoration, Fuzzy, Ink, PaintBox, PaintShadow, RunWidth,
+        Capture, Case, CasePaint, Decoration, Fuzzy, Ink, Mask, PaintBox, PaintShadow, RunWidth,
         parse_hex,
     },
     render::SCALE,
@@ -81,6 +81,7 @@ pub(crate) fn compare(
     for (i, (w, g)) in web.cases.iter().zip(&gpui.cases).enumerate() {
         let mut findings = Vec::new();
         let mut notes = Vec::new();
+        let (w, g, unseen) = &without_hidden(w, g, &mut notes);
         let runs = TextRuns::new(&w.ink, &w.runs, &w.boxes);
         // CSS pixels from the case's corner to device pixels in its
         // screenshots, which start where the web side's does.
@@ -128,6 +129,7 @@ pub(crate) fn compare(
             .iter()
             .map(|m| TextMask {
                 areas: without_bands(&m.areas, &bands),
+                covered: Vec::new(),
                 text: m.text.clone(),
                 ..*m
             })
@@ -144,7 +146,8 @@ pub(crate) fn compare(
         );
         let glyphs = masks
             .iter()
-            .flat_map(|m| &m.areas)
+            .flat_map(|m| m.areas.iter().chain(&m.covered))
+            .chain(unseen)
             .map(|[x, y, width, height]| to_shot([*x, *y, x + width, y + height]))
             .collect::<Vec<_>>();
         // What text rounding moved may move as far in the screenshots,
@@ -245,7 +248,9 @@ fn compare_case(
         TOLERANCE.geometry,
     );
 
-    let pairs = match_by(&w.boxes, &g.boxes, |b| b.rect, box_unlike);
+    let gpui_boxes = unmasked(&w.masks, &g.boxes, notes);
+    let g_boxes = &gpui_boxes;
+    let pairs = match_by(&w.boxes, g_boxes, |b| b.rect, box_unlike);
     let metrics = font_metrics(g);
     for (wi, gi) in &pairs.matched {
         let lift = baseline_anchor(&w.boxes[*wi], &w.ink, metrics);
@@ -255,7 +260,7 @@ fn compare_case(
             notes,
             runs,
             &w.boxes[*wi],
-            &g.boxes[*gi],
+            &g_boxes[*gi],
             lift,
             behind,
         );
@@ -269,7 +274,7 @@ fn compare_case(
     for gi in &pairs.gpui_only {
         findings.push(format!(
             "extra in GPUI: box {}",
-            describe_box(&g.boxes[*gi])
+            describe_box(&g_boxes[*gi])
         ));
     }
 
@@ -1226,6 +1231,45 @@ fn match_by<T>(
     }
 }
 
+/// GPUI's boxes less those that stand in for a web mask. GPUI has no masks:
+/// where Astryx fades an element's edge through `mask-image`, gpui-astryx
+/// paints the edge over with what lies behind it, in gradients. A GPUI
+/// gradient box inside a masked element's box is that paint; it is left to
+/// the screenshots, which compare what the fade shows.
+fn unmasked(masks: &[Mask], boxes: &[PaintBox], notes: &mut Vec<String>) -> Vec<PaintBox> {
+    let inside = |inner: [f32; 4], outer: [f32; 4]| {
+        const SLACK: f32 = 0.01;
+        inner[0] >= outer[0] - SLACK
+            && inner[1] >= outer[1] - SLACK
+            && inner[0] + inner[2] <= outer[0] + outer[2] + SLACK
+            && inner[1] + inner[3] <= outer[1] + outer[3] + SLACK
+    };
+    let mut counts = vec![0; masks.len()];
+    let kept = boxes
+        .iter()
+        .filter(|b| {
+            let mask = b
+                .gradient
+                .as_ref()
+                .and_then(|_| masks.iter().position(|m| inside(b.rect, m.rect)));
+            if let Some(m) = mask {
+                counts[m] += 1;
+            }
+            mask.is_none()
+        })
+        .cloned()
+        .collect();
+    for (mask, count) in masks.iter().zip(counts) {
+        if count > 0 {
+            notes.push(format!(
+                "{} is masked ({}); GPUI paints the fade over it in {count} gradient box(es), compared in the screenshots",
+                mask.what, mask.image
+            ));
+        }
+    }
+    kept
+}
+
 /// How different two boxes on the same rectangle look: their border widths
 /// and corner radii apart.
 fn box_unlike(a: &PaintBox, b: &PaintBox) -> f32 {
@@ -1256,6 +1300,51 @@ fn describe_shadow(s: &PaintShadow) -> String {
     )
 }
 
+/// Both sides less the glyphs neither shows: those whose visible part lies
+/// wholly where the web capture found nothing shows through (`hidden`),
+/// under an opaque box or a mask's transparent edge. Which of them a side
+/// still records, a sliver at a clip edge, is down to sub-pixel placement.
+/// Their areas, grown for antialiasing, are left out of the screenshot
+/// comparison like any glyph's.
+fn without_hidden(
+    w: &CasePaint,
+    g: &CasePaint,
+    notes: &mut Vec<String>,
+) -> (CasePaint, CasePaint, Vec<[f32; 4]>) {
+    // The web capture rounds each value to hundredths, an edge's to two.
+    const SLACK: f32 = 0.02;
+    let inside = |[x, y, width, height]: [f32; 4], [hx, hy, hw, hh]: [f32; 4]| {
+        x >= hx - SLACK
+            && y >= hy - SLACK
+            && x + width <= hx + hw + SLACK
+            && y + height <= hy + hh + SLACK
+    };
+    let mut unseen = Vec::new();
+    let mut keep = |paint: &CasePaint| {
+        let mut kept = paint.clone();
+        kept.ink.retain(|ink| {
+            let hidden = ink.is_glyph()
+                && w.hidden
+                    .iter()
+                    .any(|&h| inside(ink.shown.unwrap_or(ink.rect), h));
+            if hidden {
+                let [x, y, width, height] = ink.rect;
+                unseen.push([x - 1.0, y - 1.0, width + 2.0, height + 2.0]);
+            }
+            !hidden
+        });
+        let dropped = paint.ink.len() - kept.ink.len();
+        (kept, dropped)
+    };
+    let ((w_kept, w_dropped), (g_kept, g_dropped)) = (keep(w), keep(g));
+    if w_dropped + g_dropped > 0 {
+        notes.push(format!(
+            "{w_dropped} web and {g_dropped} GPUI glyphs show nothing (under an opaque box or a mask's transparent edge); left to the screenshots"
+        ));
+    }
+    (w_kept, g_kept, unseen)
+}
+
 /// A text element's glyphs: where each side draws them, grown by a CSS pixel
 /// for their antialiasing (its mask), in CSS pixels.
 struct TextMask {
@@ -1266,6 +1355,10 @@ struct TextMask {
     bounds: [f32; 4],
     /// Each web glyph and the GPUI ink paired with it.
     areas: Vec<[f32; 4]>,
+    /// The same for its glyphs under an opaque box: skipped in the
+    /// screenshot comparison, but not measured, as their pixels show the
+    /// box.
+    covered: Vec<[f32; 4]>,
     /// `baseline_shift` of its first glyph.
     shift: f32,
 }
@@ -1289,22 +1382,32 @@ fn text_masks(w: &CasePaint, g: &CasePaint, metrics: Option<[f32; 2]>) -> Vec<Te
                     text: String::new(),
                     bounds: ink.rect,
                     areas: Vec::new(),
+                    covered: Vec::new(),
                     shift: baseline_shift(ink, metrics).unwrap_or(0.0),
                 });
                 masks.len() - 1
             }
         };
         let mask = &mut masks[index];
+        let areas = [Some(ink.rect), paired.then(|| gpui[k].rect)]
+            .into_iter()
+            .flatten()
+            .map(grow);
+        if ink.covered {
+            mask.covered.extend(areas);
+            continue;
+        }
         let ch = ink
             .what
             .strip_prefix("glyph '")
             .and_then(|s| s.strip_suffix('\''));
         mask.text.push_str(ch.unwrap_or("?"));
-        mask.bounds = union(mask.bounds, ink.rect);
-        mask.areas.push(grow(ink.rect));
-        if paired {
-            mask.areas.push(grow(gpui[k].rect));
-        }
+        mask.bounds = if mask.areas.is_empty() {
+            ink.rect
+        } else {
+            union(mask.bounds, ink.rect)
+        };
+        mask.areas.extend(areas);
     }
     masks
 }
@@ -1872,6 +1975,7 @@ mod tests {
             text: "x".into(),
             bounds: [5.0 + ox, 3.0 + oy, 4.0, 4.0],
             areas: vec![[3.0 + ox, 1.0 + oy, 8.0, 10.0]],
+            covered: Vec::new(),
             shift: 0.0,
         };
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
@@ -1990,6 +2094,8 @@ mod tests {
             text,
             glyph,
             opacity: None,
+            covered: false,
+            shown: None,
         };
         let w = CasePaint {
             ink: vec![ink(Some(line), false)],
@@ -2037,6 +2143,8 @@ mod tests {
             text: Some(line(run)),
             glyph: false,
             opacity: None,
+            covered: false,
+            shown: None,
         }
     }
 
@@ -2048,6 +2156,8 @@ mod tests {
             text: None,
             glyph: true,
             opacity: None,
+            covered: false,
+            shown: None,
         }
     }
 

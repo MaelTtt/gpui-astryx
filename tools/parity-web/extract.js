@@ -156,6 +156,43 @@ function fullyClipped(cs) {
 const intersects = (a, b) =>
   b == null || (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top);
 
+// The parts of `r`, a box on the page, that a sideways `linear-gradient`
+// mask makes fully transparent: from an edge to its last transparent stop
+// (`rgba(0, 0, 0, 0) 5px`, `... calc(100% - 5px)`). Other masks report none.
+function transparentBands(image, r) {
+  const m = /^linear-gradient\(to (right|left), (.*)\)$/.exec(image);
+  if (!m) return [];
+  const width = r.right - r.left;
+  const at = text => {
+    let v;
+    if ((v = /^(-?[\d.]+)px$/.exec(text))) return +v[1];
+    if ((v = /^(-?[\d.]+)%$/.exec(text))) return (width * v[1]) / 100;
+    if ((v = /^calc\(100% - ([\d.]+)px\)$/.exec(text))) return width - v[1];
+    return null;
+  };
+  const stops = splitTopLevel(m[2]).map(stop => {
+    const parts = /^(.*?)\s+(calc\(.*\)|-?[\d.]+(?:px|%))$/.exec(stop);
+    return parts ? {clear: rgba(parts[1])[3] === 0, at: at(parts[2])} : {at: null};
+  });
+  if (stops.some(s => s.at == null)) return [];
+  const bands = [];
+  const lead = stops.findIndex(s => !s.clear);
+  if (lead > 0) bands.push([0, stops[lead - 1].at]);
+  const trail = stops.length - 1 - [...stops].reverse().findIndex(s => !s.clear);
+  if (lead !== -1 && trail < stops.length - 1) bands.push([stops[trail + 1].at, width]);
+  return bands
+    .map(([from, to]) => (m[1] === 'right' ? [from, to] : [width - to, width - from]))
+    .filter(([from, to]) => to > from)
+    .map(([from, to]) => ({left: r.left + from, top: r.top, right: r.left + to, bottom: r.bottom}));
+}
+
+// Whether more than `least` of `a` lies inside `b` on each axis.
+function showsInside(a, b, least) {
+  if (b == null) return true;
+  const shown = intersect(a, b);
+  return shown.right - shown.left > least && shown.bottom - shown.top > least;
+}
+
 function intersect(a, b) {
   if (b == null) return a;
   return {
@@ -305,10 +342,13 @@ export function extractCase(root) {
   if (!root) throw new Error('no such case');
   const rr = root.getBoundingClientRect();
   const origin = {x: rr.left, y: rr.top};
-  const out = {size: [round(rr.width), round(rr.height)], boxes: [], shadows: [], ink: [], decorations: [], runs: [], warnings: []};
+  const out = {size: [round(rr.width), round(rr.height)], boxes: [], shadows: [], ink: [], decorations: [], masks: [], hidden: [], runs: [], warnings: []};
   let runs = 0;
   // Top-layer elements met during the walk, painted after it.
   const layers = [];
+  // Opaque boxes, each with how many inks the walk had met before it: the
+  // ones it paints over.
+  const opaque = [];
 
   function visitText(node, cs, opacity, clip) {
     const text = node.data;
@@ -352,7 +392,7 @@ export function extractCase(root) {
     }
     if (limit !== Infinity) pushGlyph('\u2026', {left: limit, top: lines[0].top}, true);
     function pushGlyph(ch, r, ellipsis = false) {
-      if (!r || (!ellipsis && !intersects(r, clip))) return;
+      if (!r) return;
       const glyph = ellipsis ? ch : transformed(ch, cs.textTransform);
       textCtx.font = font(fontSize);
       const line = textCtx.measureText(glyph);
@@ -364,6 +404,12 @@ export function extractCase(root) {
       const top = baseline - m.actualBoundingBoxAscent / scale;
       const bottom = baseline + m.actualBoundingBoxDescent / scale;
       if (right - left <= 0 || bottom - top <= 0) return;
+      // A glyph counts when more than a device pixel of its ink shows inside
+      // its clip, as in the GPUI capture; one clipped to a sliver at the
+      // edge does not.
+      if (!ellipsis && !showsInside({left, top, right, bottom}, clip, 1 / scale)) return;
+      const shown = clip == null ? null : intersect({left, top, right, bottom}, clip);
+      const cut = shown && (shown.left > left || shown.top > top || shown.right < right || shown.bottom < bottom);
       out.ink.push({
         rect: [round(left - origin.x), round(top - origin.y), round(right - left), round(bottom - top)],
         color: c,
@@ -379,6 +425,7 @@ export function extractCase(root) {
           run,
         },
         ...(opacity < 1 ? {opacity} : {}),
+        ...(cut ? {shown: rectOf({left: shown.left, top: shown.top, width: shown.right - shown.left, height: shown.bottom - shown.top}, origin)} : {}),
       });
     }
   }
@@ -516,6 +563,7 @@ export function extractCase(root) {
         what,
         ...(opacity < 1 ? {opacity} : {}),
       });
+      if (!gradient && background?.endsWith('FF')) opaque.push({rect: out.boxes.at(-1).rect, over: out.ink.length});
     }
     for (const layer of shadowLayers(cs.boxShadow)) {
       const c = color(layer.colorText === 'currentcolor' ? cs.color : layer.colorText, opacity);
@@ -630,6 +678,21 @@ export function extractCase(root) {
     // other until the element is done.
     let before = null;
     if (boxed) {
+      // A mask fades what the element paints; the screenshots compare it.
+      if (cs.maskImage && cs.maskImage !== 'none') {
+        const shown = intersect({left: r.left, top: r.top, right: r.right, bottom: r.bottom}, clip);
+        out.masks.push({
+          rect: rectOf({left: shown.left, top: shown.top, width: shown.right - shown.left, height: shown.bottom - shown.top}, origin),
+          image: cs.maskImage,
+          what,
+        });
+        for (const band of transparentBands(cs.maskImage, r)) {
+          const part = intersect(band, clip);
+          if (part.right > part.left && part.bottom > part.top) {
+            out.hidden.push(rectOf({left: part.left, top: part.top, width: part.right - part.left, height: part.bottom - part.top}, origin));
+          }
+        }
+      }
       paintBox(cs, r, opacity, clip, what);
       // Chrome draws a decoration inside its element, for the text in it;
       // where cannot be measured, so the comparator gets the element.
@@ -682,5 +745,16 @@ export function extractCase(root) {
   // In the order they opened, which for one case is document order; a layer
   // opened inside another joins the list while its opener is visited.
   for (let n = 0; n < layers.length; n++) visit(layers[n], 1, null, true);
+  // A glyph an opaque box paints over, such as text scrolled under a
+  // TabList's arrow, shows little or nothing of itself in the screenshot.
+  for (const {rect, over} of opaque) {
+    const [x, y, w, h] = rect;
+    let covers = false;
+    for (const ink of out.ink.slice(0, over)) {
+      const [ix, iy, iw, ih] = ink.rect;
+      if (ink.text && ix < x + w && ix + iw > x && iy < y + h && iy + ih > y) covers = ink.covered = true;
+    }
+    if (covers) out.hidden.push(rect);
+  }
   return out;
 }

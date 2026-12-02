@@ -92,7 +92,7 @@ pub(crate) struct Capture {
     pub cases: Vec<CasePaint>,
 }
 
-#[derive(Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CasePaint {
     #[serde(default)]
@@ -104,6 +104,14 @@ pub(crate) struct CasePaint {
     pub ink: Vec<Ink>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub decorations: Vec<Decoration>,
+    /// Elements drawn through a CSS mask (web only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub masks: Vec<Mask>,
+    /// Where nothing under shows (web only): an opaque box painted over
+    /// glyphs, and the part of a masked element its mask makes fully
+    /// transparent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden: Vec<[f32; 4]>,
     /// Each text element's unrounded width (web only).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub runs: Vec<RunWidth>,
@@ -179,6 +187,15 @@ pub(crate) struct Decoration {
     pub what: String,
 }
 
+/// An element drawn through a CSS `mask-image`: its border box, as an
+/// ancestor's clip leaves it, and the mask.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub(crate) struct Mask {
+    pub rect: [f32; 4],
+    pub image: String,
+    pub what: String,
+}
+
 /// A filled or bordered rectangle.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -233,6 +250,13 @@ pub(crate) struct Ink {
     /// box's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opacity: Option<f32>,
+    /// A glyph partly or wholly under an opaque box painted after it (web
+    /// only): what its pixels show is that box.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub covered: bool,
+    /// The part of `rect` its clip lets show, when the clip cuts it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<[f32; 4]>,
 }
 
 impl Ink {
@@ -328,6 +352,8 @@ mod tests {
             text: None,
             glyph: true,
             opacity: None,
+            covered: false,
+            shown: None,
         };
         let cases: [(&str, CasePaint, [f32; 4]); 4] = [
             (
