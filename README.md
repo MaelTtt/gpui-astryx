@@ -161,9 +161,10 @@ the pinned packages.
 
 ## Known gaps
 
-- GPUI's Linux text system does not apply a variable font's weight axis, so
+- GPUI's Linux text system (cosmic-text) picks the installed face nearest
+  the requested weight and never sets a variable font's weight axis, so
   stacks prefer families that ship static faces. With only a variable family
-  installed, every weight draws as regular.
+  installed, every weight draws as the face's default, usually regular.
 - GPUI has no group opacity: it fades each primitive on its own, where
   Astryx fades a disabled control as one group. Components paint what the
   faded group shows instead (a thumb, checkmark, dot or label over its fill
@@ -185,7 +186,9 @@ the pinned packages.
   given under `Tooltip`.
 - `RadioList` makes every enabled option a Tab stop. Astryx web gives the
   group one Tab stop and moves between options with the arrow keys;
-  `gpui-base` has no arrow-key navigation for radio groups yet.
+  gpui-base's `RadioGroup` and `ToggleGroup` only set the group's role and
+  orientation, and none of its primitives moves focus or selection within
+  a radio group or toggle group with the arrow keys.
 - `SegmentedControl` has the same Tab-stop gap as `RadioList`, so it has no
   arrow-key selection and no "← → to navigate" hint, and a disabled group
   leaves the tab order (Astryx web keeps its selected segment focusable). The
@@ -218,13 +221,17 @@ the pinned packages.
   such a pair sits up to a pixel right of Chrome's; parity cases avoid those
   pairs. The trailing-space wrap described under `TextArea` below affects
   every wrapping text, `Banner`'s included.
-- `Popover` places itself with GPUI Kit's popup anchors, which have no
-  corner beside the trigger: `start` and `end` placements are always
-  centered on the trigger (Astryx lines them up by `alignment`, `start` by
-  default), and the parity mapping rejects other alignments there. Near a
-  window edge it slides to stay 8px inside instead of flipping to the other
-  side of the trigger and keeping Astryx's `--spacing-4` gutter, and a
-  popover taller than the window is not capped to it. A fixed width keeps the
+- `Popover` is placed by GPUI Kit's `Popover`, which takes only a corner
+  anchor: it pins one corner or edge midpoint of the surface to the matching
+  point of the trigger, then clamps the surface into the window with a fixed
+  8px margin and never flips. (gpui-base's side positioning, which aligns
+  beside a trigger and flips, serves its tooltips; `Popover` does not take
+  it.) So `start` and `end` placements are always centered on the trigger
+  (Astryx lines them up by `alignment`, `start` by default), and the
+  parity mapping rejects other alignments there. Near a window edge it
+  slides to stay 8px inside instead of flipping to the other side of the
+  trigger and keeping Astryx's `--spacing-4` gutter, and a popover taller
+  than the window is not capped to it. A fixed width keeps the
   gutter. It fades and slides in as Astryx's does, but does not grow from
   95% (GPUI cannot scale an element). There is no bottom-sheet
   presentation and no separate anchor (`anchorRef`). GPUI Kit's popover
@@ -237,8 +244,11 @@ the pinned packages.
   95% (GPUI cannot scale an element). It does not describe its trigger to
   screen readers (`aria-describedby`): GPUI's accessibility tree has no
   relations between nodes, and the trigger is the app's element, whose node a
-  wrapper cannot add a description to. It opens on keyboard focus only (Astryx's `focusTrigger` `auto`) and
-  has no touch behavior (`touchTrigger`) or separate anchor (`anchorRef`).
+  wrapper cannot add a description to. Like Astryx's, it opens on keyboard
+  (focus-visible) focus, not on focus from a click; but it opens for focus
+  anywhere inside the trigger, which is Astryx's `focusTrigger="always"`:
+  the `auto` and `never` choices are not ported. It has no touch behavior
+  (`touchTrigger`) or separate anchor (`anchorRef`).
   A text trigger's dashed underline follows Chrome's dash pattern and
   antialiasing on Linux.
 - `List` has no reordering (`reorderable`), layout animation
