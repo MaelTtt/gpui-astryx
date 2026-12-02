@@ -10,6 +10,26 @@ use crate::{
     theme::{ActiveTheme as _, ColorExt as _, FontStack, Theme},
 };
 
+/// The words an element shows, when it is plain text: a string, a [`Text`]
+/// or a [`Heading`]. Components name themselves for assistive technology
+/// with it where Astryx points `aria-labelledby` at such an element, which
+/// GPUI's accessibility tree cannot.
+pub(crate) fn plain_text(element: &dyn std::any::Any) -> Option<SharedString> {
+    if let Some(text) = element.downcast_ref::<SharedString>() {
+        Some(text.clone())
+    } else if let Some(text) = element.downcast_ref::<&'static str>() {
+        Some(SharedString::new_static(text))
+    } else if let Some(text) = element.downcast_ref::<String>() {
+        Some(text.clone().into())
+    } else if let Some(text) = element.downcast_ref::<Text>() {
+        Some(text.content.clone())
+    } else {
+        element
+            .downcast_ref::<Heading>()
+            .map(|heading| heading.content.clone())
+    }
+}
+
 /// The role of a run of [`Text`], each with its own Astryx type style.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum TextRole {
@@ -242,6 +262,21 @@ mod tests {
         assert_eq!(text.role, TextRole::Code);
         assert_eq!(text.color, Some(TextColor::Secondary));
         assert_eq!(text.weight, Some(FontWeight::BOLD));
+    }
+
+    #[test]
+    fn plain_text_reads_strings_text_and_headings() {
+        assert_eq!(plain_text(&"Recent").as_deref(), Some("Recent"));
+        assert_eq!(
+            plain_text(&String::from("Recent")).as_deref(),
+            Some("Recent")
+        );
+        assert_eq!(plain_text(&Text::new("Recent")).as_deref(), Some("Recent"));
+        assert_eq!(
+            plain_text(&Heading::new(3, "Recent")).as_deref(),
+            Some("Recent")
+        );
+        assert_eq!(plain_text(&div()), None);
     }
 
     #[test]

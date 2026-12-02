@@ -2,19 +2,20 @@ use std::{cell::Cell, rc::Rc};
 
 use astryx_tokens::Component;
 use gpui::{
-    Anchor, AnyElement, App, ElementId, Focusable as _, IntoElement, ParentElement as _, Pixels,
-    RenderOnce, Styled as _, Window, base::LayoutDirection, canvas, div,
-    prelude::FluentBuilder as _, px,
+    Anchor, AnyElement, App, ElementId, Focusable as _, InteractiveElement as _, IntoElement,
+    ParentElement as _, Pixels, RenderOnce, SharedString, Styled as _, Window,
+    base::LayoutDirection, canvas, div, prelude::FluentBuilder as _, px, relative,
 };
 
 use super::{
-    drop_shadows,
+    Button, ButtonVariant, drop_shadows,
     focus::{ControlFocus, is_focus_visible},
     padding_box,
     tooltip::entrance,
 };
 use crate::{
     components::astryx_values,
+    i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
@@ -77,7 +78,9 @@ type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 /// [`open`](Self::open) the popover is controlled: it shows what `open`
 /// says, and [`on_open_change`](Self::on_open_change) reports each request.
 /// Opening moves focus into the content and closing gives it back
-/// (`gpui-base`'s `Popover`).
+/// (`gpui-base`'s `Popover`). After the content, Tab reaches a close
+/// button that shows below the surface only while it has focus, for
+/// keyboard and screen reader users.
 #[derive(IntoElement)]
 pub struct Popover {
     id: ElementId,
@@ -90,6 +93,8 @@ pub struct Popover {
     width: Option<Pixels>,
     padding: Option<f32>,
     light_dismiss: bool,
+    close_button: bool,
+    close_button_label: Option<SharedString>,
 }
 
 impl Popover {
@@ -105,6 +110,8 @@ impl Popover {
             width: None,
             padding: None,
             light_dismiss: true,
+            close_button: true,
+            close_button_label: None,
         }
     }
 
@@ -168,6 +175,23 @@ impl Popover {
         self.light_dismiss = light_dismiss;
         self
     }
+
+    /// Whether Tab past the content reaches the close button that shows
+    /// only while focused (on by default).
+    #[must_use]
+    pub fn has_close_button(mut self, close_button: bool) -> Self {
+        self.close_button = close_button;
+        self
+    }
+
+    /// The close button's label, already translated; Astryx's
+    /// `@astryx.popover.close`, "Close popover", by default (see
+    /// [`crate::i18n`]).
+    #[must_use]
+    pub fn close_button_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.close_button_label = Some(label.into());
+        self
+    }
 }
 
 impl RenderOnce for Popover {
@@ -182,6 +206,11 @@ impl RenderOnce for Popover {
         let trigger = self.trigger;
         let content = self.content;
         let (width, padding) = (self.width, self.padding);
+        let close_label = self.close_button.then(|| {
+            self.close_button_label
+                .unwrap_or_else(|| translate(cx, "@astryx.popover.close", &[]))
+        });
+        let close_id = ElementId::NamedChild(std::sync::Arc::new(self.id.clone()), "close".into());
         // Whether the popover was open in the last frame: the entrance plays
         // again on each open, so it resets while the popover is closed.
         let was_open = window
@@ -231,6 +260,37 @@ impl RenderOnce for Popover {
                     .into_any_element()
             })
             .content(move |state, window, cx| {
+                let close = close_label.clone().map(|label| {
+                    let popover = cx.entity();
+                    let wrapper = window
+                        .use_keyed_state(close_id.clone(), cx, |_, cx| cx.focus_handle())
+                        .read(cx)
+                        .clone();
+                    let shown = wrapper.contains_focused(window, cx);
+                    // Astryx's visually hidden wrapper, which shows the
+                    // button centered under the surface once it holds focus.
+                    // Clipped to nothing rather than made invisible, which
+                    // would take the button out of the Tab order.
+                    div()
+                        .track_focus(&wrapper)
+                        .absolute()
+                        .left_0()
+                        .map(|this| {
+                            if shown {
+                                this.right_0().top(relative(1.0)).flex().justify_center()
+                            } else {
+                                this.top_0().size_0().overflow_hidden()
+                            }
+                        })
+                        .child(
+                            Button::new((close_id.clone(), "button"), label)
+                                .variant(ButtonVariant::Secondary)
+                                .on_click(move |_, window, cx| {
+                                    popover.update(cx, |state, cx| state.dismiss(window, cx));
+                                    window.refresh();
+                                }),
+                        )
+                });
                 let entering = entrance(entrance_id, true, gap, window, cx);
                 let t = cx.tokens();
                 let radius = t.radius.container;
@@ -269,7 +329,8 @@ impl RenderOnce for Popover {
                         this.child(padding_box(0.0, [radius; 4]).shadow(inset))
                     })
                     .children(content)
-                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0));
+                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
+                    .children(close);
                 // Themes recolor text inside the surface (`astryx-popover`).
                 scope(scoped_tokens(t, Component::Popover, &[], cx), surface)
             })
@@ -290,7 +351,9 @@ mod tests {
             .on_open_change(|_, _, _| {})
             .width(px(240.0))
             .padding(8.0)
-            .light_dismiss(false);
+            .light_dismiss(false)
+            .has_close_button(false)
+            .close_button_label("Close");
         assert!(popover.content.is_some());
         assert_eq!(popover.placement, PopoverPlacement::Above);
         assert_eq!(popover.alignment, PopoverAlignment::End);
@@ -298,7 +361,8 @@ mod tests {
         assert!(popover.on_open_change.is_some());
         assert_eq!(popover.width, Some(px(240.0)));
         assert_eq!(popover.padding, Some(8.0));
-        assert!(!popover.light_dismiss);
+        assert!(!popover.light_dismiss && !popover.close_button);
+        assert_eq!(popover.close_button_label.as_deref(), Some("Close"));
     }
 
     #[test]

@@ -14,7 +14,8 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, astryx_values, focus::ControlFocus, paint_outside, themed_padding_inline,
+    AstryxValue as _, astryx_values, focus::ControlFocus, paint_outside, text::plain_text,
+    themed_padding_inline,
 };
 use crate::{
     AstryxStyled as _, container,
@@ -104,6 +105,8 @@ pub struct List {
     dividers: bool,
     edge: ListEdge,
     header: Option<AnyElement>,
+    /// The header's words, which name the list.
+    header_text: Option<SharedString>,
     list_style: ListStyle,
     start: i64,
     style: StyleRefinement,
@@ -118,6 +121,7 @@ impl List {
             dividers: false,
             edge: ListEdge::default(),
             header: None,
+            header_text: None,
             list_style: ListStyle::default(),
             start: 1,
             style: StyleRefinement::default(),
@@ -155,9 +159,14 @@ impl List {
         self
     }
 
-    /// Content above the rows, such as a heading.
+    /// Content above the rows, such as a heading. A string, [`Text`] or
+    /// [`Heading`] header also names the list for assistive technology.
+    ///
+    /// [`Text`]: super::Text
+    /// [`Heading`]: super::Heading
     #[must_use]
-    pub fn header(mut self, header: impl IntoElement) -> Self {
+    pub fn header(mut self, header: impl IntoElement + 'static) -> Self {
+        self.header_text = plain_text(&header);
         self.header = Some(header.into_any_element());
         self
     }
@@ -280,6 +289,7 @@ impl RenderOnce for List {
         let list = div()
             .id(self.id)
             .role(Role::List)
+            .when_some(self.header_text, |this, name| this.aria_label(name))
             .flex()
             .flex_col()
             .when(!self.dividers, |this| this.gap(px(t.space.s0_5)))

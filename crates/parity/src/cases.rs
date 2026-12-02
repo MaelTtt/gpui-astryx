@@ -888,6 +888,8 @@ struct PopoverProps {
     alignment: Astryx<PopoverAlignment>,
     is_open: Option<bool>,
     width: Option<f32>,
+    has_close_button: Option<bool>,
+    close_button_label: Option<String>,
 }
 
 fn popover(
@@ -928,6 +930,8 @@ fn popover(
         .alignment(p.alignment.0)
         .when_some(p.is_open, Popover::open)
         .when_some(p.width, |popover, width| popover.width(px(width)))
+        .when_some(p.has_close_button, Popover::has_close_button)
+        .when_some(p.close_button_label, Popover::close_button_label)
         .into_any_element())
 }
 

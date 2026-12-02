@@ -185,8 +185,10 @@ the pinned packages.
   leaves the tab order (Astryx web keeps its selected segment focusable). The
   selection slides for pointer and keyboard changes; touch drags and their
   spring, and the disabled message tooltip, are not ported.
-- `Kbd` has no accessible name ("Command + K", spelled out as on Astryx
-  web). A key whose glyph the body font lacks (⌫ ⇥ ↵)
+- `Kbd` reaches screen readers ("Command + K", spelled out as on Astryx
+  web) only when given an `id`: GPUI leaves elements without one out of its
+  accessibility tree, and two identical shortcuts side by side would share a
+  derived one, which GPUI rejects. A key whose glyph the body font lacks (⌫ ⇥ ↵)
   falls back to another font as in Chrome, but parity only moves GPUI's
   baseline onto Chrome's for a case drawn with one font, so each parity case
   holds keys of one font. The arrow keys have no parity case:
@@ -214,13 +216,17 @@ the pinned packages.
   popover taller than the window is not capped to it. A fixed width keeps the
   gutter. It fades and slides in as Astryx's does, but does not grow from
   95% (GPUI cannot scale an element). There is no bottom-sheet
-  presentation, no accessible label (`label`, `role`, `isModal`), no hidden close button
-  for screen readers, and no separate anchor (`anchorRef`); Escape always
+  presentation and no separate anchor (`anchorRef`). GPUI Kit's popover
+  gives its content the dialog role itself and takes no label for it, so
+  `label` and `role` are not ported, and GPUI's accessibility tree has no
+  modal marker (`isModal`). Escape always
   closes it (`hasEscapeDismiss`), opening always moves focus into it
   (`hasAutoFocus`), and `isEnabled` is not ported.
 - `Tooltip` fades and slides in as Astryx's does, but does not grow from
-  95% (GPUI cannot scale an element), and does not describe its trigger to screen readers (`aria-describedby`).
-  It opens on keyboard focus only (Astryx's `focusTrigger` `auto`) and
+  95% (GPUI cannot scale an element). It does not describe its trigger to
+  screen readers (`aria-describedby`): GPUI's accessibility tree has no
+  relations between nodes, and the trigger is the app's element, whose node a
+  wrapper cannot add a description to. It opens on keyboard focus only (Astryx's `focusTrigger` `auto`) and
   has no touch behavior (`touchTrigger`) or separate anchor (`anchorRef`).
   A text trigger's dashed underline follows Chrome's dash pattern and
   antialiasing on Linux.
@@ -228,8 +234,10 @@ the pinned packages.
   (`animatedLayout`), swipe actions (`swipe`), nested-control ownership
   (`interactiveRef`) or item keys, and link rows open with the platform, so
   `target` and `rel` are not ported. A disabled button or link row leaves the
-  tab order, where Astryx web keeps it reachable with `aria-disabled`, and
-  the header is not tied to the list for screen readers (`aria-labelledby`).
+  tab order, where Astryx web keeps it reachable with `aria-disabled`. A text
+  header names the list for screen readers; GPUI has no relations, so it is
+  copied as the list's label rather than referenced (`aria-labelledby`), and
+  a header built from other elements names nothing.
   GPUI trims trailing spaces and punctuation before a truncation ellipsis
   where Chrome keeps them, so a cut label can end a character earlier than
   on Astryx web; the `truncate` parity case cuts mid-word.
@@ -274,7 +282,7 @@ ported (see above) or ported without a parity mapping yet:
 | `List` | `children`, `density`, `hasDividers`, `edge`, `header`, `listStyle`, `start` | `animatedLayout`, `reorderable`, `edgeCompensation`, `xstyle` |
 | `TextInput` | `type`, `label`, `value`, `size`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `placeholder`, `status`, `width` | `onChange`, `changeAction`, `onEnter`, `onKeyDown`, `disabledMessage`, `isLoading`, `labelTooltip`, `startIcon`, `statusVariant`, `hasClear`, `hasAutoFocus`, `htmlName`, `autoComplete`, `enterKeyHint`, `inputMode`, `autoCapitalize`, `hasAutoCorrect`, `hasSpellCheck`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `TextArea` | `label`, `value`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `placeholder`, `rows`, `maxLength`, `status`, `size`, `width` | `ref`, `onChange`, `changeAction`, `disabledMessage`, `isLoading`, `htmlMaxLength`, `statusVariant`, `labelTooltip`, `startIcon`, `hasSpellCheck`, `hasAutoFocus`, `onPaste`, `htmlName`, `onFocus`, `onBlur`, `autoComplete`, `enterKeyHint`, `inputMode`, `autoCapitalize`, `hasAutoCorrect`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
-| `Popover` | `children`, `content`, `placement`, `alignment`, `isOpen`, `width` | `anchorRef`, `onOpenChange`, `isEnabled`, `padding`, `label`, `role`, `isModal`, `hasCloseButton`, `closeButtonLabel`, `hasAutoFocus`, `hasLightDismiss`, `hasEscapeDismiss`, `presentation`, `xstyle` |
+| `Popover` | `children`, `content`, `placement`, `alignment`, `isOpen`, `width`, `hasCloseButton`, `closeButtonLabel` | `anchorRef`, `onOpenChange`, `isEnabled`, `padding`, `label`, `role`, `isModal`, `hasAutoFocus`, `hasLightDismiss`, `hasEscapeDismiss`, `presentation`, `xstyle` |
 | `Tooltip` | `children`, `content`, `placement`, `alignment`, `hasHoverIndication`, `isOpen` | `anchorRef`, `delay`, `hideDelay`, `focusTrigger`, `touchTrigger`, `isEnabled`, `onOpenChange`, `isDefaultOpen` |
 | `RadioListItem` | `label`, `value`, `description`, `isDisabled` | `aria-label`, `align`, `startContent`, `endContent` |
 | `SegmentedControlItem` | `value`, `label`, `isLabelHidden`, `isDisabled` | `icon` |

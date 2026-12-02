@@ -1,11 +1,12 @@
 use gpui::{
-    App, IntoElement, ParentElement as _, Refineable as _, RenderOnce, SharedString,
-    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
+    App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Refineable as _,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled,
+    Window, div, prelude::FluentBuilder as _, px,
 };
 
 use crate::{
     AstryxStyled as _,
-    i18n::translate,
+    i18n::{MessageArg, translate},
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -19,9 +20,13 @@ const KEY_BORDER_BOTTOM: f32 = 2.0;
 /// macOS, short text such as "Ctrl" elsewhere), `enter`, `backspace`, `tab`
 /// and the arrows show a symbol, `escape` (or `esc`) shows "Esc", and `plus`
 /// is a literal "+". Any other key shows in upper case.
+///
+/// With an [`id`](Self::id), assistive technology reads it as one image
+/// named with the spoken keys ("Control + K"), as on Astryx web.
 #[derive(IntoElement)]
 pub struct Kbd {
     keys: SharedString,
+    id: Option<ElementId>,
     style: StyleRefinement,
 }
 
@@ -29,9 +34,69 @@ impl Kbd {
     pub fn new(keys: impl Into<SharedString>) -> Self {
         Self {
             keys: keys.into(),
+            id: None,
             style: StyleRefinement::default(),
         }
     }
+
+    /// Exposes the shortcut to assistive technology, named with its spoken
+    /// keys. GPUI only exposes elements with an id, and two siblings may
+    /// not share one, so a list of shortcuts gives each its own.
+    #[must_use]
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+}
+
+/// One key of a shortcut string, trimmed and lower case, with Astryx's
+/// aliases (`esc`, `return`) resolved.
+fn normalize(key: &str) -> String {
+    let key = key.trim().to_lowercase();
+    match key.as_str() {
+        "esc" => "escape".to_owned(),
+        "return" => "enter".to_owned(),
+        _ => key,
+    }
+}
+
+/// The spoken word for `key` (normalized), as Astryx's `getKeyLabel`.
+fn key_label(key: &str, apple: bool, message: impl Fn(&str) -> SharedString) -> SharedString {
+    let label = match key {
+        "mod" if apple => "@astryx.kbd.key.command",
+        "mod" | "ctrl" => "@astryx.kbd.key.control",
+        "alt" => "@astryx.kbd.key.alt",
+        "shift" => "@astryx.kbd.key.shift",
+        "enter" => "@astryx.kbd.key.enter",
+        "backspace" => "@astryx.kbd.key.backspace",
+        "escape" => "@astryx.kbd.key.escape",
+        "tab" => "@astryx.kbd.key.tab",
+        "up" => "@astryx.kbd.key.up",
+        "down" => "@astryx.kbd.key.down",
+        "left" => "@astryx.kbd.key.left",
+        "right" => "@astryx.kbd.key.right",
+        "plus" => "@astryx.kbd.key.plus",
+        other => return other.to_uppercase().into(),
+    };
+    message(label)
+}
+
+/// The shortcut's accessible name: its keys' spoken words joined by
+/// `@astryx.kbd.shortcut` ("{shortcut} + {key}").
+fn spoken_name(
+    keys: &str,
+    apple: bool,
+    message: impl Fn(&str, &[(&str, MessageArg)]) -> SharedString,
+) -> SharedString {
+    keys.split('+')
+        .map(|key| key_label(&normalize(key), apple, |k| message(k, &[])))
+        .reduce(|shortcut, key| {
+            message(
+                "@astryx.kbd.shortcut",
+                &[("shortcut", shortcut.into()), ("key", key.into())],
+            )
+        })
+        .unwrap_or_default()
 }
 
 impl Styled for Kbd {
@@ -44,13 +109,8 @@ impl Styled for Kbd {
 /// `message` giving the text of an Astryx message key. Mirrors Astryx's
 /// `getKeyDisplay`.
 fn key_text(key: &str, apple: bool, message: impl Fn(&str) -> SharedString) -> SharedString {
-    let key = key.trim().to_lowercase();
-    let key = match key.as_str() {
-        "esc" => "escape",
-        "return" => "enter",
-        other => other,
-    };
-    let text = match (key, apple) {
+    let key = normalize(key);
+    let text = match (key.as_str(), apple) {
         ("mod" | "meta", true) => "\u{2318}",
         ("ctrl", true) => "\u{2303}",
         ("alt", true) => "\u{2325}",
@@ -82,7 +142,11 @@ impl RenderOnce for Kbd {
         let weight = t.font.weight.medium;
         let apple = cfg!(target_os = "macos");
         let style = self.style;
-        div()
+        let name = self
+            .id
+            .is_some()
+            .then(|| spoken_name(&self.keys, apple, |key, args| translate(cx, key, args)));
+        let kbd = div()
             .flex()
             .flex_none()
             .items_center()
@@ -113,7 +177,18 @@ impl RenderOnce for Kbd {
             .map(|mut this| {
                 this.style().refine(&style);
                 this
-            })
+            });
+        // Astryx's `role="img"` with the spoken name; the glyphs inside
+        // are hidden from assistive technology, as GPUI leaves text without
+        // an id out of its tree.
+        match (self.id, name) {
+            (Some(id), Some(name)) => kbd
+                .id(id)
+                .role(Role::Image)
+                .aria_label(name)
+                .into_any_element(),
+            _ => kbd.into_any_element(),
+        }
     }
 }
 
@@ -129,8 +204,23 @@ mod tests {
 
     #[test]
     fn kbd_builder() {
-        let kbd = Kbd::new("mod+k");
+        let kbd = Kbd::new("mod+k").id("search");
         assert_eq!(kbd.keys.as_ref(), "mod+k");
+        assert_eq!(kbd.id, Some("search".into()));
+    }
+
+    #[test]
+    fn the_name_spells_the_keys_out() {
+        let name = |keys: &str, apple: bool| {
+            spoken_name(keys, apple, |key, args| Message { key, args }.english())
+        };
+        assert_eq!(name("mod+k", true), "Command + K");
+        assert_eq!(name("mod+shift+p", false), "Control + Shift + P");
+        assert_eq!(name("Esc", false), "Escape");
+        assert_eq!(name("shift+plus", false), "Shift + Plus");
+        assert_eq!(name("alt+return", true), "Alt + Enter");
+        // Astryx has no spoken word for `meta`.
+        assert_eq!(name("meta+up", false), "META + Up arrow");
     }
 
     #[test]

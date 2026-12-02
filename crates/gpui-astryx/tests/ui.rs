@@ -982,6 +982,64 @@ fn popover_without_light_dismiss_stays_open_on_outside_clicks(cx: &mut TestAppCo
     assert!(!popover_shown(cx, &painted));
 }
 
+/// The tops of an open popover's surface and of a secondary Button below
+/// the trigger (the close button; the trigger is one too).
+fn popover_and_close_button_tops(cx: &mut VisualTestContext) -> (Option<f32>, Option<f32>) {
+    let surface = layer_surface(cx, |t| t.color.background_popover).map(|(_, y)| y);
+    let button = cx.update(|window, cx| {
+        let fill = cx.tokens().color.neutral.hsla();
+        window.rendered_scene().quads.iter().find_map(|q| {
+            let y = q.bounds.origin.y.0 / window.scale_factor();
+            (q.background.as_solid() == Some(fill) && y > 0.0).then_some(y)
+        })
+    });
+    (surface, button)
+}
+
+/// Opens a popover by pointer and presses Tab once, returning the tops of
+/// its surface and of the close button by then.
+fn tab_into_popover<'a>(
+    cx: &'a mut TestAppContext,
+    painted: &Rc<Cell<bool>>,
+    close_button: bool,
+) -> (&'a mut VisualTestContext, Option<f32>, Option<f32>) {
+    let cx = mount_in_root(
+        cx,
+        popover(painted, move |popover| {
+            popover.has_close_button(close_button)
+        }),
+    );
+    activate(cx);
+    click(cx, 10.0, 10.0);
+    let fast_max = cx.update(|_, cx| cx.tokens().motion.duration.fast_max.as_millis() as u64);
+    wait(cx, fast_max);
+    let (surface, button) = popover_and_close_button_tops(cx);
+    assert!(surface.is_some(), "it opens");
+    assert_eq!(button, None, "the close button hides until focused");
+    press(cx, "tab");
+    let (surface, button) = popover_and_close_button_tops(cx);
+    (cx, surface, button)
+}
+
+#[gpui::test]
+fn tab_past_the_popover_content_reaches_a_close_button(cx: &mut TestAppContext) {
+    let painted = Rc::new(Cell::new(false));
+    let (cx, surface, button) = tab_into_popover(cx, &painted, true);
+    let (Some(surface), Some(button)) = (surface, button) else {
+        panic!("Tab shows the close button");
+    };
+    assert!(button > surface, "it shows below the surface");
+    press(cx, "enter");
+    assert!(!popover_shown(cx, &painted), "it closes the popover");
+}
+
+#[gpui::test]
+fn a_popover_can_leave_out_its_close_button(cx: &mut TestAppContext) {
+    let painted = Rc::new(Cell::new(false));
+    let (_, _, button) = tab_into_popover(cx, &painted, false);
+    assert_eq!(button, None);
+}
+
 #[gpui::test]
 fn controlled_popover_reports_requests(cx: &mut TestAppContext) {
     let open = Rc::new(Cell::new(false));
