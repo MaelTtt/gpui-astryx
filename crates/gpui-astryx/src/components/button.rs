@@ -1,14 +1,14 @@
-use std::rc::Rc;
+use std::{rc::Rc, sync::Arc};
 
 use astryx_tokens::{Color, Component, Property, TypeStyle};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement,
-    Refineable as _, RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement,
-    Styled, Window, div, prelude::FluentBuilder as _, px,
+    Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{
-    ElementSize, Elevation, ThemedBox, drop_shadows, focus::ControlFocus, padding_box,
+    ElementSize, Elevation, ThemedBox, Tooltip, drop_shadows, focus::ControlFocus, padding_box,
     themed_padding_inline,
 };
 use crate::{
@@ -39,7 +39,8 @@ type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 /// An Astryx button.
 ///
 /// The label is also its accessible name. Pointer, Enter and Space activate
-/// it; focus and disabled behavior come from `gpui-base`.
+/// it; focus and disabled behavior come from `gpui-base`. With an
+/// [`href`](Self::href) it is a link that opens with the platform.
 ///
 /// ```no_run
 /// # use gpui_astryx::*;
@@ -57,6 +58,9 @@ pub struct Button {
     disabled: bool,
     selected: bool,
     icon_only: bool,
+    icon: Option<AnyElement>,
+    tooltip: Option<SharedString>,
+    href: Option<SharedString>,
     text_primary: Option<Color>,
     on_click: Option<ClickHandler>,
     children: Vec<AnyElement>,
@@ -74,6 +78,9 @@ impl Button {
             disabled: false,
             selected: false,
             icon_only: false,
+            icon: None,
+            tooltip: None,
+            href: None,
             text_primary: None,
             on_click: None,
             children: Vec::new(),
@@ -113,11 +120,37 @@ impl Button {
         self
     }
 
-    /// Draw only the children (an icon) in a square button; the label stays
-    /// the accessible name.
+    /// Draw only the [`icon`](Self::icon) in a square button, leaving out
+    /// the children; the label stays the accessible name. Without an icon,
+    /// the children are drawn instead.
     #[must_use]
     pub fn icon_only(mut self, icon_only: bool) -> Self {
         self.icon_only = icon_only;
+        self
+    }
+
+    /// Drawn before the label, centered in a box of Astryx's icon size for
+    /// the button's size (16px, 20px for `Lg`). It takes the label's color.
+    #[must_use]
+    pub fn icon(mut self, icon: impl IntoElement) -> Self {
+        self.icon = Some(icon.into_any_element());
+        self
+    }
+
+    /// A hint shown above the button on hover and keyboard focus, as a
+    /// [`Tooltip`] around it would show it.
+    #[must_use]
+    pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(tooltip.into());
+        self
+    }
+
+    /// Makes an enabled button a link: activating it opens `href` with the
+    /// platform, after [`on_click`](Self::on_click). A disabled one stays a
+    /// button, as on Astryx web.
+    #[must_use]
+    pub fn href(mut self, href: impl Into<SharedString>) -> Self {
+        self.href = Some(href.into());
         self
     }
 
@@ -234,8 +267,23 @@ impl RenderOnce for Button {
             })
             .partition(|shadow| shadow.inset);
         let style = self.style;
+        // Astryx's `iconSizeByButtonSize`: `sm` (1rem) up to `md`, `md`
+        // (1.25rem) for `lg`.
+        let icon_box = window.rem_size()
+            * match self.size {
+                ElementSize::Lg => 1.25,
+                _ => 1.0,
+            };
+        let link = self.href.filter(|_| !disabled);
+        let tooltip = self.tooltip.map(|tooltip| {
+            (
+                ElementId::NamedChild(Arc::new(self.id.clone()), "tooltip".into()),
+                tooltip,
+            )
+        });
+        let draw_children = !self.icon_only || self.icon.is_none();
 
-        gpui::base::Button::new(self.id)
+        let button = gpui::base::Button::new(self.id)
             .flex_none()
             .h(height)
             .when(self.icon_only, |this| this.w(height))
@@ -263,11 +311,33 @@ impl RenderOnce for Button {
                 this.child(padding_box(frame.border.0, frame.corners).shadow(inset))
             })
             .accessibility_label(self.label.clone())
-            .when_some(self.on_click, |this, on_click| {
-                this.on_click(move |event, window, cx| on_click(event, window, cx))
+            .when(link.is_some(), |this| this.role(Role::Link))
+            .when(self.on_click.is_some() || link.is_some(), |this| {
+                let on_click = self.on_click;
+                this.on_click(move |event, window, cx| {
+                    if let Some(on_click) = &on_click {
+                        on_click(event, window, cx);
+                    }
+                    if let Some(href) = &link {
+                        cx.open_url(href);
+                    }
+                })
+            })
+            // The icon takes the label's color, faded with it when disabled.
+            .when_some(self.icon, |this, icon| {
+                this.child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(icon_box)
+                        .text_size(icon_box)
+                        .child(icon),
+                )
             })
             .when(!self.icon_only, |this| this.child(self.label))
-            .map(|this| {
+            .when(draw_children, |this| {
                 if disabled {
                     this.children(
                         self.children
@@ -282,7 +352,11 @@ impl RenderOnce for Button {
             .map(|mut this| {
                 this.style().refine(&style);
                 this
-            })
+            });
+        match tooltip {
+            Some((id, tooltip)) => Tooltip::new(id, button).content(tooltip).into_any_element(),
+            None => button.into_any_element(),
+        }
     }
 }
 
@@ -299,12 +373,17 @@ mod tests {
             .disabled(true)
             .selected(true)
             .icon_only(true)
+            .icon("+")
+            .tooltip("Saves the draft")
+            .href("https://example.com")
             .on_click(|_, _, _| {});
         assert_eq!(button.label.as_ref(), "Save");
         assert_eq!(button.variant, ButtonVariant::Primary);
         assert_eq!(button.size, ElementSize::Lg);
         assert_eq!(button.elevation, Elevation::Med);
         assert!(button.disabled && button.selected && button.icon_only);
-        assert!(button.on_click.is_some());
+        assert!(button.on_click.is_some() && button.icon.is_some());
+        assert_eq!(button.tooltip.as_deref(), Some("Saves the draft"));
+        assert_eq!(button.href.as_deref(), Some("https://example.com"));
     }
 }

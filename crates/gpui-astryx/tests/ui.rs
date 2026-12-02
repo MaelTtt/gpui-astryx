@@ -123,6 +123,61 @@ fn disabled_button_ignores_clicks(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_button_tooltip_shows_on_hover_and_keyboard_focus(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        Button::new("save", "Save")
+            .tooltip("Saves the draft")
+            .into_any_element()
+    });
+    assert!(tooltip_surface(cx).is_none());
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "the pointer rested on it");
+    hover(cx, 290.0, 290.0);
+    wait(cx, 150);
+    assert!(tooltip_surface(cx).is_none(), "the pointer left");
+
+    activate(cx);
+    press(cx, "tab");
+    // Well under the hover delay: it is fading in.
+    wait(cx, 50);
+    assert!(
+        tooltip_surface(cx).is_some(),
+        "keyboard focus shows it at once"
+    );
+}
+
+#[gpui::test]
+fn a_link_button_opens_its_href_unless_disabled(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let disabled = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let (clicks, disabled) = (clicks.clone(), disabled.clone());
+        move || {
+            let clicks = clicks.clone();
+            let page = if disabled.get() { "other" } else { "docs" };
+            Button::new("docs", "Docs")
+                .href(format!("https://example.com/{page}"))
+                .disabled(disabled.get())
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .into_any_element()
+        }
+    });
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 1, "its own handler runs too");
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
+
+    disabled.set(true);
+    click(cx, 10.0, 10.0);
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://example.com/docs"),
+        "a disabled one opens nothing"
+    );
+}
+
+#[gpui::test]
 fn banner_reports_toggle_and_dismiss(cx: &mut TestAppContext) {
     let open = Rc::new(Cell::new(false));
     let dismissed = Rc::new(Cell::new(0));

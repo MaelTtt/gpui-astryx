@@ -15,6 +15,13 @@
     {"name": "hover", "props": {"label": "Save", "variant": "secondary"}, "state": "hover"},
     {"name": "pressed", "props": {"label": "Save", "variant": "secondary"}, "state": "pressed", "reducedMotion": true},
     {"name": "pressed-primary", "props": {"label": "Save", "variant": "primary"}, "state": "pressed", "reducedMotion": true},
-    {"name": "focus", "props": {"label": "Save", "variant": "primary"}, "state": "focus"}
+    {"name": "focus", "props": {"label": "Save", "variant": "primary"}, "state": "focus"},
+    {"name": "icon", "props": {"label": "Add", "icon": "+"}},
+    {"name": "icon-large", "props": {"label": "Add", "variant": "primary", "size": "lg", "icon": "+"}},
+    {"name": "icon-only", "props": {"label": "Add", "icon": "+", "isIconOnly": true}},
+    {"name": "icon-disabled", "props": {"label": "Add", "variant": "primary", "icon": "+", "isDisabled": true}},
+    {"name": "tooltip", "props": {"label": "Save", "tooltip": "Saves the draft"}},
+    {"name": "link", "props": {"label": "Visit", "variant": "primary", "href": "https://example.com"}},
+    {"name": "link-focus", "props": {"label": "Visit", "href": "https://example.com"}, "state": "focus"}
   ]
 }

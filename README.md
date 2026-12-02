@@ -56,7 +56,7 @@ cargo run -- --theme matcha --mode dark
 
 | Component | Astryx options |
 | --- | --- |
-| `Button` | primary, secondary, ghost, destructive; sm, md, lg; elevation; selected; icon-only; children |
+| `Button` | primary, secondary, ghost, destructive; sm, md, lg; elevation; selected; icon, icon-only; tooltip; link; children |
 | `Text` | body, large, label, supporting, code, display 1-3; primary, secondary, disabled, accent, inherit; weight |
 | `Heading` | levels 1-6 |
 | `Badge` | neutral, info, success, warning, error, nine hues |
@@ -177,6 +177,12 @@ the pinned packages.
 - GPUI cannot transform an element, so a pressed `Button` does not shrink
   to 98% as on Astryx web; it looks as Astryx's does under reduced motion
   (the pressed overlay alone). Its parity cases press it with reduced motion.
+- `Button` has no loading state (`isLoading`, `clickAction`,
+  `isInterruptible`), no form props (`type`, `name`, `value`, `form`) and
+  no tooltip showing a cut label on keyboard focus. With an `href` it opens
+  the link with the platform, so `target`, `rel` and `as` are not ported.
+  Its `tooltip` does not describe it to screen readers, for the reason
+  given under `Tooltip`.
 - `RadioList` makes every enabled option a Tab stop. Astryx web gives the
   group one Tab stop and moves between options with the arrow keys;
   `gpui-base` has no arrow-key navigation for radio groups yet.
@@ -270,7 +276,7 @@ ported (see above) or ported without a parity mapping yet:
 
 | Component | Checked by parity | Other Astryx props |
 | --- | --- | --- |
-| `Button` | `label`, `variant`, `size`, `elevation`, `isDisabled` | `type`, `name`, `value`, `form`, `isLoading`, `isInterruptible`, `icon`, `isIconOnly`, `width`, `children`, `endContent`, `tooltip`, `onClick`, `clickAction`, `href`, `as`, `ref`, `target`, `rel` |
+| `Button` | `label`, `variant`, `size`, `elevation`, `isDisabled`, `icon`, `isIconOnly`, `tooltip`, `href` | `type`, `name`, `value`, `form`, `isLoading`, `isInterruptible`, `width`, `children`, `endContent`, `onClick`, `clickAction`, `as`, `ref`, `target`, `rel` |
 | `Badge` | `variant`, `label` | `icon` |
 | `Kbd` | `keys` | `xstyle`, `className`, `style`, `ref` |
 | `Banner` | `status`, `title`, `description`, `icon`, `isDismissable`, `dismissLabel`, `endContent`, `container`, `elevation`, `children`, `collapsible` | `onDismiss`, `xstyle` |

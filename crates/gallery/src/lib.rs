@@ -188,6 +188,22 @@ impl Render for Gallery {
                     ),
             )
             .child(
+                row()
+                    .child(Button::new("new", "New").icon("+"))
+                    .child(
+                        Button::new("add", "Add")
+                            .icon("+")
+                            .icon_only(true)
+                            .tooltip("Add an item"),
+                    )
+                    .child(
+                        Button::new("source", "Astryx source")
+                            .variant(ButtonVariant::Ghost)
+                            .href("https://github.com/meta/astryx")
+                            .tooltip("Opens in your browser"),
+                    ),
+            )
+            .child(
                 Text::new(format!("Primary clicked {clicks} times"))
                     .role(TextRole::Supporting)
                     .color(TextColor::Secondary),

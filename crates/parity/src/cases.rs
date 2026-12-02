@@ -195,6 +195,11 @@ struct ButtonProps {
     elevation: Astryx<Elevation>,
     #[serde(default)]
     is_disabled: bool,
+    icon: Option<String>,
+    #[serde(default)]
+    is_icon_only: bool,
+    tooltip: Option<String>,
+    href: Option<String>,
 }
 
 fn button(
@@ -213,7 +218,11 @@ fn typed_button(props: &Map<String, Value>, id: ElementId) -> Result<Button, Str
         .variant(p.variant.0)
         .size(p.size.0)
         .elevation(p.elevation.0)
-        .disabled(p.is_disabled))
+        .disabled(p.is_disabled)
+        .icon_only(p.is_icon_only)
+        .when_some(p.icon, Button::icon)
+        .when_some(p.tooltip, Button::tooltip)
+        .when_some(p.href, Button::href))
 }
 
 #[derive(Deserialize)]
@@ -1204,7 +1213,17 @@ mod tests {
     fn supported_props_are_the_struct_fields() {
         assert_eq!(
             fields::<ButtonProps>(),
-            ["label", "variant", "size", "elevation", "isDisabled"]
+            [
+                "label",
+                "variant",
+                "size",
+                "elevation",
+                "isDisabled",
+                "icon",
+                "isIconOnly",
+                "tooltip",
+                "href"
+            ]
         );
     }
     fn names<T: AstryxValue>() -> Vec<&'static str> {
