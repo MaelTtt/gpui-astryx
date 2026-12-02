@@ -15,7 +15,7 @@ use gpui::{
 
 use super::{
     AstryxValue as _, astryx_values, focus::ControlFocus, paint_outside, text::plain_text,
-    themed_padding_inline,
+    themed_padding_inline, truncate::truncated_line,
 };
 use crate::{
     AstryxStyled as _, container,
@@ -523,8 +523,8 @@ impl RenderOnce for ListItem {
                 div()
                     .type_style(&t.text.body)
                     .text_color(c.text_primary.hsla())
-                    .truncate()
-                    .child(self.label.clone()),
+                    .overflow_hidden()
+                    .child(truncated_line(self.label.clone())),
             )
             .when_some(self.description, |this, description| {
                 this.child(
@@ -532,8 +532,8 @@ impl RenderOnce for ListItem {
                         .type_style(&t.text.supporting)
                         .font_weight(FontWeight(t.font.weight.normal))
                         .text_color(c.text_secondary.hsla())
-                        .truncate()
-                        .child(description),
+                        .overflow_hidden()
+                        .child(truncated_line(description)),
                 )
             });
         let mut children: Vec<AnyElement> = Vec::new();

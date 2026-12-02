@@ -12,7 +12,7 @@ use gpui::{
 
 use super::{
     AstryxValue as _, ElementSize, astryx_values, drop_shadows, focus::ControlFocus, padding_box,
-    paint_outside,
+    paint_outside, truncate::truncated_line,
 };
 use crate::{
     AstryxStyled as _,
@@ -435,7 +435,12 @@ impl RenderOnce for SegmentedControl {
                         )
                     })
                     .when(!item.label_hidden, |this| {
-                        this.child(div().min_w_0().truncate().child(item.label))
+                        this.child(
+                            div()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .child(truncated_line(item.label)),
+                        )
                     })
                     .children(focus.ring(t, t.focus.outline_color, radius, 0.0));
                 scope(scoped, segment)

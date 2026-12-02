@@ -24,6 +24,7 @@ mod text_area;
 mod text_field;
 mod text_input;
 mod tooltip;
+mod truncate;
 
 pub use badge::{Badge, BadgeVariant};
 pub use banner::{Banner, BannerContainer, BannerStatus};

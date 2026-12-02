@@ -238,9 +238,9 @@ the pinned packages.
   header names the list for screen readers; GPUI has no relations, so it is
   copied as the list's label rather than referenced (`aria-labelledby`), and
   a header built from other elements names nothing.
-  GPUI trims trailing spaces and punctuation before a truncation ellipsis
-  where Chrome keeps them, so a cut label can end a character earlier than
-  on Astryx web; the `truncate` parity case cuts mid-word.
+  A cut label keeps the spaces and punctuation before its ellipsis, as
+  Chrome does; GPUI's own truncation drops them, so List and
+  SegmentedControl draw their own.
 - `ProgressBar` has no marks (goal ticks with tooltips).
 - Astryx's translations (its `locales` catalogs in 31 languages) are not
   bundled: an app brings its own through `i18n::set_translator`, and
