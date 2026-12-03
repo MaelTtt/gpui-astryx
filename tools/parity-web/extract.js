@@ -621,6 +621,7 @@ export function extractCase(root) {
     const borderColors = [...new Set(sideColors.filter((_, s) => border[s] > 0))];
     if (borderColors.length > 1) out.warnings.push(`${what} has different border colors per side: ${borderColors.join(', ')}`);
     const rad = radii(cs, r.width, r.height);
+    let own = null;
     if (background || gradient || border.some(w => w > 0)) {
       // An ancestor's overflow clip cuts a box down to what shows; GPUI
       // reports a clipped quad the same way.
@@ -635,7 +636,8 @@ export function extractCase(root) {
         what,
         ...(opacity < 1 ? {opacity} : {}),
       });
-      if (!gradient && background?.endsWith('FF')) opaque.push({rect: out.boxes.at(-1).rect, over: out.ink.length});
+      own = out.boxes.at(-1);
+      if (!gradient && background?.endsWith('FF')) opaque.push({rect: own.rect, over: out.ink.length});
     }
     for (const layer of shadowLayers(cs.boxShadow)) {
       const c = color(layer.colorText === 'currentcolor' ? cs.color : layer.colorText, opacity);
@@ -673,6 +675,14 @@ export function extractCase(root) {
       // An ancestor's overflow clip cuts the outline too, as it cuts boxes.
       const ring = {left: r.left - grow, top: r.top - grow, right: r.right + grow, bottom: r.bottom + grow};
       const shown = intersect(ring, clip);
+      // An outline drawn just inside a borderless box (an offset of minus
+      // its width, as a menu row's) paints what a border over the box's
+      // background paints, and GPUI draws it as one: one box.
+      if (grow === 0 && own && own.border.every(w => w === 0)) {
+        own.border = [ow, ow, ow, ow];
+        own.borderColor = oc;
+        return;
+      }
       out.boxes.push({
         rect: rectOf({left: shown.left, top: shown.top, width: shown.right - shown.left, height: shown.bottom - shown.top}, origin),
         background: null,

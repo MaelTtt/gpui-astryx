@@ -205,7 +205,15 @@ impl RenderOnce for RadioList {
                     .when_some(on_change, |this, on_change| {
                         this.on_change(move |_, _, window, cx| on_change(&value, window, cx))
                     })
-                    .child(indicator(self.size, checked, disabled, &focus, group, cx))
+                    .child(indicator(
+                        self.size,
+                        checked,
+                        disabled,
+                        disabled.then(|| Fade::new(0.5, cx)),
+                        Some(&focus),
+                        group,
+                        cx,
+                    ))
                     // Astryx's `Item` content: the label in body type, the
                     // description in supporting type, faded together when
                     // disabled.
@@ -253,12 +261,13 @@ impl RenderOnce for RadioList {
 }
 
 /// Astryx's `RadioIndicator`: a circle, filled with the accent and holding a
-/// dot when checked.
-fn indicator(
+/// dot when checked, ringed while `focus` shows a ring.
+pub(crate) fn indicator(
     size: ControlSize,
     checked: bool,
     disabled: bool,
-    focus: &ControlFocus,
+    fade: Option<Fade>,
+    focus: Option<&ControlFocus>,
     group: SharedString,
     cx: &App,
 ) -> Div {
@@ -274,7 +283,6 @@ fn indicator(
     let colors = IndicatorColors::new(checked, disabled, c);
     let border_width = t.size.border_width;
     let radius = side / 2.0;
-    let fade = disabled.then(|| Fade::new(0.5, cx));
     let dot_color = fade.map_or(c.on_accent, |fade| fade.color(c.on_accent));
 
     div()
@@ -295,7 +303,9 @@ fn indicator(
                     .bg(dot_color.hsla()),
             )
         })
-        .children(focus.ring(t, t.focus.outline_color, radius, border_width))
+        .children(
+            focus.and_then(|focus| focus.ring(t, t.focus.outline_color, radius, border_width)),
+        )
         .map(|this| with_press_overlay(this, disabled, group, c.overlay_pressed, radius))
 }
 

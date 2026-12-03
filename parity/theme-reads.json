@@ -109,6 +109,32 @@
     "divider": {
       "reads": []
     },
+    "dropdown-menu": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "dropdown-menu-divider": {
+      "reads": []
+    },
+    "dropdown-menu-indicator-icon": {
+      "reads": []
+    },
+    "dropdown-menu-item": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "dropdown-menu-radio": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "dropdown-menu-section-heading": {
+      "reads": [
+        "--*"
+      ]
+    },
     "field": {
       "reads": [],
       "unread": {

@@ -200,12 +200,6 @@ pub(crate) fn render(
     for (i, case) in file.cases.iter().enumerate() {
         cases::build(&file.component, case, ("parity", i).into())
             .map_err(|e| format!("case `{}`: {e}", case.name))?;
-        if case.overlay && case.state.is_some() {
-            return Err(format!(
-                "case `{}`: an overlay case takes no state yet",
-                case.name
-            ));
-        }
         if case.at.is_some() && !case.overlay {
             return Err(format!(
                 "case `{}`: only an overlay case is drawn `at` a place",
@@ -269,7 +263,16 @@ pub(crate) fn render(
             .map_err(|e| e.to_string())?;
         page.frame(&mut cx)?;
         for (k, &i) in flat.iter().enumerate() {
-            let paint = capture(&mut cx, &page, k, i, &file.cases[i], fonts[k].clone(), &dir)?;
+            let paint = capture(
+                &mut cx,
+                &page,
+                k,
+                i,
+                &file.cases[i],
+                fonts[k].clone(),
+                None,
+                &dir,
+            )?;
             paints[position(i)] = Some(paint);
         }
 
@@ -277,16 +280,17 @@ pub(crate) fn render(
             for (k, &i) in overlays.iter().enumerate() {
                 // Left drawn alone, open, for the capture.
                 let fonts = overlay_page.record_fonts(&mut cx, &text_system, k, 2)?;
-                // The web side turns animations off; here a layer's entrance
-                // runs on the app's clock, so the capture moves it past the
-                // entrance's end: a popover's or a dialog's, the longer.
-                let entrance = cx.update(|cx| {
-                    let duration = &gpui_astryx::ActiveTheme::tokens(cx).motion.duration;
-                    duration.fast_max.max(duration.medium_max)
-                });
-                cx.advance_clock(entrance);
-                overlay_page.frame(&mut cx)?;
-                let paint = capture(&mut cx, overlay_page, k, i, &file.cases[i], fonts, &dir)?;
+                let case = &file.cases[i];
+                // A case with a state opens its overlay through it, in
+                // `capture`, which then settles it.
+                let opened = if case.state.is_some() {
+                    Some(text_system.as_ref())
+                } else {
+                    past_entrance(&mut cx);
+                    overlay_page.frame(&mut cx)?;
+                    None
+                };
+                let paint = capture(&mut cx, overlay_page, k, i, case, fonts, opened, &dir)?;
                 paints[position(i)] = Some(paint);
             }
         }
@@ -304,14 +308,29 @@ pub(crate) fn render(
     Ok(())
 }
 
+/// The web side turns animations off; here a layer's entrance runs on the
+/// app's clock, so a capture moves it past the entrance's end: a popover's
+/// or a dialog's, the longer.
+fn past_entrance(cx: &mut HeadlessAppContext) {
+    let entrance = cx.update(|cx| {
+        let duration = &gpui_astryx::ActiveTheme::tokens(cx).motion.duration;
+        duration.fast_max.max(duration.medium_max)
+    });
+    cx.advance_clock(entrance);
+}
+
 /// Captures the page's `k`th case, the case file's `i`th, in its state.
+/// `opened`: the case is an overlay its state and keys open, and its
+/// fonts are recorded until it has settled.
+#[allow(clippy::too_many_arguments)]
 fn capture(
     cx: &mut HeadlessAppContext,
     page: &Win,
     k: usize,
     i: usize,
     case: &Case,
-    fonts: Fonts,
+    mut fonts: Fonts,
+    opened: Option<&RecordingTextSystem>,
     dir: &Path,
 ) -> Result<CasePaint, String> {
     let handle = page.handle;
@@ -339,6 +358,16 @@ fn capture(
             window.render_frame(cx);
         })
         .map_err(|e| e.to_string())?;
+    }
+    if let Some(text_system) = opened {
+        // A popup shows its content from the frame after it measures its
+        // trigger, and moves focus into it a frame later.
+        for _ in 0..3 {
+            page.frame(cx)?;
+        }
+        past_entrance(cx);
+        page.frame(cx)?;
+        fonts = text_system.recorded_fonts();
     }
     let case_bounds = laid_out(&page.bounds, k)?;
     let mut paint = cx
@@ -412,6 +441,11 @@ fn gpui_key(web: &str) -> Result<&'static str, String> {
         "Escape" => Ok("escape"),
         "ArrowLeft" => Ok("left"),
         "ArrowRight" => Ok("right"),
+        "ArrowUp" => Ok("up"),
+        "ArrowDown" => Ok("down"),
+        "Home" => Ok("home"),
+        "End" => Ok("end"),
+        "Enter" => Ok("enter"),
         _ => Err(format!(
             "keys: no GPUI name for `{web}` in crates/parity/src/render.rs"
         )),

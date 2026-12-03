@@ -32,6 +32,10 @@ pub struct Gallery {
     list_selected: SharedString,
     delete_dialog: bool,
     rename_dialog: bool,
+    last_action: SharedString,
+    show_owner: bool,
+    show_size: bool,
+    sort: SharedString,
 }
 
 impl Default for Gallery {
@@ -67,6 +71,10 @@ impl Gallery {
             list_selected: "inbox".into(),
             delete_dialog: false,
             rename_dialog: false,
+            last_action: "none".into(),
+            show_owner: true,
+            show_size: false,
+            sort: "newest".into(),
         }
     }
 
@@ -887,6 +895,110 @@ impl Render for Gallery {
                     .child(Text::new("Right")),
             );
 
+        // Records which action of the actions menu ran.
+        let act = |action: &'static str| {
+            cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.last_action = action.into();
+                cx.notify();
+            })
+        };
+        let menus = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                row()
+                    .child(
+                        DropdownMenu::new("menu-actions")
+                            .button(Button::new("menu-actions-button", "Actions"))
+                            .child(DropdownMenuItem::new("Edit").on_click(act("Edit")))
+                            .child(
+                                DropdownMenuItem::new("Duplicate")
+                                    .description("Makes a copy beside it")
+                                    .on_click(act("Duplicate")),
+                            )
+                            .child(DropdownMenuItem::new("Share").disabled(true))
+                            .child(DropdownMenuDivider::new())
+                            .child(
+                                DropdownMenuItem::new("Delete")
+                                    .variant(DropdownMenuItemVariant::Destructive)
+                                    .on_click(act("Delete")),
+                            ),
+                    )
+                    .child(
+                        DropdownMenu::new("menu-columns")
+                            .button(
+                                Button::new("menu-columns-button", "Columns")
+                                    .variant(ButtonVariant::Ghost),
+                            )
+                            .child(
+                                DropdownMenuCheckboxItem::new("Owner")
+                                    .checked(self.show_owner)
+                                    .on_change(cx.listener(|this, show: &bool, _, cx| {
+                                        this.show_owner = *show;
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                DropdownMenuCheckboxItem::new("Size")
+                                    .description("In bytes")
+                                    .checked(self.show_size)
+                                    .on_change(cx.listener(|this, show: &bool, _, cx| {
+                                        this.show_size = *show;
+                                        cx.notify();
+                                    })),
+                            ),
+                    )
+                    .child(
+                        DropdownMenu::new("menu-sort")
+                            .button(
+                                Button::new("menu-sort-button", "Sort")
+                                    .size(ElementSize::Sm)
+                                    .variant(ButtonVariant::Primary),
+                            )
+                            .child(
+                                DropdownMenuGroup::new().title("Order").child(
+                                    DropdownMenuRadioGroup::new("Order")
+                                        .value(self.sort.clone())
+                                        .on_change(cx.listener(
+                                            |this, sort: &SharedString, _, cx| {
+                                                this.sort = sort.clone();
+                                                cx.notify();
+                                            },
+                                        ))
+                                        .child(DropdownMenuRadioItem::new("newest", "Newest first"))
+                                        .child(DropdownMenuRadioItem::new("oldest", "Oldest first"))
+                                        .child(DropdownMenuRadioItem::new("name", "By name")),
+                                ),
+                            ),
+                    )
+                    .child(
+                        DropdownMenu::new("menu-more")
+                            .button(
+                                Button::new("menu-more-button", "More")
+                                    .icon("⋯")
+                                    .icon_only(true)
+                                    .variant(ButtonVariant::Ghost),
+                            )
+                            .alignment(PopoverAlignment::End)
+                            .menu_width(px(200.0))
+                            .child(DropdownMenuItem::new("Docs").href("https://astryx.design"))
+                            .child(
+                                DropdownMenuItem::new("Report an issue").on_click(act("Report")),
+                            ),
+                    ),
+            )
+            .child(
+                Text::new(SharedString::from(format!(
+                    "Last action: {}. Columns: owner {}, size {}. Sort: {}.",
+                    self.last_action,
+                    if self.show_owner { "on" } else { "off" },
+                    if self.show_size { "on" } else { "off" },
+                    self.sort,
+                )))
+                .color(TextColor::Secondary),
+            );
+
         let delete_dialog = self.delete_dialog;
         let rename_dialog = self.rename_dialog;
         // Sets the delete dialog's state when `delete`, else the rename dialog's.
@@ -1002,6 +1114,11 @@ impl Render for Gallery {
                                         "Popover",
                                         "Click a trigger or press Enter; Escape closes.",
                                         popovers,
+                                    ))
+                                    .child(section(
+                                        "DropdownMenu",
+                                        "Click a trigger or press Down; arrows, Home, End and letters move.",
+                                        menus,
                                     ))
                                     .child(section(
                                         "Tooltip",

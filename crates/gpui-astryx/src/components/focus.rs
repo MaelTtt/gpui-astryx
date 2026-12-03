@@ -38,6 +38,20 @@ impl ControlFocus {
     pub(crate) fn ring(&self, t: &Tokens, color: Color, radius: f32, border: f32) -> Option<Div> {
         self.visible.then(|| focus_ring(t, color, radius, border))
     }
+
+    /// An outline drawn just inside the box instead, as CSS
+    /// `outline-offset: calc(-1 * --focus-outline-width)` draws it, for a
+    /// box with corner `radius` that sits flush against others (a menu row).
+    pub(crate) fn inset_ring(&self, t: &Tokens, color: Color, radius: f32) -> Option<Div> {
+        self.visible.then(|| {
+            div()
+                .absolute()
+                .inset_0()
+                .when(radius > 0.0, |this| this.rounded(px(radius)))
+                .border(px(t.focus.outline_width))
+                .border_color(color.hsla())
+        })
+    }
 }
 
 /// The hover group a control's parts style themselves by, unique to the

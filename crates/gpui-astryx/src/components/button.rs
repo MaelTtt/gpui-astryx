@@ -165,6 +165,18 @@ impl Button {
         self
     }
 
+    pub(crate) fn element_size(&self) -> ElementSize {
+        self.size
+    }
+
+    pub(crate) fn label(&self) -> &SharedString {
+        &self.label
+    }
+
+    pub(crate) fn is_icon_only(&self) -> bool {
+        self.icon_only && self.icon.is_some()
+    }
+
     pub(crate) fn is_ghost(&self) -> bool {
         self.variant == ButtonVariant::Ghost
     }

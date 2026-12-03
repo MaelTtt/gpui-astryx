@@ -12,13 +12,16 @@ use serde_json::{Map, Value};
 use gpui_astryx::{
     AnyElement, AstryxValue, AutoCapitalize, Axis, Badge, BadgeVariant, Banner, BannerContainer,
     BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Dialog,
-    DialogHeader, DialogPurpose, DialogVariant, Divider, DividerVariant, ElementId, ElementSize,
-    Elevation, EnterKeyHint, Heading, IconButton, InputStatus, InputStatusType, IntoElement as _,
-    ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem, ListStyle, ParentElement as _, Popover,
-    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Spinner, SpinnerShade,
-    SpinnerSize, Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, Text, TextArea,
-    TextColor, TextInput, TextRole, Tooltip, prelude::FluentBuilder as _, px,
+    DialogHeader, DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu,
+    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
+    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+    ElementId, ElementSize, Elevation, EnterKeyHint, Heading, IconButton, InputStatus,
+    InputStatusType, IntoElement as _, ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem,
+    ListStyle, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList,
+    TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -61,6 +64,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TooltipProps>("Tooltip", true, tooltip),
     mapping::<DialogProps>("Dialog", true, dialog),
     mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
+    mapping::<DropdownMenuProps>("DropdownMenu", true, dropdown_menu),
 ];
 
 const fn mapping<T: DeserializeOwned>(
@@ -78,7 +82,7 @@ const fn mapping<T: DeserializeOwned>(
 
 /// Each mapped component with the web props it supports (`children`
 /// included when it draws them), and the items of RadioList,
-/// SegmentedControl, TabList and List, which they read as data.
+/// SegmentedControl, TabList, List and DropdownMenu, which they read as data.
 #[cfg(test)]
 pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     let mut supported: Vec<_> = MAPPINGS
@@ -98,6 +102,25 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     ));
     supported.push(("Tab", fields::<TabProps>().to_vec()));
     supported.push(("ListItem", fields::<ListItemProps>().to_vec()));
+    supported.push((
+        "DropdownMenuItem",
+        fields::<DropdownMenuItemProps>().to_vec(),
+    ));
+    supported.push((
+        "DropdownMenuCheckboxItem",
+        fields::<DropdownMenuCheckboxItemProps>().to_vec(),
+    ));
+    let mut radio_group = fields::<DropdownMenuRadioGroupProps>().to_vec();
+    radio_group.push("children");
+    supported.push(("DropdownMenuRadioGroup", radio_group));
+    supported.push((
+        "DropdownMenuRadioItem",
+        fields::<DropdownMenuRadioItemProps>().to_vec(),
+    ));
+    let mut group = fields::<DropdownMenuGroupProps>().to_vec();
+    group.push("children");
+    supported.push(("DropdownMenuGroup", group));
+    supported.push(("DropdownMenuDivider", Vec::new()));
     supported
 }
 
@@ -1119,6 +1142,219 @@ fn dialog_header(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuProps {
+    /// Button props, as `Button`'s case props.
+    button: Option<Map<String, Value>>,
+    is_menu_open: Option<bool>,
+    has_chevron: Option<bool>,
+    menu_width: Option<f32>,
+    menu_max_height: Option<f32>,
+    #[serde(default)]
+    placement: Astryx<PopoverPlacement>,
+    #[serde(default)]
+    alignment: Astryx<PopoverAlignment>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuItemProps {
+    label: String,
+    description: Option<String>,
+    end_content: Option<ElementProp>,
+    href: Option<String>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    variant: Astryx<DropdownMenuItemVariant>,
+    has_close_on_select: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuCheckboxItemProps {
+    label: String,
+    description: Option<String>,
+    end_content: Option<ElementProp>,
+    #[serde(default)]
+    value: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    has_close_on_select: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuRadioGroupProps {
+    label: String,
+    value: Option<String>,
+    /// Astryx requires a handler; the harness passes a no-op for `true`.
+    on_change: Option<bool>,
+    has_close_on_select: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuRadioItemProps {
+    value: String,
+    label: String,
+    description: Option<String>,
+    end_content: Option<ElementProp>,
+    #[serde(default)]
+    is_disabled: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuGroupProps {
+    title: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DropdownMenuDividerProps {}
+
+fn dropdown_menu(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: DropdownMenuProps = parse(props)?;
+    let beside = matches!(
+        p.placement.0,
+        PopoverPlacement::Start | PopoverPlacement::End
+    );
+    if beside && p.alignment.0 != PopoverAlignment::Center {
+        return Err(format!(
+            "alignment `{}` beside the trigger has no GPUI equivalent (GPUI centers it)",
+            p.alignment.0.astryx_name()
+        ));
+    }
+    let button_id = ElementId::Name(format!("{id}-button").into());
+    let button = p
+        .button
+        .map(|button| typed_button(&button, button_id).map_err(|e| format!("button: {e}")))
+        .transpose()?;
+    let entries = menu_entries(children.components()?, &id)?;
+    Ok(DropdownMenu::new(id)
+        .when_some(button, DropdownMenu::button)
+        .when_some(p.is_menu_open, DropdownMenu::open)
+        .when_some(p.has_chevron, DropdownMenu::has_chevron)
+        .when_some(p.menu_width, |menu, width| menu.menu_width(px(width)))
+        .when_some(p.menu_max_height, |menu, height| {
+            menu.menu_max_height(px(height))
+        })
+        .placement(p.placement.0)
+        .alignment(p.alignment.0)
+        .children(entries)
+        .into_any_element())
+}
+
+/// A menu's compound children, read as rows.
+fn menu_entries(
+    children: Vec<Child<'_>>,
+    parent: &ElementId,
+) -> Result<Vec<DropdownMenuEntry>, String> {
+    let no_children = |child: &Child<'_>| match child.children {
+        Some(_) => Err(format!("{} does not take children", child.component)),
+        None => Ok(()),
+    };
+    children
+        .into_iter()
+        .enumerate()
+        .map(|(i, child)| {
+            let id = ElementId::Name(format!("{parent}-{i}").into());
+            let name = child.component;
+            let at = |e: String| format!("{name}: {e}");
+            Ok(match name {
+                "DropdownMenuItem" => {
+                    no_children(&child)?;
+                    let p: DropdownMenuItemProps = parse(child.props).map_err(at)?;
+                    let end = p.end_content.map(|e| e.build(&id, "end")).transpose()?;
+                    DropdownMenuItem::new(p.label)
+                        .variant(p.variant.0)
+                        .disabled(p.is_disabled)
+                        .when_some(p.description, DropdownMenuItem::description)
+                        .when_some(p.href, DropdownMenuItem::href)
+                        .when_some(end, DropdownMenuItem::end_content)
+                        .when_some(p.has_close_on_select, DropdownMenuItem::close_on_select)
+                        .into()
+                }
+                "DropdownMenuCheckboxItem" => {
+                    no_children(&child)?;
+                    let p: DropdownMenuCheckboxItemProps = parse(child.props).map_err(at)?;
+                    let end = p.end_content.map(|e| e.build(&id, "end")).transpose()?;
+                    DropdownMenuCheckboxItem::new(p.label)
+                        .checked(p.value)
+                        .disabled(p.is_disabled)
+                        .when_some(p.description, DropdownMenuCheckboxItem::description)
+                        .when_some(end, DropdownMenuCheckboxItem::end_content)
+                        .when_some(
+                            p.has_close_on_select,
+                            DropdownMenuCheckboxItem::close_on_select,
+                        )
+                        .into()
+                }
+                "DropdownMenuRadioGroup" => {
+                    let p: DropdownMenuRadioGroupProps = parse(child.props).map_err(at)?;
+                    let mut group = DropdownMenuRadioGroup::new(p.label)
+                        .when_some(p.value, DropdownMenuRadioGroup::value)
+                        .when(p.on_change == Some(true), |group| {
+                            group.on_change(|_, _, _| {})
+                        })
+                        .when_some(
+                            p.has_close_on_select,
+                            DropdownMenuRadioGroup::close_on_select,
+                        );
+                    let items = Children {
+                        value: child.children,
+                        used: false,
+                    }
+                    .components()?;
+                    for (j, item) in items.into_iter().enumerate() {
+                        if item.component != "DropdownMenuRadioItem" {
+                            return Err(format!(
+                                "a DropdownMenuRadioGroup child must be a DropdownMenuRadioItem, got {}",
+                                item.component
+                            ));
+                        }
+                        no_children(&item)?;
+                        let p: DropdownMenuRadioItemProps = parse(item.props)
+                            .map_err(|e| format!("DropdownMenuRadioItem: {e}"))?;
+                        let item_id = ElementId::Name(format!("{id}-{j}").into());
+                        let end = p.end_content.map(|e| e.build(&item_id, "end")).transpose()?;
+                        group = group.child(
+                            DropdownMenuRadioItem::new(p.value, p.label)
+                                .disabled(p.is_disabled)
+                                .when_some(p.description, DropdownMenuRadioItem::description)
+                                .when_some(end, DropdownMenuRadioItem::end_content),
+                        );
+                    }
+                    group.into()
+                }
+                "DropdownMenuGroup" => {
+                    let p: DropdownMenuGroupProps = parse(child.props).map_err(at)?;
+                    let rows = Children {
+                        value: child.children,
+                        used: false,
+                    }
+                    .components()?;
+                    DropdownMenuGroup::new()
+                        .when_some(p.title, DropdownMenuGroup::title)
+                        .children(menu_entries(rows, &id)?)
+                        .into()
+                }
+                "DropdownMenuDivider" => {
+                    no_children(&child)?;
+                    let _: DropdownMenuDividerProps = parse(child.props).map_err(at)?;
+                    DropdownMenuDivider::new().into()
+                }
+                other => return Err(format!("a DropdownMenu child cannot be a {other}")),
+            })
+        })
+        .collect()
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct TooltipProps {
     content: Value,
     placement: Option<Astryx<PopoverPlacement>>,
@@ -1314,9 +1550,10 @@ mod tests {
     use gpui_astryx::{
         AstryxValue, AutoCapitalize, Axis, BadgeVariant, BannerContainer, BannerStatus,
         ButtonVariant, CardVariant, ControlSize, DialogPurpose, DialogVariant, DividerVariant,
-        ElementSize, Elevation, EnterKeyHint, InputStatusType, ItemAlign, ListDensity, ListEdge,
-        ListStyle, PopoverAlignment, PopoverPlacement, ProgressBarVariant, SegmentedControlLayout,
-        SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow, TextColor, TextRole,
+        DropdownMenuItemVariant, ElementSize, Elevation, EnterKeyHint, InputStatusType, ItemAlign,
+        ListDensity, ListEdge, ListStyle, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
+        SegmentedControlLayout, SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow,
+        TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -1444,6 +1681,13 @@ mod tests {
             ("Popover", "alignment", names::<PopoverAlignment>()),
             ("Tooltip", "placement", names::<PopoverPlacement>()),
             ("Tooltip", "alignment", names::<PopoverAlignment>()),
+            ("DropdownMenu", "placement", names::<PopoverPlacement>()),
+            ("DropdownMenu", "alignment", names::<PopoverAlignment>()),
+            (
+                "DropdownMenuItem",
+                "variant",
+                names::<DropdownMenuItemVariant>(),
+            ),
         ];
         let mut problems = Vec::new();
         for (component, prop, ours) in checks {

@@ -234,20 +234,25 @@ async function capture(browser, url, spec, out, combos) {
       if (c.at && !c.overlay) throw new Error(`case ${c.name}: only an overlay case is drawn \`at\` a place`);
       if (c.reducedMotion) await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
       if (c.overlay) {
-        if (c.state) throw new Error(`overlay case ${c.name}: an overlay case takes no state yet`);
-        // Focus moved by a pointer first, as when a click opens a popover:
-        // Chrome rings the focus a popover takes as it opens unless the focus
-        // before it came from a pointer, and GPUI only after keyboard input.
-        await page.evaluate(() => {
-          const target = document.createElement('button');
-          target.id = 'parity-pointer';
-          Object.assign(target.style, {position: 'fixed', left: '0', top: '0', width: '4px', height: '4px'});
-          document.body.append(target);
-        });
-        await page.mouse.click(2, 2);
-        await page.evaluate(() => document.getElementById('parity-pointer').remove());
+        if (!c.state) {
+          // Focus moved by a pointer first, as when a click opens a popover:
+          // Chrome rings the focus a popover takes as it opens unless the
+          // focus before it came from a pointer, and GPUI only after keyboard
+          // input.
+          await page.evaluate(() => {
+            const target = document.createElement('button');
+            target.id = 'parity-pointer';
+            Object.assign(target.style, {position: 'fixed', left: '0', top: '0', width: '4px', height: '4px'});
+            document.body.append(target);
+          });
+          await page.mouse.click(2, 2);
+          await page.evaluate(() => document.getElementById('parity-pointer').remove());
+        }
         await render(i);
         alone = true;
+        // A case with a state opens its overlay through it (a key on a
+        // focused trigger).
+        if (c.state) await applyState(page, i, c.state, c.keys);
         const open = OPEN_LAYER.split(',').map(s => `[data-parity-case="${i}"] ${s.trim()}`).join(', ');
         await page.waitForSelector(open, {timeout: 5000}).catch(() => {
           throw new Error(`overlay case ${c.name} opened no popover or dialog`);
@@ -257,7 +262,7 @@ async function capture(browser, url, spec, out, combos) {
         await render(undefined);
         alone = false;
       }
-      await applyState(page, i, c.state, c.keys);
+      if (!(c.overlay && c.state)) await applyState(page, i, c.state, c.keys);
       const paint = await page.evaluate(i => window.__parityExtract(i), i);
       const box = await page.evaluate(i => {
         const r = document.querySelector(`[data-parity-case="${i}"]`).getBoundingClientRect();

@@ -15,6 +15,7 @@ use super::{
 };
 use crate::{
     components::astryx_values,
+    fade,
     i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
@@ -51,7 +52,7 @@ astryx_values!(PopoverAlignment { Start => "start", Center => "center", End => "
 /// The popup corner GPUI Kit places at the trigger: the corner of the
 /// popover that touches the trigger's side, written left to right (the popup
 /// mirrors it for right-to-left layouts).
-fn anchor(placement: PopoverPlacement, alignment: PopoverAlignment) -> Anchor {
+pub(crate) fn anchor(placement: PopoverPlacement, alignment: PopoverAlignment) -> Anchor {
     use PopoverAlignment as A;
     use PopoverPlacement as P;
     match (placement, alignment) {
@@ -63,6 +64,19 @@ fn anchor(placement: PopoverPlacement, alignment: PopoverAlignment) -> Anchor {
         (P::Above, A::End) => Anchor::BottomRight,
         (P::End, _) => Anchor::LeftCenter,
         (P::Start, _) => Anchor::RightCenter,
+    }
+}
+
+/// The direction of a layer's entrance step, toward its trigger on each
+/// axis, mirrored in right-to-left layouts.
+pub(crate) fn toward(placement: PopoverPlacement, cx: &App) -> (f32, f32) {
+    let rtl = LayoutDirection::global(cx).is_rtl();
+    match placement {
+        PopoverPlacement::Below => (0.0, -1.0),
+        PopoverPlacement::Above => (0.0, 1.0),
+        PopoverPlacement::End if !rtl => (-1.0, 0.0),
+        PopoverPlacement::Start if rtl => (-1.0, 0.0),
+        PopoverPlacement::End | PopoverPlacement::Start => (1.0, 0.0),
     }
 }
 
@@ -224,15 +238,7 @@ impl RenderOnce for Popover {
         if !was_open.get() {
             entrance(entrance_id.clone(), false, gap, window, cx);
         }
-        // The step toward the trigger, as a direction on each axis.
-        let rtl = LayoutDirection::global(cx).is_rtl();
-        let toward = match self.placement {
-            PopoverPlacement::Below => (0.0, -1.0),
-            PopoverPlacement::Above => (0.0, 1.0),
-            PopoverPlacement::End if !rtl => (-1.0, 0.0),
-            PopoverPlacement::Start if rtl => (-1.0, 0.0),
-            PopoverPlacement::End | PopoverPlacement::Start => (1.0, 0.0),
-        };
+        let toward = toward(self.placement, cx);
         gpui::base::Popover::new(self.id)
             .anchor(anchor(self.placement, self.alignment))
             .offset(px(cx.tokens().space.s1))
@@ -328,7 +334,9 @@ impl RenderOnce for Popover {
                     .when(!inset.is_empty(), |this| {
                         this.child(padding_box(0.0, [radius; 4]).shadow(inset))
                     })
-                    .children(content)
+                    .children(content.map(|content| {
+                        fade::publish_backdrop(t.color.background_popover, content, cx)
+                    }))
                     .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
                     .children(close);
                 // Themes recolor text inside the surface (`astryx-popover`).

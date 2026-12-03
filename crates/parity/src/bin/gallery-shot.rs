@@ -73,8 +73,17 @@ fn run() -> Result<(), String> {
             Theme::set_theme(theme, cx);
             Theme::set_mode(mode, cx);
         });
+        // A popup shows its content from the frame after it measures its
+        // trigger, then runs its entrance on the app's clock.
         cx.update_window(handle, |_, window, cx| window.render_frame(cx))
             .map_err(|e| e.to_string())?;
+        cx.advance_clock(std::time::Duration::from_secs(1));
+        // Twice: a popup reads where its trigger was in the frame before,
+        // and the clock just finished animations that move triggers.
+        for _ in 0..2 {
+            cx.update_window(handle, |_, window, cx| window.render_frame(cx))
+                .map_err(|e| e.to_string())?;
+        }
         let shot = cx
             .capture_screenshot(handle)
             .map_err(|e| format!("GPUI's offscreen renderer is unavailable: {e}"))?;

@@ -11,7 +11,9 @@ use std::{
 use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Badge, BadgeVariant, Banner,
     BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem, ColorExt as _,
-    Context, ControlSize, Dialog, DialogHeader, DialogPurpose, Divider, DividerVariant, Elevation,
+    Context, ControlSize, Dialog, DialogHeader, DialogPurpose, Divider, DividerVariant,
+    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
+    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, Elevation,
     EnterKeyHint, Heading, IconButton, InputStatus, InteractiveElement as _, IntoElement,
     ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, List, ListItem, ListStyle, Modifiers,
     ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
@@ -1487,6 +1489,155 @@ fn a_dialog_traps_focus_and_gives_it_back(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
     press(cx, "enter");
     assert!(open.get(), "focus went back to the opener");
+}
+/// A dropdown menu logging each chosen row into `chosen` and each open
+/// request into `opened`: Edit, Duplicate (disabled), Archive, Delete, a
+/// checkbox row and two radio rows.
+fn dropdown(
+    chosen: &Rc<RefCell<Vec<String>>>,
+    opened: &Rc<RefCell<Vec<bool>>>,
+) -> impl Fn() -> AnyElement + 'static {
+    let (chosen, opened) = (chosen.clone(), opened.clone());
+    move || {
+        let item = |label: &'static str| {
+            let chosen = chosen.clone();
+            DropdownMenuItem::new(label)
+                .on_click(move |_, _, _| chosen.borrow_mut().push(label.into()))
+        };
+        let (on_check, on_view, opened) = (chosen.clone(), chosen.clone(), opened.clone());
+        DropdownMenu::new("actions")
+            .button(Button::new("actions-button", "Actions"))
+            .on_open_change(move |open, _, _| opened.borrow_mut().push(*open))
+            .child(item("Edit"))
+            .child(item("Duplicate").disabled(true))
+            .child(item("Archive"))
+            .child(item("Delete").variant(DropdownMenuItemVariant::Destructive))
+            .child(DropdownMenuDivider::new())
+            .child(
+                DropdownMenuCheckboxItem::new("Owner").on_change(move |checked, _, _| {
+                    on_check.borrow_mut().push(format!("owner {checked}"))
+                }),
+            )
+            .child(
+                DropdownMenuRadioGroup::new("View")
+                    .value("grid")
+                    .on_change(move |value, _, _| {
+                        on_view.borrow_mut().push(format!("view {value}"))
+                    })
+                    .child(DropdownMenuRadioItem::new("grid", "Grid"))
+                    .child(DropdownMenuRadioItem::new("list", "List")),
+            )
+            .into_any_element()
+    }
+}
+
+/// Draws twice: a popup shows its content from the frame after it opens.
+fn settle(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+fn press_settled(cx: &mut VisualTestContext, key: &str) {
+    press(cx, key);
+    settle(cx);
+}
+
+#[gpui::test]
+fn dropdown_menu_moves_between_rows_by_keyboard(cx: &mut TestAppContext) {
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, dropdown(&chosen, &opened));
+    activate(cx);
+    press(cx, "tab");
+    // Down opens the menu on its first row; Enter chooses it and closes.
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*chosen.borrow(), ["Edit"]);
+    assert_eq!(*opened.borrow(), [true, false]);
+    // Focus went back to the button: Enter opens again on the first row,
+    // and Down passes over the disabled row.
+    press_settled(cx, "enter");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(chosen.borrow().last().unwrap(), "Archive");
+    // Up opens on the last row; Down wraps around to the first.
+    press_settled(cx, "up");
+    press_settled(cx, "enter");
+    assert_eq!(chosen.borrow().last().unwrap(), "view list");
+    press_settled(cx, "up");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(chosen.borrow().last().unwrap(), "Edit");
+    // End and Home jump; typing jumps to a row by its label.
+    press_settled(cx, "down");
+    press_settled(cx, "end");
+    press_settled(cx, "home");
+    press_settled(cx, "d");
+    press_settled(cx, "enter");
+    assert_eq!(chosen.borrow().last().unwrap(), "Delete");
+}
+
+#[gpui::test]
+fn dropdown_menu_closes_on_escape_and_tab_and_keeps_toggles_open(cx: &mut TestAppContext) {
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, dropdown(&chosen, &opened));
+    activate(cx);
+    press(cx, "tab");
+    press_settled(cx, "down");
+    press_settled(cx, "escape");
+    assert_eq!(*opened.borrow(), [true, false], "Escape closes it");
+    press_settled(cx, "down");
+    press_settled(cx, "tab");
+    assert_eq!(
+        *opened.borrow(),
+        [true, false, true, false],
+        "Tab closes it"
+    );
+    assert!(chosen.borrow().is_empty());
+    // A checkbox row toggles and leaves the menu open.
+    press_settled(cx, "down");
+    press_settled(cx, "o");
+    press_settled(cx, "space");
+    assert_eq!(*chosen.borrow(), ["owner true"]);
+    assert_eq!(
+        opened.borrow().last(),
+        Some(&true),
+        "a toggle keeps it open"
+    );
+    press_settled(cx, "escape");
+    assert_eq!(opened.borrow().last(), Some(&false));
+}
+
+#[gpui::test]
+fn dropdown_menu_rows_follow_the_pointer(cx: &mut TestAppContext) {
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, dropdown(&chosen, &opened));
+    click(cx, 10.0, 10.0);
+    settle(cx);
+    assert_eq!(*opened.borrow(), [true], "a click on the button opens it");
+    // Wait out the entrance, which slides the menu into place.
+    wait(cx, 500);
+    settle(cx);
+    let (first, second) = cx.update(|_, cx| {
+        let t = cx.tokens();
+        // The button, the gap, the menu's padding, then 32px rows 2px apart.
+        let top = t.size.element_md + t.space.s1 + t.space.s1;
+        let row = t.space.s1_5 * 2.0 + t.text.body.size * t.text.body.leading;
+        (
+            top + row / 2.0,
+            top + row + t.space.s0_5 + row * 1.5 + t.space.s0_5,
+        )
+    });
+    // The disabled second row takes no click.
+    click(cx, 30.0, (first + second) / 2.0 + 1.0);
+    settle(cx);
+    assert!(chosen.borrow().is_empty(), "{:?}", chosen.borrow());
+    click(cx, 30.0, first);
+    settle(cx);
+    assert_eq!(*chosen.borrow(), ["Edit"]);
+    assert_eq!(*opened.borrow(), [true, false], "choosing a row closes it");
 }
 /// Where a tooltip's content painted in the last frame, if it showed.
 type Shown = Rc<Cell<Option<gpui::Point<gpui::Pixels>>>>;

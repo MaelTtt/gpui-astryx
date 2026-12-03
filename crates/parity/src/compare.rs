@@ -530,6 +530,9 @@ struct TextRuns {
     /// Areas whose move up or down onto Chrome's baseline was accepted
     /// (`baseline_anchor`), with the move, in CSS pixels.
     lifted: RefCell<Vec<([f32; 4], f32)>>,
+    /// The web side's painted boxes, which a box that fills one's width
+    /// widens with (`stretch`).
+    holders: Vec<[f32; 4]>,
 }
 
 /// How much wider GPUI lays out a text element the browser makes `width`
@@ -603,6 +606,7 @@ impl TextRuns {
                 .collect(),
             moved: RefCell::new(Vec::new()),
             lifted: RefCell::new(Vec::new()),
+            holders: boxes.iter().map(|b| b.rect).collect(),
         }
     }
 
@@ -647,6 +651,28 @@ impl TextRuns {
                     .sum::<f32>()
             })
             .fold(0.0, f32::max)
+    }
+
+    /// How much GPUI's text rounding can widen `rect`: the text side by
+    /// side in it, or, when it fills a painted box's width (the same inset
+    /// on both sides, as a divider in a menu), the text that widens that box
+    /// on any of its rows.
+    fn stretch(&self, rect: [f32; 4]) -> f32 {
+        const INSET: f32 = 0.5;
+        let fills = |b: &&[f32; 4]| {
+            let (left, right) = (rect[0] - b[0], b[0] + b[2] - rect[0] - rect[2]);
+            b[2] > rect[2]
+                && left >= -INSET
+                && right >= -INSET
+                && (left - right).abs() <= INSET
+                && rect[1] >= b[1] - INSET
+                && rect[1] + rect[3] <= b[1] + b[3] + INSET
+        };
+        self.holders
+            .iter()
+            .filter(fills)
+            .map(|b| self.across(*b))
+            .fold(self.across(rect), f32::max)
     }
 
     /// How far the text elements on the rows from `top` to `bottom` that
@@ -924,7 +950,7 @@ fn compare_box(
         width,
         g.rect[2],
         TOLERANCE.geometry,
-        [0.0, runs.across(w.rect)],
+        [0.0, runs.stretch(w.rect)],
         Some(w.rect),
     );
     num(
@@ -2412,6 +2438,16 @@ mod tests {
             "another row"
         );
         assert!(close(runs.across([0.0, 0.0, 30.0, 10.0]), 1.25));
+
+        // A divider filling a menu's width widens with the menu's text rows;
+        // a box lined up with only one of its edges does not.
+        let menu = PaintBox {
+            rect: [-4.0, -4.0, 38.0, 40.0],
+            ..paint_box()
+        };
+        let in_menu = TextRuns::new(&ink, &widths, &[menu]);
+        assert!(close(in_menu.stretch([0.0, 20.0, 30.0, 1.0]), 1.25));
+        assert!(close(in_menu.stretch([-4.0, 20.0, 30.0, 1.0]), 0.0));
 
         // Alone in a key's box, the first run moves what follows the box
         // on rows below its ink; a box holding both runs is no key.

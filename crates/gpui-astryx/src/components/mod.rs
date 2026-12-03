@@ -8,6 +8,7 @@ mod card;
 mod checkbox;
 mod dialog;
 mod divider;
+mod dropdown_menu;
 mod field;
 mod focus;
 mod icon;
@@ -35,6 +36,11 @@ pub use card::{Card, CardVariant};
 pub use checkbox::Checkbox;
 pub use dialog::{Dialog, DialogHeader, DialogPurpose, DialogVariant};
 pub use divider::{Divider, DividerVariant};
+pub use dropdown_menu::{
+    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+};
 pub use kbd::Kbd;
 pub use list::{ItemAlign, List, ListDensity, ListEdge, ListItem, ListStyle};
 pub use popover::{Popover, PopoverAlignment, PopoverPlacement};
@@ -49,6 +55,11 @@ pub use text_area::TextArea;
 pub use text_field::{AutoCapitalize, EnterKeyHint};
 pub use text_input::{InputStatus, InputStatusType, TextInput};
 pub use tooltip::Tooltip;
+
+/// Registers what components need once per app: key bindings.
+pub(crate) fn init(cx: &mut gpui::App) {
+    dropdown_menu::init(cx);
+}
 
 use astryx_tokens::{Color, ComponentStyle, Property, ShadowLayer, Tokens};
 use gpui::{

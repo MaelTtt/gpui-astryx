@@ -1,0 +1,154 @@
+{
+  "component": "DropdownMenu",
+  "cases": [
+    {
+      "name": "closed",
+      "props": {"button": {"label": "Actions"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Edit"}}
+      ]
+    },
+    {
+      "name": "open",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "Actions"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Edit"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Duplicate"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Archive"}}
+      ]
+    },
+    {
+      "name": "small",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "Sort", "size": "sm"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Newest first"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Oldest first"}}
+      ]
+    },
+    {
+      "name": "large",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "Sort", "size": "lg"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Newest first"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Oldest first"}}
+      ]
+    },
+    {
+      "name": "descriptions",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "Share"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Copy link", "description": "Anyone with the link"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Invite people", "description": "Only those you name"}}
+      ]
+    },
+    {
+      "name": "destructive-disabled",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "File"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Rename"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Move", "isDisabled": true}},
+        {"component": "DropdownMenuDivider"},
+        {"component": "DropdownMenuItem", "props": {"label": "Delete", "variant": "destructive", "description": "Moves it to the trash"}}
+      ]
+    },
+    {
+      "name": "group",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "History"}},
+      "children": [
+        {"component": "DropdownMenuGroup", "props": {"title": "Versions"}, "children": [
+          {"component": "DropdownMenuItem", "props": {"label": "Restore"}},
+          {"component": "DropdownMenuItem", "props": {"label": "Compare"}}
+        ]},
+        {"component": "DropdownMenuDivider"},
+        {"component": "DropdownMenuItem", "props": {"label": "Clear history"}}
+      ]
+    },
+    {
+      "name": "checkboxes",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "Columns"}},
+      "children": [
+        {"component": "DropdownMenuCheckboxItem", "props": {"label": "Name", "value": true}},
+        {"component": "DropdownMenuCheckboxItem", "props": {"label": "Owner", "value": false}},
+        {"component": "DropdownMenuCheckboxItem", "props": {"label": "Size", "value": true, "description": "In bytes"}}
+      ]
+    },
+    {
+      "name": "checkboxes-small",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "Columns", "size": "sm"}},
+      "children": [
+        {"component": "DropdownMenuCheckboxItem", "props": {"label": "Name", "value": true}},
+        {"component": "DropdownMenuCheckboxItem", "props": {"label": "Owner", "value": false}}
+      ]
+    },
+    {
+      "name": "radios",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "View"}},
+      "children": [
+        {"component": "DropdownMenuRadioGroup", "props": {"label": "View", "value": "list", "onChange": true}, "children": [
+          {"component": "DropdownMenuRadioItem", "props": {"value": "grid", "label": "Grid"}},
+          {"component": "DropdownMenuRadioItem", "props": {"value": "list", "label": "List"}},
+          {"component": "DropdownMenuRadioItem", "props": {"value": "board", "label": "Board", "isDisabled": true}}
+        ]}
+      ]
+    },
+    {
+      "name": "menu-width",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "menuWidth": 220, "button": {"label": "More"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Settings"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Sign out"}}
+      ]
+    },
+    {
+      "name": "no-chevron",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "hasChevron": false, "button": {"label": "Options", "variant": "primary"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Pin"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Mute"}}
+      ]
+    },
+    {
+      "name": "above-end",
+      "overlay": true,
+      "at": [200, 200],
+      "props": {"isMenuOpen": true, "placement": "above", "alignment": "end", "menuWidth": 180, "button": {"label": "Export", "icon": "+", "isIconOnly": true}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "As PDF"}},
+        {"component": "DropdownMenuItem", "props": {"label": "As image"}}
+      ]
+    },
+    {
+      "name": "focus-first",
+      "overlay": true,
+      "state": "focus",
+      "keys": ["ArrowDown"],
+      "props": {"button": {"label": "Actions"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Edit"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Duplicate"}}
+      ]
+    },
+    {
+      "name": "focus-checkbox",
+      "overlay": true,
+      "state": "focus",
+      "keys": ["ArrowUp"],
+      "props": {"button": {"label": "Columns"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Reset"}},
+        {"component": "DropdownMenuCheckboxItem", "props": {"label": "Owner", "value": true}}
+      ]
+    }
+  ]
+}

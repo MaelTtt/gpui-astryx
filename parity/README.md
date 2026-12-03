@@ -234,7 +234,9 @@ A case with `"overlay": true` opens something over the page, such as an open
 - A popover opened by a click takes focus without a focus ring. On the web,
   focus first moves by a pointer click to a throwaway button before the case
   renders, as Chrome would otherwise ring the focus the popover takes; GPUI
-  shows a ring only after keyboard input. Overlay cases take no `state` yet.
+  shows a ring only after keyboard input. An overlay case with a `state`
+  opens its overlay through the state and its `keys` instead (`focus` and
+  `ArrowDown` on a menu's trigger), and is captured once it has settled.
 
 Element-valued props, such as a Popover's `content`, are written as children
 are: a `{"component", "props", "children"}` object.

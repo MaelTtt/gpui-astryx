@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ElementId, Hsla, InteractiveElement as _, IntoElement, LineCap, LineJoin,
+    App, Div, ElementId, Hsla, InteractiveElement as _, IntoElement, LineCap, LineJoin,
     ParentElement as _, PathBuilder, PathStyle, RenderOnce, SharedString, StrokeOptions,
     Styled as _, Window, base::CheckboxState, canvas, div, point, prelude::FluentBuilder as _, px,
 };
@@ -67,12 +67,6 @@ impl RenderOnce for Checkbox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let focus = ControlFocus::new(&self.id, self.disabled, window, cx);
         let t = cx.tokens();
-        let c = &t.color;
-        // Box and mark sizes from Astryx's `CheckboxIndicator.tsx`.
-        let (side, check) = match self.size {
-            ControlSize::Sm => (20.0, 12.0),
-            ControlSize::Md => (24.0, 14.0),
-        };
         let state = if self.indeterminate {
             CheckboxState::Indeterminate
         } else if self.checked {
@@ -80,14 +74,7 @@ impl RenderOnce for Checkbox {
         } else {
             CheckboxState::Unchecked
         };
-        let filled = state != CheckboxState::Unchecked;
         let disabled = self.disabled;
-        let colors = IndicatorColors::new(filled, disabled, c);
-        let fade = disabled.then(|| Fade::new(0.5, cx));
-        let mark = fade
-            .map_or(c.on_accent, |fade| fade.color(c.on_accent))
-            .hsla();
-        let border_width = t.size.border_width;
         let group = hover_group("checkbox", &self.id);
 
         gpui::base::Checkbox::new(self.id)
@@ -104,34 +91,14 @@ impl RenderOnce for Checkbox {
                     on_change(&(state == CheckboxState::Checked), window, cx);
                 })
             })
-            .child(with_press_overlay(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(px(side))
-                    .rounded(px(t.radius.inner))
-                    .border(px(border_width))
-                    .map(|this| {
-                        colors.paint(this, fade, t.radius.inner, border_width, group.clone())
-                    })
-                    .map(|this| match state {
-                        CheckboxState::Checked => this.child(checkmark(check, mark)),
-                        CheckboxState::Indeterminate => this.child(
-                            div()
-                                .w(px(side / 2.0))
-                                .h(px(2.0))
-                                .rounded(px(t.radius.full))
-                                .bg(mark),
-                        ),
-                        CheckboxState::Unchecked => this,
-                    })
-                    .children(focus.ring(t, t.focus.outline_color, t.radius.inner, border_width)),
+            .child(indicator(
+                self.size,
+                state,
                 disabled,
+                disabled.then(|| Fade::new(0.5, cx)),
+                Some(&focus),
                 group,
-                c.overlay_pressed,
-                t.radius.inner,
+                cx,
             ))
             .when(!self.label_hidden, |this| {
                 this.child(field_label(self.label, disabled, cx))
@@ -139,6 +106,61 @@ impl RenderOnce for Checkbox {
     }
 }
 
+/// Astryx's `CheckboxIndicator`: the box, its check or dash, the ring while
+/// `focus` shows one, and the press layer while `group` is pressed. `fade`
+/// is the opacity of the control it sits in, if that is faded.
+pub(crate) fn indicator(
+    size: ControlSize,
+    state: CheckboxState,
+    disabled: bool,
+    fade: Option<Fade>,
+    focus: Option<&ControlFocus>,
+    group: SharedString,
+    cx: &App,
+) -> Div {
+    let t = cx.tokens();
+    let c = &t.color;
+    // Box and mark sizes from Astryx's `CheckboxIndicator.tsx`.
+    let (side, check) = match size {
+        ControlSize::Sm => (20.0, 12.0),
+        ControlSize::Md => (24.0, 14.0),
+    };
+    let filled = state != CheckboxState::Unchecked;
+    let colors = IndicatorColors::new(filled, disabled, c);
+    let mark = fade
+        .map_or(c.on_accent, |fade| fade.color(c.on_accent))
+        .hsla();
+    let border_width = t.size.border_width;
+    with_press_overlay(
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(side))
+            .rounded(px(t.radius.inner))
+            .border(px(border_width))
+            .map(|this| colors.paint(this, fade, t.radius.inner, border_width, group.clone()))
+            .map(|this| match state {
+                CheckboxState::Checked => this.child(checkmark(check, mark)),
+                CheckboxState::Indeterminate => this.child(
+                    div()
+                        .w(px(side / 2.0))
+                        .h(px(2.0))
+                        .rounded(px(t.radius.full))
+                        .bg(mark),
+                ),
+                CheckboxState::Unchecked => this,
+            })
+            .children(focus.and_then(|focus| {
+                focus.ring(t, t.focus.outline_color, t.radius.inner, border_width)
+            })),
+        disabled,
+        group,
+        c.overlay_pressed,
+        t.radius.inner,
+    )
+}
 /// Astryx's check: `M8.5 2.5L4 7.5L1.5 5` stroked 1.5 wide with round caps
 /// and joins on a 10 × 10 view box, drawn `side` pixels square.
 fn checkmark(side: f32, color: Hsla) -> impl IntoElement {

@@ -57,12 +57,15 @@ pub use astryx_tokens as tokens;
 pub use components::{
     AstryxValue, AutoCapitalize, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
     Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Dialog, DialogHeader,
-    DialogPurpose, DialogVariant, Divider, DividerVariant, ElementSize, Elevation, EnterKeyHint,
-    Heading, IconButton, InputStatus, InputStatusType, ItemAlign, Kbd, List, ListDensity, ListEdge,
-    ListItem, ListStyle, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Spinner, SpinnerShade, SpinnerSize, Switch, Tab, TabList,
-    TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
+    DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
+    DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
+    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, ElementSize, Elevation,
+    EnterKeyHint, Heading, IconButton, InputStatus, InputStatusType, ItemAlign, Kbd, List,
+    ListDensity, ListEdge, ListItem, ListStyle, Popover, PopoverAlignment, PopoverPlacement,
+    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, Spinner, SpinnerShade, SpinnerSize, Switch, Tab,
+    TabList, TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole,
+    Tooltip,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};
@@ -76,6 +79,7 @@ pub fn init(cx: &mut App) {
     gpui_kit::base::init(cx);
     scope::init(cx);
     theme::init(cx);
+    components::init(cx);
 }
 
 /// Open a window whose content follows the Astryx theme.
