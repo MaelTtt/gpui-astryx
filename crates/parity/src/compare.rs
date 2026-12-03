@@ -529,6 +529,12 @@ impl TextRuns {
                 })
                 .or_insert(ink.rect);
         }
+        // A run that paints nothing is placed by its layout box.
+        for w in widths {
+            if let Some(rect) = w.rect {
+                runs.entry(w.run).or_insert(rect);
+            }
+        }
         let width = |run: u32| widths.iter().find(|w| w.run == run).map(|w| w.width);
         const SLACK: f32 = 0.5;
         let holds = |b: [f32; 4], r: [f32; 4]| {
@@ -702,7 +708,12 @@ fn color(findings: &mut Vec<String>, what: &str, web: Option<&str>, gpui: Option
 /// then fades both together. This returns that border blended over the
 /// background and faded, as a hex color.
 fn group_border(border: Option<&str>, background: Option<&str>, opacity: f32) -> Option<String> {
-    let (b, f) = (parse_hex(border?)?, parse_hex(background?)?);
+    // A box with no background shows its border straight over what is
+    // behind the group.
+    let (b, f) = (
+        parse_hex(border?)?,
+        parse_hex(background.unwrap_or("#00000000"))?,
+    );
     // An 8-bit alpha faded by half can unfade to a little over 1.
     let alpha = |c: [u8; 4]| (f32::from(c[3]) / 255.0 / opacity).min(1.0);
     let (ba, fa) = (alpha(b), alpha(f));
@@ -739,6 +750,21 @@ pub(crate) struct Backdrop<'a> {
 }
 
 impl Backdrop<'_> {
+    /// The background of the faded box an ink sits in, unfaded: what the
+    /// group shows under a translucent ink before fading it.
+    fn faded_under(&self, rect: [f32; 4]) -> Option<&str> {
+        let [x, y, w, h] = rect;
+        self.boxes
+            .iter()
+            .rev()
+            .filter(|b| b.opacity.is_some())
+            .find(|b| {
+                let [bx, by, bw, bh] = b.rect;
+                bx <= x + 0.5 && by <= y + 0.5 && bx + bw >= x + w - 0.5 && by + bh >= y + h - 0.5
+            })
+            .and_then(|b| b.background.as_deref())
+    }
+
     /// The opaque color behind `rect`: the last unfaded opaque box among the
     /// first `before` web boxes that holds it, else the page.
     fn behind(&self, rect: [f32; 4], before: usize) -> [u8; 4] {
@@ -776,7 +802,9 @@ fn group_faded(web: &str, opacity: f32, backdrop: [u8; 4]) -> Option<String> {
 }
 
 /// [`color`], also accepting what the web's color in a group faded to
-/// `opacity` shows over `backdrop`, painted opaque (a note says so).
+/// `opacity` shows over `backdrop`, painted opaque (a note says so). A
+/// translucent color shows over `under`, the group's own background there
+/// (as faded on the web side), before the group fades.
 #[allow(clippy::too_many_arguments)]
 fn faded_color(
     findings: &mut Vec<String>,
@@ -785,6 +813,7 @@ fn faded_color(
     web: Option<&str>,
     gpui: Option<&str>,
     opacity: Option<f32>,
+    under: Option<&str>,
     backdrop: [u8; 4],
 ) {
     let mut found = Vec::new();
@@ -792,9 +821,10 @@ fn faded_color(
     if found.is_empty() {
         return;
     }
-    let shown = opacity
-        .zip(web)
-        .and_then(|(o, w)| Some((o, group_faded(w, o, backdrop)?)));
+    let shown = opacity.zip(web).and_then(|(o, w)| {
+        let over = under.and_then(|u| group_border(Some(w), Some(u), o));
+        Some((o, group_faded(over.as_deref().unwrap_or(w), o, backdrop)?))
+    });
     if let Some((o, shown)) = shown {
         let mut still = Vec::new();
         color(&mut still, what, Some(&shown), gpui);
@@ -880,6 +910,7 @@ fn compare_box(
         w.background.as_deref(),
         g.background.as_deref(),
         w.opacity,
+        None,
         behind,
     );
     if w.gradient.is_some() || g.gradient.is_some() {
@@ -1180,6 +1211,7 @@ fn compare_ink(
             Some(&a.color),
             Some(&b.color),
             a.opacity,
+            backdrop.faded_under(a.rect),
             backdrop.behind(a.rect, usize::MAX),
         );
     }
@@ -2206,10 +2238,15 @@ mod tests {
             web_glyph([12.0, 0.0, 10.0, 10.0], 1),
         ];
         let widths = [
-            RunWidth { run: 0, width: 9.5 },
+            RunWidth {
+                run: 0,
+                width: 9.5,
+                rect: None,
+            },
             RunWidth {
                 run: 1,
                 width: 10.25,
+                rect: None,
             },
         ];
         let runs = TextRuns::new(&ink, &widths, &[]);
@@ -2457,6 +2494,10 @@ mod tests {
         // 0x40 is 0.251: half of it shows black, the rest white.
         assert_eq!(blended("#00000040").as_deref(), Some("#7F7F7F80"));
         assert_eq!(group_border(None, Some("#FFFFFF80"), 0.5), None);
+        assert_eq!(
+            group_border(Some("#225BFF80"), None, 0.5).as_deref(),
+            Some("#225BFF80")
+        );
     }
 
     fn paint_box() -> PaintBox {
@@ -2748,6 +2789,7 @@ mod tests {
             Some("#FFFFFF80"),
             Some("#909090FF"),
             Some(0.5),
+            None,
             [0x20, 0x20, 0x20, 255],
         );
         assert!(findings.is_empty(), "{findings:?}");
@@ -2759,9 +2801,26 @@ mod tests {
             Some("#FFFFFF80"),
             Some("#909090FF"),
             None,
+            None,
             [0x20, 0x20, 0x20, 255],
         );
         assert_eq!(findings.len(), 1, "without a group fade it differs");
+
+        // A translucent ink (a spinner's track) shows over the faded box's
+        // own background before the group fades.
+        let (mut findings, mut notes) = (Vec::new(), Vec::new());
+        faded_color(
+            &mut findings,
+            &mut notes,
+            "<svg> icon color",
+            Some("#FFFFFF26"),
+            Some("#9FC3F0FF"),
+            Some(0.5),
+            Some("#0064E080"),
+            [0xF1, 0xF4, 0xF7, 255],
+        );
+        assert!(findings.is_empty(), "{findings:?}");
+        assert_eq!(notes.len(), 1);
     }
 
     #[test]

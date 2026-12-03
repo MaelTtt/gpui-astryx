@@ -11,12 +11,13 @@ use std::{
 use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Badge, BadgeVariant, Banner,
     BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem, ColorExt as _,
-    Context, ControlSize, Divider, DividerVariant, Elevation, EnterKeyHint, Heading, InputStatus,
-    InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
-    List, ListItem, ListStyle, Modifiers, ParentElement as _, Popover, ProgressBar,
+    Context, ControlSize, Divider, DividerVariant, Elevation, EnterKeyHint, Heading, IconButton,
+    InputStatus, InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent,
+    Keystroke, List, ListItem, ListStyle, Modifiers, ParentElement as _, Popover, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, Render, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, SharedString, Styled as _, Switch, Tab, TabList, TabListOverflow,
-    TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
+    SegmentedControlLayout, SharedString, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch,
+    Tab, TabList, TabListOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme,
+    Tooltip, VisualTestContext, Window,
     base::Root,
     div, point, px,
     tokens::{Mode, themes},
@@ -120,6 +121,57 @@ fn disabled_button_ignores_clicks(cx: &mut TestAppContext) {
     click(cx, 10.0, 10.0);
     press(cx, "space");
     assert_eq!(clicks.get(), 0);
+}
+
+#[gpui::test]
+fn a_loading_button_ignores_activation_and_shows_a_spinner(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let loading = Rc::new(Cell::new(true));
+    let cx = mount(cx, {
+        let (clicks, loading) = (clicks.clone(), loading.clone());
+        move || {
+            let clicks = clicks.clone();
+            Button::new("save", "Save")
+                .loading(loading.get())
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .into_any_element()
+        }
+    });
+    let rings = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            window.rendered_scene().paths.len()
+        })
+    };
+    // The spinner's track and arc.
+    assert_eq!(rings(cx), 2);
+
+    click(cx, 10.0, 10.0);
+    press(cx, "space");
+    assert_eq!(clicks.get(), 0, "a busy button does not activate");
+
+    loading.set(false);
+    assert_eq!(rings(cx), 0);
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 1);
+}
+
+#[gpui::test]
+fn icon_button_clicks_like_a_button(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let clicks = clicks.clone();
+            IconButton::new("add", "Add", "+")
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .into_any_element()
+        }
+    });
+
+    click(cx, 10.0, 10.0);
+    press(cx, "enter");
+    assert_eq!(clicks.get(), 2);
 }
 
 #[gpui::test]
@@ -1658,6 +1710,10 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .variant(ButtonVariant::Primary)
                     .elevation(Elevation::High),
             )
+            .child(Button::new("busy", "Saving").loading(true).disabled(true))
+            .child(IconButton::new("i", "Add", "+").tooltip("Add an item"))
+            .child(Spinner::new("sp").size(SpinnerSize::Xl).label("Loading"))
+            .child(Spinner::new("sq").shade(SpinnerShade::Inherit))
             .child(Badge::new("New").variant(BadgeVariant::Success))
             .child(
                 Banner::new("n", BannerStatus::Warning, "Heads up")

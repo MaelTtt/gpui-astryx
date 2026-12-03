@@ -1,0 +1,20 @@
+{
+  "component": "Spinner",
+  "cases": [
+    {"name": "default", "props": {}},
+    {"name": "sm", "props": {"size": "sm"}},
+    {"name": "lg", "props": {"size": "lg"}},
+    {"name": "xl", "props": {"size": "xl"}},
+    {"name": "subtle", "props": {"shade": "subtle"}},
+    {"name": "subtle-xl", "props": {"shade": "subtle", "size": "xl"}},
+    {"name": "on-media", "props": {"shade": "onMedia"}},
+    {"name": "on-media-xl", "props": {"shade": "onMedia", "size": "xl"}},
+    {"name": "inherit", "props": {"shade": "inherit"}},
+    {"name": "inherit-xl", "props": {"shade": "inherit", "size": "xl"}},
+    {"name": "aria-label", "props": {"aria-label": "Loading results"}},
+    {"name": "label", "props": {"label": "Loading..."}},
+    {"name": "label-sm", "props": {"label": "Fetching", "size": "sm"}},
+    {"name": "label-xl", "props": {"label": "Loading your files", "size": "xl", "shade": "subtle"}},
+    {"name": "reduced-motion", "reducedMotion": true, "props": {"size": "lg"}}
+  ]
+}

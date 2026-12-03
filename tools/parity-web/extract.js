@@ -92,8 +92,9 @@ function svgInk(svg, box) {
   for (const shape of svg.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect')) {
     const cs = getComputedStyle(shape);
     if (cs.display === 'none' || cs.visibility !== 'visible') continue;
-    const b = shape.getBoundingClientRect();
-    const grow = cs.stroke && cs.stroke !== 'none' ? (parseFloat(cs.strokeWidth) || 0) * scale / 2 : 0;
+    const stroked = cs.stroke && cs.stroke !== 'none';
+    const b = (stroked && dashedBounds(shape, cs)) || shape.getBoundingClientRect();
+    const grow = stroked ? (parseFloat(cs.strokeWidth) || 0) * scale / 2 : 0;
     const [left, top, right, bottom] = [b.left - grow, b.top - grow, b.right + grow, b.bottom + grow];
     ink = ink
       ? {left: Math.min(ink.left, left), top: Math.min(ink.top, top), right: Math.max(ink.right, right), bottom: Math.max(ink.bottom, bottom)}
@@ -101,6 +102,58 @@ function svgInk(svg, box) {
   }
   if (!ink) return box;
   return {left: ink.left, top: ink.top, width: ink.right - ink.left, height: ink.bottom - ink.top};
+}
+
+// What a dashed stroke paints is its dashes, not the shape's whole outline
+// (a Spinner's arc is a dash of a circle): the bounds, on screen, of points
+// sampled along each dash. `null` for a solid stroke.
+function dashedBounds(shape, cs) {
+  if (!cs.strokeDasharray || cs.strokeDasharray === 'none' || typeof shape.getTotalLength !== 'function') return null;
+  const pattern = cs.strokeDasharray.split(/[\s,]+/).map(parseFloat).filter(Number.isFinite);
+  const dashes = pattern.length % 2 ? [...pattern, ...pattern] : pattern;
+  const period = dashes.reduce((sum, v) => sum + v, 0);
+  if (!(period > 0)) return null;
+  const total = shape.getTotalLength();
+  const ctm = shape.getScreenCTM();
+  if (!ctm) return null;
+  const offset = ((parseFloat(cs.strokeDashoffset) || 0) % period + period) % period;
+  let bounds = null;
+  const add = length => {
+    const p = shape.getPointAtLength(length);
+    const s = new DOMPoint(p.x, p.y).matrixTransform(ctm);
+    bounds = bounds
+      ? {left: Math.min(bounds.left, s.x), top: Math.min(bounds.top, s.y), right: Math.max(bounds.right, s.x), bottom: Math.max(bounds.bottom, s.y)}
+      : {left: s.x, top: s.y, right: s.x, bottom: s.y};
+  };
+  for (let at = -offset; at < total; ) {
+    for (let k = 0; k < dashes.length && at < total; k++) {
+      const end = at + dashes[k];
+      if (k % 2 === 0 && end > 0) {
+        const [from, to] = [Math.max(at, 0), Math.min(end, total)];
+        const steps = Math.max(1, Math.ceil((to - from) / 0.25));
+        for (let i = 0; i <= steps; i++) add(from + ((to - from) * i) / steps);
+      }
+      at = end;
+    }
+  }
+  return bounds;
+}
+
+// The color an SVG paints: its first painted shape's stroke, else its fill,
+// with that paint's own opacity; the SVG's text color when the paint is not
+// a plain color (a gradient).
+function svgPaint(svg, cs, opacity) {
+  for (const shape of svg.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect')) {
+    const s = getComputedStyle(shape);
+    if (s.display === 'none' || s.visibility !== 'visible') continue;
+    const [paint, alpha] = s.stroke && s.stroke !== 'none'
+      ? [s.stroke, parseFloat(s.strokeOpacity)]
+      : [s.fill, parseFloat(s.fillOpacity)];
+    if (!paint || paint === 'none') continue;
+    if (paint.startsWith('url(')) break;
+    return color(paint, opacity * (Number.isFinite(alpha) ? alpha : 1));
+  }
+  return color(cs.color, opacity);
 }
 
 function describe(el) {
@@ -354,7 +407,6 @@ export function extractCase(root) {
     const text = node.data;
     const fill = cs.webkitTextFillColor && cs.webkitTextFillColor !== cs.color ? cs.webkitTextFillColor : cs.color;
     const c = color(fill, opacity);
-    if (!c) return;
     // Ink is measured at the screen's device scale, so its bounds are the
     // whole device pixels the glyph covers there, hinting included, as GPUI's
     // glyph sprites are. The baseline uses layout's own rounded ascent.
@@ -369,6 +421,19 @@ export function extractCase(root) {
     range.selectNodeContents(node);
     const lines = [...range.getClientRects()];
     const width = Math.max(0, ...lines.map(r => r.width));
+    // Text that paints nothing (a loading Button's label, `color:
+    // transparent`) still takes its room, so its run carries where it is
+    // laid out instead of the glyphs' ink.
+    if (!c) {
+      if (width > 0 && lines.length) {
+        const left = Math.min(...lines.map(r => r.left));
+        const top = Math.min(...lines.map(r => r.top));
+        const right = Math.max(...lines.map(r => r.right));
+        const bottom = Math.max(...lines.map(r => r.bottom));
+        out.runs.push({run, width: Math.round(width * 10000) / 10000, rect: rectOf({left, top, width: right - left, height: bottom - top}, origin)});
+      }
+      return;
+    }
     if (width > 0) out.runs.push({run, width: Math.round(width * 10000) / 10000});
     // `text-overflow: ellipsis` cutting one line: Chrome reports the whole
     // run and, on the same line, the part it paints, which ends where the
@@ -665,7 +730,7 @@ export function extractCase(root) {
       if (visible && r.width > 0 && r.height > 0) {
         out.ink.push({
           rect: rectOf(svgInk(el, r), origin),
-          color: color(cs.color, opacity) ?? '#00000000',
+          color: svgPaint(el, cs, opacity) ?? '#00000000',
           what: `${what} icon`,
           ...(opacity < 1 ? {opacity} : {}),
         });

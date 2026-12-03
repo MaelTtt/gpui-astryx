@@ -22,6 +22,13 @@
     {"name": "icon-disabled", "props": {"label": "Add", "variant": "primary", "icon": "+", "isDisabled": true}},
     {"name": "tooltip", "props": {"label": "Save", "tooltip": "Saves the draft"}},
     {"name": "link", "props": {"label": "Visit", "variant": "primary", "href": "https://example.com"}},
-    {"name": "link-focus", "props": {"label": "Visit", "href": "https://example.com"}, "state": "focus"}
+    {"name": "link-focus", "props": {"label": "Visit", "href": "https://example.com"}, "state": "focus"},
+    {"name": "loading", "props": {"label": "Save", "isLoading": true}},
+    {"name": "loading-primary", "props": {"label": "Save", "variant": "primary", "isLoading": true}},
+    {"name": "loading-destructive", "props": {"label": "Delete", "variant": "destructive", "isLoading": true}},
+    {"name": "loading-icon-large", "props": {"label": "Upload", "variant": "primary", "size": "lg", "icon": "+", "isLoading": true}},
+    {"name": "loading-hover", "props": {"label": "Save", "isLoading": true}, "state": "hover"},
+    {"name": "loading-focus", "props": {"label": "Save", "variant": "primary", "isLoading": true}, "state": "focus"},
+    {"name": "loading-disabled", "props": {"label": "Save", "variant": "primary", "isLoading": true, "isDisabled": true}}
   ]
 }

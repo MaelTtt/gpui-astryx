@@ -12,12 +12,13 @@ use serde_json::{Map, Value};
 use gpui_astryx::{
     AnyElement, AstryxValue, AutoCapitalize, Axis, Badge, BadgeVariant, Banner, BannerContainer,
     BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Divider,
-    DividerVariant, ElementId, ElementSize, Elevation, EnterKeyHint, Heading, InputStatus,
-    InputStatusType, IntoElement as _, ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem,
-    ListStyle, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow,
-    Text, TextArea, TextColor, TextInput, TextRole, Tooltip, prelude::FluentBuilder as _, px,
+    DividerVariant, ElementId, ElementSize, Elevation, EnterKeyHint, Heading, IconButton,
+    InputStatus, InputStatusType, IntoElement as _, ItemAlign, Kbd, List, ListDensity, ListEdge,
+    ListItem, ListStyle, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement,
+    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, Spinner, SpinnerShade, SpinnerSize, Styled as _,
+    Switch, Tab, TabList, TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput,
+    TextRole, Tooltip, prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -38,6 +39,7 @@ struct Mapping {
 /// Every mapped component.
 const MAPPINGS: &[Mapping] = &[
     mapping::<ButtonProps>("Button", false, button),
+    mapping::<IconButtonProps>("IconButton", false, icon_button),
     mapping::<BadgeProps>("Badge", false, badge),
     mapping::<KbdProps>("Kbd", false, kbd),
     mapping::<BannerProps>("Banner", true, banner),
@@ -49,6 +51,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<DividerProps>("Divider", false, divider),
     mapping::<RadioListProps>("RadioList", true, radio_list),
     mapping::<ProgressBarProps>("ProgressBar", false, progress_bar),
+    mapping::<SpinnerProps>("Spinner", false, spinner),
     mapping::<SegmentedControlProps>("SegmentedControl", true, segmented_control),
     mapping::<TabListProps>("TabList", true, tab_list),
     mapping::<ListProps>("List", true, list),
@@ -195,6 +198,8 @@ struct ButtonProps {
     elevation: Astryx<Elevation>,
     #[serde(default)]
     is_disabled: bool,
+    #[serde(default)]
+    is_loading: bool,
     icon: Option<String>,
     #[serde(default)]
     is_icon_only: bool,
@@ -219,10 +224,47 @@ fn typed_button(props: &Map<String, Value>, id: ElementId) -> Result<Button, Str
         .size(p.size.0)
         .elevation(p.elevation.0)
         .disabled(p.is_disabled)
+        .loading(p.is_loading)
         .icon_only(p.is_icon_only)
         .when_some(p.icon, Button::icon)
         .when_some(p.tooltip, Button::tooltip)
         .when_some(p.href, Button::href))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct IconButtonProps {
+    label: String,
+    icon: String,
+    #[serde(default)]
+    variant: Astryx<ButtonVariant>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    #[serde(default)]
+    elevation: Astryx<Elevation>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_loading: bool,
+    tooltip: Option<String>,
+    href: Option<String>,
+}
+
+fn icon_button(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: IconButtonProps = parse(props)?;
+    Ok(IconButton::new(id, p.label, p.icon)
+        .variant(p.variant.0)
+        .size(p.size.0)
+        .elevation(p.elevation.0)
+        .disabled(p.is_disabled)
+        .loading(p.is_loading)
+        .when_some(p.tooltip, IconButton::tooltip)
+        .when_some(p.href, IconButton::href)
+        .into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -478,6 +520,32 @@ impl StatusProps {
             None => status,
         }
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SpinnerProps {
+    #[serde(default)]
+    size: Astryx<SpinnerSize>,
+    #[serde(default)]
+    shade: Astryx<SpinnerShade>,
+    label: Option<String>,
+    #[serde(rename = "aria-label")]
+    aria_label: Option<String>,
+}
+
+fn spinner(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SpinnerProps = parse(props)?;
+    Ok(Spinner::new(id)
+        .size(p.size.0)
+        .shade(p.shade.0)
+        .when_some(p.label, Spinner::label)
+        .when_some(p.aria_label, Spinner::aria_label)
+        .into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -1187,7 +1255,7 @@ mod tests {
         ButtonVariant, CardVariant, ControlSize, DividerVariant, ElementSize, Elevation,
         EnterKeyHint, InputStatusType, ItemAlign, ListDensity, ListEdge, ListStyle,
         PopoverAlignment, PopoverPlacement, ProgressBarVariant, SegmentedControlLayout,
-        TabListLayout, TabListOverflow, TextColor, TextRole,
+        SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow, TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -1202,9 +1270,9 @@ mod tests {
 
     #[test]
     fn props_reject_what_gpui_does_not_map() {
-        let unknown = parse::<ButtonProps>(&props(json!({"label": "Go", "isLoading": true})));
+        let unknown = parse::<ButtonProps>(&props(json!({"label": "Go", "isInterruptible": true})));
         let error = unknown.err().expect("an unmapped prop fails");
-        assert!(error.contains("unknown field `isLoading`"), "{error}");
+        assert!(error.contains("unknown field `isInterruptible`"), "{error}");
 
         let value = parse::<ButtonProps>(&props(json!({"label": "Go", "size": "xl"})));
         let error = value.err().expect("an unmapped option value fails");
@@ -1241,6 +1309,7 @@ mod tests {
                 "size",
                 "elevation",
                 "isDisabled",
+                "isLoading",
                 "icon",
                 "isIconOnly",
                 "tooltip",
@@ -1269,6 +1338,9 @@ mod tests {
             ("Button", "variant", names::<ButtonVariant>()),
             ("Button", "size", names::<ElementSize>()),
             ("Button", "elevation", names::<Elevation>()),
+            ("IconButton", "variant", names::<ButtonVariant>()),
+            ("IconButton", "size", names::<ElementSize>()),
+            ("IconButton", "elevation", names::<Elevation>()),
             ("Badge", "variant", names::<BadgeVariant>()),
             ("Banner", "status", names::<BannerStatus>()),
             ("Banner", "container", names::<BannerContainer>()),
@@ -1284,6 +1356,8 @@ mod tests {
             ("RadioList", "size", names::<ControlSize>()),
             ("RadioList", "orientation", names::<Axis>()),
             ("ProgressBar", "variant", names::<ProgressBarVariant>()),
+            ("Spinner", "size", names::<SpinnerSize>()),
+            ("Spinner", "shade", names::<SpinnerShade>()),
             ("SegmentedControl", "size", names::<ElementSize>()),
             (
                 "SegmentedControl",

@@ -175,6 +175,10 @@ pub(crate) struct RunWidth {
     /// The `TextLine::run` it measures.
     pub run: u32,
     pub width: f32,
+    /// Where a run that paints nothing (transparent text) is laid out; a
+    /// painted run is placed by its glyphs' ink.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rect: Option<[f32; 4]>,
 }
 
 /// A text decoration. Chrome draws one inside the decorated element where

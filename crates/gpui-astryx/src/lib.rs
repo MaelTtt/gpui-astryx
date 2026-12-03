@@ -57,11 +57,12 @@ pub use astryx_tokens as tokens;
 pub use components::{
     AstryxValue, AutoCapitalize, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
     Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Divider, DividerVariant,
-    ElementSize, Elevation, EnterKeyHint, Heading, InputStatus, InputStatusType, ItemAlign, Kbd,
-    List, ListDensity, ListEdge, ListItem, ListStyle, Popover, PopoverAlignment, PopoverPlacement,
-    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, Switch, Tab, TabList, TabListLayout,
-    TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
+    ElementSize, Elevation, EnterKeyHint, Heading, IconButton, InputStatus, InputStatusType,
+    ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem, ListStyle, Popover, PopoverAlignment,
+    PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, Spinner, SpinnerShade, SpinnerSize, Switch, Tab,
+    TabList, TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole,
+    Tooltip,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

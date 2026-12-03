@@ -193,6 +193,9 @@
         "height"
       ]
     },
+    "spinner": {
+      "reads": []
+    },
     "switch": {
       "reads": [
         "--*",

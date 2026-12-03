@@ -1,0 +1,19 @@
+{
+  "component": "IconButton",
+  "cases": [
+    {"name": "default", "props": {"label": "Add", "icon": "+"}},
+    {"name": "primary", "props": {"label": "Add", "icon": "+", "variant": "primary"}},
+    {"name": "ghost", "props": {"label": "Add", "icon": "+", "variant": "ghost"}},
+    {"name": "destructive", "props": {"label": "Delete", "icon": "×", "variant": "destructive"}},
+    {"name": "sm", "props": {"label": "Add", "icon": "+", "size": "sm"}},
+    {"name": "lg", "props": {"label": "Add", "icon": "+", "size": "lg", "variant": "primary"}},
+    {"name": "elevated", "props": {"label": "Add", "icon": "+", "variant": "primary", "elevation": "med"}},
+    {"name": "disabled", "props": {"label": "Add", "icon": "+", "isDisabled": true}},
+    {"name": "loading", "props": {"label": "Add", "icon": "+", "isLoading": true}},
+    {"name": "loading-primary", "props": {"label": "Add", "icon": "+", "variant": "primary", "isLoading": true}},
+    {"name": "hover", "state": "hover", "props": {"label": "Add", "icon": "+"}},
+    {"name": "pressed", "state": "pressed", "reducedMotion": true, "props": {"label": "Add", "icon": "+", "variant": "primary"}},
+    {"name": "focus", "state": "focus", "keys": ["Escape"], "props": {"label": "Add", "icon": "+", "tooltip": "Add an item"}},
+    {"name": "link", "props": {"label": "Open", "icon": "↗", "href": "https://example.com"}}
+  ]
+}

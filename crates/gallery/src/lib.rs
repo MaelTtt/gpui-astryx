@@ -192,11 +192,12 @@ impl Render for Gallery {
             .child(
                 row()
                     .child(Button::new("new", "New").icon("+"))
+                    .child(IconButton::new("add", "Add", "+").tooltip("Add an item"))
                     .child(
-                        Button::new("add", "Add")
-                            .icon("+")
-                            .icon_only(true)
-                            .tooltip("Add an item"),
+                        IconButton::new("remove", "Remove", "×")
+                            .variant(ButtonVariant::Ghost)
+                            .size(ElementSize::Sm)
+                            .tooltip("Remove the item"),
                     )
                     .child(
                         Button::new("source", "Astryx source")
@@ -204,6 +205,16 @@ impl Render for Gallery {
                             .href("https://github.com/meta/astryx")
                             .tooltip("Opens in your browser"),
                     ),
+            )
+            .child(
+                row()
+                    .child(
+                        Button::new("saving", "Saving")
+                            .variant(ButtonVariant::Primary)
+                            .loading(true),
+                    )
+                    .child(Button::new("refreshing", "Refresh").icon("↻").loading(true))
+                    .child(IconButton::new("busy", "Upload", "+").loading(true)),
             )
             .child(
                 Text::new(format!("Primary clicked {clicks} times"))
@@ -597,6 +608,34 @@ impl Render for Gallery {
                     .value_label(true)
                     .disabled(true),
             );
+        let spinners = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                row()
+                    .items_center()
+                    .child(Spinner::new("spin-sm").size(SpinnerSize::Sm))
+                    .child(Spinner::new("spin-md"))
+                    .child(Spinner::new("spin-lg").size(SpinnerSize::Lg))
+                    .child(Spinner::new("spin-xl").size(SpinnerSize::Xl))
+                    .child(Spinner::new("spin-subtle").shade(SpinnerShade::Subtle))
+                    // Black, standing in for the photo or video an `onMedia`
+                    // spinner sits on, in every mode.
+                    .child(
+                        div()
+                            .flex()
+                            .p(px(t.space.s2))
+                            .rounded(px(t.radius.element))
+                            .bg(t.color.on_light.hsla())
+                            .child(Spinner::new("spin-media").shade(SpinnerShade::OnMedia)),
+                    ),
+            )
+            .child(
+                Spinner::new("spin-label")
+                    .size(SpinnerSize::Lg)
+                    .label("Loading results"),
+            );
         let banners = div()
             .flex()
             .flex_col()
@@ -866,7 +905,7 @@ impl Render for Gallery {
                                 column()
                                     .child(section(
                                         "Button",
-                                        "Variants, sizes, elevation and children.",
+                                        "Variants, sizes, icons, loading and children.",
                                         buttons,
                                     ))
                                     .child(section(
@@ -941,6 +980,11 @@ impl Render for Gallery {
                                         "ProgressBar",
                                         "Determinate with marks, variants, indeterminate and disabled.",
                                         progress,
+                                    ))
+                                    .child(section(
+                                        "Spinner",
+                                        "Sizes, shades and a label; slower under reduced motion.",
+                                        spinners,
                                     ))
                                     .child(section("Card", "Variants and elevation.", cards))
                                     .child(section(

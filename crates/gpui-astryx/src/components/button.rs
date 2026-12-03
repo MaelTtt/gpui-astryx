@@ -8,8 +8,8 @@ use gpui::{
 };
 
 use super::{
-    ElementSize, Elevation, ThemedBox, Tooltip, drop_shadows, focus::ControlFocus, padding_box,
-    themed_padding_inline,
+    ElementSize, Elevation, Spinner, SpinnerShade, SpinnerSize, ThemedBox, Tooltip, drop_shadows,
+    focus::ControlFocus, padding_box, themed_padding_inline,
 };
 use crate::{
     AstryxStyled as _,
@@ -57,6 +57,7 @@ pub struct Button {
     elevation: Elevation,
     disabled: bool,
     selected: bool,
+    loading: bool,
     icon_only: bool,
     icon: Option<AnyElement>,
     tooltip: Option<SharedString>,
@@ -77,6 +78,7 @@ impl Button {
             elevation: Elevation::None,
             disabled: false,
             selected: false,
+            loading: false,
             icon_only: false,
             icon: None,
             tooltip: None,
@@ -117,6 +119,15 @@ impl Button {
     #[must_use]
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
+        self
+    }
+
+    /// Show a spinner in place of the content, for an action under way.
+    /// A loading button does not activate, but keeps its focus and is not
+    /// dimmed, as Astryx's busy state.
+    #[must_use]
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
         self
     }
 
@@ -226,7 +237,8 @@ impl RenderOnce for Button {
             .hsla();
         let selected = c.overlay_pressed.over(fill_in(&[":active"])).hsla();
         let frame = ThemedBox::new(&themed, t.radius.element, on_fill);
-        let [pad_start, pad_end] = themed_padding_inline(&themed).unwrap_or([t.space.s3; 2]);
+        let themed_pad = themed_padding_inline(&themed);
+        let [pad_start, pad_end] = themed_pad.unwrap_or([t.space.s3; 2]);
         let height = px(self.size.element(t));
         let label_style = TypeStyle {
             weight: t.font.weight.medium,
@@ -242,6 +254,15 @@ impl RenderOnce for Button {
         // that shows for the fill, border and label. Extra children fade on
         // their own, as GPUI fades any element.
         let fade = disabled.then(|| Fade::new(0.5, cx));
+        // A spinner's translucent track over the fill: what the faded group
+        // shows there, worked out before the fill and label are faded.
+        let spinner_paint = fade.map(|fade| {
+            let track = on_fill.with_alpha_factor(SpinnerShade::Inherit.track_opacity());
+            (
+                fade.over(on_fill, fill).hsla(),
+                fade.over(track, fill).hsla(),
+            )
+        });
         let (fill, on_fill, selected) = match fade {
             Some(fade) => {
                 let selected = c.overlay_pressed.over(fill_in(&[":active"]));
@@ -282,11 +303,19 @@ impl RenderOnce for Button {
             )
         });
         let draw_children = !self.icon_only || self.icon.is_none();
+        let loading = self.loading;
+        let spinner_id = self.id.clone();
 
         let button = gpui::base::Button::new(self.id)
             .flex_none()
             .h(height)
-            .when(self.icon_only, |this| this.w(height))
+            // Astryx's icon-only button drops its padding, but a theme's
+            // `padding-inline` outranks that and can widen a small one past
+            // square: the border box never gets narrower than its padding.
+            .when(self.icon_only, |this| {
+                let [start, end] = themed_pad.unwrap_or([0.0; 2]);
+                this.w(height).pl(px(start)).pr(px(end))
+            })
             .when(!self.icon_only, |this| {
                 this.pl(px(pad_start)).pr(px(pad_end))
             })
@@ -296,7 +325,7 @@ impl RenderOnce for Button {
             .text_color(on_fill.hsla())
             .font_stack(theme.body_font())
             .type_style(&label_style)
-            .when(!disabled, |this| {
+            .when(!disabled && !loading, |this| {
                 this.hover(move |s| s.bg(hover))
                     .active(move |s| s.bg(pressed))
             })
@@ -312,18 +341,23 @@ impl RenderOnce for Button {
             })
             .accessibility_label(self.label.clone())
             .when(link.is_some(), |this| this.role(Role::Link))
-            .when(self.on_click.is_some() || link.is_some(), |this| {
-                let on_click = self.on_click;
-                this.on_click(move |event, window, cx| {
-                    if let Some(on_click) = &on_click {
-                        on_click(event, window, cx);
-                    }
-                    if let Some(href) = &link {
-                        cx.open_url(href);
-                    }
-                })
-            })
+            .when(
+                !loading && (self.on_click.is_some() || link.is_some()),
+                |this| {
+                    let on_click = self.on_click;
+                    this.on_click(move |event, window, cx| {
+                        if let Some(on_click) = &on_click {
+                            on_click(event, window, cx);
+                        }
+                        if let Some(href) = &link {
+                            cx.open_url(href);
+                        }
+                    })
+                },
+            )
             // The icon takes the label's color, faded with it when disabled.
+            // A loading button hides both (Astryx's `color: transparent`)
+            // and keeps their room.
             .when_some(self.icon, |this, icon| {
                 this.child(
                     div()
@@ -333,10 +367,21 @@ impl RenderOnce for Button {
                         .justify_center()
                         .size(icon_box)
                         .text_size(icon_box)
+                        .when(loading, |this| this.text_color(gpui::transparent_black()))
                         .child(icon),
                 )
             })
-            .when(!self.icon_only, |this| this.child(self.label))
+            .when(!self.icon_only, |this| {
+                if loading {
+                    this.child(
+                        div()
+                            .text_color(gpui::transparent_black())
+                            .child(self.label),
+                    )
+                } else {
+                    this.child(self.label)
+                }
+            })
             .when(draw_children, |this| {
                 if disabled {
                     this.children(
@@ -347,6 +392,30 @@ impl RenderOnce for Button {
                 } else {
                     this.children(self.children)
                 }
+            })
+            // Over the content, in the button's text color.
+            .when(loading, |this| {
+                this.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            Spinner::new(ElementId::NamedChild(
+                                Arc::new(spinner_id),
+                                "spinner".into(),
+                            ))
+                            .size(SpinnerSize::Sm)
+                            .shade(SpinnerShade::Inherit)
+                            .decorative()
+                            .map(|this| match spinner_paint {
+                                Some((arc, track)) => this.paint(arc, track),
+                                None => this,
+                            }),
+                        ),
+                )
             })
             .children(focus.ring(t, ring_color, frame.corners[0], frame.border.0))
             .map(|mut this| {
@@ -360,10 +429,133 @@ impl RenderOnce for Button {
     }
 }
 
+/// An Astryx icon button: a square [`Button`] that shows only its icon, the
+/// label naming it for assistive technology. A [`tooltip`](Self::tooltip)
+/// shows the name to sighted users too.
+///
+/// ```no_run
+/// # use gpui_astryx::*;
+/// IconButton::new("settings", "Settings", "⚙")
+///     .variant(ButtonVariant::Ghost)
+///     .tooltip("Settings");
+/// ```
+#[derive(IntoElement)]
+pub struct IconButton {
+    button: Button,
+}
+
+impl IconButton {
+    pub fn new(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        icon: impl IntoElement,
+    ) -> Self {
+        Self {
+            button: Button::new(id, label).icon(icon).icon_only(true),
+        }
+    }
+
+    #[must_use]
+    pub fn variant(mut self, variant: ButtonVariant) -> Self {
+        self.button = self.button.variant(variant);
+        self
+    }
+
+    #[must_use]
+    pub fn size(mut self, size: ElementSize) -> Self {
+        self.button = self.button.size(size);
+        self
+    }
+
+    /// A resting shadow, for a floating action button.
+    #[must_use]
+    pub fn elevation(mut self, elevation: Elevation) -> Self {
+        self.button = self.button.elevation(elevation);
+        self
+    }
+
+    #[must_use]
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.button = self.button.disabled(disabled);
+        self
+    }
+
+    /// See [`Button::loading`].
+    #[must_use]
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.button = self.button.loading(loading);
+        self
+    }
+
+    /// See [`Button::selected`].
+    #[must_use]
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.button = self.button.selected(selected);
+        self
+    }
+
+    /// See [`Button::tooltip`].
+    #[must_use]
+    pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.button = self.button.tooltip(tooltip);
+        self
+    }
+
+    /// See [`Button::href`].
+    #[must_use]
+    pub fn href(mut self, href: impl Into<SharedString>) -> Self {
+        self.button = self.button.href(href);
+        self
+    }
+
+    #[must_use]
+    pub fn on_click(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.button = self.button.on_click(handler);
+        self
+    }
+}
+
+impl Styled for IconButton {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.button.style()
+    }
+}
+
+impl RenderOnce for IconButton {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        self.button
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
+    fn icon_button_builder() {
+        let button = IconButton::new("settings", "Settings", "⚙")
+            .variant(ButtonVariant::Ghost)
+            .size(ElementSize::Sm)
+            .elevation(Elevation::Low)
+            .disabled(true)
+            .loading(true)
+            .selected(true)
+            .tooltip("Settings")
+            .href("https://example.com")
+            .on_click(|_, _, _| {})
+            .button;
+        assert_eq!(button.label.as_ref(), "Settings");
+        assert!(button.icon_only && button.icon.is_some());
+        assert_eq!(button.variant, ButtonVariant::Ghost);
+        assert_eq!(button.size, ElementSize::Sm);
+        assert_eq!(button.elevation, Elevation::Low);
+        assert!(button.disabled && button.loading && button.selected);
+        assert_eq!(button.tooltip.as_deref(), Some("Settings"));
+        assert!(button.href.is_some() && button.on_click.is_some());
+    }
     #[test]
     fn button_builder() {
         let button = Button::new("save", "Save")
@@ -372,6 +564,7 @@ mod tests {
             .elevation(Elevation::Med)
             .disabled(true)
             .selected(true)
+            .loading(true)
             .icon_only(true)
             .icon("+")
             .tooltip("Saves the draft")
@@ -381,7 +574,7 @@ mod tests {
         assert_eq!(button.variant, ButtonVariant::Primary);
         assert_eq!(button.size, ElementSize::Lg);
         assert_eq!(button.elevation, Elevation::Med);
-        assert!(button.disabled && button.selected && button.icon_only);
+        assert!(button.disabled && button.selected && button.loading && button.icon_only);
         assert!(button.on_click.is_some() && button.icon.is_some());
         assert_eq!(button.tooltip.as_deref(), Some("Saves the draft"));
         assert_eq!(button.href.as_deref(), Some("https://example.com"));
