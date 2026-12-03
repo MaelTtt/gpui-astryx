@@ -52,12 +52,18 @@ const isElement = value =>
 
 // A prop that holds an element (a Popover's `content`) is written as
 // children are: a {component, props, children} object or a list of them.
+// A handler prop written `true` gets a no-op handler, for the parts a
+// handler's presence shows (a DialogHeader's close button).
 function props(value) {
   if (value == null) return {};
   return Object.fromEntries(
     Object.entries(value).map(([name, v]) => [
       name,
-      isElement(v) || (Array.isArray(v) && v.length > 0 && v.every(isElement)) ? children(v) : v,
+      /^on[A-Z]/.test(name) && v === true
+        ? () => {}
+        : isElement(v) || (Array.isArray(v) && v.length > 0 && v.every(isElement))
+          ? children(v)
+          : v,
     ]),
   );
 }

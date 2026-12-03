@@ -125,6 +125,10 @@ pub(crate) struct CasePaint {
     /// Ascent and descent per em of each font GPUI used (GPUI only).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub font_metrics: BTreeMap<String, [f32; 2]>,
+    /// The font family Chrome drew each text run with, where it drew the
+    /// run's element with one (web only).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub run_fonts: BTreeMap<u32, String>,
     pub shot: String,
     /// Where the screenshot's top-left corner lies, in CSS pixels from the
     /// case's: `overlay_shot`'s origin for an overlay case. Without it the

@@ -1,0 +1,81 @@
+{
+  "component": "Dialog",
+  "cases": [
+    {
+      "name": "basic",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": {"component": "Text", "children": "Your changes are saved."}
+    },
+    {
+      "name": "header",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Delete file?", "onOpenChange": true}},
+        {"component": "Text", "children": "The file moves to the trash."}
+      ]
+    },
+    {
+      "name": "header-subtitle",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Invite people", "subtitle": "They get an email with a link."}},
+        {"component": "Text", "children": "Anyone with the link can view."}
+      ]
+    },
+    {
+      "name": "header-divider",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Settings", "subtitle": "Saved as you go", "onOpenChange": true, "hasDivider": true}},
+        {"component": "Text", "children": "Notifications are on."}
+      ]
+    },
+    {
+      "name": "wide",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "width": 560},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Wide settings", "onOpenChange": true}},
+        {"component": "Text", "children": "This one is 560 pixels wide, with room for longer lines of text that would wrap in the default width."}
+      ]
+    },
+    {
+      "name": "wider-than-viewport",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "width": 1200},
+      "children": {"component": "Text", "children": "Kept a spacing step from each edge of the window."}
+    },
+    {
+      "name": "max-height",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "maxHeight": 124},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Terms"}},
+        {"component": "Text", "children": "These terms are longer than the dialog is tall, so the dialog clips them at its bottom edge rather than growing past its maximum height on the page."}
+      ]
+    },
+    {
+      "name": "required",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "purpose": "required"},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Session expired"}},
+        {"component": "Text", "children": "Sign in again to continue."}
+      ]
+    },
+    {
+      "name": "reduced-motion",
+      "overlay": true,
+      "reducedMotion": true,
+      "props": {"isOpen": true, "onOpenChange": true, "purpose": "form"},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Rename", "onOpenChange": true}},
+        {"component": "Text", "children": "Pick a new name."}
+      ]
+    }
+  ]
+}

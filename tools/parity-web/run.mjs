@@ -151,6 +151,25 @@ async function platformFonts(client, i) {
   return Object.fromEntries(families);
 }
 
+// The family Chrome drew each text run with (extract.js tags each run's
+// element), where it drew the element's text with one; the tags go after.
+async function runFonts(client, page) {
+  const {root} = await client.send('DOM.getDocument', {depth: -1});
+  const {nodeIds} = await client.send('DOM.querySelectorAll', {nodeId: root.nodeId, selector: '[data-parity-runs]'});
+  const out = {};
+  for (const nodeId of nodeIds) {
+    const {attributes} = await client.send('DOM.getAttributes', {nodeId});
+    const runs = attributes[attributes.indexOf('data-parity-runs') + 1].split(' ');
+    const {fonts} = await client.send('CSS.getPlatformFontsForNode', {nodeId}).catch(() => ({fonts: []}));
+    const families = [...new Set(fonts.map(f => f.familyName))];
+    if (families.length === 1) for (const run of runs) out[run] = families[0];
+  }
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll('[data-parity-runs]')) delete el.dataset.parityRuns;
+  });
+  return out;
+}
+
 async function applyState(page, i, state, keys = []) {
   const target = `[data-parity-case="${i}"] > *`;
   if (!state && keys.length === 0) return;
@@ -266,9 +285,10 @@ async function capture(browser, url, spec, out, combos) {
         captureBeyondViewport: true,
       });
       const fonts = await platformFonts(client, i);
+      const fontsByRun = await runFonts(client, page);
       await resetState(page, c.state);
       if (c.reducedMotion) await page.emulateMediaFeatures([]);
-      cases.push({name: c.name, ...paint, fonts, shot, ...(c.overlay ? {shotOrigin: [rect.x, rect.y]} : {})});
+      cases.push({name: c.name, ...paint, fonts, runFonts: fontsByRun, shot, ...(c.overlay ? {shotOrigin: [rect.x, rect.y]} : {})});
     }
     fs.writeFileSync(
       path.join(dir, 'web.json'),

@@ -30,6 +30,8 @@ pub struct Gallery {
     welcome_dismissed: bool,
     details: bool,
     list_selected: SharedString,
+    delete_dialog: bool,
+    rename_dialog: bool,
 }
 
 impl Default for Gallery {
@@ -63,6 +65,8 @@ impl Gallery {
             welcome_dismissed: false,
             details: false,
             list_selected: "inbox".into(),
+            delete_dialog: false,
+            rename_dialog: false,
         }
     }
 
@@ -883,6 +887,72 @@ impl Render for Gallery {
                     .child(Text::new("Right")),
             );
 
+        let delete_dialog = self.delete_dialog;
+        let rename_dialog = self.rename_dialog;
+        // Sets the delete dialog's state when `delete`, else the rename dialog's.
+        let set_dialog = |delete: bool| {
+            cx.listener(move |this, open: &bool, _, cx| {
+                if delete {
+                    this.delete_dialog = *open;
+                } else {
+                    this.rename_dialog = *open;
+                }
+                cx.notify();
+            })
+        };
+        let dialog_actions = |delete: bool, label: &'static str, variant| {
+            let (cancel, confirm) = (set_dialog(delete), set_dialog(delete));
+            row()
+                .justify_end()
+                .pt(px(t.space.s4))
+                .child(
+                    Button::new(SharedString::from(format!("cancel-{label}")), "Cancel")
+                        .variant(ButtonVariant::Ghost)
+                        .on_click(move |_, window, cx| cancel(&false, window, cx)),
+                )
+                .child(
+                    Button::new(SharedString::from(format!("confirm-{label}")), label)
+                        .variant(variant)
+                        .on_click(move |_, window, cx| confirm(&false, window, cx)),
+                )
+        };
+        let opener = |id: &'static str, label: &'static str, delete: bool| {
+            let open = set_dialog(delete);
+            Button::new(id, label).on_click(move |_, window, cx| open(&true, window, cx))
+        };
+        let dialogs = row()
+            .child(opener("open-delete", "Delete file", true).variant(ButtonVariant::Destructive))
+            .child(opener("open-rename", "Rename", false))
+            .child(
+                Dialog::new("delete-dialog")
+                    .open(delete_dialog)
+                    .on_open_change(set_dialog(true))
+                    .header(
+                        DialogHeader::new("delete-header", "Delete file?")
+                            .subtitle("report-final.pdf")
+                            .on_open_change(set_dialog(true)),
+                    )
+                    .child(Text::new(
+                        "The file moves to the trash, where it stays for 30 days.",
+                    ))
+                    .child(dialog_actions(true, "Delete", ButtonVariant::Destructive)),
+            )
+            .child(
+                Dialog::new("rename-dialog")
+                    .open(rename_dialog)
+                    .purpose(DialogPurpose::Form)
+                    .width(px(360.0))
+                    .on_open_change(set_dialog(false))
+                    .header(
+                        DialogHeader::new("rename-header", "Rename")
+                            .on_open_change(set_dialog(false))
+                            .divider(true),
+                    )
+                    .child(Text::new(
+                        "Escape closes this one; a click outside does not.",
+                    ))
+                    .child(dialog_actions(false, "Save", ButtonVariant::Primary)),
+            );
         div()
             .flex()
             .size_full()
@@ -937,6 +1007,11 @@ impl Render for Gallery {
                                         "Tooltip",
                                         "Rest the pointer on a trigger, or Tab to it.",
                                         tooltips,
+                                    ))
+                                    .child(section(
+                                        "Dialog",
+                                        "Modal; focus stays inside until it closes.",
+                                        dialogs,
                                     )),
                             )
                             .child(

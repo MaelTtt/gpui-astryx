@@ -279,12 +279,10 @@ pub(crate) fn render(
                 let fonts = overlay_page.record_fonts(&mut cx, &text_system, k, 2)?;
                 // The web side turns animations off; here a layer's entrance
                 // runs on the app's clock, so the capture moves it past the
-                // entrance's end.
+                // entrance's end: a popover's or a dialog's, the longer.
                 let entrance = cx.update(|cx| {
-                    gpui_astryx::ActiveTheme::tokens(cx)
-                        .motion
-                        .duration
-                        .fast_max
+                    let duration = &gpui_astryx::ActiveTheme::tokens(cx).motion.duration;
+                    duration.fast_max.max(duration.medium_max)
                 });
                 cx.advance_clock(entrance);
                 overlay_page.frame(&mut cx)?;

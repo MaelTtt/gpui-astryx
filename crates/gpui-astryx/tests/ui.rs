@@ -11,13 +11,13 @@ use std::{
 use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Badge, BadgeVariant, Banner,
     BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem, ColorExt as _,
-    Context, ControlSize, Divider, DividerVariant, Elevation, EnterKeyHint, Heading, IconButton,
-    InputStatus, InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent,
-    Keystroke, List, ListItem, ListStyle, Modifiers, ParentElement as _, Popover, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, Render, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, SharedString, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch,
-    Tab, TabList, TabListOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme,
-    Tooltip, VisualTestContext, Window,
+    Context, ControlSize, Dialog, DialogHeader, DialogPurpose, Divider, DividerVariant, Elevation,
+    EnterKeyHint, Heading, IconButton, InputStatus, InteractiveElement as _, IntoElement,
+    ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, List, ListItem, ListStyle, Modifiers,
+    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SharedString, Spinner,
+    SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList, TabListOverflow, TestAppContext,
+    Text, TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
     base::Root,
     div, point, px,
     tokens::{Mode, themes},
@@ -1392,6 +1392,102 @@ fn controlled_popover_reports_requests(cx: &mut TestAppContext) {
     assert!(popover_shown(cx, &painted));
 }
 
+/// A dialog whose open state is `open`, reporting each request to close it
+/// into `requests`, with a header close button when `close_button`.
+fn dialog(
+    open: &Rc<Cell<bool>>,
+    requests: &Rc<RefCell<Vec<bool>>>,
+    purpose: DialogPurpose,
+    close_button: bool,
+) -> impl Fn() -> AnyElement + 'static {
+    let (open, requests) = (open.clone(), requests.clone());
+    move || {
+        let report = {
+            let (open, requests) = (open.clone(), requests.clone());
+            move |next: &bool, _: &mut Window, _: &mut gpui_astryx::App| {
+                requests.borrow_mut().push(*next);
+                open.set(*next);
+            }
+        };
+        let header = DialogHeader::new("header", "Delete file?");
+        let header = if close_button {
+            header.on_open_change(report.clone())
+        } else {
+            header
+        };
+        let opener = Button::new("opener", "Open").on_click({
+            let open = open.clone();
+            move |_, _, _| open.set(true)
+        });
+        div()
+            .child(opener)
+            .child(
+                Dialog::new("dialog")
+                    .open(open.get())
+                    .purpose(purpose)
+                    .on_open_change(report)
+                    .header(header)
+                    .child(Text::new("The file moves to the trash.")),
+            )
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn dialog_dismissal_follows_its_purpose(cx: &mut TestAppContext) {
+    for (purpose, escape, backdrop) in [
+        (DialogPurpose::Info, true, true),
+        (DialogPurpose::Form, true, false),
+        (DialogPurpose::Required, false, false),
+    ] {
+        let open = Rc::new(Cell::new(true));
+        let requests = Rc::new(RefCell::new(Vec::new()));
+        let cx = mount_in_root(cx, dialog(&open, &requests, purpose, false));
+        activate(cx);
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        press(cx, "escape");
+        assert_eq!(open.get(), !escape, "{purpose:?}: Escape");
+        open.set(true);
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        click(cx, 2.0, 299.0);
+        assert_eq!(
+            open.get(),
+            !backdrop,
+            "{purpose:?}: a click on the backdrop"
+        );
+        open.set(true);
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        press(cx, "enter");
+        assert!(open.get(), "{purpose:?}: Enter does not close a dialog");
+        let expected: Vec<bool> = [escape, backdrop]
+            .into_iter()
+            .filter(|&closed| closed)
+            .map(|_| false)
+            .collect();
+        assert_eq!(*requests.borrow(), expected, "{purpose:?}");
+    }
+}
+
+#[gpui::test]
+fn a_dialog_traps_focus_and_gives_it_back(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, dialog(&open, &requests, DialogPurpose::Info, true));
+    activate(cx);
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(open.get(), "the focused opener opens it");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // Focus moved into the dialog; Tab stays inside, on its close button.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "space");
+    assert!(!open.get(), "the header's close button closes it");
+    assert_eq!(*requests.borrow(), [false]);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "enter");
+    assert!(open.get(), "focus went back to the opener");
+}
 /// Where a tooltip's content painted in the last frame, if it showed.
 type Shown = Rc<Cell<Option<gpui::Point<gpui::Pixels>>>>;
 

@@ -86,6 +86,26 @@
     "checkbox-label": {
       "reads": []
     },
+    "dialog": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "dialog-header": {
+      "reads": []
+    },
+    "dialog-header-close-icon": {
+      "reads": []
+    },
+    "dialog-header-end-content": {
+      "reads": []
+    },
+    "dialog-header-start-content": {
+      "reads": []
+    },
+    "dialog-header-title-block": {
+      "reads": []
+    },
     "divider": {
       "reads": []
     },

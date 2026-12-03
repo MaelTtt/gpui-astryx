@@ -11,14 +11,14 @@ use serde_json::{Map, Value};
 
 use gpui_astryx::{
     AnyElement, AstryxValue, AutoCapitalize, Axis, Badge, BadgeVariant, Banner, BannerContainer,
-    BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Divider,
-    DividerVariant, ElementId, ElementSize, Elevation, EnterKeyHint, Heading, IconButton,
-    InputStatus, InputStatusType, IntoElement as _, ItemAlign, Kbd, List, ListDensity, ListEdge,
-    ListItem, ListStyle, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement,
-    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, Spinner, SpinnerShade, SpinnerSize, Styled as _,
-    Switch, Tab, TabList, TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput,
-    TextRole, Tooltip, prelude::FluentBuilder as _, px,
+    BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Dialog,
+    DialogHeader, DialogPurpose, DialogVariant, Divider, DividerVariant, ElementId, ElementSize,
+    Elevation, EnterKeyHint, Heading, IconButton, InputStatus, InputStatusType, IntoElement as _,
+    ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem, ListStyle, ParentElement as _, Popover,
+    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Spinner, SpinnerShade,
+    SpinnerSize, Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, Text, TextArea,
+    TextColor, TextInput, TextRole, Tooltip, prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -59,6 +59,8 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TextAreaProps>("TextArea", false, text_area),
     mapping::<PopoverProps>("Popover", true, popover),
     mapping::<TooltipProps>("Tooltip", true, tooltip),
+    mapping::<DialogProps>("Dialog", true, dialog),
+    mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
 ];
 
 const fn mapping<T: DeserializeOwned>(
@@ -1058,6 +1060,65 @@ fn popover(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DialogProps {
+    is_open: Option<bool>,
+    /// Astryx requires a handler; the harness passes a no-op for `true`.
+    on_open_change: Option<bool>,
+    width: Option<f32>,
+    max_height: Option<f32>,
+    #[serde(default)]
+    variant: Astryx<DialogVariant>,
+    #[serde(default)]
+    purpose: Astryx<DialogPurpose>,
+}
+
+fn dialog(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: DialogProps = parse(props)?;
+    Ok(Dialog::new(id.clone())
+        .open(p.is_open.unwrap_or(false))
+        .when(p.on_open_change == Some(true), |dialog| {
+            dialog.on_open_change(|_, _, _| {})
+        })
+        .variant(p.variant.0)
+        .purpose(p.purpose.0)
+        .when_some(p.width, |dialog, width| dialog.width(px(width)))
+        .when_some(p.max_height, |dialog, height| dialog.max_height(px(height)))
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DialogHeaderProps {
+    title: String,
+    subtitle: Option<String>,
+    /// The harness passes a no-op handler for `true`: the close button
+    /// shows.
+    on_open_change: Option<bool>,
+    has_divider: Option<bool>,
+}
+
+fn dialog_header(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: DialogHeaderProps = parse(props)?;
+    Ok(DialogHeader::new(id, p.title)
+        .when_some(p.subtitle, DialogHeader::subtitle)
+        .when(p.on_open_change == Some(true), |header| {
+            header.on_open_change(|_, _, _| {})
+        })
+        .when_some(p.has_divider, DialogHeader::divider)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct TooltipProps {
     content: Value,
     placement: Option<Astryx<PopoverPlacement>>,
@@ -1252,9 +1313,9 @@ mod tests {
 
     use gpui_astryx::{
         AstryxValue, AutoCapitalize, Axis, BadgeVariant, BannerContainer, BannerStatus,
-        ButtonVariant, CardVariant, ControlSize, DividerVariant, ElementSize, Elevation,
-        EnterKeyHint, InputStatusType, ItemAlign, ListDensity, ListEdge, ListStyle,
-        PopoverAlignment, PopoverPlacement, ProgressBarVariant, SegmentedControlLayout,
+        ButtonVariant, CardVariant, ControlSize, DialogPurpose, DialogVariant, DividerVariant,
+        ElementSize, Elevation, EnterKeyHint, InputStatusType, ItemAlign, ListDensity, ListEdge,
+        ListStyle, PopoverAlignment, PopoverPlacement, ProgressBarVariant, SegmentedControlLayout,
         SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow, TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
@@ -1378,6 +1439,8 @@ mod tests {
             ("TextArea", "enterKeyHint", names::<EnterKeyHint>()),
             ("TextArea", "autoCapitalize", names::<AutoCapitalize>()),
             ("Popover", "placement", names::<PopoverPlacement>()),
+            ("Dialog", "variant", names::<DialogVariant>()),
+            ("Dialog", "purpose", names::<DialogPurpose>()),
             ("Popover", "alignment", names::<PopoverAlignment>()),
             ("Tooltip", "placement", names::<PopoverPlacement>()),
             ("Tooltip", "alignment", names::<PopoverAlignment>()),

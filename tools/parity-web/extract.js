@@ -435,6 +435,9 @@ export function extractCase(root) {
       return;
     }
     if (width > 0) out.runs.push({run, width: Math.round(width * 10000) / 10000});
+    // run.mjs asks Chrome which font drew each run's element.
+    const owner = node.parentElement;
+    if (owner) owner.dataset.parityRuns = `${owner.dataset.parityRuns ?? ''} ${run}`.trim();
     // `text-overflow: ellipsis` cutting one line: Chrome reports the whole
     // run and, on the same line, the part it paints, which ends where the
     // ellipsis starts. The characters past it are not painted.
@@ -462,12 +465,16 @@ export function extractCase(root) {
       textCtx.font = font(fontSize);
       const line = textCtx.measureText(glyph);
       const baseline = r.top + line.fontBoundingBoxAscent;
+      // Skia draws horizontal text with each glyph's baseline rounded to a
+      // whole device pixel (it positions glyphs by subpixels only along x),
+      // so a line laid out at a fractional y paints from the nearest row.
+      const painted = Math.round(baseline * scale) / scale;
       textCtx.font = font(fontSize * scale);
       const m = textCtx.measureText(glyph);
       const left = r.left - m.actualBoundingBoxLeft / scale;
       const right = r.left + m.actualBoundingBoxRight / scale;
-      const top = baseline - m.actualBoundingBoxAscent / scale;
-      const bottom = baseline + m.actualBoundingBoxDescent / scale;
+      const top = painted - m.actualBoundingBoxAscent / scale;
+      const bottom = painted + m.actualBoundingBoxDescent / scale;
       if (right - left <= 0 || bottom - top <= 0) return;
       // A glyph counts when more than a device pixel of its ink shows inside
       // its clip, as in the GPUI capture; one clipped to a sliver at the

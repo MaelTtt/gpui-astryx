@@ -10,7 +10,7 @@ use serde::Serialize;
 use crate::{
     format::{
         Capture, Case, CasePaint, Decoration, Fuzzy, Ink, Mask, PaintBox, PaintShadow, RunWidth,
-        parse_hex,
+        TextLine, parse_hex,
     },
     render::SCALE,
 };
@@ -121,7 +121,7 @@ pub(crate) fn compare(
             let by = [0, 1].map(|k| ((gpui_origin[k] - origin[k]) * SCALE).round() as i64);
             gpui_shot = reframe(&gpui_shot, by, web_shot.dimensions());
         }
-        let masks = text_masks(w, g, font_metrics(g));
+        let masks = text_masks(w, g, &Faces::of(w, g));
         // A decoration's line crosses its text's masks; the glyphs' ink is
         // what lies off it.
         let bands = decoration_bands(&w.decorations, &g.decorations);
@@ -251,9 +251,9 @@ fn compare_case(
     let gpui_boxes = unmasked(&w.masks, &g.boxes, notes);
     let g_boxes = &gpui_boxes;
     let pairs = match_by(&w.boxes, g_boxes, |b| b.rect, box_unlike);
-    let metrics = font_metrics(g);
+    let faces = Faces::of(w, g);
     for (wi, gi) in &pairs.matched {
-        let lift = baseline_anchor(&w.boxes[*wi], &w.ink, metrics);
+        let lift = baseline_anchor(&w.boxes[*wi], &w.ink, &faces);
         let behind = backdrop.behind(w.boxes[*wi].rect, *wi);
         compare_box(
             findings,
@@ -318,15 +318,7 @@ fn compare_case(
         ));
     }
 
-    compare_ink(
-        findings,
-        notes,
-        runs,
-        &w.ink,
-        &g.ink,
-        font_metrics(g),
-        &backdrop,
-    );
+    compare_ink(findings, notes, runs, &w.ink, &g.ink, &faces, &backdrop);
     compare_decorations(findings, &w.decorations, &g.decorations);
 }
 
@@ -440,13 +432,52 @@ fn compare_decorations(findings: &mut Vec<String>, w: &[Decoration], g: &[Decora
     }
 }
 
-/// GPUI's font metrics (ascent and descent per em) when it drew the case
-/// with one font: then every glyph has them.
-fn font_metrics(g: &CasePaint) -> Option<[f32; 2]> {
-    match g.font_metrics.values().collect::<Vec<_>>().as_slice() {
-        [only] => Some(**only),
-        _ => None,
+/// The fonts GPUI drew a case with, by family, with their ascent and
+/// descent per em, and the family Chrome drew each text run with.
+#[derive(Debug, Default)]
+struct Faces {
+    metrics: BTreeMap<String, [f32; 2]>,
+    runs: BTreeMap<u32, String>,
+}
+
+impl Faces {
+    fn of(w: &CasePaint, g: &CasePaint) -> Self {
+        Self {
+            metrics: g.font_metrics.clone(),
+            runs: w.run_fonts.clone(),
+        }
     }
+
+    /// The metrics of the face that drew a glyph on `line`: the family
+    /// Chrome drew its run with; else the only face; else the one whose
+    /// ascent and descent Chrome rounds to those it measured for the line
+    /// (as `baseline_shift` describes), when no face with other metrics
+    /// rounds to them too.
+    fn of_line(&self, line: &TextLine) -> Option<[f32; 2]> {
+        if let Some(per_em) = self.runs.get(&line.run).and_then(|f| self.metrics.get(f)) {
+            return Some(*per_em);
+        }
+        let metrics: Vec<&[f32; 2]> = self.metrics.values().collect();
+        if let [only] = metrics.as_slice() {
+            return Some(**only);
+        }
+        face_fitting(line, &metrics)
+    }
+}
+
+fn face_fitting(line: &TextLine, metrics: &[&[f32; 2]]) -> Option<[f32; 2]> {
+    let rounds_to_line = |per_em: &&&[f32; 2]| {
+        let [ascent, descent] = per_em.map(|m| m * line.size);
+        let (mut a, mut d) = (ascent.round(), descent.round());
+        if d < descent && a >= 1.0 {
+            a -= 1.0;
+            d += 1.0;
+        }
+        a == line.ascent && d == line.descent
+    };
+    let mut fits = metrics.iter().filter(rounds_to_line);
+    let face = fits.next()?;
+    fits.all(|other| other == face).then_some(**face)
 }
 
 /// `img`, a screenshot that starts `by` device pixels right of and below
@@ -1120,10 +1151,10 @@ fn lines(ink: Vec<&Ink>) -> Vec<&Ink> {
 /// line height to its 1/64px layout unit, so a theme's `1.3333` leading on
 /// 27px gives a 35.984px line, not 36px. The web capture measures Chrome's
 /// values, so nothing here is guessed.
-fn baseline_shift(web: &Ink, metrics: Option<[f32; 2]>) -> Option<f32> {
+fn baseline_shift(web: &Ink, faces: &Faces) -> Option<f32> {
     let line = web.text?;
     let height = (line.line_height? * 64.0 + 1e-3).floor() / 64.0;
-    let [ascent, descent] = metrics?.map(|per_em| per_em * line.size);
+    let [ascent, descent] = faces.of_line(&line)?.map(|per_em| per_em * line.size);
     let chrome = ((height - line.ascent - line.descent) / 2.0).floor() + line.ascent;
     let gpui = (height - ascent - descent) / 2.0 + ascent;
     Some(chrome - gpui)
@@ -1136,7 +1167,7 @@ fn baseline_shift(web: &Ink, metrics: Option<[f32; 2]>) -> Option<f32> {
 /// line's baseline in each renderer, so it moves as that line's glyphs do.
 /// Astryx's native port places such a marker from the platform's own font
 /// metrics too (`Item.swift`, `firstLineCenterAboveBaseline`).
-fn baseline_anchor(b: &PaintBox, ink: &[Ink], metrics: Option<[f32; 2]>) -> Option<f32> {
+fn baseline_anchor(b: &PaintBox, ink: &[Ink], faces: &Faces) -> Option<f32> {
     let [x, y, width, height] = b.rect;
     let gap = |r: [f32; 4]| (r[0] - (x + width)).max(x - (r[0] + r[2]));
     ink.iter()
@@ -1147,8 +1178,74 @@ fn baseline_anchor(b: &PaintBox, ink: &[Ink], metrics: Option<[f32; 2]>) -> Opti
                 && gap(i.rect) > 0.0
         })
         .min_by(|a, c| gap(a.rect).total_cmp(&gap(c.rect)))
-        .and_then(|i| baseline_shift(i, metrics))
+        .and_then(|i| baseline_shift(i, faces))
         .filter(|shift| shift.abs() >= 0.01)
+}
+
+/// How far GPUI's line heights can move text up or down from Chrome's.
+/// GPUI snaps each text line's height to whole device pixels
+/// (`elements/text.rs` in gpui-pre); Chrome keeps it to its 1/64px layout
+/// unit. A line `15.703px` tall in Chrome is `15.5px` in GPUI, so what
+/// follows it, or a centered box holding it, sits a little off. This is
+/// the sum of every line's difference in the case, the most any one line
+/// box can move.
+fn line_snapping(web: &[Ink]) -> f32 {
+    let mut lines = BTreeMap::<(u32, i64), f32>::new();
+    for ink in web {
+        let Some(text) = ink.text else { continue };
+        let (Some(baseline), Some(height)) = (text.baseline, text.line_height) else {
+            continue;
+        };
+        #[expect(clippy::cast_possible_truncation, reason = "a key, in 1/64px")]
+        lines.insert((text.run, (baseline * 64.0).round() as i64), height);
+    }
+    lines
+        .values()
+        .map(|&height| {
+            let chrome = (height * 64.0 + 1e-3).floor() / 64.0;
+            let gpui = (height * SCALE).round() / SCALE;
+            (gpui - chrome).abs()
+        })
+        .sum()
+}
+
+/// Where GPUI's glyph on Chrome's `web` glyph's line can sit, as the moves
+/// that put it on Chrome's painted baseline. Each renderer rounds a glyph's
+/// baseline to a device pixel: Skia rounds half up, GPUI half toward zero
+/// (`paint_glyph` in gpui-pre). Chrome's line box sits where its layout
+/// put it; GPUI snaps each box to device pixels, and each line height
+/// (`line_snapping`), so its line box sits on a device row near Chrome's:
+/// the nearest rows either side, further by the case's line-height
+/// snapping. A line Chrome puts on the grid has one place.
+fn painted_shifts(web: &Ink, faces: &Faces, snapping: f32) -> Option<Vec<f32>> {
+    let line = web.text?;
+    let baseline = line.baseline?;
+    let height = line.line_height?;
+    let chrome_height = (height * 64.0 + 1e-3).floor() / 64.0;
+    let chrome = ((chrome_height - line.ascent - line.descent) / 2.0).floor() + line.ascent;
+    let [ascent, descent] = faces.of_line(&line)?.map(|per_em| per_em * line.size);
+    let gpui_height = (height * SCALE).round() / SCALE;
+    let gpui = (gpui_height - ascent - descent) / 2.0 + ascent;
+    let skia = |y: f32| (y * SCALE + 0.5).floor() / SCALE;
+    let gpui_round = |y: f32| {
+        let device = y * SCALE;
+        let rounded = if (device.fract() - 0.5).abs() < 1e-4 {
+            device.floor()
+        } else {
+            device.round()
+        };
+        rounded / SCALE
+    };
+    let painted = skia(baseline);
+    let top = baseline - chrome;
+    #[expect(clippy::cast_possible_truncation, reason = "device rows on a page")]
+    let rows = (((top - snapping) * SCALE - 1e-3).floor() as i32)
+        ..=(((top + snapping) * SCALE + 1e-3).ceil() as i32);
+    #[expect(clippy::cast_precision_loss, reason = "device rows on a page")]
+    Some(
+        rows.map(|row| painted - gpui_round(row as f32 / SCALE + gpui))
+            .collect(),
+    )
 }
 
 fn compare_ink(
@@ -1157,7 +1254,7 @@ fn compare_ink(
     runs: &TextRuns,
     web: &[Ink],
     gpui: &[Ink],
-    metrics: Option<[f32; 2]>,
+    faces: &Faces,
     backdrop: &Backdrop<'_>,
 ) {
     let (w, g) = (reading_order(web), reading_order(gpui));
@@ -1174,9 +1271,11 @@ fn compare_ink(
         return;
     }
     let mut largest_shift = 0f32;
+    let snapping = line_snapping(web);
+    let mut off_grid = false;
     for (a, b) in w.iter().zip(&g) {
         let what = &a.what;
-        let shift = baseline_shift(a, metrics).unwrap_or(0.0);
+        let shift = baseline_shift(a, faces).unwrap_or(0.0);
         if shift.abs() > largest_shift.abs() {
             largest_shift = shift;
         }
@@ -1185,6 +1284,20 @@ fn compare_ink(
             edges(a.rect),
             edges([b.rect[0], b.rect[1] + shift, b.rect[2], b.rect[3]]),
         );
+        // Top and bottom, at the place GPUI's glyph fits best.
+        let vertical = match painted_shifts(a, faces, snapping) {
+            Some(shifts) if !shifts.is_empty() => {
+                off_grid |= shifts.len() > 1;
+                let at = |shift: f32| [b.rect[1] + shift, b.rect[1] + b.rect[3] + shift];
+                let miss = |v: [f32; 2]| (v[0] - ea[1]).abs().max((v[1] - ea[3]).abs());
+                shifts
+                    .into_iter()
+                    .map(at)
+                    .min_by(|p, q| miss(*p).total_cmp(&miss(*q)))
+                    .unwrap_or([eb[1], eb[3]])
+            }
+            _ => [eb[1], eb[3]],
+        };
         let [x, y, _, height] = a.rect;
         let moves = runs.moves(x, y, y + height, a.text.map(|t| t.run));
         for (k, edge) in ["left", "top", "right", "bottom"].iter().enumerate() {
@@ -1201,7 +1314,7 @@ fn compare_ink(
                     Some(a.rect),
                 );
             } else {
-                num(findings, &what, ea[k], eb[k], TOLERANCE.glyph);
+                num(findings, &what, ea[k], vertical[k / 2], TOLERANCE.glyph);
             }
         }
         faded_color(
@@ -1218,6 +1331,11 @@ fn compare_ink(
     if largest_shift.abs() >= 0.01 {
         notes.push(format!(
             "GPUI glyphs moved up to {largest_shift:+.2}px onto Chrome's baseline: Chrome rounds a font's ascent and descent to whole pixels"
+        ));
+    }
+    if off_grid {
+        notes.push(format!(
+            "glyphs on lines Chrome lays out between device pixels compared where GPUI, which snaps boxes and line heights ({snapping:.2}px over this case's lines) to device pixels, lays them out"
         ));
     }
 }
@@ -1393,13 +1511,16 @@ struct TextMask {
     covered: Vec<[f32; 4]>,
     /// `baseline_shift` of its first glyph.
     shift: f32,
+    /// Where a clip cuts its glyphs, at the top and at the bottom: an edge
+    /// there is the clip's, which no baseline moves.
+    clip: [Option<f32>; 2],
 }
 
 /// Each text element's mask. Two text rasterizers never agree pixel for
 /// pixel, so the screenshot comparison skips the masks; glyphs are compared
 /// by their recorded ink and color, and each mask by the ink its pixels show
 /// (`text_ink`).
-fn text_masks(w: &CasePaint, g: &CasePaint, metrics: Option<[f32; 2]>) -> Vec<TextMask> {
+fn text_masks(w: &CasePaint, g: &CasePaint, faces: &Faces) -> Vec<TextMask> {
     let (web, gpui) = (reading_order(&w.ink), reading_order(&g.ink));
     let paired = web.len() == gpui.len();
     let grow = |[x, y, width, height]: [f32; 4]| [x - 1.0, y - 1.0, width + 2.0, height + 2.0];
@@ -1415,16 +1536,43 @@ fn text_masks(w: &CasePaint, g: &CasePaint, metrics: Option<[f32; 2]>) -> Vec<Te
                     bounds: ink.rect,
                     areas: Vec::new(),
                     covered: Vec::new(),
-                    shift: baseline_shift(ink, metrics).unwrap_or(0.0),
+                    shift: baseline_shift(ink, faces).unwrap_or(0.0),
+                    clip: [None, None],
                 });
                 masks.len() - 1
             }
         };
         let mask = &mut masks[index];
+        if let Some([_, top, _, height]) = ink.shown {
+            let [_, y, _, h] = ink.rect;
+            if top > y + 1e-3 {
+                mask.clip[0] = Some(mask.clip[0].map_or(top, |t: f32| t.min(top)));
+            }
+            if top + height < y + h - 1e-3 {
+                let bottom = top + height;
+                mask.clip[1] = Some(mask.clip[1].map_or(bottom, |b: f32| b.max(bottom)));
+            }
+        }
+        // A cut glyph's area stops at its clip on each side: past it lies
+        // the clipping box's edge and whatever is behind it, not ink.
+        let within_clip = |[x, y, width, height]: [f32; 4]| {
+            let Some([_, top, _, shown_height]) = ink.shown else {
+                return [x, y, width, height];
+            };
+            let (mut t, mut b) = (y, y + height);
+            if top > ink.rect[1] + 1e-3 {
+                t = t.max(top);
+            }
+            if top + shown_height < ink.rect[1] + ink.rect[3] - 1e-3 {
+                b = b.min(top + shown_height);
+            }
+            [x, t, width, (b - t).max(0.0)]
+        };
         let areas = [Some(ink.rect), paired.then(|| gpui[k].rect)]
             .into_iter()
             .flatten()
-            .map(grow);
+            .map(grow)
+            .map(within_clip);
         if ink.covered {
             mask.covered.extend(areas);
             continue;
@@ -1617,7 +1765,10 @@ fn text_ink(
                     Some(mask.bounds),
                 );
             } else {
-                num(findings, &what, ea[k], eb[k] + mask.shift, tolerance);
+                let at_clip =
+                    mask.clip[k / 2].is_some_and(|edge| (ea[k] - edge).abs() <= tolerance);
+                let shift = if at_clip { 0.0 } else { mask.shift };
+                num(findings, &what, ea[k], eb[k] + shift, tolerance);
             }
         }
     }
@@ -2003,6 +2154,7 @@ mod tests {
     ) -> (Vec<String>, Vec<String>) {
         let [ox, oy] = origin;
         let mask = TextMask {
+            clip: [None, None],
             run: 0,
             text: "x".into(),
             bounds: [5.0 + ox, 3.0 + oy, 4.0, 4.0],
@@ -2350,7 +2502,7 @@ mod tests {
     #[test]
     fn a_box_on_a_baseline_moves_with_its_glyphs() {
         // GPUI's baseline 2px below Chrome's: chrome 15, gpui 17.
-        let metrics = Some([1.0, 0.0]);
+        let metrics = &faces(&[[1.0, 0.0]]);
         let mut glyph = web_glyph([10.0, 4.0, 6.0, 10.0], 0);
         glyph.text = Some(TextLine {
             baseline: Some(16.0),
@@ -2415,7 +2567,7 @@ mod tests {
     fn baseline_shift_uses_chromes_rounded_metrics() {
         // Liberation Sans at 14px on a 20px line: Chrome's baseline at 15,
         // GPUI's at 14.851.
-        let shift = baseline_shift(&web_glyph([0.0; 4], 0), Some([0.905, 0.212]));
+        let shift = baseline_shift(&web_glyph([0.0; 4], 0), &faces(&[[0.905, 0.212]]));
         assert!(close(shift.unwrap(), 0.149), "{shift:?}");
         // Chrome truncates a 35.999px line to 35.984 (its 1/64px unit).
         let mut glyph = web_glyph([0.0; 4], 0);
@@ -2428,11 +2580,49 @@ mod tests {
             run: 0,
         });
         assert!(close(
-            baseline_shift(&glyph, Some([1.0, 0.0])).unwrap(),
+            baseline_shift(&glyph, &faces(&[[1.0, 0.0]])).unwrap(),
             -0.4922
         ));
-        assert!(baseline_shift(&glyph, None).is_none());
-        assert!(baseline_shift(&gpui_glyph([0.0; 4]), Some([1.0, 0.0])).is_none());
+        assert!(baseline_shift(&glyph, &Faces::default()).is_none());
+        assert!(baseline_shift(&gpui_glyph([0.0; 4]), &faces(&[[1.0, 0.0]])).is_none());
+    }
+
+    #[test]
+    fn baseline_shift_finds_the_glyphs_face_by_chromes_rounded_metrics() {
+        // Liberation Sans at 14px rounds to 13 and 3; a serif face with
+        // other metrics to 12 and 4.
+        let (sans, serif) = ([0.905, 0.212], [0.86, 0.3]);
+        let glyph = web_glyph([0.0; 4], 0);
+        let shift = baseline_shift(&glyph, &faces(&[serif, sans]));
+        assert!(close(shift.unwrap(), 0.149), "{shift:?}");
+        // Chrome moves a pixel to a descent that rounded down: at 11px,
+        // 9.96 and 2.33 are 9 and 3.
+        let mut small = web_glyph([0.0; 4], 0);
+        small.text = Some(TextLine {
+            size: 11.0,
+            ascent: 9.0,
+            descent: 3.0,
+            ..line(0)
+        });
+        assert!(baseline_shift(&small, &faces(&[serif, sans])).is_some());
+        // Two faces that both fit, with other metrics: unknown, unless
+        // Chrome said which family drew the run.
+        let mut both = faces(&[sans, [0.9, 0.21]]);
+        assert!(baseline_shift(&glyph, &both).is_none());
+        both.runs.insert(0, "0".into());
+        assert!(close(baseline_shift(&glyph, &both).unwrap(), 0.149));
+    }
+
+    /// Faces named by their index, for tests.
+    fn faces(metrics: &[[f32; 2]]) -> Faces {
+        Faces {
+            metrics: metrics
+                .iter()
+                .enumerate()
+                .map(|(i, m)| (i.to_string(), *m))
+                .collect(),
+            runs: BTreeMap::new(),
+        }
     }
 
     #[test]
@@ -2661,7 +2851,7 @@ mod tests {
                 &no_runs(),
                 &web,
                 gpui,
-                None,
+                &Faces::default(),
                 &Backdrop {
                     page: [255; 4],
                     boxes: &[],

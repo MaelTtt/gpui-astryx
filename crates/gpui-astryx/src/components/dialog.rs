@@ -1,0 +1,602 @@
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::Duration,
+};
+
+use astryx_tokens::{Component, TypeStyle};
+use gpui::{
+    AnyElement, App, ElementId, FocusHandle, IntoElement, ParentElement, Pixels, RenderOnce,
+    SharedString, Styled as _, Window,
+    base::{
+        AlertDialog,
+        motion::{self, Transition},
+    },
+    div,
+    prelude::FluentBuilder as _,
+    px,
+};
+
+use super::{
+    Button, ButtonVariant, Heading, Text, TextColor, drop_shadows,
+    icon::{Glyph, current_color_icon},
+    padding_box,
+};
+use crate::{
+    AstryxStyled as _,
+    components::{AstryxValue as _, astryx_values},
+    container::{self, Container},
+    fade,
+    i18n::translate,
+    scope::{scope, scoped_tokens},
+    theme::{ActiveTheme as _, ColorExt as _, shadows},
+};
+
+/// The shape of a [`Dialog`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum DialogVariant {
+    /// A raised surface centered over the page.
+    #[default]
+    Standard,
+    /// The whole window, without corners or a shadow.
+    Fullscreen,
+}
+
+/// What may dismiss a [`Dialog`], as Astryx's `purpose`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum DialogPurpose {
+    /// Nothing but the dialog's own actions: Escape and the backdrop do not
+    /// close it. Announced as an alert dialog.
+    Required,
+    /// Escape, but not a click on the backdrop, which would lose input.
+    Form,
+    /// Escape and a click on the backdrop.
+    #[default]
+    Info,
+}
+
+astryx_values!(DialogVariant { Standard => "standard", Fullscreen => "fullscreen" });
+astryx_values!(DialogPurpose { Required => "required", Form => "form", Info => "info" });
+
+/// Astryx's default `width`, in pixels (`Dialog.tsx`).
+const DEFAULT_WIDTH: f32 = 400.0;
+/// Astryx's default `maxHeight`, `75dvh`, as a fraction of the window.
+const DEFAULT_MAX_HEIGHT: f32 = 0.75;
+/// How far Astryx's dialog rises as it enters (`translate(0, 16px)`).
+const ENTRANCE_RISE: f32 = 16.0;
+
+type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+
+/// A modal dialog, as Astryx's `Dialog`: a raised surface over a dimmed
+/// page that keeps focus inside it until it closes.
+///
+/// The dialog is controlled: it shows while [`open`](Self::open) says so,
+/// and [`on_open_change`](Self::on_open_change) reports `false` when the user
+/// asks to close it (Escape, a click on the backdrop, as its
+/// [`purpose`](Self::purpose) allows, or a [`DialogHeader`]'s close button).
+/// Opening moves focus into the dialog and closing gives it back to what had
+/// it (`gpui-base`'s `Dialog` traps Tab inside).
+///
+/// ```no_run
+/// # use gpui_astryx::*;
+/// Dialog::new("delete")
+///     .open(true)
+///     .on_open_change(|open, _, _| println!("open: {open}"))
+///     .header(DialogHeader::new("delete-header", "Delete file?").on_open_change(|_, _, _| {}))
+///     .child(Text::new("The file moves to the trash."));
+/// ```
+#[derive(IntoElement)]
+pub struct Dialog {
+    id: ElementId,
+    open: bool,
+    on_open_change: Option<OpenChange>,
+    header: Option<DialogHeader>,
+    children: Vec<AnyElement>,
+    width: Option<Pixels>,
+    max_height: Option<Pixels>,
+    variant: DialogVariant,
+    purpose: DialogPurpose,
+    padding: Option<f32>,
+    aria_label: Option<SharedString>,
+}
+
+impl Dialog {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            id: id.into(),
+            open: false,
+            on_open_change: None,
+            header: None,
+            children: Vec::new(),
+            width: None,
+            max_height: None,
+            variant: DialogVariant::default(),
+            purpose: DialogPurpose::default(),
+            padding: None,
+            aria_label: None,
+        }
+    }
+
+    /// Shows the dialog while `open`.
+    #[must_use]
+    pub fn open(mut self, open: bool) -> Self {
+        self.open = open;
+        self
+    }
+
+    /// Called with `false` when the user asks to close the dialog, by
+    /// reference so `cx.listener` fits.
+    #[must_use]
+    pub fn on_open_change(
+        mut self,
+        handler: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_open_change = Some(Rc::new(handler));
+        self
+    }
+
+    /// The header, first in the dialog; its title names the dialog for
+    /// assistive technology unless [`aria_label`](Self::aria_label) does.
+    #[must_use]
+    pub fn header(mut self, header: DialogHeader) -> Self {
+        self.header = Some(header);
+        self
+    }
+
+    /// The preferred width, 400 pixels by default. The dialog keeps the
+    /// spacing scale's step 4 from each window edge.
+    #[must_use]
+    pub fn width(mut self, width: impl Into<Pixels>) -> Self {
+        self.width = Some(width.into());
+        self
+    }
+
+    /// The most the dialog grows to, three quarters of the window by
+    /// default; content past it is clipped.
+    #[must_use]
+    pub fn max_height(mut self, max_height: impl Into<Pixels>) -> Self {
+        self.max_height = Some(max_height.into());
+        self
+    }
+
+    #[must_use]
+    pub fn variant(mut self, variant: DialogVariant) -> Self {
+        self.variant = variant;
+        self
+    }
+
+    #[must_use]
+    pub fn purpose(mut self, purpose: DialogPurpose) -> Self {
+        self.purpose = purpose;
+        self
+    }
+
+    /// Padding inside the surface, in pixels. Defaults to the spacing
+    /// scale's step 4.
+    #[must_use]
+    pub fn padding(mut self, padding: f32) -> Self {
+        self.padding = Some(padding);
+        self
+    }
+
+    /// The name assistive technology reads, over the header's title.
+    #[must_use]
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.aria_label = Some(label.into());
+        self
+    }
+}
+
+impl ParentElement for Dialog {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.children.extend(elements);
+    }
+}
+
+/// What a dialog remembers between frames.
+#[derive(Default)]
+struct DialogState {
+    was_open: Cell<bool>,
+    /// What had focus when the dialog opened, focused again as it closes.
+    opener: RefCell<Option<FocusHandle>>,
+}
+
+/// Astryx's dialog entrance, keyed by `id`: the dialog fades in and rises
+/// into place over `--duration-medium-max` on `--ease-standard`. It also
+/// grows from 95%, which GPUI cannot do: it cannot scale an element. Under
+/// reduced motion it appears at once. Returns the progress, 0 to 1.
+fn entrance(id: &ElementId, open: bool, window: &mut Window, cx: &mut App) -> f32 {
+    let id = ElementId::NamedChild(std::sync::Arc::new(id.clone()), "entrance".into());
+    let t = cx.tokens();
+    let (duration, ease) = (t.motion.duration.medium_max, t.motion.ease.standard);
+    let policy = if open {
+        Transition::new(duration).ease(move |p| ease.ease(p))
+    } else {
+        // Closing is at once, and the next opening enters again.
+        Transition::new(Duration::ZERO)
+    };
+    motion::transition(id, f32::from(u8::from(open)), policy, window, cx)
+}
+
+impl RenderOnce for Dialog {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let open = self.open;
+        // `gpui-base`'s dialog makes a focus handle per build; the trap and
+        // its key context need the same one every frame.
+        let focus = window
+            .use_keyed_state((self.id.clone(), "focus"), cx, |_, cx| cx.focus_handle())
+            .read(cx)
+            .clone();
+        let state = window
+            .use_keyed_state((self.id.clone(), "state"), cx, |_, _| {
+                Rc::new(DialogState::default())
+            })
+            .read(cx)
+            .clone();
+        let was_open = state.was_open.replace(open);
+        if open && !was_open {
+            *state.opener.borrow_mut() = window.focused(cx);
+            let focus = focus.clone();
+            window.defer(cx, move |window, cx| window.focus(&focus, cx));
+        } else if !open && was_open {
+            let opener = state.opener.borrow_mut().take();
+            let inside = window.focused(cx).is_none() || focus.contains_focused(window, cx);
+            if let Some(opener) = opener.filter(|_| inside) {
+                window.defer(cx, move |window, cx| window.focus(&opener, cx));
+            }
+        }
+        let progress = entrance(&self.id, open, window, cx);
+        if !open {
+            return div().into_any_element();
+        }
+
+        let base = cx.tokens();
+        let fullscreen = self.variant == DialogVariant::Fullscreen;
+        // Themes recolor text inside the dialog, its own included.
+        let scoped = scoped_tokens(
+            base,
+            Component::Dialog,
+            &[("variant", self.variant.astryx_name())],
+            cx,
+        );
+        let t = scoped.unwrap_or(base);
+        let theme = cx.theme();
+        let viewport = window.viewport_size();
+        let radius = if fullscreen { 0.0 } else { t.radius.container };
+        let (width, max_height) = if fullscreen {
+            (viewport.width, viewport.height)
+        } else {
+            let room = viewport.width - px(2.0 * t.space.s4);
+            (
+                self.width.unwrap_or(px(DEFAULT_WIDTH)).min(room),
+                self.max_height
+                    .unwrap_or(viewport.height * DEFAULT_MAX_HEIGHT),
+            )
+        };
+        let padding = self.padding.unwrap_or(t.space.s4);
+        let surface_color = t.color.background_surface;
+        let label = self
+            .aria_label
+            .or_else(|| self.header.as_ref().map(|header| header.title.clone()));
+
+        let children: Vec<AnyElement> = self
+            .header
+            .map(IntoElement::into_any_element)
+            .into_iter()
+            .chain(self.children)
+            .collect();
+        let last = children.len().saturating_sub(1);
+        let children = children.into_iter().enumerate().map(|(i, child)| {
+            let (first, last) = (i == 0, i == last);
+            let corners = [
+                if first { radius } else { 0.0 },
+                if first { radius } else { 0.0 },
+                if last { radius } else { 0.0 },
+                if last { radius } else { 0.0 },
+            ];
+            let child = fade::publish_backdrop(surface_color, child, cx);
+            container::publish(
+                Container {
+                    padding: [padding; 4],
+                    corners,
+                },
+                child,
+            )
+        });
+        let (inset, outset): (Vec<_>, Vec<_>) = if fullscreen {
+            (Vec::new(), Vec::new())
+        } else {
+            shadows(t.shadow.high)
+                .into_iter()
+                .partition(|shadow| shadow.inset)
+        };
+        let rise = if fullscreen { 0.0 } else { ENTRANCE_RISE };
+
+        let surface = gpui::base::DialogPopup::new()
+            .relative()
+            .top(px(rise * (1.0 - progress)))
+            .when(progress < 1.0, |this| this.opacity(progress))
+            .flex()
+            .flex_col()
+            .w(width)
+            .max_h(max_height)
+            .when(fullscreen, |this| this.h(viewport.height))
+            .rounded(px(radius))
+            .bg(surface_color.hsla())
+            .text_color(t.color.text_primary.hsla())
+            .font_stack(theme.body_font())
+            .type_style(&t.text.body)
+            .when(!outset.is_empty(), |this| {
+                this.child(drop_shadows(outset, [radius; 4], 0.0))
+            })
+            // Before the content, so the shadow paints under it.
+            .when(!inset.is_empty(), |this| {
+                this.child(padding_box(0.0, [radius; 4]).shadow(inset))
+            })
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_hidden()
+                    .rounded(px(radius))
+                    .p(px(padding))
+                    .children(children),
+            );
+        let surface = scope(scoped, surface);
+
+        let handler = self.on_open_change;
+        let report = move |open: bool, window: &mut Window, cx: &mut App| {
+            if let Some(handler) = &handler {
+                handler(&open, window, cx);
+            }
+        };
+        let allow_escape = self.purpose != DialogPurpose::Required;
+        let backdrop = div().size_full().bg(t.color.overlay.hsla());
+        // Escape stays bound for a required dialog, which takes the press
+        // without closing, as Astryx's blocking layer does. Enter never
+        // closes an Astryx dialog.
+        macro_rules! modal {
+            ($host:expr) => {
+                $host
+                    .focus_handle(focus)
+                    .open(true)
+                    .on_ok(|_, _, _| false)
+                    .on_cancel(move |_, _, _| allow_escape)
+                    .on_open_change(move |open, _, window, cx| report(open, window, cx))
+                    .backdrop(backdrop)
+                    .popup(surface)
+                    .into_any_element()
+            };
+        }
+        match self.purpose {
+            // `gpui-base`'s alert dialog takes no accessible name.
+            DialogPurpose::Required => modal!(AlertDialog::new(cx)),
+            purpose => modal!(
+                gpui::base::Dialog::new(cx)
+                    .close_on_backdrop_press(purpose == DialogPurpose::Info)
+                    .when_some(label, gpui::base::Dialog::accessibility_label)
+            ),
+        }
+    }
+}
+
+/// The header of a [`Dialog`], as Astryx's `DialogHeader`: a level 2
+/// heading with an optional subtitle, content before and after it, and a
+/// close button when it has [`on_open_change`](Self::on_open_change).
+#[derive(IntoElement)]
+pub struct DialogHeader {
+    id: ElementId,
+    title: SharedString,
+    subtitle: Option<SharedString>,
+    on_open_change: Option<OpenChange>,
+    start_content: Option<AnyElement>,
+    end_content: Option<AnyElement>,
+    divider: bool,
+}
+
+impl DialogHeader {
+    pub fn new(id: impl Into<ElementId>, title: impl Into<SharedString>) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            subtitle: None,
+            on_open_change: None,
+            start_content: None,
+            end_content: None,
+            divider: false,
+        }
+    }
+
+    /// Smaller, secondary text below the title.
+    #[must_use]
+    pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
+        self.subtitle = Some(subtitle.into()).filter(|s| !s.is_empty());
+        self
+    }
+
+    /// Shows a close button, which calls `handler` with `false`.
+    #[must_use]
+    pub fn on_open_change(
+        mut self,
+        handler: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_open_change = Some(Rc::new(handler));
+        self
+    }
+
+    /// Content before the title, such as a back button.
+    #[must_use]
+    pub fn start_content(mut self, content: impl IntoElement) -> Self {
+        self.start_content = Some(content.into_any_element());
+        self
+    }
+
+    /// Content after the title, before the close button.
+    #[must_use]
+    pub fn end_content(mut self, content: impl IntoElement) -> Self {
+        self.end_content = Some(content.into_any_element());
+        self
+    }
+
+    /// A border along the header's bottom edge.
+    #[must_use]
+    pub fn divider(mut self, divider: bool) -> Self {
+        self.divider = divider;
+        self
+    }
+}
+
+impl RenderOnce for DialogHeader {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = cx.tokens();
+        let theme = cx.theme();
+        let icon_size = f32::from(window.rem_size());
+        // Astryx's `LayoutHeader` insets its row by the container's padding
+        // (`--layout-padding-outer-*`, `--layout-padding-inner-y`).
+        let [top, right, bottom, left] =
+            container::current(cx).map_or([t.space.s4; 4], |container| container.padding);
+        let close = self.on_open_change.map(|handler| {
+            let label = translate(cx, "@astryx.dialog.close", &[]);
+            Button::new(
+                ElementId::NamedChild(std::sync::Arc::new(self.id.clone()), "close".into()),
+                label.clone(),
+            )
+            .variant(ButtonVariant::Ghost)
+            .icon_only(true)
+            // Astryx's `sm` icon in a medium button (`iconSizeByButtonSize`).
+            .icon(current_color_icon(
+                Glyph::Close.of(&theme.astryx().icons),
+                icon_size,
+                0.0,
+            ))
+            .tooltip(label)
+            .on_click(move |_, window, cx| handler(&false, window, cx))
+        });
+        let has_close = close.is_some();
+        let has_end = has_close || self.end_content.is_some();
+        // The title centered on the medium close button, which bleeds into
+        // the padding by a spacing step. The row takes the most negative
+        // offset; each slot its own less the row's (`DialogHeader.tsx`).
+        let heading = t.text.heading_2;
+        let title_offset =
+            t.size.element_md / 2.0 - t.space.s2 - heading.size * heading.leading / 2.0;
+        let end_offset = if has_close { -t.space.s2 } else { 0.0 };
+        let row = title_offset.min(end_offset).min(0.0);
+        let subtitle_style = TypeStyle {
+            size: t.font.size.sm,
+            ..t.text.body
+        };
+        div()
+            .flex_none()
+            .when(self.divider, |this| {
+                this.border_b(px(t.size.border_width))
+                    .border_color(t.color.border.hsla())
+            })
+            .child(
+                div()
+                    .pt(px(top))
+                    .pr(px(right))
+                    .pb(px(bottom))
+                    .pl(px(left))
+                    .child(
+                        div()
+                            .flex()
+                            .items_start()
+                            .justify_between()
+                            .gap(px(t.space.s3))
+                            .my(px(row))
+                            .when_some(self.start_content, |this, content| {
+                                this.child(
+                                    div()
+                                        .flex()
+                                        .flex_none()
+                                        .items_center()
+                                        .gap(px(t.space.s2))
+                                        .my(px(-row))
+                                        .child(content),
+                                )
+                            })
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(t.space.s0))
+                                    .flex_1()
+                                    .min_w_0()
+                                    .my(px(title_offset - row))
+                                    .child(Heading::new(2, self.title))
+                                    .when_some(self.subtitle, |this, subtitle| {
+                                        this.child(
+                                            Text::new(subtitle)
+                                                .color(TextColor::Secondary)
+                                                .font_stack(theme.body_font())
+                                                .type_style(&subtitle_style),
+                                        )
+                                    }),
+                            )
+                            .when(has_end, |this| {
+                                this.child(
+                                    div()
+                                        .flex()
+                                        .flex_none()
+                                        .items_center()
+                                        .gap(px(t.space.s2))
+                                        .my(px(end_offset - row))
+                                        .when(has_close, |this| this.mr(px(-t.space.s2)))
+                                        .children(self.end_content)
+                                        .children(close),
+                                )
+                            }),
+                    ),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dialog_builder() {
+        let dialog = Dialog::new("d")
+            .open(true)
+            .on_open_change(|_, _, _| {})
+            .header(DialogHeader::new("h", "Title"))
+            .width(px(560.0))
+            .max_height(px(300.0))
+            .variant(DialogVariant::Fullscreen)
+            .purpose(DialogPurpose::Form)
+            .padding(8.0)
+            .aria_label("Named")
+            .child("Body");
+        assert!(dialog.open && dialog.on_open_change.is_some());
+        assert_eq!(
+            dialog.header.as_ref().map(|h| h.title.as_ref()),
+            Some("Title")
+        );
+        assert_eq!(dialog.width, Some(px(560.0)));
+        assert_eq!(dialog.max_height, Some(px(300.0)));
+        assert_eq!(dialog.variant, DialogVariant::Fullscreen);
+        assert_eq!(dialog.purpose, DialogPurpose::Form);
+        assert_eq!(dialog.padding, Some(8.0));
+        assert_eq!(dialog.aria_label.as_deref(), Some("Named"));
+        assert_eq!(dialog.children.len(), 1);
+    }
+
+    #[test]
+    fn dialog_header_builder() {
+        let header = DialogHeader::new("h", "Title")
+            .subtitle("Sub")
+            .on_open_change(|_, _, _| {})
+            .start_content("Back")
+            .end_content("Act")
+            .divider(true);
+        assert_eq!(header.subtitle.as_deref(), Some("Sub"));
+        assert!(header.on_open_change.is_some());
+        assert!(header.start_content.is_some() && header.end_content.is_some());
+        assert!(header.divider);
+        assert_eq!(DialogHeader::new("h", "T").subtitle("").subtitle, None);
+    }
+}
