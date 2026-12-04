@@ -24,6 +24,20 @@
       "children": "Focus me"
     },
     {
+      "name": "focus-opens",
+      "state": "focus",
+      "overlay": true,
+      "at": [120, 100],
+      "props": {"content": "Helpful tooltip text"},
+      "children": {"component": "Button", "props": {"label": "Focus me", "variant": "secondary"}}
+    },
+    {
+      "name": "focus-never",
+      "state": "focus",
+      "props": {"content": "Helpful tooltip text", "focusTrigger": "never"},
+      "children": {"component": "Button", "props": {"label": "Focus me", "variant": "secondary"}}
+    },
+    {
       "name": "open",
       "overlay": true,
       "at": [120, 100],

@@ -472,8 +472,9 @@ async function main(argv) {
  * Astryx's English messages (`locales/en.json`, ICU MessageFormat), and
  * the keys each component names: core generates one English map per
  * component module under `src/i18n/generated-english/<Component>/`, so a
- * component's keys are those its maps list. Rust keeps the English of the
- * components it ports.
+ * component's keys are those its maps list. The shared hooks' maps share
+ * one folder; each hook is listed on its own, as `hooks/<hook>`. Rust
+ * keeps the English of the components and hooks it ports.
  */
 function exportMessages(core) {
   const catalog = JSON.parse(fs.readFileSync(path.join(core, 'locales', 'en.json'), 'utf8'));
@@ -487,15 +488,16 @@ function exportMessages(core) {
   for (const component of fs.readdirSync(dir).sort()) {
     const folder = path.join(dir, component);
     if (!fs.statSync(folder).isDirectory()) continue;
-    const keys = new Set();
     for (const file of fs.readdirSync(folder, {recursive: true}).filter(f => f.endsWith('.generated.ts'))) {
+      const name = component === 'hooks' ? `hooks/${path.basename(file, '.generated.ts')}` : component;
+      const keys = new Set(components[name] ?? []);
       const source = fs.readFileSync(path.join(folder, file), 'utf8');
       for (const [, key] of source.matchAll(/^\s*"(@astryx\.[^"]+)":/gm)) {
         if (!(key in english)) throw new Error(`${component}/${file}: ${key} is not in locales/en.json`);
         keys.add(key);
       }
+      components[name] = [...keys].sort();
     }
-    components[component] = [...keys].sort();
   }
   return {english, components};
 }

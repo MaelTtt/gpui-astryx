@@ -16,6 +16,7 @@ mod focus;
 mod icon;
 mod indicator;
 mod kbd;
+mod keyboard_hint;
 mod layout;
 mod list;
 mod popover;
@@ -43,7 +44,7 @@ pub use banner::{Banner, BannerContainer, BannerStatus};
 pub use button::{Button, ButtonVariant, IconButton};
 pub use card::{Card, CardVariant};
 pub use checkbox::Checkbox;
-pub use dialog::{Dialog, DialogHeader, DialogPurpose, DialogVariant};
+pub use dialog::{Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant};
 pub use divider::{Divider, DividerVariant};
 pub use dropdown_menu::{
     DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
@@ -76,7 +77,7 @@ pub use text::{Heading, Text, TextColor, TextRole};
 pub use text_area::TextArea;
 pub use text_field::{AutoCapitalize, EnterKeyHint};
 pub use text_input::{InputStatus, InputStatusType, TextInput};
-pub use tooltip::Tooltip;
+pub use tooltip::{Tooltip, TooltipFocusTrigger};
 
 /// Registers what components need once per app: key bindings.
 pub(crate) fn init(cx: &mut gpui::App) {

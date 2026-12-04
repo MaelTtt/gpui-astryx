@@ -94,6 +94,8 @@ glyphs and colors across all themes and modes (details in
    documents a value the enum lacks. The README's coverage table comes from
    these structs; refresh it with
    `UPDATE_README=1 cargo test -p astryx-parity readme_coverage`.
+   `cargo test` fails on a mapped prop no case sets
+   (`crates/parity/src/coverage.rs`).
 3. Run `cargo xtask parity <Component>` (narrow with `--theme`/`--mode`/`--case` while
    iterating).
 4. Fix the component until it exits 0. Read `target/parity/<component>/report.md`

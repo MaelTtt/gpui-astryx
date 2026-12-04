@@ -154,8 +154,10 @@ each case's screenshots are compared too, at 2 device pixels per CSS pixel:
   whole device pixels), with GPUI moved onto Chrome's baseline and the text
   width allowance as for glyphs; its contrast (the strongest pixel's
   distance) within 32 per channel, or a `fuzzy` case's `maxDelta` for text
-  inside its rect. So a glyph that is recorded right but painted wrong,
-  twice, clipped, covered or faded, still fails.
+  inside its rect, where the ink's bounds are not held either (the
+  screenshot may differ there within the rect's budget; the recorded
+  glyphs are still compared). So a glyph that is recorded right but painted
+  wrong, twice, clipped, covered or faded, still fails.
 - Where a note accepts GPUI's text width rounding, the screenshots get the
   same sideways allowance (the move accepted, rounded up) inside the moved
   box or glyph's area only (a shadow's area includes its blur), and along
@@ -229,8 +231,10 @@ A case with `"overlay": true` opens something over the page, such as an open
 - GPUI draws the case for two frames before capturing it, because a popup
   shows its content from the frame after it measures its trigger.
 - The screenshot covers the case and every box and ink it records, out to
-  whole pixels, grown by the margin (`overlay_shot` in `format.rs`, and
-  `captureRect` in `run.mjs`). Each side records where its screenshot
+  whole pixels, grown by the margin but never past the page's top or left
+  edge, where Chrome cannot start a screenshot (a dialog `position`ed at
+  the window's edge); see `overlay_shot` in `format.rs`, and
+  `captureRect` in `run.mjs`. Each side records where its screenshot
   starts (`shotOrigin`, from the case's corner), and the comparison maps
   CSS pixels into the screenshots from the web side's. Chrome can place an
   overlay at a fractional position, so the origins can differ by a whole
@@ -245,7 +249,10 @@ A case with `"overlay": true` opens something over the page, such as an open
   `ArrowDown` on a menu's trigger), and is captured once it has settled.
 
 Element-valued props, such as a Popover's `content`, are written as children
-are: a `{"component", "props", "children"}` object.
+are: a `{"component", "props", "children"}` object. A prop Astryx takes as a
+step of its spacing scale (a Layout's or a Dialog's `padding`) is written as
+the step, and GPUI gets its size in the theme the capture draws in
+(`space_step` in `cases.rs`).
 
 ## Astryx contracts
 

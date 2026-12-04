@@ -106,6 +106,46 @@
         "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "These terms run longer than the dialog is tall. Everything between the header and the footer scrolls while both stay in place."}},
         "footer": {"component": "LayoutFooter", "props": {"hasDivider": true}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Read to the end"}}
       }}
+    },
+    {
+      "name": "padding",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "padding": 8},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Roomy", "onOpenChange": true}},
+        {"component": "Text", "children": "More room around the content."}
+      ]
+    },
+    {
+      "name": "position-top-start",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "position": {"top": 40, "start": 48}},
+      "children": {"component": "Text", "children": "Rests near the top left."}
+    },
+    {
+      "name": "position-bottom-end",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "position": {"bottom": 24, "end": 32}},
+      "children": {"component": "Text", "children": "Rests near the bottom right."}
+    },
+    {
+      "name": "position-top",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "position": {"top": 80}},
+      "children": {"component": "Text", "children": "Only a top offset."}
+    },
+    {
+      "name": "inline",
+      "props": {"isOpen": true, "onOpenChange": true, "isInline": true},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Preview", "onOpenChange": true}},
+        {"component": "Text", "children": "Drawn where it is written."}
+      ]
+    },
+    {
+      "name": "inline-narrow",
+      "props": {"isOpen": true, "onOpenChange": true, "isInline": true, "width": 240, "padding": 2},
+      "children": {"component": "Text", "children": "Narrow preview."}
     }
   ]
 }

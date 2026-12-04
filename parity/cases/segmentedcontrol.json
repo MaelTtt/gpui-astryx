@@ -67,6 +67,17 @@
      "children": [
        {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day"}},
        {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week"}}
+     ]},
+    {"name": "disabled-message", "props": {"label": "View", "value": "day", "isDisabled": true, "disabledMessage": "Views load after sign-in"}, "state": "hover", "overlay": true, "at": [120, 100],
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week"}}
+     ]},
+    {"name": "focus-hint", "props": {"label": "View", "value": "day"}, "state": "focus", "overlay": true,
+     "fuzzy": {"pixels": 10, "maxDelta": 44, "rect": [10, 43, 44, 20], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so only GPUI's shaft clears the half-contrast ink threshold, and in chocolate a few shaft pixels differ"},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week"}}
      ]}
   ]
 }

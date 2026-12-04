@@ -3,19 +3,20 @@
 //! Dialog), so a Layout's regions line up with the container's edges and
 //! collapse the space between them.
 
-use std::any::Any;
+use std::{any::Any, sync::Arc};
 
 use astryx_tokens::Component;
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement, Pixels,
-    Refineable as _, RenderOnce, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
-    div, prelude::FluentBuilder as _, px,
+    AnyElement, App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement, Pixels,
+    Refineable as _, RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use super::DialogHeader;
 use crate::{
     components::astryx_values,
     container::{self, Container, LayoutArea, LayoutSlot, LayoutVars},
+    i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -343,7 +344,110 @@ fn publish_children(
         .collect()
 }
 
+/// A region's accessible role and name, as Astryx's `role` and `label`.
+#[derive(Default)]
+struct Landmark {
+    role: Option<Role>,
+    label: Option<SharedString>,
+}
+
+impl Landmark {
+    /// `region` as an accessibility node with the role, when there is one:
+    /// a name alone names no node.
+    fn apply(self, id: ElementId, region: Div) -> AnyElement {
+        match self.role {
+            Some(role) => region
+                .id(id)
+                .role(role)
+                .when_some(self.label, |this, label| this.aria_label(label))
+                .into_any_element(),
+            None => region.into_any_element(),
+        }
+    }
+}
+
+/// A scrolling region's role and name, as Astryx's `useScrollRegionProps`:
+/// while its content overflows, a region without a role of its own is a
+/// group, named by its `label` or the translated "Content". It is watched
+/// through `handle`, and redrawn when it starts or stops overflowing.
+struct ScrollRegion {
+    handle: Option<ScrollHandle>,
+    overflows: bool,
+    role: Option<Role>,
+    label: Option<SharedString>,
+}
+
+impl ScrollRegion {
+    fn new(
+        id: &ElementId,
+        scrollable: bool,
+        landmark: Landmark,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self {
+        let handle = (scrollable && landmark.role.is_none()).then(|| {
+            let key = ElementId::NamedChild(Arc::new(id.clone()), "scroll".into());
+            window
+                .use_keyed_state(key, cx, |_, _| ScrollHandle::new())
+                .read(cx)
+                .clone()
+        });
+        let overflows = handle.as_ref().is_some_and(overflowing);
+        let (role, default_name) = scroll_region_role(landmark.role, overflows);
+        Self {
+            handle,
+            overflows,
+            role,
+            label: landmark
+                .label
+                .or_else(|| default_name.then(|| translate(cx, "@astryx.scrollRegion.label", &[]))),
+        }
+    }
+
+    /// `region`, given `id`, scrolling as `scroll` says, with the role and
+    /// name.
+    fn apply(self, id: ElementId, region: Div, scroll: bool) -> AnyElement {
+        let overflows = self.overflows;
+        region
+            .when_some(self.handle.clone(), |this, handle| {
+                this.on_children_prepainted(move |_, window, _| {
+                    if overflowing(&handle) != overflows {
+                        window.refresh();
+                    }
+                })
+            })
+            .id(id)
+            .map(|this| {
+                if scroll {
+                    this.overflow_y_scroll()
+                } else {
+                    this.overflow_hidden()
+                }
+            })
+            .when_some(self.handle, |this, handle| this.track_scroll(&handle))
+            .when_some(self.role, |this, role| this.role(role))
+            .when_some(self.label, |this, label| this.aria_label(label))
+            .into_any_element()
+    }
+}
+
+/// A scrolling region's role, given the caller's `role`, and whether it
+/// takes the default name: the caller's role always wins, and an overflowing
+/// region without one is a group.
+fn scroll_region_role(role: Option<Role>, overflows: bool) -> (Option<Role>, bool) {
+    match role {
+        Some(role) => (Some(role), false),
+        None if overflows => (Some(Role::Group), true),
+        None => (None, false),
+    }
+}
+
+fn overflowing(handle: &ScrollHandle) -> bool {
+    handle.max_offset().y > px(0.0)
+}
+
 /// A header or footer row: `edge` says which.
+#[allow(clippy::too_many_arguments)]
 fn edge_region(
     header: bool,
     has_divider: Option<bool>,
@@ -351,6 +455,7 @@ fn edge_region(
     padding: Option<f32>,
     padding_block_end: Option<f32>,
     children: Vec<AnyElement>,
+    (id, landmark): (ElementId, Landmark),
     cx: &App,
 ) -> AnyElement {
     let t = cx.tokens();
@@ -369,7 +474,7 @@ fn edge_region(
     }
     let [pt, pr, pb, pl] = padding;
     let border = t.color.border.hsla();
-    div()
+    let region = div()
         .flex_none()
         .when(divider, |this| {
             let this = this.border_color(border);
@@ -390,14 +495,45 @@ fn edge_region(
                     this.w_full().max_w(width).mx_auto()
                 })
                 .children(publish_children(children, padding, corners, vars)),
-        )
-        .into_any_element()
+        );
+    landmark.apply(id, region)
 }
+
+/// The `label` and `role` setters of a region.
+macro_rules! landmark_setters {
+    ($name:ident) => {
+        impl $name {
+            /// The region's accessible name. A scrolling content or panel
+            /// that overflows takes it as its group's name, else "Content".
+            #[must_use]
+            pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+                self.landmark.label = Some(label.into());
+                self
+            }
+
+            /// The region's accessible role, such as [`Role::Main`] for a
+            /// page's primary content (not in a nested layout), or
+            /// [`Role::Navigation`] for a navigation panel.
+            #[must_use]
+            pub fn role(mut self, role: Role) -> Self {
+                self.landmark.role = Some(role);
+                self
+            }
+        }
+    };
+}
+
+landmark_setters!(LayoutHeader);
+landmark_setters!(LayoutFooter);
+landmark_setters!(LayoutContent);
+landmark_setters!(LayoutPanel);
 
 /// The header of a [`Layout`], as Astryx's `LayoutHeader`: a row inset by
 /// the container's padding, with an optional divider along its bottom.
 #[derive(IntoElement)]
 pub struct LayoutHeader {
+    id: ElementId,
+    landmark: Landmark,
     has_divider: Option<bool>,
     height: Option<Pixels>,
     padding: Option<f32>,
@@ -406,14 +542,27 @@ pub struct LayoutHeader {
 }
 
 impl LayoutHeader {
+    /// Keyed by where it is called, for its accessibility node; give each
+    /// header with a [`role`](Self::role) built in a loop its own
+    /// [`id`](Self::id).
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            id: ElementId::CodeLocation(*core::panic::Location::caller()),
+            landmark: Landmark::default(),
             has_divider: None,
             height: None,
             padding: None,
             padding_block_end: None,
             children: Vec::new(),
         }
+    }
+
+    /// The id of its accessibility node.
+    #[must_use]
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+        self.id = id.into();
+        self
     }
 
     /// A border along the bottom edge. Without one the header shares one
@@ -448,6 +597,7 @@ impl LayoutHeader {
 }
 
 impl Default for LayoutHeader {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -468,6 +618,7 @@ impl RenderOnce for LayoutHeader {
             self.padding,
             self.padding_block_end,
             self.children,
+            (self.id, self.landmark),
             cx,
         )
     }
@@ -477,6 +628,8 @@ impl RenderOnce for LayoutHeader {
 /// the container's padding, with an optional divider along its top.
 #[derive(IntoElement)]
 pub struct LayoutFooter {
+    id: ElementId,
+    landmark: Landmark,
     has_divider: Option<bool>,
     height: Option<Pixels>,
     padding: Option<f32>,
@@ -484,13 +637,26 @@ pub struct LayoutFooter {
 }
 
 impl LayoutFooter {
+    /// Keyed by where it is called, for its accessibility node; give each
+    /// footer with a [`role`](Self::role) built in a loop its own
+    /// [`id`](Self::id).
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            id: ElementId::CodeLocation(*core::panic::Location::caller()),
+            landmark: Landmark::default(),
             has_divider: None,
             height: None,
             padding: None,
             children: Vec::new(),
         }
+    }
+
+    /// The id of its accessibility node.
+    #[must_use]
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+        self.id = id.into();
+        self
     }
 
     /// A border along the top edge. Without one the footer shares one gap
@@ -517,6 +683,7 @@ impl LayoutFooter {
 }
 
 impl Default for LayoutFooter {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -537,6 +704,7 @@ impl RenderOnce for LayoutFooter {
             self.padding,
             None,
             self.children,
+            (self.id, self.landmark),
             cx,
         )
     }
@@ -577,6 +745,7 @@ fn themed(
 #[derive(IntoElement)]
 pub struct LayoutContent {
     id: ElementId,
+    landmark: Landmark,
     padding: Option<f32>,
     scrollable: bool,
     children: Vec<AnyElement>,
@@ -589,6 +758,7 @@ impl LayoutContent {
     pub fn new() -> Self {
         Self {
             id: ElementId::CodeLocation(*core::panic::Location::caller()),
+            landmark: Landmark::default(),
             padding: None,
             scrollable: true,
             children: Vec::new(),
@@ -632,7 +802,8 @@ impl ParentElement for LayoutContent {
 }
 
 impl RenderOnce for LayoutContent {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let scroll = ScrollRegion::new(&self.id, self.scrollable, self.landmark, window, cx);
         let (vars, corners, fallback) = region_vars(cx);
         let slot = slot_of(&vars);
         let [outer_x, outer_y] = vars.outer(fallback);
@@ -664,20 +835,12 @@ impl RenderOnce for LayoutContent {
             .content_width
             .filter(|_| !slot.has_start && !slot.has_end && self.padding != Some(0.0));
         let content = div()
-            .id(self.id)
             .flex_1()
             .min_h_0()
             .pt(px(pt))
             .pr(px(pr))
             .pb(px(pb))
             .pl(px(pl))
-            .map(|this| {
-                if self.scrollable {
-                    this.overflow_y_scroll()
-                } else {
-                    this.overflow_hidden()
-                }
-            })
             .map(|this| match aligned {
                 Some(width) => this.child(
                     div()
@@ -688,6 +851,7 @@ impl RenderOnce for LayoutContent {
                 ),
                 None => this.children(children),
             });
+        let content = scroll.apply(self.id, content, self.scrollable);
         themed(Component::LayoutContent, &vars, content, cx)
     }
 }
@@ -699,6 +863,7 @@ impl RenderOnce for LayoutContent {
 #[derive(IntoElement)]
 pub struct LayoutPanel {
     id: ElementId,
+    landmark: Landmark,
     width: Option<Pixels>,
     has_divider: bool,
     padding: Option<f32>,
@@ -713,6 +878,7 @@ impl LayoutPanel {
     pub fn new() -> Self {
         Self {
             id: ElementId::CodeLocation(*core::panic::Location::caller()),
+            landmark: Landmark::default(),
             width: None,
             has_divider: false,
             padding: None,
@@ -772,7 +938,10 @@ impl ParentElement for LayoutPanel {
 }
 
 impl RenderOnce for LayoutPanel {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let zero_width = self.width.is_some_and(|w| w <= px(0.0));
+        let scrolls = self.scrollable && !zero_width;
+        let scroll = ScrollRegion::new(&self.id, scrolls, self.landmark, window, cx);
         let t = cx.tokens();
         let (vars, corners, fallback) = region_vars(cx);
         let slot = slot_of(&vars);
@@ -783,7 +952,6 @@ impl RenderOnce for LayoutPanel {
             area == Some(LayoutArea::Start),
             area == Some(LayoutArea::End),
         );
-        let zero_width = self.width.is_some_and(|w| w <= px(0.0));
         let mut padding = self.padding.map_or_else(
             || {
                 [
@@ -806,7 +974,6 @@ impl RenderOnce for LayoutPanel {
         let border = t.color.border.hsla();
         let children = publish_children(self.children, padding, corners, vars);
         let panel = div()
-            .id(self.id)
             .flex_none()
             .when_some(self.width, |this, width| this.w(width))
             .pt(px(pt))
@@ -821,14 +988,8 @@ impl RenderOnce for LayoutPanel {
             })
             .when(collapse && start, |this| this.mr(px(-inner_x)))
             .when(collapse && end, |this| this.ml(px(-inner_x)))
-            .map(|this| {
-                if self.scrollable && !zero_width {
-                    this.overflow_y_scroll()
-                } else {
-                    this.overflow_hidden()
-                }
-            })
             .children(children);
+        let panel = scroll.apply(self.id, panel, scrolls);
         themed(Component::LayoutPanel, &vars, panel, cx)
     }
 }
@@ -904,5 +1065,26 @@ mod tests {
         assert_eq!(panel.width, Some(px(240.0)));
         assert!(panel.has_divider && !panel.scrollable);
         assert_eq!(panel.padding, Some(2.0));
+
+        let header = LayoutHeader::new().id("h").role(Role::Banner).label("Top");
+        assert_eq!(header.id, ElementId::from("h"));
+        assert_eq!(header.landmark.role, Some(Role::Banner));
+        assert_eq!(header.landmark.label.as_deref(), Some("Top"));
+        let footer = LayoutFooter::new().role(Role::ContentInfo);
+        assert_eq!(footer.landmark.role, Some(Role::ContentInfo));
+        let content = LayoutContent::new().role(Role::Main).label("Inbox");
+        assert_eq!(content.landmark.role, Some(Role::Main));
+        let panel = LayoutPanel::new().label("Details");
+        assert_eq!(panel.landmark.label.as_deref(), Some("Details"));
+    }
+
+    #[test]
+    fn scroll_regions_are_groups_while_they_overflow() {
+        assert_eq!(scroll_region_role(None, false), (None, false));
+        assert_eq!(scroll_region_role(None, true), (Some(Role::Group), true));
+        assert_eq!(
+            scroll_region_role(Some(Role::Main), true),
+            (Some(Role::Main), false)
+        );
     }
 }

@@ -29,6 +29,7 @@
     {"name": "loading-icon-large", "props": {"label": "Upload", "variant": "primary", "size": "lg", "icon": "+", "isLoading": true}},
     {"name": "loading-hover", "props": {"label": "Save", "isLoading": true}, "state": "hover"},
     {"name": "loading-focus", "props": {"label": "Save", "variant": "primary", "isLoading": true}, "state": "focus"},
-    {"name": "loading-disabled", "props": {"label": "Save", "variant": "primary", "isLoading": true, "isDisabled": true}}
+    {"name": "loading-disabled", "props": {"label": "Save", "variant": "primary", "isLoading": true, "isDisabled": true}},
+    {"name": "interruptible-hover", "props": {"label": "Toggle", "variant": "primary", "isInterruptible": true}, "state": "hover"}
   ]
 }

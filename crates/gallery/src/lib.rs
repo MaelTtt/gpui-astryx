@@ -652,6 +652,7 @@ impl Render for Gallery {
                 TextInput::new("name", "Name")
                     .description("As it appears on your card.")
                     .required(true)
+                    .has_clear(true)
                     .value(self.name.clone())
                     .on_change(cx.listener(|this, value: &SharedString, _, cx| {
                         this.name = value.clone();
@@ -661,6 +662,7 @@ impl Render for Gallery {
             .child(
                 TextInput::new("email", "Email")
                     .optional(true)
+                    .start_icon("@")
                     .placeholder("you@example.com")
                     .status(InputStatus::error("Add the domain, like example.com."))
                     .value(self.email.clone())
@@ -689,6 +691,7 @@ impl Render for Gallery {
             .child(
                 TextInput::new("locked-input", "Disabled")
                     .disabled(true)
+                    .disabled_message("Only an admin can change this.")
                     .value("Can't touch this"),
             );
 
@@ -722,6 +725,7 @@ impl Render for Gallery {
             .child(
                 TextArea::new("feedback", "Feedback")
                     .optional(true)
+                    .loading(true)
                     .size(ElementSize::Lg)
                     .placeholder("Tell us anything (large)"),
             )
@@ -1804,7 +1808,7 @@ impl Render for Gallery {
                                     ))
                                     .child(section(
                                         "TextInput",
-                                        "Controlled; labels, statuses, sizes and masking.",
+                                        "Controlled; labels, statuses, sizes, masking, clear and start icon.",
                                         inputs,
                                     ))
                                     .child(section(

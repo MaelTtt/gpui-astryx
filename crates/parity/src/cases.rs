@@ -3,6 +3,8 @@
 //! dropping what Astryx draws, and its fields are the props gpui-astryx
 //! supports (`supported_props`, listed in the README).
 
+use std::cell::Cell;
+
 use serde::{
     Deserialize, Deserializer,
     de::{DeserializeOwned, Error as _, Visitor},
@@ -13,8 +15,8 @@ use gpui_astryx::{
     AnyElement, AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow, AvatarShape,
     AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner,
     BannerContainer, BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ColumnWidth,
-    ControlSize, Dialog, DialogHeader, DialogPurpose, DialogVariant, Divider, DividerVariant,
-    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider,
+    DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
     DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
     DropdownMenuRadioItem, ElementId, ElementSize, Elevation, EnterKeyHint, FieldStatusVariant,
     Heading, IconButton, InputStatus, InputStatusType, IntoElement as _, ItemAlign, Kbd, Layout,
@@ -29,7 +31,10 @@ use gpui_astryx::{
     TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFooter, TableHeader,
     TableHeaderCell, TableRow, TableRowStatus, TableSortEntry, TableTextOverflow,
     TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
-    prelude::FluentBuilder as _, px,
+    TooltipFocusTrigger,
+    prelude::FluentBuilder as _,
+    px,
+    tokens::{SpaceTokens, Tokens},
 };
 
 use crate::format::Case;
@@ -165,8 +170,22 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     supported
 }
 
-/// Builds the GPUI element for one case.
-pub(crate) fn build(component: &str, case: &Case, id: ElementId) -> Result<AnyElement, String> {
+thread_local! {
+    /// The spacing scale of the theme a case renders in, for props given
+    /// as a spacing step. Unset while cases are only checked, when any
+    /// size will do.
+    static SPACING: Cell<Option<&'static SpaceTokens>> = const { Cell::new(None) };
+}
+
+/// Builds the GPUI element for one case, in the theme of `tokens` (none
+/// when the element is only checked, not drawn).
+pub(crate) fn build(
+    component: &str,
+    case: &Case,
+    id: ElementId,
+    tokens: Option<&'static Tokens>,
+) -> Result<AnyElement, String> {
+    SPACING.with(|spacing| spacing.set(tokens.map(|t| &t.space)));
     node(component, &case.props, case.children.as_ref(), id)
 }
 
@@ -265,6 +284,8 @@ struct ButtonProps {
     is_disabled: bool,
     #[serde(default)]
     is_loading: bool,
+    #[serde(default)]
+    is_interruptible: bool,
     icon: Option<String>,
     #[serde(default)]
     is_icon_only: bool,
@@ -290,6 +311,7 @@ fn typed_button(props: &Map<String, Value>, id: ElementId) -> Result<Button, Str
         .elevation(p.elevation.0)
         .disabled(p.is_disabled)
         .loading(p.is_loading)
+        .interruptible(p.is_interruptible)
         .icon_only(p.is_icon_only)
         .when_some(p.icon, Button::icon)
         .when_some(p.tooltip, Button::tooltip)
@@ -310,6 +332,8 @@ struct IconButtonProps {
     is_disabled: bool,
     #[serde(default)]
     is_loading: bool,
+    #[serde(default)]
+    is_interruptible: bool,
     tooltip: Option<String>,
     href: Option<String>,
 }
@@ -326,6 +350,7 @@ fn icon_button(
         .elevation(p.elevation.0)
         .disabled(p.is_disabled)
         .loading(p.is_loading)
+        .interruptible(p.is_interruptible)
         .when_some(p.tooltip, IconButton::tooltip)
         .when_some(p.href, IconButton::href)
         .into_any_element())
@@ -833,6 +858,13 @@ struct TextInputProps {
     has_auto_correct: Option<bool>,
     #[serde(default)]
     has_auto_focus: bool,
+    start_icon: Option<String>,
+    #[serde(default)]
+    is_loading: bool,
+    #[serde(default)]
+    has_clear: bool,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    disabled_message: Option<String>,
 }
 
 fn text_input(
@@ -860,6 +892,11 @@ fn text_input(
         .when_some(p.description, TextInput::description)
         .when_some(p.width, |input, width| input.width(px(width)))
         .when_some(p.status, |input, status| input.status(status.status()))
+        .when_some(p.start_icon, |input, name| input.start_icon_named(&name))
+        .loading(p.is_loading)
+        .has_clear(p.has_clear)
+        .when_some(p.status_variant, |input, v| input.status_variant(v.0))
+        .when_some(p.disabled_message, TextInput::disabled_message)
         .into_any_element())
 }
 
@@ -891,6 +928,11 @@ struct TextAreaProps {
     has_auto_correct: Option<bool>,
     #[serde(default)]
     has_auto_focus: bool,
+    start_icon: Option<String>,
+    #[serde(default)]
+    is_loading: bool,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    disabled_message: Option<String>,
 }
 
 fn text_area(
@@ -919,6 +961,10 @@ fn text_area(
         .when_some(p.description, TextArea::description)
         .when_some(p.width, |area, width| area.width(px(width)))
         .when_some(p.status, |area, status| area.status(status.status()))
+        .when_some(p.start_icon, |area, name| area.start_icon_named(&name))
+        .loading(p.is_loading)
+        .when_some(p.status_variant, |area, v| area.status_variant(v.0))
+        .when_some(p.disabled_message, TextArea::disabled_message)
         .into_any_element())
 }
 
@@ -992,6 +1038,7 @@ struct SegmentedControlProps {
     layout: Astryx<SegmentedControlLayout>,
     #[serde(default)]
     is_disabled: bool,
+    disabled_message: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1015,7 +1062,8 @@ fn segmented_control(
         .value(p.value)
         .size(p.size.0)
         .layout(p.layout.0)
-        .disabled(p.is_disabled);
+        .disabled(p.is_disabled)
+        .when_some(p.disabled_message, SegmentedControl::disabled_message);
     for child in children.components()? {
         if child.component != "SegmentedControlItem" {
             return Err(format!(
@@ -1276,16 +1324,6 @@ fn popover(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: PopoverProps = parse(props)?;
-    let beside = matches!(
-        p.placement.0,
-        PopoverPlacement::Start | PopoverPlacement::End
-    );
-    if beside && p.alignment.0 != PopoverAlignment::Center {
-        return Err(format!(
-            "alignment `{}` beside the trigger has no GPUI equivalent (GPUI centers it)",
-            p.alignment.0.astryx_name()
-        ));
-    }
     let mut trigger = children.elements(&id)?;
     let trigger = match (trigger.pop(), trigger.is_empty()) {
         (Some(trigger), true) => trigger,
@@ -1325,6 +1363,20 @@ struct DialogProps {
     variant: Astryx<DialogVariant>,
     #[serde(default)]
     purpose: Astryx<DialogPurpose>,
+    padding: Option<f32>,
+    position: Option<DialogPositionProp>,
+    #[serde(default)]
+    is_inline: bool,
+}
+
+/// Astryx's `DialogPosition`, in pixels.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DialogPositionProp {
+    top: Option<f32>,
+    bottom: Option<f32>,
+    start: Option<f32>,
+    end: Option<f32>,
 }
 
 fn dialog(
@@ -1342,6 +1394,16 @@ fn dialog(
         .purpose(p.purpose.0)
         .when_some(p.width, |dialog, width| dialog.width(px(width)))
         .when_some(p.max_height, |dialog, height| dialog.max_height(px(height)))
+        .when_some(space_step("padding", p.padding)?, Dialog::padding)
+        .when_some(p.position, |dialog, p| {
+            dialog.position(DialogPosition {
+                top: p.top.map(px),
+                bottom: p.bottom.map(px),
+                start: p.start.map(px),
+                end: p.end.map(px),
+            })
+        })
+        .inline(p.is_inline)
         .children(children.elements(&id)?)
         .into_any_element())
 }
@@ -1375,16 +1437,26 @@ fn typed_dialog_header(props: &Map<String, Value>, id: ElementId) -> Result<Dial
         .when_some(p.has_divider, DialogHeader::has_divider))
 }
 
-/// A Layout `padding` step. Steps but 0 come from the theme's spacing
-/// scale, which a case's props cannot reach, so only 0 maps.
-fn zero_step(name: &str, step: Option<f32>) -> Result<Option<f32>, String> {
-    match step {
-        None => Ok(None),
-        Some(0.0) => Ok(Some(0.0)),
-        Some(step) => Err(format!(
-            "{name} {step}: only step 0 maps (other steps read the theme)"
-        )),
-    }
+/// A prop given as a step of Astryx's spacing scale (`SpacingStep`, a
+/// Layout's or a Dialog's `padding`), in pixels in the theme the case
+/// renders in.
+fn space_step(name: &str, step: Option<f32>) -> Result<Option<f32>, String> {
+    let Some(step) = step else { return Ok(None) };
+    let size: fn(&SpaceTokens) -> f32 = match step {
+        0.0 => |s| s.s0,
+        0.5 => |s| s.s0_5,
+        1.0 => |s| s.s1,
+        1.5 => |s| s.s1_5,
+        2.0 => |s| s.s2,
+        3.0 => |s| s.s3,
+        4.0 => |s| s.s4,
+        5.0 => |s| s.s5,
+        6.0 => |s| s.s6,
+        8.0 => |s| s.s8,
+        10.0 => |s| s.s10,
+        _ => return Err(format!("{name} {step}: not a step of the spacing scale")),
+    };
+    Ok(Some(SPACING.with(Cell::get).map_or(0.0, size)))
 }
 
 /// A Layout header or footer slot, kept typed so the Layout sees the
@@ -1443,7 +1515,7 @@ fn layout(
             layout.content_width(px(width))
         })
         .when_some(p.default_has_dividers, Layout::default_has_dividers)
-        .when_some(zero_step("padding", p.padding)?, Layout::padding)
+        .when_some(space_step("padding", p.padding)?, Layout::padding)
         .when_some(p.style.as_ref().and_then(|s| s.width), |layout, width| {
             layout.w(px(width))
         })
@@ -1484,6 +1556,27 @@ struct LayoutHeaderProps {
     height: Option<f32>,
     padding: Option<f32>,
     padding_block_end: Option<f32>,
+    label: Option<String>,
+    role: Option<String>,
+}
+
+/// An ARIA role a Layout region takes, by its web name.
+fn aria_role(role: Option<String>) -> Result<Option<gpui_astryx::Role>, String> {
+    use gpui_astryx::Role;
+    let Some(role) = role else {
+        return Ok(None);
+    };
+    Ok(Some(match role.as_str() {
+        "main" => Role::Main,
+        "navigation" => Role::Navigation,
+        "banner" => Role::Banner,
+        "contentinfo" => Role::ContentInfo,
+        "complementary" => Role::Complementary,
+        "region" => Role::Region,
+        "group" => Role::Group,
+        "toolbar" => Role::Toolbar,
+        other => return Err(format!("role: no mapping for {other:?}")),
+    }))
 }
 
 fn typed_layout_header(
@@ -1493,11 +1586,14 @@ fn typed_layout_header(
 ) -> Result<LayoutHeader, String> {
     let p: LayoutHeaderProps = parse(props)?;
     Ok(LayoutHeader::new()
+        .id(id.clone())
+        .when_some(p.label, LayoutHeader::label)
+        .when_some(aria_role(p.role)?, LayoutHeader::role)
         .when_some(p.has_divider, LayoutHeader::has_divider)
         .when_some(p.height, |header, height| header.height(px(height)))
-        .when_some(zero_step("padding", p.padding)?, LayoutHeader::padding)
+        .when_some(space_step("padding", p.padding)?, LayoutHeader::padding)
         .when_some(
-            zero_step("paddingBlockEnd", p.padding_block_end)?,
+            space_step("paddingBlockEnd", p.padding_block_end)?,
             LayoutHeader::padding_block_end,
         )
         .children(children.elements(id)?))
@@ -1517,6 +1613,8 @@ struct LayoutFooterProps {
     has_divider: Option<bool>,
     height: Option<f32>,
     padding: Option<f32>,
+    label: Option<String>,
+    role: Option<String>,
 }
 
 fn typed_layout_footer(
@@ -1526,9 +1624,12 @@ fn typed_layout_footer(
 ) -> Result<LayoutFooter, String> {
     let p: LayoutFooterProps = parse(props)?;
     Ok(LayoutFooter::new()
+        .id(id.clone())
+        .when_some(p.label, LayoutFooter::label)
+        .when_some(aria_role(p.role)?, LayoutFooter::role)
         .when_some(p.has_divider, LayoutFooter::has_divider)
         .when_some(p.height, |footer, height| footer.height(px(height)))
-        .when_some(zero_step("padding", p.padding)?, LayoutFooter::padding)
+        .when_some(space_step("padding", p.padding)?, LayoutFooter::padding)
         .children(children.elements(id)?))
 }
 
@@ -1545,6 +1646,8 @@ fn layout_footer(
 struct LayoutContentProps {
     padding: Option<f32>,
     is_scrollable: Option<bool>,
+    label: Option<String>,
+    role: Option<String>,
 }
 
 fn layout_content(
@@ -1555,7 +1658,9 @@ fn layout_content(
     let p: LayoutContentProps = parse(props)?;
     Ok(LayoutContent::new()
         .id(id.clone())
-        .when_some(zero_step("padding", p.padding)?, LayoutContent::padding)
+        .when_some(p.label, LayoutContent::label)
+        .when_some(aria_role(p.role)?, LayoutContent::role)
+        .when_some(space_step("padding", p.padding)?, LayoutContent::padding)
         .when_some(p.is_scrollable, LayoutContent::scrollable)
         .children(children.elements(&id)?)
         .into_any_element())
@@ -1568,6 +1673,8 @@ struct LayoutPanelProps {
     padding: Option<f32>,
     is_scrollable: Option<bool>,
     width: Option<f32>,
+    label: Option<String>,
+    role: Option<String>,
 }
 
 fn layout_panel(
@@ -1578,8 +1685,10 @@ fn layout_panel(
     let p: LayoutPanelProps = parse(props)?;
     Ok(LayoutPanel::new()
         .id(id.clone())
+        .when_some(p.label, LayoutPanel::label)
+        .when_some(aria_role(p.role)?, LayoutPanel::role)
         .when_some(p.has_divider, LayoutPanel::has_divider)
-        .when_some(zero_step("padding", p.padding)?, LayoutPanel::padding)
+        .when_some(space_step("padding", p.padding)?, LayoutPanel::padding)
         .when_some(p.is_scrollable, LayoutPanel::scrollable)
         .when_some(p.width, |panel, width| panel.width(px(width)))
         .children(children.elements(&id)?)
@@ -1665,16 +1774,6 @@ fn dropdown_menu(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: DropdownMenuProps = parse(props)?;
-    let beside = matches!(
-        p.placement.0,
-        PopoverPlacement::Start | PopoverPlacement::End
-    );
-    if beside && p.alignment.0 != PopoverAlignment::Center {
-        return Err(format!(
-            "alignment `{}` beside the trigger has no GPUI equivalent (GPUI centers it)",
-            p.alignment.0.astryx_name()
-        ));
-    }
     let button_id = ElementId::Name(format!("{id}-button").into());
     let button = p
         .button
@@ -1996,6 +2095,7 @@ struct TooltipProps {
     alignment: Option<Astryx<PopoverAlignment>>,
     is_open: Option<bool>,
     has_hover_indication: Option<bool>,
+    focus_trigger: Option<Astryx<TooltipFocusTrigger>>,
 }
 
 fn tooltip(
@@ -2039,6 +2139,9 @@ fn tooltip(
         })
         .when_some(p.is_open, Tooltip::open)
         .when_some(p.has_hover_indication, Tooltip::hover_indication)
+        .when_some(p.focus_trigger, |tooltip, focus_trigger| {
+            tooltip.focus_trigger(focus_trigger.0)
+        })
         .into_any_element())
 }
 
@@ -2966,6 +3069,7 @@ mod tests {
         SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
         SliderValueDisplay, SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow,
         TableDensity, TableDividers, TableTextOverflow, TableVerticalAlign, TextColor, TextRole,
+        TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -2980,9 +3084,9 @@ mod tests {
 
     #[test]
     fn props_reject_what_gpui_does_not_map() {
-        let unknown = parse::<ButtonProps>(&props(json!({"label": "Go", "isInterruptible": true})));
+        let unknown = parse::<ButtonProps>(&props(json!({"label": "Go", "endContent": "x"})));
         let error = unknown.err().expect("an unmapped prop fails");
-        assert!(error.contains("unknown field `isInterruptible`"), "{error}");
+        assert!(error.contains("unknown field `endContent`"), "{error}");
 
         let value = parse::<ButtonProps>(&props(json!({"label": "Go", "size": "xl"})));
         let error = value.err().expect("an unmapped option value fails");
@@ -3020,6 +3124,7 @@ mod tests {
                 "elevation",
                 "isDisabled",
                 "isLoading",
+                "isInterruptible",
                 "icon",
                 "isIconOnly",
                 "tooltip",
@@ -3078,6 +3183,7 @@ mod tests {
             ("Spinner", "size", names::<SpinnerSize>()),
             ("Spinner", "shade", names::<SpinnerShade>()),
             ("SegmentedControl", "size", names::<ElementSize>()),
+            ("Tooltip", "focusTrigger", names::<TooltipFocusTrigger>()),
             (
                 "SegmentedControl",
                 "layout",

@@ -1,9 +1,10 @@
-use std::rc::Rc;
+use std::{rc::Rc, sync::Arc};
 
 use astryx_tokens::Component;
 use gpui::{
-    App, ElementId, Focusable as _, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, RenderOnce, SharedString, Styled as _, Window,
+    AnyElement, App, ElementId, Focusable as _, FontWeight, InteractiveElement as _, IntoElement,
+    MouseButton, ParentElement as _, RenderOnce, SharedString, StyleRefinement, Styled as _,
+    Window,
     base::input::{Enter, Input, InputState},
     div,
     prelude::FluentBuilder as _,
@@ -11,9 +12,10 @@ use gpui::{
 };
 
 use super::{
-    astryx_values,
-    field::{AttachedStatus, FieldStatusBox},
+    Spinner, SpinnerSize, Tooltip, astryx_values,
+    field::{AttachedStatus, FieldStatusBox, FieldStatusVariant, clear_button},
     focus::hover_group,
+    icon::{Glyph, icon},
     text_field::{
         EditorSlot, EnterHandler, FieldFrame, FieldProps, Handlers, Sync, editor_style,
         field_setters, shows_focus, status_icon,
@@ -21,6 +23,7 @@ use super::{
 };
 use crate::{
     AstryxStyled as _,
+    i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -109,6 +112,12 @@ pub struct TextInput {
     field: FieldProps,
     masked: bool,
     on_enter: Option<EnterHandler>,
+    start_icon: Option<AnyElement>,
+    start_glyph: Option<Glyph>,
+    loading: bool,
+    has_clear: bool,
+    status_variant: FieldStatusVariant,
+    disabled_message: Option<SharedString>,
 }
 
 impl TextInput {
@@ -118,7 +127,64 @@ impl TextInput {
             field: FieldProps::new(id.into(), label.into()),
             masked: false,
             on_enter: None,
+            start_icon: None,
+            start_glyph: None,
+            loading: false,
+            has_clear: false,
+            status_variant: FieldStatusVariant::default(),
+            disabled_message: None,
         }
+    }
+
+    /// An icon before the text, in the secondary icon color at Astryx's
+    /// `sm` icon size (1rem).
+    #[must_use]
+    pub fn start_icon(mut self, icon: impl IntoElement) -> Self {
+        self.start_icon = Some(icon.into_any_element());
+        self.start_glyph = None;
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub fn start_icon_named(mut self, name: &str) -> Self {
+        self.start_glyph = Glyph::by_name(name);
+        self.start_icon = None;
+        self
+    }
+
+    /// Show a spinner after the text, for work under way on the value
+    /// (a lookup, a check). The field stays editable.
+    #[must_use]
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
+        self
+    }
+
+    /// Show a clear (×) button while the field holds text and is editable.
+    /// It reports an empty value through
+    /// [`on_change`](Self::on_change) and focuses the field.
+    #[must_use]
+    pub fn has_clear(mut self, has_clear: bool) -> Self {
+        self.has_clear = has_clear;
+        self
+    }
+
+    /// How the [`status`](Self::status) message shows: attached under the
+    /// field (the default), in its own box below it, or in a tooltip on the
+    /// status icon.
+    #[must_use]
+    pub fn status_variant(mut self, variant: FieldStatusVariant) -> Self {
+        self.status_variant = variant;
+        self
+    }
+
+    /// Why a disabled field is disabled, shown in a tooltip when the pointer
+    /// is over it.
+    #[must_use]
+    pub fn disabled_message(mut self, message: impl Into<SharedString>) -> Self {
+        self.disabled_message = Some(message.into());
+        self
     }
 
     /// Hide the text behind bullets, as Astryx's `type="password"`.
@@ -186,6 +252,50 @@ impl RenderOnce for TextInput {
             .element(t)
             .max(t.text.body.line_height() + 2.0 * border_width);
         let group = hover_group("text-input", &f.id);
+        let rem = f32::from(window.rem_size());
+        let named = |name: &'static str| ElementId::NamedChild(Arc::new(f.id.clone()), name.into());
+        let clear =
+            (self.has_clear && !f.value.is_empty() && !disabled && !f.read_only).then(|| {
+                let label = translate(
+                    cx,
+                    "@astryx.textInput.clearLabel",
+                    &[("label", f.label.as_ref().into())],
+                );
+                let (on_change, focus) = (f.on_change.clone(), focus.clone());
+                clear_button(
+                    named("clear"),
+                    label,
+                    move |window, cx| {
+                        if let Some(on_change) = &on_change {
+                            on_change(&SharedString::default(), window, cx);
+                        }
+                        focus.focus(window, cx);
+                    },
+                    t,
+                    window,
+                    cx,
+                )
+            });
+        // Icon size `md`, 1.25rem (`Icon/IconSize.stylex.ts`). A detached
+        // status shows its icon in its own box instead.
+        let start_icon = self.start_icon.or_else(|| {
+            self.start_glyph.map(|glyph| {
+                icon(glyph.of(icons), rem, t.color.icon_secondary.hsla()).into_any_element()
+            })
+        });
+        let trailing_status = status
+            .filter(|_| self.status_variant != FieldStatusVariant::Detached)
+            .map(|status| {
+                let icon = status_icon(status, t, icons, 20.0, disabled);
+                match f.status.as_ref().and_then(InputStatus::message_text) {
+                    Some(message) if self.status_variant == FieldStatusVariant::Tooltip => {
+                        Tooltip::new(named("status-tooltip"), icon)
+                            .content(message.clone())
+                            .into_any_element()
+                    }
+                    _ => icon.into_any_element(),
+                }
+            });
 
         let control = div()
             .id(f.id.clone())
@@ -202,11 +312,37 @@ impl RenderOnce for TextInput {
             .font_weight(FontWeight(t.font.weight.normal))
             .text_color(t.color.text_primary.hsla())
             .child(frame.render(t, group))
-            .child(div().flex_1().min_w_0().child(Input::new(&editor)))
-            // Icon size `md`, 1.25rem (`Icon/IconSize.stylex.ts`).
-            .when_some(status, |this, status| {
-                this.child(status_icon(status, t, icons, 20.0, disabled))
+            .when_some(start_icon, |this, start_icon| {
+                this.child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(rem))
+                        .text_size(px(rem))
+                        .text_color(t.color.icon_secondary.hsla())
+                        .when(disabled, |this| this.opacity(0.5))
+                        .child(start_icon),
+                )
             })
+            .child(div().flex_1().min_w_0().child(Input::new(&editor)))
+            // Before the clear button, which keeps its place as the field
+            // turns busy.
+            .when(self.loading, |this| {
+                this.child(
+                    div()
+                        .flex_none()
+                        .when(disabled, |this| this.opacity(0.5))
+                        .child(
+                            Spinner::new(named("spinner"))
+                                .size(SpinnerSize::Sm)
+                                .decorative(),
+                        ),
+                )
+            })
+            .children(clear)
+            .children(trailing_status)
             // The engine handles Enter only while the field is editable; a
             // read-only field's Enter reaches the frame instead.
             .when_some(
@@ -220,7 +356,16 @@ impl RenderOnce for TextInput {
                     focus.focus(window, cx);
                 })
             });
-        self.field.wrap(scope(scoped, control), t, cx)
+        let control = scope(scoped, control);
+        // Astryx's disabled-reason tooltip, above the whole control.
+        let control = match self.disabled_message.filter(|_| disabled) {
+            Some(message) => Tooltip::new(named("disabled-message"), control)
+                .content(message)
+                .trigger_style(StyleRefinement::default().flex_col())
+                .into_any_element(),
+            None => control.into_any_element(),
+        };
+        self.field.wrap(control, self.status_variant, t, cx)
     }
 }
 
@@ -249,7 +394,15 @@ mod tests {
             .enter_key_hint(crate::EnterKeyHint::Go)
             .auto_capitalize(crate::AutoCapitalize::Words)
             .auto_correct(false)
-            .autofocus(true);
+            .autofocus(true)
+            .start_icon(gpui::div())
+            .loading(true)
+            .has_clear(true)
+            .status_variant(FieldStatusVariant::Tooltip)
+            .disabled_message("Locked");
+        assert!(input.start_icon.is_some() && input.loading && input.has_clear);
+        assert_eq!(input.status_variant, FieldStatusVariant::Tooltip);
+        assert_eq!(input.disabled_message.as_deref(), Some("Locked"));
         let f = &input.field;
         assert_eq!(f.value.as_ref(), "Ada");
         assert_eq!(f.placeholder.as_ref(), "Your name");

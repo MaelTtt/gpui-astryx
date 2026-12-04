@@ -11,9 +11,10 @@ use std::{
 };
 
 use gpui_astryx::{
-    AppContext as _, AstryxStyled as _, Bounds, ContentMask, Context, Corners, Edges,
-    HeadlessAppContext, IntoElement, MouseButton, ParentElement as _, Pixels, Point, Quad, Render,
-    Rgba, ScaledPixels, Styled as _, Theme, Window, WindowBounds, WindowOptions, div, point,
+    ActiveTheme as _, AppContext as _, AstryxStyled as _, Bounds, ContentMask, Context, Corners,
+    Edges, HeadlessAppContext, IntoElement, MouseButton, ParentElement as _, Pixels, Point, Quad,
+    Render, Rgba, ScaledPixels, Styled as _, Theme, Window, WindowBounds, WindowOptions, div,
+    point,
     prelude::FluentBuilder as _,
     px, size,
     test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _},
@@ -81,8 +82,13 @@ impl Render for Page {
                         Show::One(one) => one == *i,
                     })
                     .map(|(i, case)| {
-                        let element = cases::build(&self.component, case, ("parity", i).into())
-                            .expect("cases are validated before the window opens");
+                        let element = cases::build(
+                            &self.component,
+                            case,
+                            ("parity", i).into(),
+                            Some(cx.tokens()),
+                        )
+                        .expect("cases are validated before the window opens");
                         let store = self.bounds.clone();
                         div()
                             .flex_none()
@@ -176,9 +182,11 @@ impl Win {
             .map_err(|e| e.to_string())
     }
 
-    /// Draws the page's `k`th case alone, after a frame without it, so that
+    /// Draws the page's `k`th case alone, after frames without it, so that
     /// every line it draws is shaped anew, and returns the fonts it used.
-    /// `frames` frames: a popup shows its content from its second.
+    /// `frames` frames: a popup shows its content from its second. One
+    /// blank frame is not enough: a case whose every line matches the case
+    /// recorded before it would reuse those lines and record no font.
     fn record_fonts(
         &self,
         cx: &mut HeadlessAppContext,
@@ -187,6 +195,7 @@ impl Win {
         frames: usize,
     ) -> Result<Fonts, String> {
         self.show.set(Show::Nothing);
+        self.frame(cx)?;
         self.frame(cx)?;
         text_system.start_recording();
         self.show.set(Show::One(k));
@@ -211,8 +220,9 @@ pub(crate) fn render(
     out: &Path,
     combos: &[(&'static gpui_astryx::tokens::Theme, Mode)],
 ) -> Result<(), String> {
-    for (i, case) in file.cases.iter().enumerate() {
-        cases::build(&file.component, case, ("parity", i).into())
+    for &i in selected {
+        let case = &file.cases[i];
+        cases::build(&file.component, case, ("parity", i).into(), None)
             .map_err(|e| format!("case `{}`: {e}", case.name))?;
         if case.at.is_some() && !case.overlay {
             return Err(format!(
@@ -404,7 +414,8 @@ fn capture(
     (paint.fonts, paint.font_metrics) = fonts;
     paint.shot = format!("gpui-{i}.png");
     let shot = if case.overlay {
-        let shot = overlay_shot(&paint, MARGIN);
+        let origin = case_bounds.origin;
+        let shot = overlay_shot(&paint, MARGIN, [f32::from(origin.x), f32::from(origin.y)]);
         paint.shot_origin = Some([shot[0], shot[1]]);
         shot
     } else {
@@ -707,7 +718,11 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
         let mut whole: Vec<(usize, Quad)> = Vec::new();
         for &n in &pieces {
             let q = &quads[n];
-            if !touches_edge(&q.content_mask.bounds) {
+            // A border strip's mask lies inside the box; a background cut by
+            // an overflow clip wider than the box has the clip's, past it.
+            if !touches_edge(&q.content_mask.bounds)
+                || (plain(q) && !contains(&outer, &q.content_mask.bounds))
+            {
                 interiors.push(n);
             } else if plain(q) {
                 plain_strips.push(n);
@@ -1199,6 +1214,30 @@ mod tests {
         let alone = merge_borders(vec![(0, border(outer, 2.0, 6.0))]);
         assert_eq!(alone.len(), 1);
         assert_eq!(alone[0].1.background.as_solid().map(|c| c.a), Some(0.0));
+    }
+
+    #[test]
+    fn a_bordered_box_cut_by_an_overflow_clip_keeps_its_background() {
+        // A square bordered box whose bottom a scroll area cuts: the clip is
+        // wider than the box, so the background piece's mask reaches past
+        // it, while each border strip's mask stays inside it.
+        let outer = bounds(10.0, 10.0, 40.0, 100.0);
+        let piece = |mask, background| Quad {
+            content_mask: ContentMask { bounds: mask },
+            ..quad(outer, background)
+        };
+        let quads = [
+            piece(bounds(0.0, 0.0, 60.0, 50.0), white()),
+            piece(bounds(10.0, 10.0, 40.0, 1.0), black()),
+            piece(bounds(10.0, 11.0, 1.0, 39.0), black()),
+            piece(bounds(49.0, 11.0, 1.0, 39.0), black()),
+        ];
+        let whole = logical_quads(&quads, &[]);
+        assert_eq!(whole.len(), 1);
+        let q = whole[0].1;
+        assert_eq!(q.background.as_solid(), Some(white()));
+        assert_eq!(q.border_color, black());
+        assert_eq!(q.border_widths, Edges::all(ScaledPixels(1.0)));
     }
 
     #[test]

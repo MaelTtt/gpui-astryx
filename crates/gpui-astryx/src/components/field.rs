@@ -1,12 +1,12 @@
 use astryx_tokens::{Component, Property, Tokens};
 use gpui::{
-    App, Div, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{
-    AstryxValue as _, InputStatusType, astryx_values,
-    icon::{Glyph, current_color_icon},
+    AstryxValue as _, Button, ButtonVariant, ElementSize, InputStatusType, astryx_values,
+    icon::{Glyph, current_color_icon, icon},
 };
 use crate::{
     AstryxStyled as _,
@@ -46,6 +46,47 @@ impl Optionality {
     }
 }
 
+/// Astryx's `InputClearButton` height (`Field/InputClearButton.tsx`).
+pub(crate) const CLEAR_BUTTON_HEIGHT: f32 = 20.0;
+
+/// Astryx's `InputClearButton`: a small ghost button with the close glyph
+/// that empties a field, named by `label`. A press on it does not reach
+/// the field's frame; `on_clear` runs on its click, and should give the
+/// field its focus back.
+pub(crate) fn clear_button(
+    id: ElementId,
+    label: SharedString,
+    on_clear: impl Fn(&mut Window, &mut App) + 'static,
+    t: &Tokens,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let rem = f32::from(window.rem_size());
+    let icons = &cx.theme().astryx().icons;
+    let close = icon(Glyph::Close.of(icons), rem, t.color.icon_secondary.hsla());
+    let tooltip = translate(cx, "@astryx.inputClearButton.tooltip", &[]);
+    // A press stays out of the field's frame, which would take focus on it,
+    // as Astryx's `preventDefault` on `mousedown` keeps focus where it is.
+    div()
+        .flex()
+        .flex_none()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(
+            Button::new(id, label)
+                .variant(ButtonVariant::Ghost)
+                .size(ElementSize::Sm)
+                .icon_only(true)
+                .icon(close)
+                .tooltip(tooltip)
+                .w(px(CLEAR_BUTTON_HEIGHT))
+                .h(px(CLEAR_BUTTON_HEIGHT))
+                .on_click(move |_, window, cx| {
+                    cx.stop_propagation();
+                    on_clear(window, cx);
+                }),
+        )
+        .into_any_element()
+}
 /// How a field's status message is shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum FieldStatusVariant {

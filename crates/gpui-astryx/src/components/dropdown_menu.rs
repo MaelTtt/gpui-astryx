@@ -24,7 +24,7 @@ use gpui::{
         CheckboxState,
         actions::{Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectUp},
     },
-    canvas, div,
+    div,
     prelude::FluentBuilder as _,
     px,
 };
@@ -35,7 +35,7 @@ use super::{
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon},
     padding_box,
-    popover::{anchor, toward},
+    popover::{anchor, place, toward},
     radio,
     tooltip::entrance,
 };
@@ -680,16 +680,15 @@ impl RenderOnce for DropdownMenu {
             }
         };
 
+        let gap = cx.tokens().space.s1;
+        let placed = place(&id, self.placement, self.alignment, gap, window, cx);
         // The trigger's width from the last frame, the menu's least width.
-        let trigger_width = window.use_keyed_state(named("trigger-width"), cx, |_, _| px(0.0));
-        let measure = trigger_width.clone();
-        let min_width = *trigger_width.read(cx);
-        let t = cx.tokens();
-        let gap = t.space.s1;
+        let min_width = placed.trigger_width(cx);
+        let (measure_trigger, measure_layer) = (placed.clone(), placed.clone());
         if !open {
             entrance(id.clone(), false, gap, window, cx);
         }
-        let toward = toward(self.placement, cx);
+        let toward = toward(placed.side, cx);
         let keys = {
             let (state, request) = (state.clone(), request.clone());
             move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
@@ -730,6 +729,7 @@ impl RenderOnce for DropdownMenu {
         gpui::base::Popover::new(id.clone())
             .anchor(anchor(self.placement, self.alignment))
             .offset(px(gap))
+            .when_some(placed.boundary, gpui::base::Popover::boundary)
             .open(open)
             .on_open_change({
                 let request = request.clone();
@@ -746,16 +746,7 @@ impl RenderOnce for DropdownMenu {
                     .capture_action(confirm)
                     .capture_any_mouse_down(pointer)
                     .child(trigger)
-                    .child(
-                        canvas(
-                            move |bounds, _, cx| {
-                                measure.update(cx, |width, _| *width = bounds.size.width);
-                            },
-                            |_, _, _, _| {},
-                        )
-                        .absolute()
-                        .size_full(),
-                    )
+                    .child(measure_trigger.measure_trigger(open))
                     .into_any_element()
             })
             .content(move |_, window, cx| {
@@ -856,7 +847,8 @@ impl RenderOnce for DropdownMenu {
                     .when(!inset.is_empty(), |this| {
                         this.child(padding_box(0.0, [radius; 4]).shadow(inset))
                     })
-                    .child(fade::publish_backdrop(t.color.background_popover, menu, cx));
+                    .child(fade::publish_backdrop(t.color.background_popover, menu, cx))
+                    .child(measure_layer.measure_layer());
                 // Themes recolor text in the menu (`astryx-dropdown-menu`).
                 let props = [("presentation", "popover")];
                 scope(

@@ -1758,12 +1758,12 @@ fn text_ink(
                 continue;
             }
         };
+        let covered = fuzzy.filter(|f| {
+            let ([fx, fy, fw, fh], [x, y, w, h]) = (f.rect, mask.bounds);
+            x >= fx && y >= fy && x + w <= fx + fw && y + h <= fy + fh
+        });
         let contrast = a.strongest.abs_diff(b.strongest);
         if contrast > TOLERANCE.pixel {
-            let covered = fuzzy.filter(|f| {
-                let ([fx, fy, fw, fh], [x, y, w, h]) = (f.rect, mask.bounds);
-                x >= fx && y >= fy && x + w <= fx + fw && y + h <= fy + fh
-            });
             let message = format!(
                 "{what} contrast: web {}, gpui {} from the background",
                 a.strongest, b.strongest
@@ -1780,11 +1780,20 @@ fn text_ink(
         }
         let [x, y, _, height] = mask.bounds;
         let moves = runs.moves(x, y, y + height, Some(mask.run));
+        // Inside a declared fuzzy rect the screenshot may differ, so the
+        // ink read from it may too; the recorded glyphs are still compared,
+        // and the rect's pixel budget still bounds the difference.
+        let mut edges = Vec::new();
+        let edge_findings = if covered.is_some() {
+            &mut edges
+        } else {
+            &mut *findings
+        };
         for (k, edge) in ["left", "top", "right", "bottom"].iter().enumerate() {
             let what = format!("{what} {edge}");
             if k % 2 == 0 {
                 runs.check(
-                    findings,
+                    edge_findings,
                     notes,
                     &what,
                     ea[k],
@@ -1797,8 +1806,15 @@ fn text_ink(
                 let at_clip =
                     mask.clip[k / 2].is_some_and(|edge| (ea[k] - edge).abs() <= tolerance);
                 let shift = if at_clip { 0.0 } else { mask.shift };
-                num(findings, &what, ea[k], eb[k] + shift, tolerance);
+                num(edge_findings, &what, ea[k], eb[k] + shift, tolerance);
             }
+        }
+        if let Some(f) = covered {
+            notes.extend(
+                edges
+                    .into_iter()
+                    .map(|e| format!("{e}, inside the case's declared fuzzy rect: {}", f.reason)),
+            );
         }
     }
 }

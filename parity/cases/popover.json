@@ -70,6 +70,55 @@
       "overlay": true,
       "props": {"isOpen": true, "width": 240, "content": {"component": "Card", "props": {"variant": "muted"}, "children": {"component": "Text", "children": "Card inside a popover"}}},
       "children": {"component": "Button", "props": {"label": "Open", "variant": "primary"}}
+    },
+    {
+      "name": "end-start",
+      "overlay": true,
+      "at": [24, 100],
+      "props": {"isOpen": true, "placement": "end", "alignment": "start", "width": 140, "content": {"component": "Text", "children": "Lined up with the top of the trigger"}},
+      "children": {"component": "Card", "props": {"width": 80}, "children": {"component": "Text", "children": "Trigger"}}
+    },
+    {
+      "name": "start-end",
+      "overlay": true,
+      "at": [400, 200],
+      "props": {"isOpen": true, "placement": "start", "alignment": "end", "width": 140, "content": {"component": "Text", "children": "Lined up with the bottom of the trigger"}},
+      "children": {"component": "Card", "props": {"width": 80}, "children": {"component": "Text", "children": "Trigger"}}
+    },
+    {
+      "name": "flips-above",
+      "overlay": true,
+      "at": [24, 740],
+      "props": {"isOpen": true, "content": {"component": "Text", "children": "No room below"}},
+      "children": {"component": "Button", "props": {"label": "Open"}}
+    },
+    {
+      "name": "flips-start",
+      "overlay": true,
+      "at": [900, 100],
+      "props": {"isOpen": true, "placement": "end", "alignment": "center", "width": 160, "content": {"component": "Text", "children": "No room at the end"}},
+      "children": {"component": "Card", "props": {"width": 80}, "children": {"component": "Text", "children": "Trigger"}}
+    },
+    {
+      "name": "flips-alignment",
+      "overlay": true,
+      "at": [900, 100],
+      "props": {"isOpen": true, "width": 200, "content": {"component": "Text", "children": "Ends with the trigger"}},
+      "children": {"component": "Card", "props": {"width": 80}, "children": {"component": "Text", "children": "Trigger"}}
+    },
+    {
+      "name": "slides",
+      "overlay": true,
+      "at": [440, 100],
+      "props": {"isOpen": true, "width": 900, "content": {"component": "Text", "children": "Too wide for either alignment, so it slides along the trigger's side"}},
+      "children": {"component": "Card", "props": {"width": 80}, "children": {"component": "Text", "children": "Trigger"}}
+    },
+    {
+      "name": "tall-capped",
+      "overlay": true,
+      "at": [24, 100],
+      "props": {"isOpen": true, "width": 200, "content": {"component": "Card", "children": [{"component": "Text", "props": {"display": "block"}, "children": "Row 1"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 2"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 3"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 4"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 5"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 6"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 7"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 8"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 9"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 10"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 11"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 12"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 13"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 14"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 15"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 16"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 17"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 18"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 19"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 20"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 21"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 22"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 23"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 24"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 25"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 26"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 27"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 28"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 29"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 30"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 31"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 32"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 33"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 34"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 35"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 36"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 37"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 38"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 39"}, {"component": "Text", "props": {"display": "block"}, "children": "Row 40"}]}},
+      "children": {"component": "Card", "props": {"width": 80}, "children": {"component": "Text", "children": "Trigger"}}
     }
   ]
 }

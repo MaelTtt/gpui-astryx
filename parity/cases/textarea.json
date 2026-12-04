@@ -28,6 +28,15 @@
     {"name": "hover", "state": "hover", "props": {"label": "Bio", "value": "Ada", "isLabelHidden": true, "width": 320}},
     {"name": "hover-error", "state": "hover", "props": {"label": "Bio", "value": "Ada", "isLabelHidden": true, "status": {"type": "error"}, "width": 320}},
     {"name": "focus", "state": "focus", "props": {"label": "Bio", "value": "", "placeholder": "Tell us about yourself", "width": 320}},
-    {"name": "focus-error", "state": "focus", "props": {"label": "Bio", "value": "", "placeholder": "Tell us about yourself", "status": {"type": "error", "message": "Required."}, "width": 320}}
+    {"name": "focus-error", "state": "focus", "props": {"label": "Bio", "value": "", "placeholder": "Tell us about yourself", "status": {"type": "error", "message": "Required."}, "width": 320}},
+    {"name": "start-icon", "props": {"label": "Notes", "value": "", "placeholder": "Search notes", "startIcon": "search", "width": 320}},
+    {"name": "start-icon-text", "props": {"label": "Notes", "value": "Notes keep clear of the icon on every line they wrap onto.", "startIcon": "search", "width": 320}},
+    {"name": "loading", "props": {"label": "Bio", "value": "Ada", "isLoading": true, "width": 320}},
+    {"name": "loading-error",
+     "fuzzy": {"pixels": 80, "maxDelta": 160, "rect": [303, 80, 17, 40], "reason": "Chrome draws the textarea's native resize grip in its lower corner, which GPUI has none of (README Known gaps); with the spinner's antialiasing it outgrows the undeclared budget"},
+     "props": {"label": "Bio", "value": "Ada", "isLoading": true, "status": {"type": "error", "message": "Too short."}, "width": 320}},
+    {"name": "detached", "props": {"label": "Bio", "value": "Ada", "status": {"type": "error", "message": "Too short."}, "statusVariant": "detached", "width": 320}},
+    {"name": "tooltip-status", "props": {"label": "Bio", "value": "Ada", "status": {"type": "warning", "message": "Consider more detail."}, "statusVariant": "tooltip", "width": 320}},
+    {"name": "disabled-message", "props": {"label": "Bio", "value": "Ada", "isDisabled": true, "disabledMessage": "Only editors can change this.", "width": 320}}
   ]
 }

@@ -15401,6 +15401,7 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ("@astryx.kbd.key.up", "Up arrow"),
     ("@astryx.kbd.key.windowsShort", "Win"),
     ("@astryx.kbd.shortcut", "{shortcut} + {key}"),
+    ("@astryx.keyboardHint.toNavigate", "to navigate"),
     (
         "@astryx.list.reorderCancelled",
         "Reorder cancelled, back to position {position, number} of {total, number}",
@@ -15445,6 +15446,7 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ),
     ("@astryx.list.reorderRefused", "Can't move past {label}"),
     ("@astryx.popover.close", "Close popover"),
+    ("@astryx.scrollRegion.label", "Content"),
     ("@astryx.selector.clearLabel", "Clear {label}"),
     ("@astryx.selector.empty", "No options"),
     ("@astryx.selector.emptySearchResults", "No results found"),

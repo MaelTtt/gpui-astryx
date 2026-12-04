@@ -77,6 +77,16 @@
       }
     },
     {
+      "name": "padding-steps",
+      "props": {
+        "style": {"width": 320},
+        "padding": 6,
+        "header": {"component": "LayoutHeader", "props": {"hasDivider": true, "paddingBlockEnd": 1}, "children": {"component": "Heading", "props": {"level": 3}, "children": "Roomy"}},
+        "content": {"component": "LayoutContent", "props": {"padding": 2}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Steps of the spacing scale."}},
+        "footer": {"component": "LayoutFooter", "props": {"hasDivider": true, "padding": 0.5}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Tight"}}
+      }
+    },
+    {
       "name": "header-padding-block-end",
       "props": {
         "style": {"width": 320},
@@ -91,6 +101,17 @@
         "height": "auto",
         "header": {"component": "LayoutHeader", "children": {"component": "Heading", "props": {"level": 3}, "children": "Grows"}},
         "content": {"component": "LayoutContent", "props": {"isScrollable": false}, "children": {"component": "Text", "props": {"display": "block"}, "children": "With its content."}}
+      }
+    },
+    {
+      "name": "named-regions",
+      "props": {
+        "style": {"width": 480},
+        "header": {"component": "LayoutHeader", "props": {"hasDivider": true, "height": 56, "padding": 2, "role": "banner", "label": "Mail"}, "children": {"component": "Heading", "props": {"level": 3}, "children": "Mail"}},
+        "start": {"component": "LayoutPanel", "props": {"hasDivider": true, "width": 120, "padding": 1, "isScrollable": false, "role": "navigation", "label": "Folders"}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Inbox"}},
+        "content": {"component": "LayoutContent", "props": {"role": "main", "label": "Messages"}, "children": {"component": "Text", "props": {"display": "block"}, "children": "No messages."}},
+        "end": {"component": "LayoutPanel", "props": {"hasDivider": true, "width": 120, "role": "complementary", "label": "Details"}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Details"}},
+        "footer": {"component": "LayoutFooter", "props": {"hasDivider": true, "height": 80, "role": "contentinfo", "label": "Status"}, "children": {"component": "Text", "props": {"display": "block"}, "children": "3 folders"}}
       }
     }
   ]

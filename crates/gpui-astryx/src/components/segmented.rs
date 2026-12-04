@@ -11,8 +11,12 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, ElementSize, astryx_values, drop_shadows, focus::ControlFocus, padding_box,
-    paint_outside, truncate::truncated_line,
+    AstryxValue as _, ElementSize, astryx_values, drop_shadows,
+    focus::{ControlFocus, is_focus_visible},
+    keyboard_hint::KeyboardHint,
+    padding_box, paint_outside,
+    tooltip::Tooltip,
+    truncate::truncated_line,
 };
 use crate::{
     AstryxStyled as _,
@@ -108,6 +112,7 @@ pub struct SegmentedControl {
     size: ElementSize,
     layout: SegmentedControlLayout,
     disabled: bool,
+    disabled_message: Option<SharedString>,
     on_change: Option<ChangeHandler>,
     style: StyleRefinement,
 }
@@ -123,6 +128,7 @@ impl SegmentedControl {
             size: ElementSize::default(),
             layout: SegmentedControlLayout::default(),
             disabled: false,
+            disabled_message: None,
             on_change: None,
             style: StyleRefinement::default(),
         }
@@ -164,6 +170,14 @@ impl SegmentedControl {
     #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Why the control is disabled: a disabled control shows it in a tooltip
+    /// above it on hover.
+    #[must_use]
+    pub fn disabled_message(mut self, message: impl Into<SharedString>) -> Self {
+        self.disabled_message = Some(message.into());
         self
     }
 
@@ -321,12 +335,32 @@ impl RenderOnce for SegmentedControl {
         let has_label = self.items.iter().any(|item| !item.label_hidden);
         let count = self.items.len();
         let fill_layout = self.layout == SegmentedControlLayout::Fill;
+        let focuses: Vec<ControlFocus> = self
+            .items
+            .iter()
+            .map(|item| {
+                let id = ElementId::Name(format!("{}-{}", self.id, item.value).into());
+                ControlFocus::new(&id, self.disabled || item.disabled, window, cx)
+            })
+            .collect();
+        let focused = focuses
+            .iter()
+            .position(|focus| focus.handle.is_focused(window));
+        let hint = KeyboardHint::new(
+            &self.id,
+            !self.disabled,
+            focused.is_some(),
+            focused.is_some_and(|i| is_focus_visible(&focuses[i].handle, window)),
+            window,
+            cx,
+        );
         let mut lens = None;
         let segments: Vec<AnyElement> = self
             .items
             .into_iter()
+            .zip(focuses)
             .enumerate()
-            .map(|(i, item)| {
+            .map(|(i, (item, focus))| {
                 let is_selected = selected == Some(i);
                 let disabled = self.disabled || item.disabled;
                 let (scoped, themed_height, themed_shadow) =
@@ -376,7 +410,6 @@ impl RenderOnce for SegmentedControl {
                 };
                 let (hover, pressed) = (row_t.color.overlay_hover, row_t.color.overlay_pressed);
                 let id = ElementId::Name(format!("{}-{}", self.id, item.value).into());
-                let focus = ControlFocus::new(&id, disabled, window, cx);
                 let on_change = self.on_change.clone();
                 let value = item.value;
                 let corners = [radius; 4];
@@ -442,7 +475,8 @@ impl RenderOnce for SegmentedControl {
                                 .child(truncated_line(item.label)),
                         )
                     })
-                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0));
+                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
+                    .when(focused == Some(i), |this| this.child(hint.measure()));
                 scope(scoped, segment)
             })
             .collect();
@@ -476,9 +510,29 @@ impl RenderOnce for SegmentedControl {
 
         let [top, right, bottom, left] = padding;
         let style = self.style;
-        gpui::base::RadioGroup::new(self.id)
+        let hint_layer = hint.element(cx);
+        let message = self
+            .disabled_message
+            .filter(|_| self.disabled)
+            .map(|message| {
+                (
+                    ElementId::Name(format!("{}-disabled-message", self.id).into()),
+                    message,
+                )
+            });
+        let sizing = if fill_layout {
+            StyleRefinement::default().w_full()
+        } else if has_label {
+            // Icon-only segments cannot shrink, so only a control with a
+            // label to truncate is capped.
+            StyleRefinement::default().max_w_full().min_w_0()
+        } else {
+            StyleRefinement::default()
+        };
+        let control = gpui::base::RadioGroup::new(self.id)
             .axis(Axis::Horizontal)
             .aria_label(self.label)
+            .capture_key_down(hint.on_key_down())
             .flex()
             .items_center()
             .pt(px(top))
@@ -491,20 +545,24 @@ impl RenderOnce for SegmentedControl {
             .rounded_bl(px(track_corners[3]))
             .bg(shown(fade, track, Color::rgba(0)).hsla())
             .font_stack(cx.theme().body_font())
-            .map(|this| {
-                if fill_layout {
-                    this.w_full()
-                } else {
-                    // Icon-only segments cannot shrink, so only a control
-                    // with a label to truncate is capped.
-                    this.when(has_label, |this| this.max_w_full().min_w_0())
-                }
+            .map(|mut this| {
+                this.style().refine(&sizing);
+                this
             })
             .child(row)
+            .children(hint_layer)
             .map(|mut this| {
                 this.style().refine(&style);
                 this
-            })
+            });
+        match message {
+            // Astryx's disabled-reason tooltip, above the whole control.
+            Some((id, message)) => Tooltip::new(id, control)
+                .content(message)
+                .trigger_style(sizing)
+                .into_any_element(),
+            None => control.into_any_element(),
+        }
     }
 }
 

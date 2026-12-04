@@ -18,7 +18,7 @@ use gpui::{
         actions::{Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectUp},
         input::{Input, InputState},
     },
-    canvas, div,
+    div,
     prelude::FluentBuilder as _,
     px,
 };
@@ -26,11 +26,11 @@ use gpui::{
 use super::{
     AstryxValue as _, Divider, ElementSize, InputStatus, PopoverAlignment, PopoverPlacement,
     Spinner, SpinnerSize, ThemedBox, Tooltip, astryx_values, drop_shadows,
-    field::{Field, FieldStatusVariant, Optionality},
+    field::{CLEAR_BUTTON_HEIGHT, Field, FieldStatusVariant, Optionality, clear_button},
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, icon},
     padding_box,
-    popover::{anchor, toward},
+    popover::{anchor, place, toward},
     text_field::{
         EditorSlot, EngineConfig, FieldFrame, Handlers, Sync, TextEntryTraits, editor_style,
         shows_focus, status_icon,
@@ -49,8 +49,6 @@ use crate::{
 const MAX_HEIGHT: f32 = 300.0;
 /// Minimum trigger line box, matching `max(..., 20px, 1rem)` in `Selector.tsx`.
 const MIN_TRIGGER_LINE_HEIGHT: f32 = 20.0;
-/// Clear button height in `Field/InputClearButton.tsx`.
-const CLEAR_BUTTON_HEIGHT: f32 = 20.0;
 /// How long typed characters build one typeahead search.
 const TYPEAHEAD_RESET: Duration = Duration::from_millis(500);
 
@@ -1060,47 +1058,23 @@ impl RenderOnce for Selector {
                 "@astryx.selector.clearLabel",
                 &[("label", self.label.as_ref().into())],
             );
-            let clear_id = named("clear");
-            let clear_focus = ControlFocus::new(&clear_id, false, window, cx);
             let on_clear = on_clear.clone();
             let trigger_handle = trigger_handle.clone();
             let state = state.clone();
-            let close_icon = icon(Glyph::Close.of(icons), rem, t.color.icon_secondary.hsla());
-            let hover_bg = t.color.overlay_hover.hsla();
-            let active_bg = t.color.overlay_pressed.hsla();
-            let clear_btn_themed =
-                base.component(Component::Button, &[("variant", "ghost"), ("size", "sm")]);
-            let [clear_ps, clear_pe] = themed_padding_inline(&clear_btn_themed).unwrap_or([0.0; 2]);
-            let clear_radius = t.radius.element;
-            gpui::base::Button::new(clear_id)
-                .track_focus(&clear_focus.handle)
-                .accessibility_label(clear_label)
-                .relative()
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .w(px(CLEAR_BUTTON_HEIGHT))
-                .pl(px(clear_ps))
-                .pr(px(clear_pe))
-                .h(px(CLEAR_BUTTON_HEIGHT))
-                .rounded(px(clear_radius))
-                .cursor_pointer()
-                .hover(move |s| s.bg(hover_bg))
-                .active(move |s| s.bg(active_bg))
-                .on_mouse_down(MouseButton::Left, |_, _, cx| {
-                    cx.stop_propagation();
-                })
-                .on_click(move |_, window, cx| {
-                    cx.stop_propagation();
+            clear_button(
+                named("clear"),
+                clear_label,
+                move |window, cx| {
                     state.typed.borrow_mut().0.clear();
                     if let Some(on_clear) = &on_clear {
                         on_clear(&(), window, cx);
                     }
                     window.focus(&trigger_handle, cx);
-                })
-                .child(close_icon)
-                .children(clear_focus.ring(t, t.focus.outline_color, clear_radius, 0.0))
+                },
+                t,
+                window,
+                cx,
+            )
         });
 
         let status_message = self.status.as_ref().and_then(|s| s.message_text().cloned());
@@ -1148,10 +1122,12 @@ impl RenderOnce for Selector {
                 None
             };
 
-        let trigger_width_state =
-            window.use_keyed_state(named("trigger-width"), cx, |_, _| px(0.0));
-        let measure_width = trigger_width_state.clone();
-        let min_popup_width = *trigger_width_state.read(cx);
+        let placement = self.placement.unwrap_or(PopoverPlacement::Below);
+        let gap = cx.tokens().space.s1;
+        let placed = place(&id, placement, PopoverAlignment::Start, gap, window, cx);
+        let min_popup_width = placed.trigger_width(cx);
+        let measure_trigger = placed.clone();
+        let measure_layer = placed.clone();
 
         let trigger_box = match self.variant {
             SelectorVariant::Input => {
@@ -1322,12 +1298,10 @@ impl RenderOnce for Selector {
             }
         };
 
-        let placement = self.placement.unwrap_or(PopoverPlacement::Below);
-        let gap = t.space.s1;
         if !open {
             entrance(id.clone(), false, gap, window, cx);
         }
-        let toward = toward(placement, cx);
+        let toward = toward(placed.side, cx);
 
         let popup_id = id.clone();
         let selector_label = self.label.clone();
@@ -1349,6 +1323,7 @@ impl RenderOnce for Selector {
         let popover = gpui::base::Popover::new(id.clone())
             .anchor(anchor(placement, PopoverAlignment::Start))
             .offset(px(gap))
+            .when_some(placed.boundary, gpui::base::Popover::boundary)
             .default_open(default_open)
             .open(open)
             .when(!has_search, |p| p.track_focus(&trigger_handle))
@@ -1369,16 +1344,7 @@ impl RenderOnce for Selector {
                     .capture_action(trigger_confirm)
                     .capture_any_mouse_down(trigger_pointer)
                     .child(trigger_box)
-                    .child(
-                        canvas(
-                            move |bounds, _, cx| {
-                                measure_width.update(cx, |w, _| *w = bounds.size.width);
-                            },
-                            |_, _, _, _| {},
-                        )
-                        .absolute()
-                        .size_full(),
-                    )
+                    .child(measure_trigger.measure_trigger(is_open))
                     .into_any_element()
             })
             .content(move |_, window, cx| {
@@ -1864,7 +1830,8 @@ impl RenderOnce for Selector {
                         t.color.background_popover,
                         panel,
                         cx,
-                    ));
+                    ))
+                    .child(measure_layer.measure_layer());
 
                 scope(popup_scoped, surface)
             });

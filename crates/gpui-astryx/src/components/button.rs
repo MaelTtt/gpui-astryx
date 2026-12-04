@@ -1,10 +1,10 @@
-use std::{rc::Rc, sync::Arc};
+use std::{rc::Rc, sync::Arc, time::Instant};
 
 use astryx_tokens::{Color, Component, Property, TypeStyle};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement,
     Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
+    StyleRefinement, Styled, Task, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -35,6 +35,15 @@ pub enum ButtonVariant {
 astryx_values!(ButtonVariant { Primary => "primary", Secondary => "secondary", Ghost => "ghost", Destructive => "destructive" });
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+type ClickAction = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) -> Task<()>>;
+
+/// A button's loading across frames: its click actions under way, and
+/// since when it has been loading.
+#[derive(Default)]
+struct LoadingState {
+    actions: usize,
+    since: Option<Instant>,
+}
 
 /// An Astryx button.
 ///
@@ -58,12 +67,14 @@ pub struct Button {
     disabled: bool,
     selected: bool,
     loading: bool,
+    interruptible: bool,
     icon_only: bool,
     icon: Option<AnyElement>,
     tooltip: Option<SharedString>,
     href: Option<SharedString>,
     text_primary: Option<Color>,
     on_click: Option<ClickHandler>,
+    click_action: Option<ClickAction>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
 }
@@ -79,12 +90,14 @@ impl Button {
             disabled: false,
             selected: false,
             loading: false,
+            interruptible: false,
             icon_only: false,
             icon: None,
             tooltip: None,
             href: None,
             text_primary: None,
             on_click: None,
+            click_action: None,
             children: Vec::new(),
             style: StyleRefinement::default(),
         }
@@ -128,6 +141,17 @@ impl Button {
     #[must_use]
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
+        self
+    }
+
+    /// Keeps a loading button interactive, for an action a new press may
+    /// interrupt (a toggle), not a fire-once one (save, pay): presses land
+    /// and start a fresh [`click_action`](Self::click_action) while one is
+    /// under way. The spinner shows after `--duration-medium-min`, so quick
+    /// presses settle before it does.
+    #[must_use]
+    pub fn interruptible(mut self, interruptible: bool) -> Self {
+        self.interruptible = interruptible;
         self
     }
 
@@ -197,6 +221,20 @@ impl Button {
         self.on_click = Some(Rc::new(handler));
         self
     }
+
+    /// An action the button loads around, after [`on_click`](Self::on_click):
+    /// it shows its loading state until the returned task finishes, with the
+    /// spinner held back for `--duration-medium-min` so a quick action does
+    /// not flash one. Presses while it runs are ignored, unless the button is
+    /// [`interruptible`](Self::interruptible).
+    #[must_use]
+    pub fn click_action(
+        mut self,
+        action: impl Fn(&ClickEvent, &mut Window, &mut App) -> Task<()> + 'static,
+    ) -> Self {
+        self.click_action = Some(Rc::new(action));
+        self
+    }
 }
 
 impl Styled for Button {
@@ -215,6 +253,21 @@ impl ParentElement for Button {
 impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let focus = ControlFocus::new(&self.id, self.disabled, window, cx);
+        let state = window.use_keyed_state(
+            ElementId::NamedChild(Arc::new(self.id.clone()), "loading".into()),
+            cx,
+            |_, _| LoadingState::default(),
+        );
+        let now = cx.background_executor().now();
+        let (pending, since) = state.update(cx, |s, _| {
+            let pending = s.actions > 0;
+            if self.loading || pending {
+                s.since.get_or_insert(now);
+            } else {
+                s.since = None;
+            }
+            (pending, s.since)
+        });
         let theme = cx.theme();
         let t = cx.tokens();
         let c = &t.color;
@@ -319,7 +372,31 @@ impl RenderOnce for Button {
             )
         });
         let draw_children = !self.icon_only || self.icon.is_none();
-        let loading = self.loading;
+        let loading = self.loading || pending;
+        // Astryx holds back the spinner of an action's loading, and of an
+        // interruptible button's, then fades it in; the content hides as it
+        // starts. Explicit loading shows it at once, as does reduced motion.
+        let (delay, fade_in) = (t.motion.duration.medium_min, t.motion.duration.fast);
+        let reveal = match since {
+            Some(since) if (pending || self.interruptible) && !cx.reduce_motion() => {
+                let after = now.saturating_duration_since(since).checked_sub(delay);
+                let opacity = after.map_or(0.0, |after| {
+                    if fade_in.is_zero() {
+                        1.0
+                    } else {
+                        (after.as_secs_f32() / fade_in.as_secs_f32()).min(1.0)
+                    }
+                });
+                if opacity < 1.0 {
+                    window.request_animation_frame();
+                }
+                after.map(|_| opacity)
+            }
+            _ => loading.then_some(1.0),
+        };
+        // A busy button takes no press, unless it is interruptible.
+        let busy = loading && !self.interruptible;
+        let hides_content = reveal.is_some();
         let spinner_id = self.id.clone();
 
         let button = gpui::base::Button::new(self.id)
@@ -341,7 +418,7 @@ impl RenderOnce for Button {
             .text_color(on_fill.hsla())
             .font_stack(theme.body_font())
             .type_style(&label_style)
-            .when(!disabled && !loading, |this| {
+            .when(!disabled && !busy, |this| {
                 this.hover(move |s| s.bg(hover))
                     .active(move |s| s.bg(pressed))
             })
@@ -358,12 +435,29 @@ impl RenderOnce for Button {
             .accessibility_label(self.label.clone())
             .when(link.is_some(), |this| this.role(Role::Link))
             .when(
-                !loading && (self.on_click.is_some() || link.is_some()),
+                !busy && (self.on_click.is_some() || self.click_action.is_some() || link.is_some()),
                 |this| {
                     let on_click = self.on_click;
+                    let click_action = self.click_action;
                     this.on_click(move |event, window, cx| {
                         if let Some(on_click) = &on_click {
                             on_click(event, window, cx);
+                        }
+                        if let Some(action) = &click_action {
+                            let task = action(event, window, cx);
+                            state.update(cx, |s, _| s.actions += 1);
+                            window.refresh();
+                            let state = state.clone();
+                            window
+                                .spawn(cx, async move |cx| {
+                                    task.await;
+                                    cx.update(|window, cx| {
+                                        state.update(cx, |s, _| s.actions -= 1);
+                                        window.refresh();
+                                    })
+                                    .ok();
+                                })
+                                .detach();
                         }
                         if let Some(href) = &link {
                             cx.open_url(href);
@@ -383,12 +477,14 @@ impl RenderOnce for Button {
                         .justify_center()
                         .size(icon_box)
                         .text_size(icon_box)
-                        .when(loading, |this| this.text_color(gpui::transparent_black()))
+                        .when(hides_content, |this| {
+                            this.text_color(gpui::transparent_black())
+                        })
                         .child(icon),
                 )
             })
             .when(!self.icon_only, |this| {
-                if loading {
+                if hides_content {
                     this.child(
                         div()
                             .text_color(gpui::transparent_black())
@@ -410,7 +506,7 @@ impl RenderOnce for Button {
                 }
             })
             // Over the content, in the button's text color.
-            .when(loading, |this| {
+            .when_some(reveal, |this, opacity| {
                 this.child(
                     div()
                         .absolute()
@@ -418,6 +514,7 @@ impl RenderOnce for Button {
                         .flex()
                         .items_center()
                         .justify_center()
+                        .when(opacity < 1.0, |this| this.opacity(opacity))
                         .child(
                             Spinner::new(ElementId::NamedChild(
                                 Arc::new(spinner_id),
@@ -504,6 +601,13 @@ impl IconButton {
         self
     }
 
+    /// See [`Button::interruptible`].
+    #[must_use]
+    pub fn interruptible(mut self, interruptible: bool) -> Self {
+        self.button = self.button.interruptible(interruptible);
+        self
+    }
+
     /// See [`Button::selected`].
     #[must_use]
     pub fn selected(mut self, selected: bool) -> Self {
@@ -531,6 +635,16 @@ impl IconButton {
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.button = self.button.on_click(handler);
+        self
+    }
+
+    /// See [`Button::click_action`].
+    #[must_use]
+    pub fn click_action(
+        mut self,
+        action: impl Fn(&ClickEvent, &mut Window, &mut App) -> Task<()> + 'static,
+    ) -> Self {
+        self.button = self.button.click_action(action);
         self
     }
 }
@@ -586,8 +700,11 @@ mod tests {
             .icon("+")
             .tooltip("Saves the draft")
             .href("https://example.com")
-            .on_click(|_, _, _| {});
+            .interruptible(true)
+            .on_click(|_, _, _| {})
+            .click_action(|_, _, _| Task::ready(()));
         assert_eq!(button.label.as_ref(), "Save");
+        assert!(button.interruptible && button.click_action.is_some());
         assert_eq!(button.variant, ButtonVariant::Primary);
         assert_eq!(button.size, Some(ElementSize::Lg));
         assert_eq!(button.elevation, Elevation::Med);

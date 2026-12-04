@@ -156,3 +156,134 @@ fn readme_coverage_is_current() {
         }
     }
 }
+
+/// Every `(component, prop)` some case sets, nested components included.
+fn exercised(repo: &std::path::Path) -> std::collections::BTreeSet<(String, String)> {
+    type Seen = std::collections::BTreeSet<(String, String)>;
+    /// Components nested anywhere in `value`: children, or element props.
+    fn nested(value: &Value, out: &mut Seen) {
+        match value {
+            Value::Array(list) => list.iter().for_each(|v| nested(v, out)),
+            Value::Object(map) => match map.get("component").and_then(Value::as_str) {
+                Some(name) => walk(name, value, out),
+                None => map.values().for_each(|v| nested(v, out)),
+            },
+            _ => {}
+        }
+    }
+    /// `Selector`'s option objects, in its `options` or a section's.
+    fn options(value: &Value, out: &mut Seen) {
+        for option in value.as_array().into_iter().flatten() {
+            if option["type"] == "section" {
+                options(&option["options"], out);
+            } else if let Some(fields) = option.as_object() {
+                for field in fields.keys() {
+                    out.insert(("SelectorOption".to_owned(), field.clone()));
+                }
+            }
+        }
+    }
+    fn walk(component: &str, node: &Value, out: &mut Seen) {
+        for (prop, value) in node["props"].as_object().into_iter().flatten() {
+            out.insert((component.to_owned(), prop.clone()));
+            if (component, prop.as_str()) == ("Selector", "options") {
+                options(value, out);
+            }
+            nested(value, out);
+        }
+        if !node["children"].is_null() {
+            out.insert((component.to_owned(), "children".to_owned()));
+            nested(&node["children"], out);
+        }
+    }
+    let mut out = std::collections::BTreeSet::new();
+    for entry in fs::read_dir(repo.join("parity/cases")).expect("parity/cases") {
+        let path = entry.expect("entry").path();
+        let file: Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("case file")).expect("json");
+        let component = file["component"].as_str().expect("component");
+        for case in file["cases"].as_array().expect("cases") {
+            walk(component, case, &mut out);
+        }
+    }
+    out
+}
+
+/// Props mapped before `every_mapped_prop_has_a_case` existed that no case
+/// sets yet. Add a case and remove the entry; the list only shrinks.
+const NO_CASE_YET: &[(&str, &str)] = &[
+    ("IconButton", "isInterruptible"),
+    ("ProgressBar", "isIndeterminate"),
+    ("TextInput", "enterKeyHint"),
+    ("TextInput", "autoCapitalize"),
+    ("TextInput", "hasAutoCorrect"),
+    ("TextInput", "hasAutoFocus"),
+    ("TextArea", "enterKeyHint"),
+    ("TextArea", "autoCapitalize"),
+    ("TextArea", "hasAutoCorrect"),
+    ("TextArea", "hasAutoFocus"),
+    ("Popover", "hasCloseButton"),
+    ("Popover", "closeButtonLabel"),
+    ("Dialog", "variant"),
+    ("DropdownMenu", "menuMaxHeight"),
+    ("Selector", "onChange"),
+    ("Selector", "searchPlaceholder"),
+    ("Selector", "emptyText"),
+    ("Selector", "emptySearchText"),
+    ("Selector", "statusVariant"),
+    ("SideNavItem", "selectedIcon"),
+    ("SideNavItem", "onClick"),
+    ("SideNavCollapseButton", "label"),
+    ("SideNavCollapseButton", "collapsible"),
+    ("SideNavCollapseButton", "children"),
+    ("Slider", "min"),
+    ("Slider", "max"),
+    ("Slider", "step"),
+    ("Slider", "minStepsBetweenThumbs"),
+    ("Slider", "disabledMessage"),
+    ("Table", "rowIndexStart"),
+    ("Table", "rowCount"),
+    ("DropdownMenuItem", "endContent"),
+    ("DropdownMenuItem", "href"),
+    ("DropdownMenuItem", "hasCloseOnSelect"),
+    ("DropdownMenuCheckboxItem", "endContent"),
+    ("DropdownMenuCheckboxItem", "isDisabled"),
+    ("DropdownMenuCheckboxItem", "hasCloseOnSelect"),
+    ("DropdownMenuRadioGroup", "hasCloseOnSelect"),
+    ("DropdownMenuRadioItem", "description"),
+    ("DropdownMenuRadioItem", "endContent"),
+    ("TableCell", "colSpan"),
+    ("TableHeaderCell", "colSpan"),
+    ("SelectorOption", "layout"),
+    ("SelectorOption", "endContent"),
+];
+
+#[test]
+fn every_mapped_prop_has_a_case() {
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let exercised = exercised(&repo);
+    let set = |component: &str, prop: &str| exercised.contains(&(component.into(), prop.into()));
+    let mut missing = Vec::new();
+    for (component, props) in cases::supported_props() {
+        for prop in props {
+            if !set(component, prop) && !NO_CASE_YET.contains(&(component, prop)) {
+                missing.push(format!("{component} `{prop}`"));
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "mapped props no parity case sets; add a case for each: {}",
+        missing.join(", ")
+    );
+    let covered: Vec<String> = NO_CASE_YET
+        .iter()
+        .filter(|(component, prop)| set(component, prop))
+        .map(|(component, prop)| format!("{component} `{prop}`"))
+        .collect();
+    assert!(
+        covered.is_empty(),
+        "remove these from NO_CASE_YET, a case sets them now: {}",
+        covered.join(", ")
+    );
+}

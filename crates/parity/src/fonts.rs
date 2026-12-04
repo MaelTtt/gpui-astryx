@@ -36,7 +36,7 @@ impl RecordingTextSystem {
 
     /// Forgets the lines shaped so far. GPUI shapes a line only when its
     /// window's layout cache misses, so a caller records a case by drawing
-    /// a frame without it first.
+    /// frames without it first.
     pub(crate) fn start_recording(&self) {
         self.recorded.lock().expect("recorded").clear();
     }

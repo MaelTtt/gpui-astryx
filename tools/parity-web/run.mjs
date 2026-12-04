@@ -29,7 +29,7 @@ const OPEN_LAYER = ':popover-open, dialog[open]';
 // An overlay case's screenshot, from the case's top-left corner: the case
 // and every box and ink it paints, out to whole pixels, grown by MARGIN.
 // `overlay_shot` in crates/parity/src/format.rs is the same function.
-function captureRect(paint) {
+function captureRect(paint, origin) {
   let [left, top, right, bottom] = [0, 0, paint.size[0], paint.size[1]];
   for (const {rect: [x, y, w, h]} of [...paint.boxes, ...paint.ink]) {
     if (!(w > 0 && h > 0)) continue;
@@ -38,7 +38,10 @@ function captureRect(paint) {
     right = Math.max(right, x + w);
     bottom = Math.max(bottom, y + h);
   }
-  [left, top] = [Math.floor(left) - MARGIN, Math.floor(top) - MARGIN];
+  [left, top] = [
+    Math.max(Math.floor(left) - MARGIN, -Math.floor(origin.x)),
+    Math.max(Math.floor(top) - MARGIN, -Math.floor(origin.y)),
+  ];
   [right, bottom] = [Math.ceil(right) + MARGIN, Math.ceil(bottom) + MARGIN];
   return {x: left, y: top, width: right - left, height: bottom - top};
 }
@@ -284,7 +287,7 @@ async function capture(browser, url, spec, out, combos) {
       // rounded up to a whole pixel as in crates/parity/src/render.rs.
       const snapped = v => Math.ceil(Math.round(v * SCALE) / SCALE);
       const rect = c.overlay
-        ? captureRect(paint)
+        ? captureRect(paint, box)
         : {x: -MARGIN, y: -MARGIN, width: snapped(box.width) + 2 * MARGIN, height: snapped(box.height) + 2 * MARGIN};
       // The GPUI capture keeps the glyphs its screenshot holds whole
       // (`within` in crates/parity/src/render.rs); text spilling out of a

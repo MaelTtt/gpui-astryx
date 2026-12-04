@@ -12,20 +12,20 @@ use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Avatar, AvatarGroup,
     AvatarGroupOverflow, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge, BadgeVariant,
     Banner, BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem,
-    ColorExt as _, ColumnWidth, Context, ControlSize, Dialog, DialogHeader, DialogPurpose, Divider,
-    DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
-    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, ElementSize, Elevation,
-    EnterKeyHint, Heading, IconButton, InputStatus, InteractiveElement as _, IntoElement,
-    ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutPanel, List, ListItem, ListStyle, Modifiers, MouseButton,
-    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
-    ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    Selector, SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
-    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, StatefulInteractiveElement as _,
-    Styled as _, Switch, Tab, TabList, TabListOverflow, Table, TableCell, TableColumn, TableRow,
-    TableRowStatus, TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme,
-    Tooltip, VisualTestContext, Window,
+    ColorExt as _, ColumnWidth, Context, ControlSize, Dialog, DialogHeader, DialogPosition,
+    DialogPurpose, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
+    DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, ElementSize, Elevation, EnterKeyHint, Heading, IconButton, InputStatus,
+    InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
+    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, List, ListItem, ListStyle,
+    Modifiers, MouseButton, ParentElement as _, Popover, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, Render, ScrollDelta, ScrollEvent, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry, SelectorOption,
+    SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
+    StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList, TabListOverflow, Table,
+    TableCell, TableColumn, TableRow, TableRowStatus, TableSortEntry, TestAppContext, Text,
+    TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
     base::Root,
     div, point,
     prelude::FluentBuilder as _,
@@ -164,6 +164,72 @@ fn a_loading_button_ignores_activation_and_shows_a_spinner(cx: &mut TestAppConte
     assert_eq!(rings(cx), 0);
     click(cx, 10.0, 10.0);
     assert_eq!(clicks.get(), 1);
+}
+
+#[gpui::test]
+fn a_click_action_loads_until_it_finishes(cx: &mut TestAppContext) {
+    let runs = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let runs = runs.clone();
+        move || {
+            let runs = runs.clone();
+            Button::new("save", "Save")
+                .click_action(move |_, window, cx| {
+                    runs.set(runs.get() + 1);
+                    let timer = cx
+                        .background_executor()
+                        .timer(std::time::Duration::from_millis(1000));
+                    window.spawn(cx, async move |_| timer.await)
+                })
+                .into_any_element()
+        }
+    });
+    let spinner = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            !window.rendered_scene().paths.is_empty()
+        })
+    };
+    click(cx, 10.0, 10.0);
+    assert_eq!(runs.get(), 1);
+    // The spinner waits `--duration-medium-min`, so a quick action shows none.
+    wait(cx, 50);
+    assert!(!spinner(cx), "the spinner is held back");
+    wait(cx, 400);
+    assert!(spinner(cx), "then it shows");
+    // A fire-once action ignores presses while it runs.
+    click(cx, 10.0, 10.0);
+    press(cx, "space");
+    assert_eq!(runs.get(), 1);
+    wait(cx, 1000);
+    assert!(!spinner(cx), "done, it stops loading");
+    click(cx, 10.0, 10.0);
+    assert_eq!(runs.get(), 2);
+}
+
+#[gpui::test]
+fn an_interruptible_button_takes_presses_while_loading(cx: &mut TestAppContext) {
+    let runs = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let runs = runs.clone();
+        move || {
+            let runs = runs.clone();
+            Button::new("toggle", "Toggle")
+                .interruptible(true)
+                .click_action(move |_, window, cx| {
+                    runs.set(runs.get() + 1);
+                    let timer = cx
+                        .background_executor()
+                        .timer(std::time::Duration::from_millis(1000));
+                    window.spawn(cx, async move |_| timer.await)
+                })
+                .into_any_element()
+        }
+    });
+    click(cx, 10.0, 10.0);
+    wait(cx, 500);
+    click(cx, 10.0, 10.0);
+    assert_eq!(runs.get(), 2);
 }
 
 #[gpui::test]
@@ -1225,6 +1291,54 @@ fn text_input_reports_enter_unless_disabled(cx: &mut TestAppContext) {
     }
 }
 
+#[gpui::test]
+fn the_clear_button_empties_a_text_input_and_focuses_it(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("Ada")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        text_input(&value, &reported, true, |input| {
+            input.width(px(320.0)).has_clear(true)
+        }),
+    );
+
+    // The 20px button ends at the field's inline padding.
+    click(cx, 297.0, FIELD.1);
+    assert_eq!(*reported.borrow(), [""]);
+    assert_eq!(&*value.borrow(), "");
+    // The field took focus, so typing goes into it.
+    cx.simulate_input("G");
+    assert_eq!(&*value.borrow(), "G");
+}
+
+#[gpui::test]
+fn a_read_only_text_input_has_no_clear_button(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("Ada")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        text_input(&value, &reported, true, |input| {
+            input.width(px(320.0)).has_clear(true).read_only(true)
+        }),
+    );
+    click(cx, 297.0, FIELD.1);
+    assert!(reported.borrow().is_empty());
+}
+
+#[gpui::test]
+fn a_disabled_text_input_shows_its_message_on_hover(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        TextInput::new("name", "Name")
+            .value("Ada")
+            .disabled(true)
+            .disabled_message("Only editors can rename")
+            .into_any_element()
+    });
+    hover(cx, FIELD.0, FIELD.1);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "the message shows on hover");
+}
+
 /// Moves the caret to the end of a multi-line field.
 const TO_END: &str = if cfg!(target_os = "macos") {
     "cmd-down"
@@ -1850,6 +1964,54 @@ fn a_dialog_without_an_opener_rises_from_below(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_positioned_dialog_rests_at_its_offsets(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        Dialog::new("dialog")
+            .open(true)
+            .width(px(200.0))
+            .position(DialogPosition {
+                top: Some(px(40.0)),
+                end: Some(px(32.0)),
+                ..DialogPosition::default()
+            })
+            .child(Text::new("Saved."))
+            .into_any_element()
+    });
+    let (_, end) = dialog_entrance(cx);
+    let width = cx.update(|window, _| f32::from(window.viewport_size().width));
+    assert_eq!(end, (width - 32.0 - 200.0, 40.0));
+}
+
+#[gpui::test]
+fn an_inline_dialog_draws_in_place_and_is_no_modal(cx: &mut TestAppContext) {
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let requests = requests.clone();
+        move || {
+            let requests = requests.clone();
+            div()
+                .pt(px(50.0))
+                .child(
+                    Dialog::new("dialog")
+                        .open(true)
+                        .inline(true)
+                        .on_open_change(move |open, _, _| requests.borrow_mut().push(*open))
+                        .child(Text::new("A preview.")),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    // No entrance: it is in place on the first frame.
+    assert_eq!(dialog_surface(cx), Some((0.0, 50.0)));
+    let focused = cx.update(|window, cx| window.focused(cx).is_some());
+    assert!(!focused, "it takes no focus");
+    press(cx, "escape");
+    click(cx, 600.0, 400.0);
+    assert!(requests.borrow().is_empty(), "nothing dismisses it");
+}
+
+#[gpui::test]
 fn a_dialog_opened_by_the_pointer_comes_from_it(cx: &mut TestAppContext) {
     let open = Rc::new(Cell::new(false));
     let cx = mount(cx, {
@@ -2405,6 +2567,25 @@ fn wait(cx: &mut VisualTestContext, ms: u64) {
     cx.run_until_parked();
 }
 
+#[gpui::test]
+fn a_tooltip_can_ignore_focus(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        Tooltip::new("tip", Button::new("go", "Go"))
+            .content("Helpful tooltip text")
+            .focus_trigger(gpui_astryx::TooltipFocusTrigger::Never)
+            .into_any_element()
+    });
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 250);
+    assert!(
+        tooltip_surface(cx).is_none(),
+        "keyboard focus does not open it"
+    );
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "hover still does");
+}
 #[gpui::test]
 fn tooltip_shows_after_the_pointer_rests_and_hides_when_it_leaves(cx: &mut TestAppContext) {
     let shown = Shown::default();
@@ -3080,6 +3261,139 @@ fn tooltip_surface(cx: &mut VisualTestContext) -> Option<(f32, f32)> {
     layer_surface(cx, |t| t.color.background_inverted)
 }
 
+/// The keyboard hint's surface below a control at the window's top: its
+/// opacity and its top, once it shows. The page and a selected segment
+/// share the popover's color, so only a quad below the control counts.
+fn keyboard_hint(cx: &mut VisualTestContext) -> Option<(f32, f32)> {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let surface = cx.tokens().color.background_popover.hsla();
+        let scale = window.scale_factor();
+        // The scene may split a rounded quad into tiles; the topmost is the
+        // surface's edge.
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter_map(|q| {
+                let color = q.background.as_solid()?;
+                let top = q.bounds.origin.y.0 / scale;
+                let same = (color.h - surface.h).abs() < 1e-4
+                    && (color.s - surface.s).abs() < 1e-4
+                    && (color.l - surface.l).abs() < 1e-4;
+                (same && top > 34.0 && q.bounds.size.height.0 / scale < 60.0)
+                    .then(|| (color.a / surface.a, top))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    })
+}
+
+#[gpui::test]
+fn a_segmented_control_shows_its_keyboard_hint_once(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("week")));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, segmented(&value, &changes, false));
+    activate(cx);
+    assert!(keyboard_hint(cx).is_none());
+
+    // Tab into the group: the hint fades in below the focused segment.
+    press(cx, "tab");
+    wait(cx, 200);
+    let (opacity, top) = keyboard_hint(cx).expect("the hint shows on keyboard entry");
+    // The segment is the control's height less the track's 2px padding.
+    let below = cx.update(|_, cx| cx.tokens().size.element_md - 2.0 + cx.tokens().space.s2);
+    assert_eq!(opacity, 1.0);
+    assert!((top - below).abs() < 0.01, "below the segment: {top}");
+
+    // The first arrow key moves on as ever and dismisses the hint.
+    press(cx, "left");
+    assert_eq!(&*value.borrow(), "day");
+    wait(cx, 200);
+    assert!(keyboard_hint(cx).is_none(), "an arrow key dismisses it");
+
+    // Once dismissed, it does not come back for this control.
+    cx.update(|window, cx| window.blur(cx));
+    press(cx, "tab");
+    wait(cx, 200);
+    assert!(keyboard_hint(cx).is_none());
+}
+
+#[gpui::test]
+fn escape_dismisses_the_keyboard_hint_and_leaves_focus(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("week")));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, segmented(&value, &changes, false));
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 200);
+    assert!(keyboard_hint(cx).is_some());
+    press(cx, "escape");
+    wait(cx, 200);
+    assert!(keyboard_hint(cx).is_none());
+    press(cx, "right");
+    assert_eq!(&*value.borrow(), "day", "focus stayed in the group");
+}
+
+#[gpui::test]
+fn a_disabled_segmented_control_shows_its_message_on_hover(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        SegmentedControl::new("view", "View")
+            .value("day")
+            .disabled(true)
+            .disabled_message("Views load after sign-in")
+            .item(SegmentedControlItem::new("day", "Day"))
+            .item(SegmentedControlItem::new("week", "Week"))
+            .into_any_element()
+    });
+    hover(cx, 20.0, 16.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "the message shows on hover");
+}
+
+#[gpui::test]
+fn an_enabled_segmented_control_shows_no_disabled_message(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        SegmentedControl::new("view", "View")
+            .value("day")
+            .disabled_message("Views load after sign-in")
+            .item(SegmentedControlItem::new("day", "Day"))
+            .item(SegmentedControlItem::new("week", "Week"))
+            .into_any_element()
+    });
+    hover(cx, 20.0, 16.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_none());
+}
+#[gpui::test]
+fn a_pointer_focus_shows_no_keyboard_hint(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("week")));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, segmented(&value, &changes, false));
+    activate(cx);
+    click(cx, 50.0, 16.0);
+    wait(cx, 200);
+    assert!(keyboard_hint(cx).is_none());
+}
+
+#[gpui::test]
+fn a_tab_list_shows_its_keyboard_hint_on_keyboard_entry(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("activity")));
+    let picks = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, tab_list(&value, &picks));
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 200);
+    assert!(
+        keyboard_hint(cx).is_some(),
+        "the hint shows on keyboard entry"
+    );
+    // Leaving the list dismisses it.
+    cx.update(|window, cx| window.blur(cx));
+    wait(cx, 200);
+    assert!(keyboard_hint(cx).is_none());
+}
+
 #[gpui::test]
 fn popover_fades_and_slides_in_each_time_it_opens(cx: &mut TestAppContext) {
     let painted = Rc::new(Cell::new(false));
@@ -3102,6 +3416,22 @@ fn popover_fades_and_slides_in_each_time_it_opens(cx: &mut TestAppContext) {
         press(cx, "escape");
         assert!(surface(cx).is_none());
     }
+}
+
+#[gpui::test]
+fn a_popover_flips_above_a_trigger_near_the_window_bottom(cx: &mut TestAppContext) {
+    let painted = Rc::new(Cell::new(false));
+    let build = popover(&painted, |popover| popover);
+    let cx = mount(cx, move || {
+        div().pt(px(250.0)).child(build()).into_any_element()
+    });
+    cx.simulate_resize(gpui_astryx::size(px(300.0), px(300.0)));
+    click(cx, 10.0, 260.0);
+    let fast_max = cx.update(|_, cx| cx.tokens().motion.duration.fast_max.as_millis() as u64);
+    wait(cx, fast_max);
+    let (_, top) = layer_surface(cx, |t| t.color.background_popover).expect("open");
+    // Its 40px content and padding fit above the trigger, not below it.
+    assert!(top + 40.0 < 250.0, "it opens above its trigger: {top}");
 }
 
 #[gpui::test]
@@ -3594,5 +3924,35 @@ fn table_inside_card_clips_bottom_row_to_card_inner_radii(cx: &mut TestAppContex
         row_after.corner_radii.bottom_left.0 == 0.0 && row_after.corner_radii.bottom_right.0 == 0.0,
         "expanded row above detail should have square bottom corners, got {:?}",
         row_after.corner_radii
+    );
+}
+
+#[gpui::test]
+fn an_overflowing_layout_content_settles(cx: &mut TestAppContext) {
+    // The content redraws once when it starts to overflow, to name its
+    // scroll region, and then stays drawn.
+    let renders = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let renders = renders.clone();
+        move || {
+            renders.set(renders.get() + 1);
+            div()
+                .h(px(100.0))
+                .child(
+                    Layout::new()
+                        .content(LayoutContent::new().child(div().h(px(400.0))))
+                        .end(LayoutPanel::new().width(px(80.0)).label("Details")),
+                )
+                .into_any_element()
+        }
+    });
+    wait(cx, 50);
+    let settled = renders.get();
+    wait(cx, 50);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        renders.get() <= settled + 1,
+        "{} > {settled} + 1",
+        renders.get()
     );
 }

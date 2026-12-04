@@ -9,7 +9,7 @@ use gpui::{
     AnyElement, App, ElementId, FocusHandle, IntoElement, ParentElement, Pixels, Point, RenderOnce,
     SharedString, Styled as _, Window,
     base::{
-        AlertDialog,
+        AlertDialog, LayoutDirection,
         motion::{self, Transition},
     },
     div, point,
@@ -62,6 +62,20 @@ astryx_values!(DialogPurpose { Required => "required", Form => "form", Info => "
 const DEFAULT_WIDTH: f32 = 400.0;
 /// Astryx's default `maxHeight`, `75dvh`, as a fraction of the window.
 const DEFAULT_MAX_HEIGHT: f32 = 0.75;
+
+/// Where a [`Dialog`] rests, as Astryx's `DialogPosition`: offsets from the
+/// window's edges, in place of centering. `start` and `end` are the inline
+/// edges, mirrored in a right-to-left layout. An axis with no offset puts
+/// the dialog at the window's top or start edge, as Chrome places a
+/// positioned `<dialog>`; when both offsets of an axis are given, `top` and
+/// `start` win, the dialog keeping its size.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct DialogPosition {
+    pub top: Option<Pixels>,
+    pub bottom: Option<Pixels>,
+    pub start: Option<Pixels>,
+    pub end: Option<Pixels>,
+}
 /// How far Astryx's dialog travels as it enters, from its opener toward the
 /// window's center (`getDialogDirection`'s `distance`).
 const ENTRANCE_DISTANCE: f32 = 16.0;
@@ -98,6 +112,8 @@ pub struct Dialog {
     variant: DialogVariant,
     purpose: DialogPurpose,
     padding: Option<f32>,
+    position: Option<DialogPosition>,
+    inline: bool,
     aria_label: Option<SharedString>,
 }
 
@@ -114,6 +130,8 @@ impl Dialog {
             variant: DialogVariant::default(),
             purpose: DialogPurpose::default(),
             padding: None,
+            position: None,
+            inline: false,
             aria_label: None,
         }
     }
@@ -177,6 +195,24 @@ impl Dialog {
     #[must_use]
     pub fn padding(mut self, padding: f32) -> Self {
         self.padding = Some(padding);
+        self
+    }
+
+    /// Rests the dialog at offsets from the window's edges instead of its
+    /// center. A fullscreen dialog ignores it.
+    #[must_use]
+    pub fn position(mut self, position: DialogPosition) -> Self {
+        self.position = Some(position);
+        self
+    }
+
+    /// Draws the open dialog's surface where it is written, as Astryx's
+    /// `isInline`: no backdrop, no entrance, and none of the modal
+    /// behavior (focus, Escape, the backdrop's dismissal). For previews of
+    /// a dialog in documentation or a gallery.
+    #[must_use]
+    pub fn inline(mut self, inline: bool) -> Self {
+        self.inline = inline;
         self
     }
 
@@ -262,21 +298,28 @@ impl RenderOnce for Dialog {
             })
             .read(cx)
             .clone();
-        let was_open = state.was_open.replace(open);
-        if open && !was_open {
+        let inline = self.inline;
+        // An inline dialog is no modal: it takes no focus and gives none back.
+        let modal = open && !inline;
+        let was_open = state.was_open.replace(modal);
+        if modal && !was_open {
             let opener = window.focused(cx);
             state.from.set(entrance_offset(opener.as_ref(), window));
             *state.opener.borrow_mut() = opener;
             let focus = focus.clone();
             window.defer(cx, move |window, cx| window.focus(&focus, cx));
-        } else if !open && was_open {
+        } else if !modal && was_open {
             let opener = state.opener.borrow_mut().take();
             let inside = window.focused(cx).is_none() || focus.contains_focused(window, cx);
             if let Some(opener) = opener.filter(|_| inside) {
                 window.defer(cx, move |window, cx| window.focus(&opener, cx));
             }
         }
-        let progress = entrance(&self.id, open, window, cx);
+        let progress = if inline {
+            1.0
+        } else {
+            entrance(&self.id, open, window, cx)
+        };
         if !open {
             return div().into_any_element();
         }
@@ -356,16 +399,43 @@ impl RenderOnce for Dialog {
                 .partition(|shadow| shadow.inset)
         };
         // The fullscreen dialog only fades in.
-        let from = if fullscreen {
+        let from = if fullscreen || inline {
             point(px(0.0), px(0.0))
         } else {
             state.from.get()
         };
+        let shift = point(from.x * (1.0 - progress), from.y * (1.0 - progress));
+        let position = self.position.filter(|_| !fullscreen && !inline);
+        let rtl = LayoutDirection::global(cx).is_rtl();
 
         let surface = gpui::base::DialogPopup::new()
-            .relative()
-            .left(from.x * (1.0 - progress))
-            .top(from.y * (1.0 - progress))
+            .map(|this| match position {
+                None => this.relative().left(shift.x).top(shift.y),
+                Some(position) => {
+                    let this = match (position.top, position.bottom) {
+                        (Some(top), _) => this.top(top + shift.y),
+                        (None, Some(bottom)) => this.bottom(bottom - shift.y),
+                        (None, None) => this.top(shift.y),
+                    };
+                    let (from_left, from_right) = if rtl {
+                        (position.end, position.start)
+                    } else {
+                        (position.start, position.end)
+                    };
+                    // The start offset wins, as CSS resolves an over-constrained
+                    // box of a set width; with neither, the start edge.
+                    let this = match (from_left, from_right, rtl) {
+                        (Some(left), _, false) | (Some(left), None, true) => {
+                            this.left(left + shift.x)
+                        }
+                        (_, Some(right), _) => this.right(right - shift.x),
+                        (None, None, false) => this.left(shift.x),
+                        (None, None, true) => this.right(-shift.x),
+                    };
+                    this.absolute()
+                }
+            })
+            .when(inline, |this| this.max_w_full())
             .when(progress < 1.0, |this| this.opacity(progress))
             .flex()
             .flex_col()
@@ -396,6 +466,9 @@ impl RenderOnce for Dialog {
                     .children(children),
             );
         let surface = scope(scoped, surface);
+        if inline {
+            return surface.into_any_element();
+        }
 
         let handler = self.on_open_change;
         let report = move |open: bool, window: &mut Window, cx: &mut App| {
@@ -610,9 +683,16 @@ mod tests {
             .variant(DialogVariant::Fullscreen)
             .purpose(DialogPurpose::Form)
             .padding(8.0)
+            .position(DialogPosition {
+                top: Some(px(40.0)),
+                ..DialogPosition::default()
+            })
+            .inline(true)
             .aria_label("Named")
             .child("Body");
         assert!(dialog.open && dialog.on_open_change.is_some());
+        assert!(dialog.inline);
+        assert_eq!(dialog.position.and_then(|p| p.top), Some(px(40.0)));
         assert_eq!(
             dialog.header.as_ref().map(|h| h.title.as_ref()),
             Some("Title")

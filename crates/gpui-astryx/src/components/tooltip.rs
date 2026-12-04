@@ -3,8 +3,8 @@ use std::{rc::Rc, sync::Arc, time::Duration};
 use astryx_tokens::Component;
 use gpui::{
     AnyElement, App, Bounds, Context, ElementId, FocusHandle, Hsla, InteractiveElement as _,
-    IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window,
+    IntoElement, ParentElement as _, Pixels, Refineable as _, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Task, Window,
     base::{
         Align, LayoutDirection, Placement, Positioner, TestSupportExt as _,
         motion::{self, Transition},
@@ -14,7 +14,7 @@ use gpui::{
     px,
 };
 
-use super::{PopoverAlignment, PopoverPlacement, focus::is_focus_visible};
+use super::{PopoverAlignment, PopoverPlacement, astryx_values, focus::is_focus_visible};
 use crate::{
     AstryxStyled as _,
     scope::{scope, scoped_tokens},
@@ -39,6 +39,24 @@ enum Trigger {
     Element(AnyElement),
     Text(SharedString),
 }
+
+/// Which focus opens a [`Tooltip`], as Astryx's `focusTrigger`. Only
+/// keyboard (focus-visible) focus ever does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TooltipFocusTrigger {
+    /// Focus on the trigger. Astryx leaves out focus on an element inside a
+    /// trigger that is not focusable itself; a wrapper cannot read the
+    /// trigger's focus handle to tell the two apart, so here it is
+    /// [`Always`](Self::Always).
+    #[default]
+    Auto,
+    /// Focus on the trigger or anything inside it.
+    Always,
+    /// No focus: for a composite widget, whose items show their own hints.
+    Never,
+}
+
+astryx_values!(TooltipFocusTrigger { Auto => "auto", Always => "always", Never => "never" });
 
 /// A short hint that opens next to its trigger on hover or keyboard focus,
 /// as Astryx's `Tooltip`: an inverted surface (the inverted background, the
@@ -67,6 +85,8 @@ pub struct Tooltip {
     default_open: bool,
     on_open_change: Option<OpenChange>,
     hover_indication: bool,
+    focus_trigger: TooltipFocusTrigger,
+    trigger_style: StyleRefinement,
 }
 
 impl Tooltip {
@@ -97,6 +117,8 @@ impl Tooltip {
             default_open: false,
             on_open_change: None,
             hover_indication: true,
+            focus_trigger: TooltipFocusTrigger::Auto,
+            trigger_style: StyleRefinement::default(),
         }
     }
 
@@ -182,6 +204,22 @@ impl Tooltip {
         self.hover_indication = hover_indication;
         self
     }
+
+    /// Which keyboard focus opens it: focus on or inside the trigger by
+    /// default.
+    #[must_use]
+    pub fn focus_trigger(mut self, focus_trigger: TooltipFocusTrigger) -> Self {
+        self.focus_trigger = focus_trigger;
+        self
+    }
+
+    /// Sizes the box around the trigger, for a trigger that fills or is
+    /// capped by its container.
+    #[must_use]
+    pub(crate) fn trigger_style(mut self, style: StyleRefinement) -> Self {
+        self.trigger_style = style;
+        self
+    }
 }
 
 /// A tooltip's state across frames.
@@ -197,6 +235,7 @@ struct TooltipState {
     /// What the last render said.
     controlled: Option<bool>,
     enabled: bool,
+    opens_on_focus: bool,
     delay: Duration,
     hide_delay: Duration,
     on_open_change: Option<OpenChange>,
@@ -222,6 +261,7 @@ impl TooltipState {
             focus,
             controlled: None,
             enabled: true,
+            opens_on_focus: true,
             delay: Duration::ZERO,
             hide_delay: Duration::ZERO,
             on_open_change: None,
@@ -250,7 +290,7 @@ impl TooltipState {
     /// Astryx shows a tooltip on focus that matches `:focus-visible`: after
     /// keyboard input. Held closed, it reports the request instead.
     fn focus_in(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        if !self.enabled || !window.last_input_was_keyboard() {
+        if !self.enabled || !self.opens_on_focus || !window.last_input_was_keyboard() {
             return;
         }
         match self.controlled {
@@ -386,6 +426,7 @@ impl RenderOnce for Tooltip {
             state.hide_delay = self.hide_delay;
             state.on_open_change = self.on_open_change;
             state.enabled = self.enabled;
+            state.opens_on_focus = self.focus_trigger != TooltipFocusTrigger::Never;
             let hide = !self.enabled && self.open.is_none() && state.shown;
             if hide {
                 state.shown = false;
@@ -514,6 +555,10 @@ impl RenderOnce for Tooltip {
                 .size_full(),
             )
             .children(surface)
+            .map(|mut this| {
+                this.style().refine(&self.trigger_style);
+                this
+            })
     }
 }
 

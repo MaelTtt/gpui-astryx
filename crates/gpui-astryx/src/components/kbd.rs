@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// The border under a key, from Astryx's `Kbd.tsx`.
-const KEY_BORDER_BOTTOM: f32 = 2.0;
+pub(crate) const KEY_BORDER_BOTTOM: f32 = 2.0;
 
 /// A keyboard shortcut as Astryx's `Kbd`: one key cap per key of `keys`.
 ///

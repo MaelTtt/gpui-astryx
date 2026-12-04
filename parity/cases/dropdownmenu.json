@@ -149,6 +149,20 @@
         {"component": "DropdownMenuItem", "props": {"label": "Reset"}},
         {"component": "DropdownMenuCheckboxItem", "props": {"label": "Owner", "value": true}}
       ]
+    },
+    {
+      "name": "end-start",
+      "overlay": true,
+      "at": [24, 100],
+      "props": {"isMenuOpen": true, "placement": "end", "alignment": "start", "button": {"label": "Actions"}},
+      "children": [{"component": "DropdownMenuItem", "props": {"label": "Edit"}}, {"component": "DropdownMenuItem", "props": {"label": "Duplicate"}}, {"component": "DropdownMenuItem", "props": {"label": "Archive"}}]
+    },
+    {
+      "name": "flips-above",
+      "overlay": true,
+      "at": [24, 700],
+      "props": {"isMenuOpen": true, "button": {"label": "Actions"}},
+      "children": [{"component": "DropdownMenuItem", "props": {"label": "Edit"}}, {"component": "DropdownMenuItem", "props": {"label": "Duplicate"}}, {"component": "DropdownMenuItem", "props": {"label": "Archive"}}]
     }
   ]
 }

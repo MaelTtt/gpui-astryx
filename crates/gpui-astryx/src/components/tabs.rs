@@ -22,6 +22,7 @@ use super::{
     ElementSize, astryx_values,
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon},
+    keyboard_hint::KeyboardHint,
 };
 use crate::{
     AstryxStyled as _,
@@ -423,6 +424,14 @@ impl RenderOnce for TabList {
             .iter()
             .zip(&handles)
             .any(|(tab, handle)| !tab.disabled && is_focus_visible(handle, window));
+        let hint = KeyboardHint::new(
+            &self.id,
+            true,
+            focused.is_some(),
+            focused.is_some_and(|i| is_focus_visible(&handles[i], window)),
+            window,
+            cx,
+        );
 
         // A scrolling strip clips at its padding box, and the focus ring and
         // the indicator paint outside a tab. As in Astryx, the strip pads by
@@ -629,7 +638,8 @@ impl RenderOnce for TabList {
                     .when(shown > 0.0, |this| {
                         this.child(indicator(c.accent, shown, drop, t.space.s3, t.radius.full))
                     })
-                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0));
+                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
+                    .when(focused == Some(i), |this| this.child(hint.measure()));
                 if scrolls {
                     Measured {
                         child: tab.into_any_element(),
@@ -645,6 +655,7 @@ impl RenderOnce for TabList {
 
         let tab_strip = gpui::base::Tabs::new(self.id.clone())
             .aria_label(label)
+            .capture_key_down(hint.on_key_down())
             .flex()
             .items_stretch()
             .self_start()
@@ -783,6 +794,7 @@ impl RenderOnce for TabList {
             .child(tab_strip)
             .children(fades.into_iter().flatten())
             .children(arrows.into_iter().flatten())
+            .children(hint.element(cx))
             .map(|mut this| {
                 this.style().refine(&style);
                 this

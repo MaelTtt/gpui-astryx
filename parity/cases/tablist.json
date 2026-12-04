@@ -83,6 +83,12 @@
        {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
        {"component": "Tab", "props": {"label": "Team", "value": "team"}}
      ]},
+    {"name": "focus-hint", "props": {"value": "home"}, "state": "focus", "overlay": true,
+     "fuzzy": {"pixels": 2, "maxDelta": 33, "rect": [8, 45, 44, 20], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so only GPUI's shaft clears the half-contrast ink threshold, and in chocolate a few shaft pixels differ"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}}
+     ]},
     {"name": "focus-divider", "props": {"value": "home", "hasDivider": true}, "state": "focus", "keys": ["Escape"],
      "children": [
        {"component": "Tab", "props": {"label": "Home", "value": "home"}},

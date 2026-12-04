@@ -267,6 +267,12 @@
         "placement": "below",
         "width": 220
       }
+    },
+    {
+      "name": "open-flips-above",
+      "overlay": true,
+      "at": [24, 680],
+      "props": {"label": "Fruit", "options": ["Apple", "Banana", "Orange"], "value": "Banana", "placement": "below", "isDefaultOpen": true, "width": 220}
     }
   ]
 }

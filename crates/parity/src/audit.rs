@@ -5,8 +5,8 @@
 use std::{collections::BTreeMap, fs, path::PathBuf};
 
 use gpui_astryx::{
-    AnyElement, AstryxStyled as _, Context, IntoElement, ParentElement as _, Render,
-    TestAppContext, Theme, Window, div,
+    ActiveTheme as _, AnyElement, AstryxStyled as _, Context, IntoElement, ParentElement as _,
+    Render, TestAppContext, Theme, Window, div,
     tokens::{Component, Mode, audit, themes},
 };
 
@@ -41,8 +41,13 @@ impl Render for Page {
                     .iter()
                     .enumerate()
                     .map(|(i, (component, case))| -> AnyElement {
-                        cases::build(component, case, format!("case-{i}").into())
-                            .unwrap_or_else(|e| panic!("{component} {}: {e}", case.name))
+                        cases::build(
+                            component,
+                            case,
+                            format!("case-{i}").into(),
+                            Some(cx.tokens()),
+                        )
+                        .unwrap_or_else(|e| panic!("{component} {}: {e}", case.name))
                     }),
             )
     }

@@ -27,6 +27,11 @@ type Result<T, E = String> = std::result::Result<T, E>;
 /// targets count as ported: TextInput and TextArea sit in a Field.
 const COMPOSED: &[&str] = &["Field", "FieldStatus", "EmptyState"];
 
+/// Astryx's shared hooks whose built-in text a ported component shows or
+/// announces: the keyboard hint (SegmentedControl, TabList) and the scroll
+/// region's name (Layout).
+const PORTED_HOOKS: &[&str] = &["hooks/useKeyboardHint", "hooks/useScrollRegionProps"];
+
 /// Theme targets a ported component renders that no contract lists:
 /// RadioList's rows are Astryx `Item`s, which carry the radio's props.
 const UNLISTED_TARGETS: &[&str] = &["item"];
@@ -113,7 +118,11 @@ fn render_messages(json: &Value, components: &[String], out: &mut String) -> Res
         .as_object()
         .ok_or("tokens.json has no English messages")?;
     let mut keys = BTreeSet::new();
-    for component in components {
+    for component in components
+        .iter()
+        .map(String::as_str)
+        .chain(PORTED_HOOKS.iter().copied())
+    {
         // A component without built-in text has no list.
         if let Some(list) = messages["components"][component].as_array() {
             for key in list {

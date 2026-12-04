@@ -17,7 +17,7 @@ use gpui::{
 
 use super::{
     AstryxValue as _, ElementSize, InputStatus, astryx_values,
-    field::{Field, Optionality},
+    field::{Field, FieldStatusVariant, Optionality},
     focus::is_focus_visible,
     icon::{Glyph, icon},
     text_input::InputStatusType,
@@ -188,16 +188,26 @@ impl FieldProps {
         }
     }
 
-    /// The label and description above `control` and the status attached
-    /// under it (Astryx's `Field`), at the field's width.
-    pub(super) fn wrap(self, control: impl IntoElement, t: &Tokens, cx: &App) -> Div {
+    /// The label and description above `control` and the status under it
+    /// as `variant` shows it (Astryx's `Field`), at the field's width.
+    pub(super) fn wrap(
+        self,
+        control: impl IntoElement,
+        variant: FieldStatusVariant,
+        t: &Tokens,
+        cx: &App,
+    ) -> Div {
         let overlap = self.size.element(t) / 2.0;
         Field {
             description: self.description,
             label_hidden: self.label_hidden,
             disabled: self.disabled,
             optionality: Optionality::new(self.optional, self.required),
-            status: self.status.and_then(|status| status.attached(overlap)),
+            status: self.status.and_then(|status| match variant {
+                FieldStatusVariant::Attached => status.attached(overlap),
+                FieldStatusVariant::Detached => status.detached(),
+                FieldStatusVariant::Tooltip => None,
+            }),
             ..Field::new(self.label)
         }
         .render(control, cx)
