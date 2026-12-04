@@ -20,9 +20,10 @@ use gpui_astryx::{
     ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, ScrollDelta, ScrollEvent,
     SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
     SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
-    SideNavSection, Spinner, SpinnerShade, SpinnerSize, StatefulInteractiveElement as _,
-    Styled as _, Switch, Tab, TabList, TabListOverflow, TestAppContext, Text, TextArea, TextInput,
-    TextRole, Theme, Tooltip, VisualTestContext, Window,
+    SideNavSection, Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade,
+    SpinnerSize, StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList,
+    TabListOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip,
+    VisualTestContext, Window,
     base::Root,
     div, point,
     prelude::FluentBuilder as _,
@@ -2468,6 +2469,16 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
             )
             .child(Divider::vertical().variant(DividerVariant::Strong))
             .child(Switch::new("s", "On").checked(true).size(ControlSize::Sm))
+            .child(
+                Slider::new("sl", "Volume")
+                    .value((25.0, 75.0))
+                    .value_display(SliderValueDisplay::Text)
+                    .marks([
+                        SliderMark::new(0.0).label("0"),
+                        SliderMark::new(100.0).label("100"),
+                    ])
+                    .width(px(200.0)),
+            )
             .child(Checkbox::new("c", "On").checked(true))
             .child(Checkbox::new("m", "Some").indeterminate(true))
             .child(
@@ -2872,4 +2883,160 @@ fn tooltip_fades_and_slides_in_unless_motion_is_reduced(cx: &mut TestAppContext)
         Some((1.0, end)),
         "under reduced motion it appears in place at once"
     );
+}
+#[gpui::test]
+fn slider_steps_with_keyboard_and_reports_change_and_end(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(50.0_f32));
+    let changes = Rc::new(RefCell::new(Vec::<SliderValue>::new()));
+    let ends = Rc::new(RefCell::new(Vec::<SliderValue>::new()));
+    let cx = mount_in_root(cx, {
+        let value = value.clone();
+        let changes = changes.clone();
+        let ends = ends.clone();
+        move || {
+            let v = value.clone();
+            let c = changes.clone();
+            let e = ends.clone();
+            Slider::new("vol", "Volume")
+                .value(value.get())
+                .min(0.0)
+                .max(100.0)
+                .step(5.0)
+                .width(px(200.0))
+                .on_change(move |next, _, _| {
+                    v.set(next.end());
+                    c.borrow_mut().push(*next);
+                })
+                .on_change_end(move |next, _, _| {
+                    e.borrow_mut().push(*next);
+                })
+                .into_any_element()
+        }
+    });
+
+    press(cx, "tab");
+    press(cx, "right");
+    assert_eq!(value.get(), 55.0);
+    press(cx, "left");
+    assert_eq!(value.get(), 50.0);
+    press(cx, "pageup");
+    assert_eq!(value.get(), 100.0);
+    press(cx, "home");
+    assert_eq!(value.get(), 0.0);
+    press(cx, "end");
+    assert_eq!(value.get(), 100.0);
+
+    assert_eq!(
+        *changes.borrow(),
+        vec![
+            SliderValue::Single(55.0),
+            SliderValue::Single(50.0),
+            SliderValue::Single(100.0),
+            SliderValue::Single(0.0),
+            SliderValue::Single(100.0),
+        ]
+    );
+    assert_eq!(*ends.borrow(), *changes.borrow());
+}
+
+#[gpui::test]
+fn range_slider_steps_each_thumb_and_enforces_min_steps_between_thumbs(cx: &mut TestAppContext) {
+    let range = Rc::new(Cell::new((30.0_f32, 50.0_f32)));
+    let cx = mount_in_root(cx, {
+        let range = range.clone();
+        move || {
+            let r = range.clone();
+            Slider::new("price", "Price")
+                .value(range.get())
+                .min(0.0)
+                .max(100.0)
+                .step(5.0)
+                .min_steps_between_thumbs(2)
+                .width(px(200.0))
+                .on_change(move |next, _, _| {
+                    r.set((next.start(), next.end()));
+                })
+                .into_any_element()
+        }
+    });
+
+    // First Tab lands on the minimum (start) thumb.
+    press(cx, "tab");
+    press(cx, "right");
+    assert_eq!(range.get(), (35.0, 50.0));
+    press(cx, "right");
+    assert_eq!(range.get(), (40.0, 50.0));
+    // Further right is blocked by min_steps_between_thumbs = 2 (gap = 10).
+    press(cx, "right");
+    assert_eq!(range.get(), (40.0, 50.0));
+
+    // Second Tab moves to the maximum (end) thumb.
+    press(cx, "tab");
+    press(cx, "left");
+    assert_eq!(range.get(), (40.0, 50.0), "end thumb stops at min gap");
+    press(cx, "right");
+    assert_eq!(range.get(), (40.0, 55.0));
+}
+
+#[gpui::test]
+fn slider_value_tooltip_opens_on_focus_and_closes_on_escape(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .pt(px(80.0))
+            .child(
+                Slider::new("tip-slider", "Level")
+                    .value(42.0)
+                    .width(px(200.0)),
+            )
+            .into_any_element()
+    });
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    assert!(tooltip_surface(cx).is_none());
+
+    press(cx, "tab");
+    // Draw once more so Tooltip paints after measuring its trigger bounds.
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        tooltip_surface(cx).is_some(),
+        "value tooltip opens when thumb receives keyboard focus"
+    );
+
+    press(cx, "escape");
+    assert!(
+        tooltip_surface(cx).is_none(),
+        "Escape dismisses the focused value tooltip"
+    );
+}
+
+#[gpui::test]
+fn disabled_slider_refuses_keys_and_shows_disabled_message_on_focus(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(50.0_f32));
+    let cx = mount_in_root(cx, {
+        let value = value.clone();
+        move || {
+            let v = value.clone();
+            div()
+                .pt(px(80.0))
+                .child(
+                    Slider::new("locked", "Locked")
+                        .value(value.get())
+                        .disabled(true)
+                        .disabled_message("Locked while sharing")
+                        .width(px(200.0))
+                        .on_change(move |next, _, _| v.set(next.end())),
+                )
+                .into_any_element()
+        }
+    });
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+
+    press(cx, "tab");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        tooltip_surface(cx).is_some(),
+        "disabled_message tooltip opens on keyboard focus"
+    );
+
+    press(cx, "right");
+    assert_eq!(value.get(), 50.0, "disabled slider ignores arrow keys");
 }

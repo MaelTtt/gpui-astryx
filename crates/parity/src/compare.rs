@@ -950,7 +950,10 @@ fn compare_box(
         width,
         g.rect[2],
         TOLERANCE.geometry,
-        [0.0, runs.stretch(w.rect)],
+        [
+            runs.after(w.rect[0] + w.rect[2], w.rect[1], w.rect[1] + w.rect[3]),
+            runs.stretch(w.rect),
+        ],
         Some(w.rect),
     );
     num(

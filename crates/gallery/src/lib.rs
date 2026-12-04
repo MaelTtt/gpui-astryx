@@ -41,6 +41,9 @@ pub struct Gallery {
     sort_by: SharedString,
     nav_selected: SharedString,
     nav_collapsed: bool,
+    slider_volume: f32,
+    slider_range: (f32, f32),
+    slider_gain: f32,
 }
 
 impl Default for Gallery {
@@ -85,6 +88,9 @@ impl Gallery {
             sort_by: "Newest".into(),
             nav_selected: "dashboard".into(),
             nav_collapsed: false,
+            slider_volume: 60.0,
+            slider_range: (25.0, 75.0),
+            slider_gain: 40.0,
         }
     }
 
@@ -1221,6 +1227,74 @@ impl Render for Gallery {
                         )),
                     )),
             );
+        let volume = self.slider_volume;
+        let price_range = self.slider_range;
+        let gain = self.slider_gain;
+        let sliders = div()
+            .flex()
+            .flex_col()
+            .gap(px(t.space.s4))
+            .child(
+                Slider::new("gallery-volume", "Volume")
+                    .description("Tooltip on hover, focus, or drag")
+                    .value(volume)
+                    .width(px(300.0))
+                    .format_value(|v| SharedString::from(format!("{v:.0}%")))
+                    .on_change(cx.listener(|this, next: &SliderValue, _, cx| {
+                        this.slider_volume = next.end();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Slider::new("gallery-range", "Price range")
+                    .value(price_range)
+                    .min(0.0)
+                    .max(100.0)
+                    .step(5.0)
+                    .min_steps_between_thumbs(2)
+                    .value_display(SliderValueDisplay::Text)
+                    .format_value(|v| SharedString::from(format!("${v:.0}")))
+                    .marks([
+                        SliderMark::new(0.0).label("$0"),
+                        SliderMark::new(50.0).label("$50"),
+                        SliderMark::new(100.0).label("$100"),
+                    ])
+                    .width(px(300.0))
+                    .on_change(cx.listener(|this, next: &SliderValue, _, cx| {
+                        this.slider_range = (next.start(), next.end());
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(px(t.space.s6))
+                    .child(
+                        Slider::new("gallery-gain", "Gain")
+                            .vertical()
+                            .value(gain)
+                            .value_display(SliderValueDisplay::Text)
+                            .marks([
+                                SliderMark::new(0.0).label("0"),
+                                SliderMark::new(50.0).label("50"),
+                                SliderMark::new(100.0).label("100"),
+                            ])
+                            .width(px(90.0))
+                            .on_change(cx.listener(|this, next: &SliderValue, _, cx| {
+                                this.slider_gain = next.end();
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Slider::new("gallery-locked", "Output limit")
+                            .value(75.0)
+                            .disabled(true)
+                            .disabled_message("Locked while sharing audio")
+                            .value_display(SliderValueDisplay::Text)
+                            .width(px(180.0)),
+                    ),
+            );
         let nav_selected = self.nav_selected.clone();
         let nav_collapsed = self.nav_collapsed;
         let pick_nav = |key: &'static str| {
@@ -1414,6 +1488,11 @@ impl Render for Gallery {
                                         "ProgressBar",
                                         "Determinate with marks, variants, indeterminate and disabled.",
                                         progress,
+                                    ))
+                                    .child(section(
+                                        "Slider",
+                                        "Single, range, marks, vertical and disabled sliders.",
+                                        sliders,
                                     ))
                                     .child(section(
                                         "Spinner",

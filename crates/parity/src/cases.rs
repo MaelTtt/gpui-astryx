@@ -22,9 +22,10 @@ use gpui_astryx::{
     ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
     SegmentedControlLayout, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
     SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Spinner, SpinnerShade, SpinnerSize, Styled as _,
-    Switch, Tab, TabList, TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput,
-    TextRole, Tooltip, prelude::FluentBuilder as _, px,
+    SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
+    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList,
+    TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -79,6 +80,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<SideNavSectionProps>("SideNavSection", true, side_nav_section),
     mapping::<SideNavItemProps>("SideNavItem", true, side_nav_item),
     mapping::<SideNavCollapseButtonProps>("SideNavCollapseButton", true, side_nav_collapse_button),
+    mapping::<SliderProps>("Slider", false, slider),
 ];
 
 const fn mapping<T: DeserializeOwned>(
@@ -2180,6 +2182,88 @@ fn side_nav_collapse_button(
     Ok(btn.into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SliderValueProp {
+    Single(f32),
+    Range([f32; 2]),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SliderMarkProp {
+    value: f32,
+    label: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SliderProps {
+    label: String,
+    value: SliderValueProp,
+    min: Option<f32>,
+    max: Option<f32>,
+    step: Option<f32>,
+    orientation: Option<Astryx<Axis>>,
+    #[serde(default)]
+    value_display: Astryx<SliderValueDisplay>,
+    marks: Option<Vec<SliderMarkProp>>,
+    min_steps_between_thumbs: Option<u32>,
+    #[serde(default)]
+    is_disabled: bool,
+    disabled_message: Option<String>,
+    description: Option<String>,
+    #[serde(default)]
+    is_label_hidden: bool,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    status: Option<StatusProps>,
+    width: Option<f32>,
+}
+
+fn slider(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SliderProps = parse(props)?;
+    let value = match p.value {
+        SliderValueProp::Single(v) => SliderValue::Single(v),
+        SliderValueProp::Range([start, end]) => SliderValue::Range(start, end),
+    };
+    let marks = p.marks.map(|list| {
+        list.into_iter()
+            .map(|m| {
+                let mark = SliderMark::new(m.value);
+                match m.label {
+                    Some(label) => mark.label(label),
+                    None => mark,
+                }
+            })
+            .collect::<Vec<_>>()
+    });
+    Ok(Slider::new(id, p.label)
+        .value(value)
+        .when_some(p.min, Slider::min)
+        .when_some(p.max, Slider::max)
+        .when_some(p.step, Slider::step)
+        .when_some(p.orientation, |s, o| s.orientation(o.0))
+        .value_display(p.value_display.0)
+        .when_some(marks, Slider::marks)
+        .when_some(p.min_steps_between_thumbs, Slider::min_steps_between_thumbs)
+        .disabled(p.is_disabled)
+        .when_some(p.disabled_message, Slider::disabled_message)
+        .when_some(p.description, Slider::description)
+        .label_hidden(p.is_label_hidden)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .when_some(p.status, |s, st| s.status(st.status()))
+        .when_some(p.width, |s, width| s.width(px(width)))
+        .into_any_element())
+}
+
 /// A case's `children`: text, one child component, or a list of them.
 struct Children<'a> {
     value: Option<&'a Value>,
@@ -2286,8 +2370,8 @@ mod tests {
         DropdownMenuItemVariant, ElementSize, Elevation, EnterKeyHint, FieldStatusVariant,
         InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle,
         PopoverAlignment, PopoverPlacement, ProgressBarVariant, SegmentedControlLayout,
-        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SpinnerShade,
-        SpinnerSize, TabListLayout, TabListOverflow, TextColor, TextRole,
+        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SliderValueDisplay,
+        SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow, TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -2433,6 +2517,8 @@ mod tests {
             ),
             ("Selector", "placement", names::<PopoverPlacement>()),
             ("SelectorOption", "layout", names::<SelectorOptionLayout>()),
+            ("Slider", "orientation", names::<Axis>()),
+            ("Slider", "valueDisplay", names::<SliderValueDisplay>()),
         ];
         let mut problems = Vec::new();
         for (component, prop, ours) in checks {

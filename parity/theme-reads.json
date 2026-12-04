@@ -326,6 +326,18 @@
         "--*"
       ]
     },
+    "slider": {
+      "reads": []
+    },
+    "slider-control": {
+      "reads": []
+    },
+    "slider-thumb": {
+      "reads": []
+    },
+    "slider-track": {
+      "reads": []
+    },
     "spinner": {
       "reads": []
     },
