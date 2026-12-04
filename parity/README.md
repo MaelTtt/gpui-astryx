@@ -8,14 +8,18 @@ It exits 0 only when every case matches.
 cargo xtask parity Button                          # all 8 themes, light and dark
 cargo xtask parity Badge --theme neutral --mode dark
 cargo xtask parity all                             # every file in parity/cases
-cargo xtask parity RadioList --case horizontal,sm  # only these cases
+cargo xtask parity RadioList --case horizontal,sm  # render and compare only these cases
 cargo xtask parity Text --fresh                    # recapture the web side
 ```
 
 A web capture is reused while nothing it depends on changed: the case file,
 the `tools/parity-web` harness, the `tools` lockfile, `$CHROME`, and the
-theme and mode (a hash of them is `web.key` next to each `web.json`). Components run
-in parallel, each with its own Chrome, so `all` mostly costs the GPUI side.
+theme and mode (a hash of them is `web.key` next to each `web.json`). `--case`
+narrows the GPUI side only: a stale web capture is recaptured whole. Each run
+first copies the case file to `target/parity/<component>/cases.json`, which both
+sides read, so editing a case file mid-run cannot split them. Under `all`, a
+few components run in parallel and share the Chrome instances a lone component
+would get (half the cores, at most 4), so `all` mostly costs the GPUI side.
 The optimized dev profile for the rasterizer and PNG crates (root
 `Cargo.toml`) keeps that side fast in debug builds.
 

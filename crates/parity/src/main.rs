@@ -92,6 +92,20 @@ fn run() -> Result<bool, String> {
                 file.cases.len()
             ));
         }
+        // A web capture from an older case file can have the same count.
+        if let Some((w, c)) = web
+            .cases
+            .iter()
+            .zip(&file.cases)
+            .find(|(w, c)| w.name != c.name)
+        {
+            return Err(format!(
+                "{}: web captured case `{}` where the case file has `{}`; recapture with --fresh",
+                dir.display(),
+                w.name,
+                c.name
+            ));
+        }
         let mut all: Vec<_> = web.cases.drain(..).map(Some).collect();
         web.cases = selected.iter().filter_map(|&i| all[i].take()).collect();
         results.extend(compare::compare(&chosen, &web, &read("gpui.json")?, &dir)?);
