@@ -1,6 +1,30 @@
 {
   "about": "For each ported Astryx theme target: the theme rule properties gpui-astryx reads (`--*` is every scoped token), and exported ones it deliberately leaves unread. Written by the every_theme_rule_is_read test in crates/parity.",
   "targets": {
+    "avatar": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "avatar-fallback": {
+      "reads": [
+        "background-color",
+        "color",
+        "font-size",
+        "font-weight"
+      ]
+    },
+    "avatar-status-dot": {
+      "reads": [
+        "background-color",
+        "color"
+      ]
+    },
+    "avatar-status-dot-glyph": {
+      "reads": [
+        "color"
+      ]
+    },
     "badge": {
       "reads": [
         "background-color",

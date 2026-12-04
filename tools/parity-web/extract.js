@@ -608,6 +608,28 @@ export function extractCase(root) {
       mirror.remove();
     }
   }
+  // The radii a box shows: a corner that meets a rounded corner of an
+  // ancestor's overflow clip is cut to that curve, as a plate clipped by
+  // an Avatar's or a Card's rounded content box. GPUI rounds such a box
+  // itself, so it reports the radius it paints with. A corner the box
+  // paints nothing at (no fill, no border on either side meeting there)
+  // shows no curve, so it keeps its own radius.
+  function clipRadii(shown, rad, clip, filled, border) {
+    if (!clip?.rounded?.length) return rad;
+    const corners = [
+      [shown.left, shown.top],
+      [shown.right, shown.top],
+      [shown.right, shown.bottom],
+      [shown.left, shown.bottom],
+    ];
+    const sides = [[0, 3], [0, 1], [2, 1], [2, 3]];
+    return rad.map((own, i) => {
+      if (!filled && !sides[i].some(s => border[s] > 0)) return own;
+      const [x, y] = corners[i];
+      const cut = clip.rounded.find(c => c.corner === i && Math.abs(c.x - x) < 0.5 && Math.abs(c.y - y) < 0.5);
+      return cut ? Math.max(own, cut.r) : own;
+    });
+  }
   // A box's background, border, shadows and outline. `r` is its border box
   // on the page.
   function paintBox(cs, r, opacity, clip, what) {
@@ -632,7 +654,7 @@ export function extractCase(root) {
         ...(gradient ? {gradient} : {}),
         border,
         borderColor: borderColors[0] ?? null,
-        radii: rad,
+        radii: clipRadii(shown, rad, clip, Boolean(background || gradient), border),
         what,
         ...(opacity < 1 ? {opacity} : {}),
       });
@@ -807,6 +829,30 @@ export function extractCase(root) {
         bottom: clipY ? r.bottom : Infinity,
       };
       childClip = intersect(own, clip);
+      // Both axes clip to the padding box, rounded by the inner radii.
+      const outer = radii(cs, r.width, r.height);
+      if (clipX && clipY && outer.some(v => v > 0)) {
+        const [bt, brw, bb, bl] = [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map(px);
+        const inner = [
+          outer[0] - Math.max(bt, bl),
+          outer[1] - Math.max(bt, brw),
+          outer[2] - Math.max(bb, brw),
+          outer[3] - Math.max(bb, bl),
+        ];
+        const pad = {left: r.left + bl, top: r.top + bt, right: r.right - brw, bottom: r.bottom - bb};
+        const at = [
+          [pad.left, pad.top],
+          [pad.right, pad.top],
+          [pad.right, pad.bottom],
+          [pad.left, pad.bottom],
+        ];
+        childClip.rounded = [
+          ...(clip?.rounded ?? []),
+          ...inner.flatMap((v, corner) => (v > 0 ? [{corner, x: at[corner][0], y: at[corner][1], r: round(v)}] : [])),
+        ];
+      } else if (clip?.rounded) {
+        childClip.rounded = clip.rounded;
+      }
     }
     const after = boxed ? materializePseudo(el, '::after') : null;
     for (const child of el.childNodes) {

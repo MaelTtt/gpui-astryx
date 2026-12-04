@@ -9,22 +9,22 @@ use std::{
 };
 
 use gpui_astryx::{
-    ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Badge, BadgeVariant, Banner,
-    BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem, ColorExt as _,
-    ColumnWidth, Context, ControlSize, Dialog, DialogHeader, DialogPurpose, Divider,
-    DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
-    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, ElementSize, Elevation,
-    EnterKeyHint, Heading, IconButton, InputStatus, InteractiveElement as _, IntoElement,
-    ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutPanel, List, ListItem, ListStyle, Modifiers, MouseButton,
-    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
-    ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    Selector, SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
-    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, StatefulInteractiveElement as _,
-    Styled as _, Switch, Tab, TabList, TabListOverflow, Table, TableCell, TableColumn, TableRow,
-    TableRowStatus, TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme,
-    Tooltip, VisualTestContext, Window,
+    ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Avatar, AvatarSize,
+    AvatarStatusDot, AvatarStatusDotVariant, Badge, BadgeVariant, Banner, BannerStatus, Button,
+    ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem, ColorExt as _, ColumnWidth, Context,
+    ControlSize, Dialog, DialogHeader, DialogPurpose, Divider, DividerVariant, DropdownMenu,
+    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant,
+    DropdownMenuRadioGroup, DropdownMenuRadioItem, ElementSize, Elevation, EnterKeyHint, Heading,
+    IconButton, InputStatus, InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent,
+    KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, List,
+    ListItem, ListStyle, Modifiers, MouseButton, ParentElement as _, Popover, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, Render, ScrollDelta, ScrollEvent,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
+    SideNavSection, Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade,
+    SpinnerSize, StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList,
+    TabListOverflow, Table, TableCell, TableColumn, TableRow, TableRowStatus, TableSortEntry,
+    TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
     base::Root,
     div, point,
     prelude::FluentBuilder as _,
@@ -238,6 +238,121 @@ fn a_link_button_opens_its_href_unless_disabled(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui::test]
+fn avatar_clicks_by_pointer_and_keyboard(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let clicks = clicks.clone();
+            Avatar::new("jane")
+                .name("Jane Doe")
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .into_any_element()
+        }
+    });
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 1);
+    press(cx, "space");
+    press(cx, "enter");
+    assert_eq!(clicks.get(), 3);
+}
+
+#[gpui::test]
+fn a_link_avatar_opens_its_href(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        Avatar::new("jane")
+            .name("Jane Doe")
+            .href("https://example.com/jane")
+            .into_any_element()
+    });
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/jane"));
+}
+
+#[gpui::test]
+fn an_avatar_shows_its_name_on_hover_and_keyboard_focus(cx: &mut TestAppContext) {
+    let tooltip = Rc::new(Cell::new(true));
+    let cx = mount_in_root(cx, {
+        let tooltip = tooltip.clone();
+        move || {
+            Avatar::new("jane")
+                .name("Jane Doe")
+                .has_tooltip(tooltip.get())
+                .into_any_element()
+        }
+    });
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "the pointer rested on it");
+    hover(cx, 290.0, 290.0);
+    wait(cx, 150);
+    assert!(tooltip_surface(cx).is_none(), "the pointer left");
+
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 50);
+    assert!(tooltip_surface(cx).is_some(), "keyboard focus shows it");
+    assert!(!focus_ring_quads(cx).is_empty(), "with a focus ring");
+
+    tooltip.set(false);
+    press(cx, "escape");
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_none(), "without a tooltip");
+}
+
+/// The status dot's quad: the one bordered in the surface color.
+fn status_dot(cx: &mut VisualTestContext) -> gpui::Quad {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let surface = cx.tokens().color.background_surface.hsla();
+        *window
+            .rendered_scene()
+            .quads
+            .iter()
+            .find(|q| q.border_color == surface && q.border_widths != Default::default())
+            .expect("a status dot")
+    })
+}
+
+#[gpui::test]
+fn the_status_dot_follows_the_avatar_size_and_theme(cx: &mut TestAppContext) {
+    let size = Rc::new(Cell::new(AvatarSize::Md));
+    let cx = mount(cx, {
+        let size = size.clone();
+        move || {
+            Avatar::new("jane")
+                .name("Jane Doe")
+                .size(size.get())
+                .status(AvatarStatusDot::new().variant(AvatarStatusDotVariant::Error))
+                .into_any_element()
+        }
+    });
+    let scale = cx.update(|window, _| window.scale_factor());
+    let side = |q: gpui::Quad| q.bounds.size.width.0 / scale;
+
+    let dot = status_dot(cx);
+    assert_eq!((side(dot), dot.border_widths.top.0 / scale), (10.0, 1.0));
+    size.set(AvatarSize::Xl);
+    let dot = status_dot(cx);
+    assert_eq!((side(dot), dot.border_widths.top.0 / scale), (32.0, 4.0));
+    assert_eq!(dot.corner_radii.top_left.0 / scale, 16.0, "round");
+
+    // y2k's full radius is 0: its dots, like its circles, are square.
+    let rounded = cx.update(|window, cx| {
+        Theme::set_theme(&themes::Y2K, cx);
+        window.draw(cx).clear(cx);
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .any(|q| q.corner_radii.top_left.0 > 0.0)
+    });
+    assert!(!rounded);
+}
 #[gpui::test]
 fn banner_reports_toggle_and_dismiss(cx: &mut TestAppContext) {
     let open = Rc::new(Cell::new(false));

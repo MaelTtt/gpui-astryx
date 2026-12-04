@@ -15,6 +15,14 @@ pub const ASTRYX_VERSION: &str = "0.7.17";
 /// target, such as `button`. Look its rules up with [`Tokens::component`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Component {
+    /// `avatar`
+    Avatar,
+    /// `avatar-fallback`
+    AvatarFallback,
+    /// `avatar-status-dot`
+    AvatarStatusDot,
+    /// `avatar-status-dot-glyph`
+    AvatarStatusDotGlyph,
     /// `badge`
     Badge,
     /// `banner`
@@ -225,10 +233,14 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 103;
+    pub const COUNT: usize = 107;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
+        Self::Avatar,
+        Self::AvatarFallback,
+        Self::AvatarStatusDot,
+        Self::AvatarStatusDotGlyph,
         Self::Badge,
         Self::Banner,
         Self::BannerClose,
@@ -338,6 +350,10 @@ impl Component {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
+            Self::Avatar => "avatar",
+            Self::AvatarFallback => "avatar-fallback",
+            Self::AvatarStatusDot => "avatar-status-dot",
+            Self::AvatarStatusDotGlyph => "avatar-status-dot-glyph",
             Self::Badge => "badge",
             Self::Banner => "banner",
             Self::BannerClose => "banner-close",
@@ -1508,6 +1524,10 @@ const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const DEFAULT_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0x0064E0FF),
@@ -2411,6 +2431,44 @@ const BUTTER_ICONS: Icons = Icons {
         paths: &["m21 16-4 4-4-4", "M17 20V4", "m3 8 4-4 4 4", "M7 4v16"],
     },
 };
+const AVATAR_0: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+    },
+];
+const AVATAR_1: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+    },
+];
+const BUTTER_LIGHT_AVATAR_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: AVATAR_0,
+}];
+const BUTTER_DARK_AVATAR_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: AVATAR_1,
+}];
 const BADGE_0: &[Declaration] = &[
     Declaration {
         property: Property::Height,
@@ -2569,44 +2627,6 @@ const BUTTER_BANNER_RULES: &[ComponentRule] = &[
         declarations: BANNER_3,
     },
 ];
-const BANNER_CONTENT_0: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x605F52FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
-    },
-];
-const BANNER_CONTENT_1: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
-    },
-];
-const BUTTER_LIGHT_BANNER_CONTENT_RULES: &[ComponentRule] = &[ComponentRule {
-    when: &[],
-    state: None,
-    declarations: BANNER_CONTENT_0,
-}];
-const BUTTER_DARK_BANNER_CONTENT_RULES: &[ComponentRule] = &[ComponentRule {
-    when: &[],
-    state: None,
-    declarations: BANNER_CONTENT_1,
-}];
 const BUTTON_0: &[Declaration] = &[Declaration {
     property: Property::PaddingInline,
     value: StyleValue::Lengths(&[16.0]),
@@ -2858,12 +2878,12 @@ const BUTTER_LIGHT_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: BANNER_CONTENT_0,
+        declarations: AVATAR_0,
     },
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: BANNER_CONTENT_0,
+        declarations: AVATAR_0,
     },
 ];
 const BUTTER_DARK_CARD_RULES: &[ComponentRule] = &[
@@ -2945,12 +2965,12 @@ const BUTTER_DARK_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: BANNER_CONTENT_1,
+        declarations: AVATAR_1,
     },
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: BANNER_CONTENT_1,
+        declarations: AVATAR_1,
     },
 ];
 const BUTTER_FIELD_STATUS_RULES: &[ComponentRule] = &[
@@ -3431,12 +3451,12 @@ const BUTTER_DARK_PROGRESS_BAR_TRACK_RULES: &[ComponentRule] = &[ComponentRule {
 const BUTTER_LIGHT_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: BANNER_CONTENT_0,
+    declarations: AVATAR_0,
 }];
 const BUTTER_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: BANNER_CONTENT_1,
+    declarations: AVATAR_1,
 }];
 const SELECTOR_0: &[Declaration] = &[
     Declaration {
@@ -3550,7 +3570,7 @@ const BUTTER_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "input")],
         state: None,
-        declarations: BANNER_CONTENT_0,
+        declarations: AVATAR_0,
     },
 ];
 const BUTTER_DARK_SELECTOR_RULES: &[ComponentRule] = &[
@@ -3587,7 +3607,7 @@ const BUTTER_DARK_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "input")],
         state: None,
-        declarations: BANNER_CONTENT_1,
+        declarations: AVATAR_1,
     },
 ];
 const TEXT_0: &[Declaration] = &[
@@ -3860,10 +3880,14 @@ const BUTTER_DARK_TEXT_AREA_RULES: &[ComponentRule] = &[
     },
 ];
 const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    BUTTER_LIGHT_AVATAR_RULES,
+    &[],
+    &[],
+    &[],
     BUTTER_BADGE_RULES,
     BUTTER_BANNER_RULES,
     &[],
-    BUTTER_LIGHT_BANNER_CONTENT_RULES,
+    BUTTER_LIGHT_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -3874,18 +3898,18 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    BUTTER_LIGHT_BANNER_CONTENT_RULES,
+    BUTTER_LIGHT_AVATAR_RULES,
     &[],
     &[],
     &[],
     &[],
     &[],
     &[],
-    BUTTER_LIGHT_BANNER_CONTENT_RULES,
+    BUTTER_LIGHT_AVATAR_RULES,
     &[],
     &[],
     &[],
-    BUTTER_LIGHT_BANNER_CONTENT_RULES,
+    BUTTER_LIGHT_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -3902,13 +3926,13 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    BUTTER_LIGHT_BANNER_CONTENT_RULES,
+    BUTTER_LIGHT_AVATAR_RULES,
     &[],
     &[],
-    BUTTER_LIGHT_BANNER_CONTENT_RULES,
+    BUTTER_LIGHT_AVATAR_RULES,
     &[],
     &[],
-    BUTTER_LIGHT_BANNER_CONTENT_RULES,
+    BUTTER_LIGHT_AVATAR_RULES,
     &[],
     BUTTER_LIGHT_PROGRESS_BAR_FILL_RULES,
     BUTTER_LIGHT_PROGRESS_BAR_MARK_RULES,
@@ -3925,7 +3949,7 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    BUTTER_LIGHT_BANNER_CONTENT_RULES,
+    BUTTER_LIGHT_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -3965,10 +3989,14 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    BUTTER_DARK_AVATAR_RULES,
+    &[],
+    &[],
+    &[],
     BUTTER_BADGE_RULES,
     BUTTER_BANNER_RULES,
     &[],
-    BUTTER_DARK_BANNER_CONTENT_RULES,
+    BUTTER_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -3979,18 +4007,18 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    BUTTER_DARK_BANNER_CONTENT_RULES,
+    BUTTER_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],
     &[],
     &[],
     &[],
-    BUTTER_DARK_BANNER_CONTENT_RULES,
+    BUTTER_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],
-    BUTTER_DARK_BANNER_CONTENT_RULES,
+    BUTTER_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -4007,13 +4035,13 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    BUTTER_DARK_BANNER_CONTENT_RULES,
+    BUTTER_DARK_AVATAR_RULES,
     &[],
     &[],
-    BUTTER_DARK_BANNER_CONTENT_RULES,
+    BUTTER_DARK_AVATAR_RULES,
     &[],
     &[],
-    BUTTER_DARK_BANNER_CONTENT_RULES,
+    BUTTER_DARK_AVATAR_RULES,
     &[],
     BUTTER_DARK_PROGRESS_BAR_FILL_RULES,
     BUTTER_DARK_PROGRESS_BAR_MARK_RULES,
@@ -4030,7 +4058,7 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    BUTTER_DARK_BANNER_CONTENT_RULES,
+    BUTTER_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -5267,6 +5295,10 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
     CHOCOLATE_LIGHT_BUTTON_RULES,
     CHOCOLATE_LIGHT_CARD_RULES,
     &[],
@@ -5363,6 +5395,10 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -6078,6 +6114,25 @@ pub static CHOCOLATE: Theme = Theme {
     },
 };
 
+const AVATAR_2: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
+    },
+];
+const GOTHIC_AVATAR_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: AVATAR_2,
+}];
 const BADGE_6: &[Declaration] = &[
     Declaration {
         property: Property::BorderRadius,
@@ -6241,25 +6296,6 @@ const GOTHIC_BANNER_RULES: &[ComponentRule] = &[
         declarations: BANNER_8,
     },
 ];
-const BANNER_CONTENT_2: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x96A0ABFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
-    },
-];
-const GOTHIC_BANNER_CONTENT_RULES: &[ComponentRule] = &[ComponentRule {
-    when: &[],
-    state: None,
-    declarations: BANNER_CONTENT_2,
-}];
 const BUTTON_12: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
@@ -6816,7 +6852,7 @@ const GOTHIC_HEADING_RULES: &[ComponentRule] = &[
 const GOTHIC_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: BANNER_CONTENT_2,
+    declarations: AVATAR_2,
 }];
 const GOTHIC_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
@@ -6827,7 +6863,7 @@ const GOTHIC_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "input")],
         state: None,
-        declarations: BANNER_CONTENT_2,
+        declarations: AVATAR_2,
     },
 ];
 const TEXT_10: &[Declaration] = &[
@@ -7019,10 +7055,14 @@ const GOTHIC_TEXT_RULES: &[ComponentRule] = &[
     },
 ];
 const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    GOTHIC_AVATAR_RULES,
+    &[],
+    &[],
+    &[],
     GOTHIC_BADGE_RULES,
     GOTHIC_BANNER_RULES,
     &[],
-    GOTHIC_BANNER_CONTENT_RULES,
+    GOTHIC_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -7033,18 +7073,18 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    GOTHIC_BANNER_CONTENT_RULES,
+    GOTHIC_AVATAR_RULES,
     &[],
     &[],
     &[],
     &[],
     &[],
     &[],
-    GOTHIC_BANNER_CONTENT_RULES,
+    GOTHIC_AVATAR_RULES,
     &[],
     &[],
     &[],
-    GOTHIC_BANNER_CONTENT_RULES,
+    GOTHIC_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -7061,13 +7101,13 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    GOTHIC_BANNER_CONTENT_RULES,
+    GOTHIC_AVATAR_RULES,
     &[],
     &[],
-    GOTHIC_BANNER_CONTENT_RULES,
+    GOTHIC_AVATAR_RULES,
     &[],
     &[],
-    GOTHIC_BANNER_CONTENT_RULES,
+    GOTHIC_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -7084,7 +7124,7 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    GOTHIC_BANNER_CONTENT_RULES,
+    GOTHIC_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -7117,10 +7157,10 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     GOTHIC_TEXT_RULES,
-    GOTHIC_BANNER_CONTENT_RULES,
+    GOTHIC_AVATAR_RULES,
     &[],
     &[],
-    GOTHIC_BANNER_CONTENT_RULES,
+    GOTHIC_AVATAR_RULES,
     &[],
 ];
 const GOTHIC_LIGHT_COLOR: ColorTokens = ColorTokens {
@@ -8325,6 +8365,10 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
     MATCHA_BUTTON_RULES,
     MATCHA_LIGHT_CARD_RULES,
     &[],
@@ -8421,6 +8465,10 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -10184,6 +10232,10 @@ const NEUTRAL_TEXT_RULES: &[ComponentRule] = &[
     },
 ];
 const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
     NEUTRAL_LIGHT_BADGE_RULES,
     &[],
     &[],
@@ -10289,6 +10341,10 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
     NEUTRAL_DARK_BADGE_RULES,
     &[],
     &[],
@@ -12347,6 +12403,10 @@ const STONE_DARK_TEXT_AREA_RULES: &[ComponentRule] = &[
     },
 ];
 const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
     STONE_LIGHT_BADGE_RULES,
     STONE_LIGHT_BANNER_RULES,
     &[],
@@ -12452,6 +12512,10 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
     STONE_DARK_BADGE_RULES,
     STONE_DARK_BANNER_RULES,
     &[],
@@ -13096,6 +13160,44 @@ pub static STONE: Theme = Theme {
     },
 };
 
+const AVATAR_3: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
+    },
+];
+const AVATAR_4: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
+    },
+];
+const Y2K_LIGHT_AVATAR_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: AVATAR_3,
+}];
+const Y2K_DARK_AVATAR_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: AVATAR_4,
+}];
 const BADGE_42: &[Declaration] = &[
     Declaration {
         property: Property::BorderRadius,
@@ -13396,44 +13498,6 @@ const Y2K_DARK_BANNER_RULES: &[ComponentRule] = &[
         declarations: BANNER_24,
     },
 ];
-const BANNER_CONTENT_3: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x5A5146FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0x2D241BFF)),
-    },
-];
-const BANNER_CONTENT_4: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
-    },
-];
-const Y2K_LIGHT_BANNER_CONTENT_RULES: &[ComponentRule] = &[ComponentRule {
-    when: &[],
-    state: None,
-    declarations: BANNER_CONTENT_3,
-}];
-const Y2K_DARK_BANNER_CONTENT_RULES: &[ComponentRule] = &[ComponentRule {
-    when: &[],
-    state: None,
-    declarations: BANNER_CONTENT_4,
-}];
 const BUTTON_19: &[Declaration] = &[
     Declaration {
         property: Property::BorderRadius,
@@ -13759,12 +13823,12 @@ const Y2K_LIGHT_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: BANNER_CONTENT_3,
+        declarations: AVATAR_3,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: BANNER_CONTENT_3,
+        declarations: AVATAR_3,
     },
 ];
 const Y2K_DARK_CARD_RULES: &[ComponentRule] = &[
@@ -13826,12 +13890,12 @@ const Y2K_DARK_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: BANNER_CONTENT_4,
+        declarations: AVATAR_4,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: BANNER_CONTENT_4,
+        declarations: AVATAR_4,
     },
 ];
 const Y2K_FIELD_RULES: &[ComponentRule] = &[ComponentRule {
@@ -14138,12 +14202,12 @@ const Y2K_DARK_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
 const Y2K_LIGHT_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: BANNER_CONTENT_3,
+    declarations: AVATAR_3,
 }];
 const Y2K_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: BANNER_CONTENT_4,
+    declarations: AVATAR_4,
 }];
 const Y2K_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
@@ -14159,7 +14223,7 @@ const Y2K_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "input")],
         state: None,
-        declarations: BANNER_CONTENT_3,
+        declarations: AVATAR_3,
     },
 ];
 const Y2K_DARK_SELECTOR_RULES: &[ComponentRule] = &[
@@ -14176,7 +14240,7 @@ const Y2K_DARK_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "input")],
         state: None,
-        declarations: BANNER_CONTENT_4,
+        declarations: AVATAR_4,
     },
 ];
 const TEXT_26: &[Declaration] = &[
@@ -14351,10 +14415,14 @@ const Y2K_TEXT_RULES: &[ComponentRule] = &[
     },
 ];
 const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    Y2K_LIGHT_AVATAR_RULES,
+    &[],
+    &[],
+    &[],
     Y2K_LIGHT_BADGE_RULES,
     Y2K_LIGHT_BANNER_RULES,
     &[],
-    Y2K_LIGHT_BANNER_CONTENT_RULES,
+    Y2K_LIGHT_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -14365,18 +14433,18 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    Y2K_LIGHT_BANNER_CONTENT_RULES,
+    Y2K_LIGHT_AVATAR_RULES,
     &[],
     &[],
     &[],
     &[],
     &[],
     &[],
-    Y2K_LIGHT_BANNER_CONTENT_RULES,
+    Y2K_LIGHT_AVATAR_RULES,
     &[],
     &[],
     &[],
-    Y2K_LIGHT_BANNER_CONTENT_RULES,
+    Y2K_LIGHT_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -14393,13 +14461,13 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    Y2K_LIGHT_BANNER_CONTENT_RULES,
+    Y2K_LIGHT_AVATAR_RULES,
     &[],
     &[],
-    Y2K_LIGHT_BANNER_CONTENT_RULES,
+    Y2K_LIGHT_AVATAR_RULES,
     &[],
     &[],
-    Y2K_LIGHT_BANNER_CONTENT_RULES,
+    Y2K_LIGHT_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -14416,7 +14484,7 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    Y2K_LIGHT_BANNER_CONTENT_RULES,
+    Y2K_LIGHT_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -14449,17 +14517,21 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_TEXT_RULES,
-    Y2K_LIGHT_BANNER_CONTENT_RULES,
+    Y2K_LIGHT_AVATAR_RULES,
     &[],
     &[],
-    Y2K_LIGHT_BANNER_CONTENT_RULES,
+    Y2K_LIGHT_AVATAR_RULES,
     &[],
 ];
 const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    Y2K_DARK_AVATAR_RULES,
+    &[],
+    &[],
+    &[],
     Y2K_DARK_BADGE_RULES,
     Y2K_DARK_BANNER_RULES,
     &[],
-    Y2K_DARK_BANNER_CONTENT_RULES,
+    Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -14470,18 +14542,18 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    Y2K_DARK_BANNER_CONTENT_RULES,
+    Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],
     &[],
     &[],
     &[],
-    Y2K_DARK_BANNER_CONTENT_RULES,
+    Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],
-    Y2K_DARK_BANNER_CONTENT_RULES,
+    Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -14498,13 +14570,13 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    Y2K_DARK_BANNER_CONTENT_RULES,
+    Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
-    Y2K_DARK_BANNER_CONTENT_RULES,
+    Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
-    Y2K_DARK_BANNER_CONTENT_RULES,
+    Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -14521,7 +14593,7 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    Y2K_DARK_BANNER_CONTENT_RULES,
+    Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -14554,10 +14626,10 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_TEXT_RULES,
-    Y2K_DARK_BANNER_CONTENT_RULES,
+    Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
-    Y2K_DARK_BANNER_CONTENT_RULES,
+    Y2K_DARK_AVATAR_RULES,
     &[],
 ];
 const Y2K_LIGHT_COLOR: ColorTokens = ColorTokens {
@@ -15249,6 +15321,7 @@ pub(crate) mod bundled {
 
 /// Astryx's English (`locales/en.json`, ICU MessageFormat) for the message keys the ported components name, sorted by key.
 pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
+    ("@astryx.avatar.nameWithStatus", "{name}, {status}"),
     ("@astryx.banner.collapse", "Collapse"),
     ("@astryx.banner.dismiss", "Dismiss"),
     ("@astryx.banner.dismissTitled", "{dismiss} {title}"),

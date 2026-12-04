@@ -587,14 +587,14 @@ impl RenderOnce for Slider {
             });
 
         // Filled range bar inside a track-shaped clip: matching Astryx's
-        // fillClip + fillMover + filledTrack, the clip rounds the track ends
-        // while the filled bar itself only rounds its end-facing corners.
+        // fillClip + fillMover + filledTrack, the bar is round at both ends.
+        // Astryx rounds a single slider's start with the clip and a range's
+        // with the mover; GPUI's clips are square, so the bar rounds itself.
         let fill_inner = div().absolute().bg(fill_color.hsla()).map(|this| {
             if is_horizontal {
                 this.top_0()
                     .bottom_0()
-                    .rounded_tr(full_radius)
-                    .rounded_br(full_radius)
+                    .rounded(full_radius)
                     .map(|d| {
                         if is_range {
                             d.left(relative(fill_start))
@@ -606,8 +606,7 @@ impl RenderOnce for Slider {
             } else {
                 this.left_0()
                     .right_0()
-                    .rounded_tl(full_radius)
-                    .rounded_tr(full_radius)
+                    .rounded(full_radius)
                     .map(|d| {
                         if is_range {
                             d.bottom(relative(fill_start))

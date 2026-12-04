@@ -327,6 +327,90 @@ impl Render for Gallery {
                     .child(Kbd::new("tab")),
             );
 
+        let avatars = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                row()
+                    .child(
+                        Avatar::new("av-xsm")
+                            .name("Ada Lovelace")
+                            .size(AvatarSize::Xsm),
+                    )
+                    .child(
+                        Avatar::new("av-sm")
+                            .name("Alan Turing")
+                            .size(AvatarSize::Sm),
+                    )
+                    .child(Avatar::new("av-md").name("Grace Hopper"))
+                    .child(
+                        Avatar::new("av-lg")
+                            .name("Linus Torvalds")
+                            .size(AvatarSize::Lg),
+                    )
+                    .child(Avatar::new("av-icon").size(AvatarSize::Lg))
+                    .child(
+                        Avatar::new("av-rounded")
+                            .name("Margaret Hamilton")
+                            .size(AvatarSize::Lg)
+                            .shape(AvatarShape::Rounded),
+                    )
+                    .child(
+                        Avatar::new("av-square")
+                            .name("Katherine Johnson")
+                            .size(AvatarSize::Lg)
+                            .shape(AvatarShape::Square),
+                    ),
+            )
+            .child(
+                row()
+                    .child(
+                        Avatar::new("av-online")
+                            .name("Grace Hopper")
+                            .status(AvatarStatusDot::new().label("Online")),
+                    )
+                    .child(
+                        Avatar::new("av-away")
+                            .name("Alan Turing")
+                            .size(AvatarSize::Lg)
+                            .status(
+                                AvatarStatusDot::new()
+                                    .variant(AvatarStatusDotVariant::Neutral)
+                                    .label("Away"),
+                            ),
+                    )
+                    .child(
+                        Avatar::new("av-busy")
+                            .name("Ada Lovelace")
+                            .size(AvatarSize::Xl)
+                            .status(
+                                AvatarStatusDot::new()
+                                    .variant(AvatarStatusDotVariant::Error)
+                                    .label("Busy"),
+                            ),
+                    )
+                    .child(
+                        Avatar::new("av-syncing")
+                            .name("Linus Torvalds")
+                            .size(AvatarSize::Xl)
+                            .shape(AvatarShape::Rounded)
+                            .status(
+                                AvatarStatusDot::new().label("Syncing").icon(
+                                    Spinner::new("av-syncing-spinner")
+                                        .size(SpinnerSize::Sm)
+                                        .shade(SpinnerShade::Inherit),
+                                ),
+                            ),
+                    )
+                    .child(
+                        Avatar::new("av-link")
+                            .name("Astryx")
+                            .size(AvatarSize::Lg)
+                            .href("https://github.com/meta/astryx"),
+                    ),
+            );
+
         let controls = div()
             .flex()
             .flex_col()
@@ -1603,6 +1687,11 @@ impl Render for Gallery {
                                         "Kbd",
                                         "Keyboard shortcuts; modifiers follow the platform.",
                                         shortcuts,
+                                    ))
+                                    .child(section(
+                                        "Avatar",
+                                        "Initials, icon, sizes, shapes and status; hover for the name.",
+                                        avatars,
                                     ))
                                     .child(section(
                                         "Switch and Checkbox",

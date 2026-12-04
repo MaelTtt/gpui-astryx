@@ -10,9 +10,10 @@ use serde::{
 use serde_json::{Map, Value};
 
 use gpui_astryx::{
-    AnyElement, AstryxValue, AutoCapitalize, Axis, Badge, BadgeVariant, Banner, BannerContainer,
-    BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ColumnWidth, ControlSize,
-    Dialog, DialogHeader, DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu,
+    AnyElement, AstryxValue, AutoCapitalize, Avatar, AvatarShape, AvatarSize, AvatarStatusDot,
+    AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
+    Button, ButtonVariant, Card, CardVariant, Checkbox, ColumnWidth, ControlSize, Dialog,
+    DialogHeader, DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu,
     DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
     DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
     ElementId, ElementSize, Elevation, EnterKeyHint, FieldStatusVariant, Heading, IconButton,
@@ -51,6 +52,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<IconButtonProps>("IconButton", false, icon_button),
     mapping::<BadgeProps>("Badge", false, badge),
     mapping::<KbdProps>("Kbd", false, kbd),
+    mapping::<AvatarProps>("Avatar", false, avatar),
     mapping::<BannerProps>("Banner", true, banner),
     mapping::<CardProps>("Card", true, card),
     mapping::<TextProps>("Text", true, text),
@@ -115,6 +117,7 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
         })
         .collect();
     supported.push(("RadioListItem", fields::<RadioListItemProps>().to_vec()));
+    supported.push(("AvatarStatusDot", fields::<AvatarStatusDotProps>().to_vec()));
     supported.push((
         "SegmentedControlItem",
         fields::<SegmentedControlItemProps>().to_vec(),
@@ -340,6 +343,116 @@ fn badge(
 ) -> Result<AnyElement, String> {
     let p: BadgeProps = parse(props)?;
     Ok(Badge::new(p.label).variant(p.variant.0).into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct AvatarProps {
+    name: Option<String>,
+    alt: Option<String>,
+    size: Option<AvatarSizeProp>,
+    #[serde(default)]
+    shape: Astryx<AvatarShape>,
+    status: Option<AvatarStatusElement>,
+    tooltip: Option<AvatarTooltipProp>,
+    href: Option<String>,
+    #[serde(default)]
+    on_click: bool,
+}
+
+/// An Avatar's `size`: a named size or pixels.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum AvatarSizeProp {
+    Named(Astryx<AvatarSize>),
+    Pixels(f32),
+}
+
+/// An Avatar's `tooltip`: its text, or whether the name shows.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum AvatarTooltipProp {
+    Text(String),
+    Shown(bool),
+}
+
+/// The `AvatarStatusDot` element an Avatar's `status` holds.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AvatarStatusElement {
+    component: String,
+    #[serde(default)]
+    props: AvatarStatusDotProps,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct AvatarStatusDotProps {
+    #[serde(default)]
+    variant: Astryx<AvatarStatusDotVariant>,
+    label: Option<String>,
+    /// One component element, as a Popover's `content`.
+    icon: Option<Value>,
+}
+
+fn avatar(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: AvatarProps = parse(props)?;
+    let status = match p.status {
+        Some(status) if status.component == "AvatarStatusDot" => {
+            let dot = status.props;
+            let icon = match &dot.icon {
+                Some(icon) => {
+                    let icon_id = ElementId::Name(format!("{id}-status-icon").into());
+                    let mut icon = Children {
+                        value: Some(icon),
+                        used: false,
+                    }
+                    .elements(&icon_id)
+                    .map_err(|e| format!("status icon: {e}"))?;
+                    match (icon.pop(), icon.is_empty()) {
+                        (Some(icon), true) => Some(icon),
+                        _ => return Err("status icon must be one component".into()),
+                    }
+                }
+                None => None,
+            };
+            Some(
+                AvatarStatusDot::new()
+                    .variant(dot.variant.0)
+                    .when_some(dot.label, AvatarStatusDot::label)
+                    .when_some(icon, AvatarStatusDot::icon),
+            )
+        }
+        Some(status) => {
+            return Err(format!(
+                "status `{}` has no GPUI equivalent (GPUI takes an AvatarStatusDot)",
+                status.component
+            ));
+        }
+        None => None,
+    };
+    Ok(Avatar::new(id)
+        .when_some(p.name, Avatar::name)
+        .when_some(p.alt, Avatar::alt)
+        .map(|avatar| match p.size {
+            Some(AvatarSizeProp::Named(size)) => avatar.size(size.0),
+            Some(AvatarSizeProp::Pixels(side)) => avatar.size_px(side),
+            None => avatar,
+        })
+        .shape(p.shape.0)
+        .when_some(status, Avatar::status)
+        .map(|avatar| match p.tooltip {
+            Some(AvatarTooltipProp::Text(text)) => avatar.tooltip(text),
+            Some(AvatarTooltipProp::Shown(shown)) => avatar.has_tooltip(shown),
+            None => avatar,
+        })
+        .when_some(p.href, Avatar::href)
+        .when(p.on_click, |avatar| avatar.on_click(|_, _, _| {}))
+        .into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -2759,14 +2872,14 @@ mod tests {
     use std::collections::BTreeSet;
 
     use gpui_astryx::{
-        AstryxValue, AutoCapitalize, Axis, BadgeVariant, BannerContainer, BannerStatus,
-        ButtonVariant, CardVariant, ControlSize, DialogPurpose, DialogVariant, DividerVariant,
-        DropdownMenuItemVariant, ElementSize, Elevation, EnterKeyHint, FieldStatusVariant,
-        InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle,
-        PopoverAlignment, PopoverPlacement, ProgressBarVariant, SegmentedControlLayout,
-        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SliderValueDisplay,
-        SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow, TableDensity, TableDividers,
-        TableTextOverflow, TableVerticalAlign, TextColor, TextRole,
+        AstryxValue, AutoCapitalize, AvatarShape, AvatarSize, AvatarStatusDotVariant, Axis,
+        BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant, ControlSize,
+        DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant, ElementSize,
+        Elevation, EnterKeyHint, FieldStatusVariant, InputStatusType, ItemAlign, LayoutHeight,
+        ListDensity, ListEdge, ListStyle, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
+        SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
+        SliderValueDisplay, SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow,
+        TableDensity, TableDividers, TableTextOverflow, TableVerticalAlign, TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -2853,6 +2966,13 @@ mod tests {
             ("IconButton", "size", names::<ElementSize>()),
             ("IconButton", "elevation", names::<Elevation>()),
             ("Badge", "variant", names::<BadgeVariant>()),
+            ("Avatar", "size", names::<AvatarSize>()),
+            ("Avatar", "shape", names::<AvatarShape>()),
+            (
+                "AvatarStatusDot",
+                "variant",
+                names::<AvatarStatusDotVariant>(),
+            ),
             ("Banner", "status", names::<BannerStatus>()),
             ("Banner", "container", names::<BannerContainer>()),
             ("Banner", "elevation", names::<Elevation>()),
