@@ -23,6 +23,13 @@ pub(crate) struct Container {
     /// top-right, bottom-right, bottom-left. The top corners go only to the
     /// container's first child and the bottom ones to its last.
     pub corners: [f32; 4],
+    /// The container's own border width, inside which CSS `overflow: clip`
+    /// clips full-bleed children (and reduces their inner corner radius).
+    pub border_width: f32,
+    /// Whether this child is the container's first child (may bleed to the top edge).
+    pub first: bool,
+    /// Whether this child is the container's last child (may bleed to the bottom edge).
+    pub last: bool,
     /// What a `Layout` and its regions read, which descendants inherit as
     /// CSS custom properties and contexts are.
     pub layout: LayoutVars,

@@ -340,6 +340,9 @@ impl RenderOnce for Dialog {
                 Container {
                     padding: [padding; 4],
                     corners,
+                    border_width: 0.0,
+                    first,
+                    last,
                     layout,
                 },
                 child,

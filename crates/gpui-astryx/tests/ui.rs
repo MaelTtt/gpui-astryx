@@ -3244,3 +3244,122 @@ fn table_expansion_toggle_reports_expand_and_shows_detail(cx: &mut TestAppContex
     assert!(expanded.get(), "clicking chevron toggles row expanded");
     assert!(detail_painted.get(), "detail panel renders once expanded");
 }
+
+#[gpui::test]
+fn table_inside_card_clips_bottom_row_to_card_inner_radii(cx: &mut TestAppContext) {
+    let expanded = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let expanded = expanded.clone();
+        move || {
+            let is_exp = expanded.get();
+            div()
+                .w(px(300.0))
+                .child(
+                    Card::new().child(
+                        Table::new("card-bleed-tbl")
+                            .selectable(true)
+                            .expandable(true)
+                            .columns([TableColumn::new("name", "Name")])
+                            .rows([
+                                TableRow::new("r1").cells([TableCell::text("Ada")]),
+                                TableRow::new("r2")
+                                    .selected(true)
+                                    .expanded(is_exp)
+                                    .detail(Text::new("Detail"))
+                                    .cells([TableCell::text("Grace")]),
+                            ]),
+                    ),
+                )
+                .into_any_element()
+        }
+    });
+
+    // Selected last row sits inside the Card's border and inherits its inner bottom radii.
+    let (scale, card_bounds, card_bw, card_rad, row_quad) = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let t = cx.tokens();
+        let card_rad = t.radius.container;
+        let card_bw = t.size.border_width;
+        let scene = window.rendered_scene();
+        let card = scene
+            .quads
+            .iter()
+            .find(|q| {
+                (q.corner_radii.bottom_left.0 / scale - card_rad).abs() < 0.5
+                    && q.border_widths.bottom.0 > 0.0
+            })
+            .expect("card border quad");
+        let row = scene
+            .quads
+            .iter()
+            .filter(|q| {
+                q.bounds.size.width.0 / scale > 200.0
+                    && q.bounds.bottom().0 <= card.bounds.bottom().0
+                    && q.bounds.top().0 > card.bounds.top().0
+                    && q.border_widths.bottom.0 == 0.0
+            })
+            .max_by(|a, b| a.bounds.bottom().0.total_cmp(&b.bounds.bottom().0))
+            .expect("selected last row fill quad");
+        (scale, card.bounds, card_bw, card_rad, *row)
+    });
+
+    let inner_rad = (card_rad - card_bw).max(0.0);
+    assert!(
+        row_quad.bounds.left().0 / scale >= card_bounds.left().0 / scale + card_bw - 0.1,
+        "row fill must stay inside card's left border"
+    );
+    assert!(
+        row_quad.bounds.right().0 / scale <= card_bounds.right().0 / scale - card_bw + 0.1,
+        "row fill must stay inside card's right border"
+    );
+    assert!(
+        row_quad.bounds.bottom().0 / scale <= card_bounds.bottom().0 / scale - card_bw + 0.1,
+        "row fill must stay inside card's bottom border"
+    );
+    assert!(
+        (row_quad.corner_radii.bottom_left.0 / scale - inner_rad).abs() < 0.5
+            && (row_quad.corner_radii.bottom_right.0 / scale - inner_rad).abs() < 0.5,
+        "last row fill should round to card inner radius ({inner_rad}), got {:?}",
+        row_quad.corner_radii
+    );
+
+    // Expanding the last row moves the bottom edge to the detail panel, so the
+    // selected row above it drops its bottom rounding and the card grows below it.
+    expanded.set(true);
+    let (expanded_card_bottom, row_after) = cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let scene = window.rendered_scene();
+        let card = scene
+            .quads
+            .iter()
+            .find(|q| {
+                (q.corner_radii.bottom_left.0 / scale - card_rad).abs() < 0.5
+                    && q.border_widths.bottom.0 > 0.0
+            })
+            .expect("expanded card border quad");
+        let row = scene
+            .quads
+            .iter()
+            .filter(|q| {
+                q.bounds.size.width.0 / scale > 200.0
+                    && q.bounds.top().0 > card.bounds.top().0
+                    && q.bounds.bottom().0 < card.bounds.bottom().0
+                    && q.border_widths.bottom.0 == 0.0
+            })
+            .max_by(|a, b| a.bounds.bottom().0.total_cmp(&b.bounds.bottom().0))
+            .expect("expanded selected row quad");
+        (card.bounds.bottom().0 / scale, *row)
+    });
+    assert!(
+        expanded_card_bottom > card_bounds.bottom().0 / scale + 20.0,
+        "card should grow for the expanded detail panel"
+    );
+    assert!(
+        row_after.corner_radii.bottom_left.0 == 0.0 && row_after.corner_radii.bottom_right.0 == 0.0,
+        "expanded row above detail should have square bottom corners, got {:?}",
+        row_after.corner_radii
+    );
+}

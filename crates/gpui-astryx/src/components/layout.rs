@@ -237,6 +237,9 @@ impl RenderOnce for Layout {
                 Container {
                     padding: [0.0; 4],
                     corners: parent.corners,
+                    border_width: parent.border_width,
+                    first: parent.first,
+                    last: parent.last,
                     layout: LayoutVars {
                         slot: Some(LayoutSlot { area, ..slots }),
                         ..vars
@@ -329,6 +332,9 @@ fn publish_children(
                 Container {
                     padding,
                     corners,
+                    border_width: 0.0,
+                    first: corners[0] > 0.0 || corners[1] > 0.0,
+                    last: corners[2] > 0.0 || corners[3] > 0.0,
                     layout,
                 },
                 child,

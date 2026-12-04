@@ -180,6 +180,9 @@ impl RenderOnce for Card {
                     Container {
                         padding,
                         corners,
+                        border_width,
+                        first,
+                        last,
                         layout,
                     },
                     child,

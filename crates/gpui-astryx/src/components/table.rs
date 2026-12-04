@@ -1062,6 +1062,8 @@ struct TablePaintCtx {
     pad_inline: f32,
     edge_inline_start: f32,
     edge_inline_end: f32,
+    clip_top: f32,
+    clip_bottom: f32,
     tracks: Vec<TrackWidth>,
     col_aligns: Vec<TableColumnAlign>,
 }
@@ -1599,8 +1601,10 @@ fn render_header_cell(
     // horizontal border splits half its width into the row above and half into
     // the row below.
     let half = ctx.border_width * 0.5;
-    let pad_t = ctx.pad_block + if above_has_border { half } else { 0.0 };
-    let pad_b = (ctx.pad_block - if below_has_row { half } else { 0.0 }).max(0.0);
+    let top_trim = if !above_has_border { ctx.clip_top } else { 0.0 };
+    let bottom_trim = if !below_has_row { ctx.clip_bottom } else { 0.0 };
+    let pad_t = (ctx.pad_block + if above_has_border { half } else { 0.0 } - top_trim).max(0.0);
+    let pad_b = (ctx.pad_block - if below_has_row { half } else { 0.0 } - bottom_trim).max(0.0);
     let padded = div()
         .w_full()
         .min_w_0()
@@ -1640,6 +1644,8 @@ fn render_data_cell(
     align: TableColumnAlign,
     above_has_border: bool,
     has_bottom_border: bool,
+    trim_top: bool,
+    trim_bottom: bool,
     extra_pad_block: f32,
     extra_style: Option<&StyleRefinement>,
     ctx: &TablePaintCtx,
@@ -1648,9 +1654,13 @@ fn render_data_cell(
     let (pad_l, pad_r) = ctx.cell_pad_inline(col_idx, end, total_cols);
     let right_border = ctx.dividers.has_columns() && end < total_cols;
     let half = ctx.border_width * 0.5;
-    let pad_t = ctx.pad_block + extra_pad_block + if above_has_border { half } else { 0.0 };
-    let pad_b =
-        (ctx.pad_block + extra_pad_block - if has_bottom_border { half } else { 0.0 }).max(0.0);
+    let pad_t = (ctx.pad_block + extra_pad_block + if above_has_border { half } else { 0.0 }
+        - if trim_top { ctx.clip_top } else { 0.0 })
+    .max(0.0);
+    let pad_b = (ctx.pad_block + extra_pad_block
+        - if has_bottom_border { half } else { 0.0 }
+        - if trim_bottom { ctx.clip_bottom } else { 0.0 })
+    .max(0.0);
 
     let padded = div()
         .w_full()
@@ -1704,23 +1714,35 @@ fn render_utility_cell(
     above_has_border: bool,
     has_bottom_border: bool,
     below_has_row: bool,
+    trim_top: bool,
+    trim_bottom: bool,
     extra_pad_block: f32,
+    inline_shift: f32,
     content: Option<AnyElement>,
     ctx: &TablePaintCtx,
 ) -> AnyElement {
     let right_border = ctx.dividers.has_columns() && col_idx + 1 < total_cols;
     let half = ctx.border_width * 0.5;
-    let pad_t = ctx.pad_block + extra_pad_block + if above_has_border { half } else { 0.0 };
+    let pad_t = (ctx.pad_block + extra_pad_block + if above_has_border { half } else { 0.0 }
+        - if trim_top { ctx.clip_top } else { 0.0 })
+    .max(0.0);
     let pad_b = if is_header {
-        (ctx.pad_block + extra_pad_block - if below_has_row { half } else { 0.0 }).max(0.0)
+        (ctx.pad_block + extra_pad_block
+            - if below_has_row { half } else { 0.0 }
+            - if trim_bottom { ctx.clip_bottom } else { 0.0 })
+        .max(0.0)
     } else {
-        (ctx.pad_block + extra_pad_block - if has_bottom_border { half } else { 0.0 }).max(0.0)
+        (ctx.pad_block + extra_pad_block
+            - if has_bottom_border { half } else { 0.0 }
+            - if trim_bottom { ctx.clip_bottom } else { 0.0 })
+        .max(0.0)
     };
     let body = div()
         .w_full()
         .flex()
         .items_center()
         .justify_center()
+        .when(inline_shift > 0.0, |this| this.pl(px(inline_shift * 2.0)))
         .children(content);
 
     if is_header {
@@ -1767,8 +1789,11 @@ fn render_row(
     display_index: usize,
     aria_row_index: usize,
     above_has_border: bool,
+    is_top_row: bool,
+    is_bottom_row: bool,
     is_last_in_section: bool,
     below_has_row: bool,
+    row_corners: [f32; 4],
     has_selection_col: bool,
     has_expansion_col: bool,
     has_status_col: bool,
@@ -1815,6 +1840,13 @@ fn render_row(
     } else {
         0.0
     };
+    let trim_top = is_top_row && ctx.clip_top > 0.0;
+    let trim_bottom = !has_detail && is_bottom_row && ctx.clip_bottom > 0.0;
+    let sel_inline_shift = if ctx.edge_inline_start > ctx.pad_inline {
+        (ctx.edge_inline_start - ctx.pad_inline) * 0.5
+    } else {
+        0.0
+    };
 
     let mut rendered_cells: Vec<AnyElement> = Vec::with_capacity(total_cols);
     let mut col_cursor = 0;
@@ -1855,7 +1887,14 @@ fn render_row(
             above_has_border,
             row_bottom_border,
             below_has_row,
+            trim_top,
+            trim_bottom,
             body_ua_pad,
+            if col_cursor == 0 {
+                sel_inline_shift
+            } else {
+                0.0
+            },
             cb_el,
             ctx,
         ));
@@ -1973,7 +2012,10 @@ fn render_row(
             above_has_border,
             row_bottom_border,
             below_has_row,
+            trim_top,
+            trim_bottom,
             body_ua_pad,
+            0.0,
             exp_el,
             ctx,
         ));
@@ -1991,7 +2033,10 @@ fn render_row(
             above_has_border,
             row_bottom_border,
             below_has_row,
+            trim_top,
+            trim_bottom,
             body_ua_pad,
+            0.0,
             st_el,
             ctx,
         ));
@@ -2036,6 +2081,8 @@ fn render_row(
                 align,
                 above_has_border,
                 row_bottom_border,
+                trim_top,
+                trim_bottom,
                 body_ua_pad,
                 Some(&cell.style),
                 ctx,
@@ -2048,10 +2095,18 @@ fn render_row(
     let hover_bg = ctx.hover_bg;
     let apply_hover = ctx.hover && !is_header;
     let row_style = row.style;
+    let [c_tl, c_tr, c_br, c_bl] = row_corners;
+    // When an expanded row has a detail panel below it, the bottom container
+    // corners belong to that panel rather than the row itself.
+    let (row_br, row_bl) = if has_detail { (0.0, 0.0) } else { (c_br, c_bl) };
     let row_el = base_table::TableRow::new(row_id.clone(), aria_row_index)
         .flex()
         .flex_row()
         .w_full()
+        .when(c_tl > 0.0, |this| this.rounded_tl(px(c_tl)))
+        .when(c_tr > 0.0, |this| this.rounded_tr(px(c_tr)))
+        .when(row_br > 0.0, |this| this.rounded_br(px(row_br)))
+        .when(row_bl > 0.0, |this| this.rounded_bl(px(row_bl)))
         .when_some(row_bg, |this, bg| this.bg(bg.hsla()))
         .when(apply_hover, |this| {
             this.hover(move |s| s.bg(hover_bg.hsla()))
@@ -2084,11 +2139,14 @@ fn render_row(
                 ctx.border_width * 0.5
             } else {
                 0.0
-            })
+            }
+            - if is_bottom_row { ctx.clip_bottom } else { 0.0 })
         .max(0.0);
         let detail_el = div()
             .id(detail_id)
             .w_full()
+            .when(c_br > 0.0, |this| this.rounded_br(px(c_br)))
+            .when(c_bl > 0.0, |this| this.rounded_bl(px(c_bl)))
             .pt(px(t.space.s4))
             .pb(px(detail_pb))
             .pl(px(if indent > 0.0 {
@@ -2119,8 +2177,22 @@ impl RenderOnce for Table {
         let container_ctx = container::current(cx);
         let pad_block = self.density.padding_block(t);
         let pad_inline = self.density.padding_inline(t);
+        // Inside a bordered Card (`overflow: clip`), CSS clips a bleeding table
+        // at the Card's inner padding box (inside its border, with radius
+        // reduced by `border_width`). Keeping the bleed inside the Card border
+        // prevents row fills from painting over the border while preserving the
+        // exact outer text inset (`border_width + edge_inline == container.padding`).
+        let [inner_tl, inner_tr, inner_br, inner_bl] = container_ctx.map_or([0.0; 4], |c| {
+            c.corners.map(|r| (r - c.border_width).max(0.0))
+        });
+        let clip_top = container_ctx.map_or(0.0, |c| if c.first { c.border_width } else { 0.0 });
+        let clip_bottom = container_ctx.map_or(0.0, |c| if c.last { c.border_width } else { 0.0 });
+        let clip_left = container_ctx.map_or(0.0, |c| c.border_width);
         let (edge_inline_start, edge_inline_end) = match container_ctx {
-            Some(c) => (c.padding[3].max(t.space.s2), c.padding[1].max(t.space.s2)),
+            Some(c) => (
+                (c.padding[3].max(t.space.s2) - c.border_width).max(0.0),
+                (c.padding[1].max(t.space.s2) - c.border_width).max(0.0),
+            ),
             None => (pad_inline, pad_inline),
         };
         let border_width = snap_border_width(t.size.border_width);
@@ -2170,16 +2242,20 @@ impl RenderOnce for Table {
             let mut widths: Vec<ColumnWidth> = Vec::new();
             let mut aligns: Vec<TableColumnAlign> = Vec::new();
             if has_selection_col {
-                widths.push(ColumnWidth::pixel(SELECTION_COLUMN_WIDTH));
+                widths.push(ColumnWidth::pixel(
+                    (SELECTION_COLUMN_WIDTH - clip_left).max(0.0),
+                ));
                 aligns.push(TableColumnAlign::Center);
             }
             if has_expansion_col {
-                widths.push(ColumnWidth::pixel(EXPANSION_COLUMN_WIDTH));
+                let trim = if widths.is_empty() { clip_left } else { 0.0 };
+                widths.push(ColumnWidth::pixel((EXPANSION_COLUMN_WIDTH - trim).max(0.0)));
                 aligns.push(TableColumnAlign::Center);
             }
             if has_status_col {
+                let trim = if widths.is_empty() { clip_left } else { 0.0 };
                 widths.push(ColumnWidth::pixel(
-                    STATUS_COLUMN_WIDTH.max(pad_inline * 2.0),
+                    (STATUS_COLUMN_WIDTH.max(pad_inline * 2.0) - trim).max(0.0),
                 ));
                 aligns.push(TableColumnAlign::Center);
             }
@@ -2223,6 +2299,8 @@ impl RenderOnce for Table {
             pad_inline,
             edge_inline_start,
             edge_inline_end,
+            clip_top,
+            clip_bottom,
             tracks,
             col_aligns,
         };
@@ -2239,6 +2317,7 @@ impl RenderOnce for Table {
             let mut prev_had_border = false;
             let has_body_rows = self.body.as_ref().is_some_and(|b| !b.rows.is_empty());
             let has_footer_rows = self.footer.as_ref().is_some_and(|f| !f.rows.is_empty());
+            let has_header_rows = self.header.as_ref().is_some_and(|h| !h.rows.is_empty());
             if let Some(header) = self.header {
                 let h_style = header.style;
                 let mut rows_out = Vec::new();
@@ -2246,13 +2325,22 @@ impl RenderOnce for Table {
                 for (i, mut row) in header.rows.into_iter().enumerate() {
                     row.is_header_row = true;
                     let below = i + 1 < count || has_body_rows || has_footer_rows;
+                    let row_corners = [
+                        if i == 0 { inner_tl } else { 0.0 },
+                        if i == 0 { inner_tr } else { 0.0 },
+                        if !below { inner_br } else { 0.0 },
+                        if !below { inner_bl } else { 0.0 },
+                    ];
                     rows_out.extend(render_row(
                         row,
                         i,
                         next_aria_row,
                         prev_had_border,
+                        i == 0,
+                        !below,
                         i + 1 == count,
                         below,
+                        row_corners,
                         false,
                         false,
                         false,
@@ -2290,13 +2378,24 @@ impl RenderOnce for Table {
                     let row_will_have_border = row.is_header_row
                         || (ctx.dividers.has_rows()
                             && (!is_last || (row.expanded && row.detail.is_some())));
+                    let is_top = !has_header_rows && i == 0;
+                    let is_bottom = is_last && !has_footer_rows;
+                    let row_corners = [
+                        if is_top { inner_tl } else { 0.0 },
+                        if is_top { inner_tr } else { 0.0 },
+                        if is_bottom { inner_br } else { 0.0 },
+                        if is_bottom { inner_bl } else { 0.0 },
+                    ];
                     rows_out.extend(render_row(
                         row,
                         i,
                         next_aria_row,
                         prev_had_border,
+                        is_top,
+                        is_bottom,
                         is_last,
                         below,
+                        row_corners,
                         false,
                         false,
                         false,
@@ -2333,13 +2432,23 @@ impl RenderOnce for Table {
                     let row_will_have_border = row.is_header_row
                         || (ctx.dividers.has_rows()
                             && (!is_last || (row.expanded && row.detail.is_some())));
+                    let is_top = !has_header_rows && !has_body_rows && i == 0;
+                    let row_corners = [
+                        if is_top { inner_tl } else { 0.0 },
+                        if is_top { inner_tr } else { 0.0 },
+                        if is_last { inner_br } else { 0.0 },
+                        if is_last { inner_bl } else { 0.0 },
+                    ];
                     rows_out.extend(render_row(
                         row,
                         i,
                         next_aria_row,
                         prev_had_border,
+                        is_top,
+                        is_last,
                         is_last,
                         !is_last,
+                        row_corners,
                         false,
                         false,
                         false,
@@ -2401,6 +2510,11 @@ impl RenderOnce for Table {
                     }
                     let cell_id: ElementId =
                         (header_row_id.clone(), SharedString::from("sel-h")).into();
+                    let sel_shift = if col_cursor == 0 && ctx.edge_inline_start > ctx.pad_inline {
+                        (ctx.edge_inline_start - ctx.pad_inline) * 0.5
+                    } else {
+                        0.0
+                    };
                     header_cells.push(render_utility_cell(
                         cell_id,
                         col_cursor,
@@ -2409,7 +2523,10 @@ impl RenderOnce for Table {
                         false,
                         true,
                         header_has_below,
+                        true,
+                        !header_has_below,
                         0.0,
+                        sel_shift,
                         Some(cb.into_any_element()),
                         &ctx,
                     ));
@@ -2427,6 +2544,9 @@ impl RenderOnce for Table {
                         false,
                         true,
                         header_has_below,
+                        true,
+                        !header_has_below,
+                        0.0,
                         0.0,
                         None,
                         &ctx,
@@ -2445,6 +2565,9 @@ impl RenderOnce for Table {
                         false,
                         true,
                         header_has_below,
+                        true,
+                        !header_has_below,
+                        0.0,
                         0.0,
                         None,
                         &ctx,
@@ -2523,13 +2646,23 @@ impl RenderOnce for Table {
                     let row_will_have_border = row.is_header_row
                         || (ctx.dividers.has_rows()
                             && (!is_last || (row.expanded && row.detail.is_some())));
+                    let is_top = !has_header && i == 0;
+                    let row_corners = [
+                        if is_top { inner_tl } else { 0.0 },
+                        if is_top { inner_tr } else { 0.0 },
+                        if is_last { inner_br } else { 0.0 },
+                        if is_last { inner_bl } else { 0.0 },
+                    ];
                     rows_out.extend(render_row(
                         row,
                         i,
                         first_aria + i,
                         prev_had_border,
+                        is_top,
+                        is_last,
                         is_last,
                         !is_last,
+                        row_corners,
                         has_selection_col,
                         has_expansion_col,
                         has_status_col,
@@ -2630,15 +2763,13 @@ impl RenderOnce for Table {
             });
 
         // Outer scroll wrapper with Card/container bleed (`Table.tsx: scrollWrapperStyles`).
-        let [bleed_top, bleed_right, bleed_bottom, bleed_left] =
-            container_ctx.map_or([0.0; 4], |c| c.padding);
-        let [tl, tr, br, bl] = container_ctx.map_or([0.0; 4], |c| c.corners);
-        let bleed_top = if tl > 0.0 || tr > 0.0 { bleed_top } else { 0.0 };
-        let bleed_bottom = if bl > 0.0 || br > 0.0 {
-            bleed_bottom
-        } else {
-            0.0
-        };
+        let [bleed_top, bleed_right, bleed_bottom, bleed_left] = container_ctx
+            .map_or([0.0; 4], |c| {
+                c.padding.map(|p| (p - c.border_width).max(0.0))
+            });
+        let (is_first, is_last) = container_ctx.map_or((false, false), |c| (c.first, c.last));
+        let bleed_top = if is_first { bleed_top } else { 0.0 };
+        let bleed_bottom = if is_last { bleed_bottom } else { 0.0 };
 
         // Omit w_full() on the negative-margin scroll wrapper so Taffy's
         // flex-col stretch widens it across both inline bleed margins (matching
@@ -2651,10 +2782,10 @@ impl RenderOnce for Table {
             .when(bleed_right > 0.0, |this| this.mr(px(-bleed_right)))
             .when(bleed_top > 0.0, |this| this.mt(px(-bleed_top)))
             .when(bleed_bottom > 0.0, |this| this.mb(px(-bleed_bottom)))
-            .when(tl > 0.0, |this| this.rounded_tl(px(tl)))
-            .when(tr > 0.0, |this| this.rounded_tr(px(tr)))
-            .when(br > 0.0, |this| this.rounded_br(px(br)))
-            .when(bl > 0.0, |this| this.rounded_bl(px(bl)))
+            .when(inner_tl > 0.0, |this| this.rounded_tl(px(inner_tl)))
+            .when(inner_tr > 0.0, |this| this.rounded_tr(px(inner_tr)))
+            .when(inner_br > 0.0, |this| this.rounded_br(px(inner_br)))
+            .when(inner_bl > 0.0, |this| this.rounded_bl(px(inner_bl)))
             .child(table);
 
         div().w_full().flex().flex_col().child(scroll_wrapper)
