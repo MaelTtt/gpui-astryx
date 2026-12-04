@@ -26,8 +26,8 @@ use gpui_astryx::{
     SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList,
     TabListLayout, TabListOverflow, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
     TableDensity, TableDividers, TableFooter, TableHeader, TableHeaderCell, TableRow,
-    TableTextOverflow, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
-    prelude::FluentBuilder as _, px,
+    TableRowStatus, TableSortEntry, TableTextOverflow, TableVerticalAlign, Text, TextArea,
+    TextColor, TextInput, TextRole, Tooltip, prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -2300,6 +2300,8 @@ struct TableColumnProp {
     width: Option<TableColumnWidthProp>,
     #[serde(default)]
     align: Astryx<TableColumnAlign>,
+    #[serde(default)]
+    sortable: bool,
 }
 
 #[derive(Deserialize)]
@@ -2311,9 +2313,57 @@ enum TableEmptyStateProp {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableSortEntryProp {
+    sort_key: String,
+    direction: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableSortablePluginProp {
+    #[serde(default)]
+    sort: Vec<TableSortEntryProp>,
+    #[serde(default)]
+    multi_sort: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableSelectionPluginProp {
+    #[serde(default)]
+    selected_keys: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableExpansionPluginProp {
+    #[serde(default)]
+    expanded_keys: Vec<String>,
+    detail_key: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableRowStatusPluginProp {
+    status_key: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TablePluginsProp {
+    sortable: Option<TableSortablePluginProp>,
+    selection: Option<TableSelectionPluginProp>,
+    row_expansion: Option<TableExpansionPluginProp>,
+    row_status: Option<TableRowStatusPluginProp>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct TableProps {
     data: Option<Vec<Map<String, Value>>>,
     columns: Option<Vec<TableColumnProp>>,
+    id_key: Option<String>,
+    plugins: Option<TablePluginsProp>,
     #[serde(default)]
     density: Astryx<TableDensity>,
     #[serde(default)]
@@ -2491,13 +2541,36 @@ fn table(
             }
         }
     } else {
+        let plugins = p.plugins;
+        let id_key = p.id_key.as_deref().unwrap_or("id");
+        if let Some(ref pl) = plugins {
+            if let Some(ref s) = pl.sortable {
+                let entries: Vec<TableSortEntry> = s
+                    .sort
+                    .iter()
+                    .map(|e| match e.direction.as_str() {
+                        "descending" => TableSortEntry::descending(e.sort_key.clone()),
+                        _ => TableSortEntry::ascending(e.sort_key.clone()),
+                    })
+                    .collect();
+                table = table.sort(entries).multi_sort(s.multi_sort);
+            }
+            if pl.selection.is_some() {
+                table = table.selectable(true);
+            }
+            if pl.row_expansion.is_some() {
+                table = table.expandable(true);
+            }
+        }
         let cols_spec = p.columns.unwrap_or_default();
         let keys: Vec<String> = cols_spec.iter().map(|c| c.key.clone()).collect();
         let columns: Vec<TableColumn> = cols_spec
             .into_iter()
             .map(|c| {
                 let header = c.header.unwrap_or_else(|| c.key.clone());
-                let mut col = TableColumn::new(c.key, header).align(c.align.0);
+                let mut col = TableColumn::new(c.key, header)
+                    .align(c.align.0)
+                    .sortable(c.sortable);
                 if let Some(w) = c.width {
                     col = col.width(match w {
                         TableColumnWidthProp::Pixel { value } => ColumnWidth::pixel(value),
@@ -2514,11 +2587,64 @@ fn table(
             .collect();
         table = table.columns(columns);
         if let Some(data) = p.data {
+            let selected_keys: &[String] = plugins
+                .as_ref()
+                .and_then(|pl| pl.selection.as_ref())
+                .map_or(&[], |s| s.selected_keys.as_slice());
+            let expanded_keys: &[String] = plugins
+                .as_ref()
+                .and_then(|pl| pl.row_expansion.as_ref())
+                .map_or(&[], |e| e.expanded_keys.as_slice());
+            let detail_key = plugins
+                .as_ref()
+                .and_then(|pl| pl.row_expansion.as_ref())
+                .and_then(|e| e.detail_key.as_deref())
+                .unwrap_or("detail");
+            let status_key = plugins
+                .as_ref()
+                .and_then(|pl| pl.row_status.as_ref())
+                .map(|s| s.status_key.as_deref().unwrap_or("status"));
+            let has_expansion = plugins
+                .as_ref()
+                .is_some_and(|pl| pl.row_expansion.is_some());
+
             let rows: Vec<TableRow> = data
                 .into_iter()
                 .enumerate()
                 .map(|(i, item)| {
-                    let mut row = TableRow::new(format!("{i}"));
+                    let row_key = item
+                        .get(id_key)
+                        .map(|v| value_to_cell_text(Some(v)))
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or_else(|| format!("{i}"));
+                    let mut row = TableRow::new(row_key.clone());
+                    if selected_keys.iter().any(|k| k == &row_key) {
+                        row = row.selected(true);
+                    }
+                    if has_expansion {
+                        if expanded_keys.iter().any(|k| k == &row_key) {
+                            row = row.expanded(true);
+                        }
+                        if let Some(detail) = item.get(detail_key).and_then(Value::as_str) {
+                            row = row.detail(detail.to_owned());
+                        }
+                    }
+                    if let Some(sk) = status_key
+                        && let Some(st) = item.get(sk).and_then(Value::as_str)
+                    {
+                        let parsed = match st {
+                            "success" => Some(TableRowStatus::Success),
+                            "warning" => Some(TableRowStatus::Warning),
+                            "error" => Some(TableRowStatus::Error),
+                            "info" => Some(TableRowStatus::Info),
+                            "accent" => Some(TableRowStatus::Accent),
+                            "neutral" => Some(TableRowStatus::Neutral),
+                            _ => None,
+                        };
+                        if let Some(s) = parsed {
+                            row = row.status(s);
+                        }
+                    }
                     for key in &keys {
                         row = row.cell(value_to_cell_text(item.get(key)));
                     }

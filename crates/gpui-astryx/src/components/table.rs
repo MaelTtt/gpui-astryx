@@ -4,8 +4,11 @@ use astryx_tokens::{Color, Component, Property, Tokens, TypeStyle};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Refineable as _, RenderOnce, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, base as base_table, div,
-    prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, base as base_table,
+    base::motion::{self, Transition},
+    div,
+    prelude::FluentBuilder as _,
+    px,
 };
 
 use super::{
@@ -39,17 +42,11 @@ const STATUS_COLUMN_WIDTH: f32 = 28.0;
 /// `Icon` `xsm` box size (`0.75rem`, `Icon/IconSize.stylex.ts`).
 const ICON_XSM_SIZE: f32 = 12.0;
 
-/// `Icon` `sm` box size (`1rem`, `Icon/IconSize.stylex.ts`).
-const ICON_SM_SIZE: f32 = 16.0;
-
 /// Multi-sort rank badge size (`useTableSortable.tsx`).
 const SORT_RANK_FONT_SIZE: f32 = 10.0;
 
 /// Unsorted sort-indicator resting opacity (`useTableSortable.tsx`).
 const SORT_UNSORTED_OPACITY: f32 = 0.35;
-
-/// Expansion chevron button hit area (`useTableRowExpansion.tsx`).
-const EXPAND_BUTTON_SIZE: f32 = 24.0;
 
 /// Row-status dot diameter (`useTableRowStatus.tsx`).
 const STATUS_DOT_SIZE: f32 = 8.0;
@@ -1406,41 +1403,43 @@ fn render_default_empty_state(t: &Tokens, cx: &App) -> AnyElement {
 }
 
 /// Renders a row status indicator (semantic icon or colored dot).
+/// Astryx `useTableRowStatus.tsx` renders icon signifiers at `size="xsm"` (12px)
+/// and resolves named `blue` custom markers to `--color-icon-blue`.
 fn render_row_status(status: TableRowStatus, t: &Tokens, cx: &App) -> AnyElement {
     let icons = &cx.theme().astryx().icons;
     match status {
         TableRowStatus::Success => icon(
             Glyph::Success.of(icons),
-            ICON_SM_SIZE,
+            ICON_XSM_SIZE,
             t.color.icon_success.hsla(),
         )
         .into_any_element(),
         TableRowStatus::Warning => icon(
             Glyph::Warning.of(icons),
-            ICON_SM_SIZE,
+            ICON_XSM_SIZE,
             t.color.icon_warning.hsla(),
         )
         .into_any_element(),
         TableRowStatus::Error => icon(
             Glyph::Error.of(icons),
-            ICON_SM_SIZE,
+            ICON_XSM_SIZE,
             t.color.icon_error.hsla(),
         )
         .into_any_element(),
         TableRowStatus::Info => icon(
             Glyph::Info.of(icons),
-            ICON_SM_SIZE,
-            t.color.icon_info.hsla(),
+            ICON_XSM_SIZE,
+            t.color.icon_blue.hsla(),
         )
         .into_any_element(),
         TableRowStatus::Accent => div()
             .size(px(STATUS_DOT_SIZE))
-            .rounded(px(t.radius.full))
+            .rounded_full()
             .bg(t.color.icon_accent.hsla())
             .into_any_element(),
         TableRowStatus::Neutral => div()
             .size(px(STATUS_DOT_SIZE))
-            .rounded(px(t.radius.full))
+            .rounded_full()
             .bg(t.color.icon_gray.hsla())
             .into_any_element(),
     }
@@ -1485,14 +1484,14 @@ fn render_header_cell(
             None => Glyph::ArrowsUpDown,
         };
         let icon_color = if direction.is_some() {
-            t.color.icon_accent
+            t.color.accent
         } else {
             t.color
                 .icon_secondary
                 .with_alpha_factor(SORT_UNSORTED_OPACITY)
         };
         let icon_hover_color = if direction.is_some() {
-            t.color.icon_accent
+            t.color.accent
         } else {
             t.color.icon_secondary
         };
@@ -1641,6 +1640,7 @@ fn render_data_cell(
     align: TableColumnAlign,
     above_has_border: bool,
     has_bottom_border: bool,
+    extra_pad_block: f32,
     extra_style: Option<&StyleRefinement>,
     ctx: &TablePaintCtx,
 ) -> AnyElement {
@@ -1648,16 +1648,17 @@ fn render_data_cell(
     let (pad_l, pad_r) = ctx.cell_pad_inline(col_idx, end, total_cols);
     let right_border = ctx.dividers.has_columns() && end < total_cols;
     let half = ctx.border_width * 0.5;
-    let pad_t = ctx.pad_block + if above_has_border { half } else { 0.0 };
-    let pad_b = (ctx.pad_block - if has_bottom_border { half } else { 0.0 }).max(0.0);
+    let pad_t = ctx.pad_block + extra_pad_block + if above_has_border { half } else { 0.0 };
+    let pad_b =
+        (ctx.pad_block + extra_pad_block - if has_bottom_border { half } else { 0.0 }).max(0.0);
 
     let padded = div()
         .w_full()
         .min_w_0()
         .pt(px(pad_t))
         .pb(px(pad_b))
-        .pl(px(pad_l))
-        .pr(px(pad_r))
+        .pl(px(pad_l + extra_pad_block))
+        .pr(px(pad_r + extra_pad_block))
         .child(render_cell_content(
             content,
             false,
@@ -1700,11 +1701,21 @@ fn render_utility_cell(
     col_idx: usize,
     total_cols: usize,
     is_header: bool,
+    above_has_border: bool,
     has_bottom_border: bool,
+    below_has_row: bool,
+    extra_pad_block: f32,
     content: Option<AnyElement>,
     ctx: &TablePaintCtx,
 ) -> AnyElement {
     let right_border = ctx.dividers.has_columns() && col_idx + 1 < total_cols;
+    let half = ctx.border_width * 0.5;
+    let pad_t = ctx.pad_block + extra_pad_block + if above_has_border { half } else { 0.0 };
+    let pad_b = if is_header {
+        (ctx.pad_block + extra_pad_block - if below_has_row { half } else { 0.0 }).max(0.0)
+    } else {
+        (ctx.pad_block + extra_pad_block - if has_bottom_border { half } else { 0.0 }).max(0.0)
+    };
     let body = div()
         .w_full()
         .flex()
@@ -1718,7 +1729,8 @@ fn render_utility_cell(
             .flex_col()
             .justify_center()
             .items_center()
-            .py(px(ctx.pad_block))
+            .pt(px(pad_t))
+            .pb(px(pad_b))
             .border_b(px(ctx.border_width))
             .when(right_border, |this| this.border_r(px(ctx.border_width)))
             .border_color(ctx.border_color.hsla())
@@ -1734,7 +1746,8 @@ fn render_utility_cell(
                 TableVerticalAlign::Top => this.justify_start(),
                 TableVerticalAlign::Bottom => this.justify_end(),
             })
-            .py(px(ctx.pad_block))
+            .pt(px(pad_t))
+            .pb(px(pad_b))
             .when(has_bottom_border, |this| {
                 this.border_b(px(ctx.border_width))
             })
@@ -1770,10 +1783,12 @@ fn render_row(
     let is_header = row.is_header_row;
     let is_even = display_index % 2 == 1;
     let has_detail = !is_header && row.expanded && row.detail.is_some();
+    // When expanded, the row hands its bottom divider to the detail panel so
+    // the row-plus-panel pair reads as one unit (`useTableRowExpansion.tsx`).
     let row_bottom_border = if is_header {
         true
     } else {
-        ctx.dividers.has_rows() && (!is_last_in_section || has_detail)
+        ctx.dividers.has_rows() && !is_last_in_section && !has_detail
     };
     let row_bg = if is_header {
         None
@@ -1790,6 +1805,16 @@ fn render_row(
         SharedString::from(format!("row-{aria_row_index}-{}", row.key)),
     )
         .into();
+
+    // When row expansion is enabled, Astryx's `useTableRowExpansion` attaches
+    // `contextMenuActions` to body cells, so `TableCell.tsx` moves density
+    // padding onto the inner trigger wrapper while `contextMenuCellStyles`
+    // leaves the HTML UA `1px` `<td>` padding intact.
+    let body_ua_pad = if !is_header && has_expansion_col {
+        1.0
+    } else {
+        0.0
+    };
 
     let mut rendered_cells: Vec<AnyElement> = Vec::with_capacity(total_cols);
     let mut col_cursor = 0;
@@ -1827,7 +1852,10 @@ fn render_row(
             col_cursor,
             total_cols,
             false,
+            above_has_border,
             row_bottom_border,
+            below_has_row,
+            body_ua_pad,
             cb_el,
             ctx,
         ));
@@ -1839,7 +1867,15 @@ fn render_row(
         let exp_el = if row.expandable && (row.detail.is_some() || on_toggle_expand.is_some()) {
             let focus = ControlFocus::new(&exp_id, false, window, cx);
             let icons = &cx.theme().astryx().icons;
-            let degrees = if row.expanded { 90.0 } else { 0.0 };
+            let btn_size = t.space.s6.min(EXPANSION_COLUMN_WIDTH);
+            let (duration, ease) = (t.motion.duration.fast, t.motion.ease.standard);
+            let degrees = motion::transition(
+                (row_id.clone(), SharedString::from("expand-chevron")),
+                if row.expanded { 90.0 } else { 0.0 },
+                Transition::new(duration).ease(move |p| ease.ease(p)),
+                window,
+                cx,
+            );
             let row_key = row.key.clone();
             let next_expanded = !row.expanded;
             let click_h = on_toggle_expand.cloned();
@@ -1859,19 +1895,52 @@ fn render_row(
                 (true, None) => i18n::translate(cx, "@astryx.tableRowExpansion.collapseRow", &[]),
                 (false, None) => i18n::translate(cx, "@astryx.tableRowExpansion.expandRow", &[]),
             };
+            // Astryx `useTableRowExpansion.tsx`: the chevron `<button>` is
+            // `inline-flex` aligned on its 12px `glyphBox` bottom baseline
+            // inside the body line box. When the body font's descent + half-
+            // leading extends further below the baseline than `(btn_size - 12)/2`,
+            // the line box extends below the button by that overhang.
+            let mut body_style = window.text_style();
+            body_style.font_size = px(ctx.body_type.size).into();
+            body_style.font_weight = gpui::FontWeight(ctx.body_type.weight);
+            let font_id = window.text_system().resolve_font(&body_style.font());
+            let ascent = f32::from(window.text_system().ascent(font_id, px(ctx.body_type.size)));
+            let descent = f32::from(
+                window
+                    .text_system()
+                    .descent(font_id, px(ctx.body_type.size)),
+            )
+            .abs();
+            let (mut ra, mut rd) = (ascent.round(), descent.round());
+            if rd < descent && ra >= 1.0 {
+                ra -= 1.0;
+                rd += 1.0;
+            }
+            let lh = (ctx.body_type.line_height() * 64.0 + 1e-3).floor() / 64.0;
+            let baseline = ((lh - ra - rd) / 2.0).floor() + ra;
+            let strut_below = (ctx.body_type.line_height() - baseline).round();
+            let btn_below = (btn_size - ICON_XSM_SIZE) * 0.5;
+            let baseline_overhang = (strut_below - btn_below).max(0.0);
+
             let btn = div()
                 .id(exp_id)
                 .relative()
                 .track_focus(&focus.handle)
                 .aria_label(a11y_label)
-                .size(px(EXPAND_BUTTON_SIZE))
+                .size(px(btn_size))
+                .when(baseline_overhang > 0.0, |this| {
+                    this.mb(px(baseline_overhang))
+                })
                 .flex()
                 .items_center()
                 .justify_center()
                 .rounded(px(t.radius.inner))
                 .cursor_pointer()
                 .text_color(t.color.icon_secondary.hsla())
-                .hover(|s| s.bg(t.color.tint_hover.hsla()))
+                .hover(|s| {
+                    s.bg(t.color.overlay_hover.hsla())
+                        .text_color(t.color.icon_primary.hsla())
+                })
                 .when_some(click_h, |this, handler| {
                     this.on_click(move |_, window, cx| {
                         handler(&(row_key.clone(), next_expanded), window, cx)
@@ -1901,7 +1970,10 @@ fn render_row(
             col_cursor,
             total_cols,
             false,
+            above_has_border,
             row_bottom_border,
+            below_has_row,
+            body_ua_pad,
             exp_el,
             ctx,
         ));
@@ -1916,7 +1988,10 @@ fn render_row(
             col_cursor,
             total_cols,
             false,
+            above_has_border,
             row_bottom_border,
+            below_has_row,
+            body_ua_pad,
             st_el,
             ctx,
         ));
@@ -1961,6 +2036,7 @@ fn render_row(
                 align,
                 above_has_border,
                 row_bottom_border,
+                body_ua_pad,
                 Some(&cell.style),
                 ctx,
             )
@@ -2001,17 +2077,26 @@ fn render_row(
         } else {
             0.0
         };
+        // Astryx `useTableRowExpansion.tsx`: `expandedCell` uses `spacing-4`
+        // block padding and `spacing-5` inline-end padding.
+        let detail_pb = (t.space.s4
+            - if detail_border {
+                ctx.border_width * 0.5
+            } else {
+                0.0
+            })
+        .max(0.0);
         let detail_el = div()
             .id(detail_id)
             .w_full()
-            .pt(px(ctx.pad_block))
-            .pb(px(ctx.pad_block))
+            .pt(px(t.space.s4))
+            .pb(px(detail_pb))
             .pl(px(if indent > 0.0 {
                 indent + ctx.pad_inline
             } else {
                 ctx.edge_inline_start
             }))
-            .pr(px(ctx.edge_inline_end))
+            .pr(px(t.space.s5))
             .when(detail_border, |this| {
                 this.border_b(px(ctx.border_width))
                     .border_color(ctx.border_color.hsla())
@@ -2093,7 +2178,9 @@ impl RenderOnce for Table {
                 aligns.push(TableColumnAlign::Center);
             }
             if has_status_col {
-                widths.push(ColumnWidth::pixel(STATUS_COLUMN_WIDTH));
+                widths.push(ColumnWidth::pixel(
+                    STATUS_COLUMN_WIDTH.max(pad_inline * 2.0),
+                ));
                 aligns.push(TableColumnAlign::Center);
             }
             for col in &self.columns {
@@ -2319,7 +2406,10 @@ impl RenderOnce for Table {
                         col_cursor,
                         total_cols,
                         true,
+                        false,
                         true,
+                        header_has_below,
+                        0.0,
                         Some(cb.into_any_element()),
                         &ctx,
                     ));
@@ -2330,7 +2420,16 @@ impl RenderOnce for Table {
                     let cell_id: ElementId =
                         (header_row_id.clone(), SharedString::from("exp-h")).into();
                     header_cells.push(render_utility_cell(
-                        cell_id, col_cursor, total_cols, true, true, None, &ctx,
+                        cell_id,
+                        col_cursor,
+                        total_cols,
+                        true,
+                        false,
+                        true,
+                        header_has_below,
+                        0.0,
+                        None,
+                        &ctx,
                     ));
                     col_cursor += 1;
                 }
@@ -2339,7 +2438,16 @@ impl RenderOnce for Table {
                     let cell_id: ElementId =
                         (header_row_id.clone(), SharedString::from("status-h")).into();
                     header_cells.push(render_utility_cell(
-                        cell_id, col_cursor, total_cols, true, true, None, &ctx,
+                        cell_id,
+                        col_cursor,
+                        total_cols,
+                        true,
+                        false,
+                        true,
+                        header_has_below,
+                        0.0,
+                        None,
+                        &ctx,
                     ));
                     col_cursor += 1;
                 }

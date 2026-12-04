@@ -39,8 +39,10 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
    allow motion otherwise), and optional `children`: text, a nested component
    (`{"component", "props", "children"}`), or a list of them.
 
-   `hover` and `pressed` move the pointer to the case's center (and press
-   there); both sides release away from the case, so no click fires. `focus`
+   `hover` and `pressed` move the pointer to the case's center — or to
+   `"pointer": [x, y]` (CSS pixels from the case's top-left) to target a
+   sub-control such as a row-expansion chevron — and press there; both sides
+   release away from the case, so no click fires. `focus`
    draws the case alone and presses Tab once, as a user tabbing in; the case
    fails if that does not focus it.
 2. `tools/parity-web` renders each case with the pinned `@astryxdesign/*`

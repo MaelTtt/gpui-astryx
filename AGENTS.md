@@ -32,8 +32,9 @@ cargo deny check
   Astryx hard-codes in its component source (switch track, thumb) may be
   constants, with a comment naming the Astryx source.
 - Match the Astryx component: read its source under `packages/core/src/<Name>`
-  in the Astryx repository for variants, sizes and token usage before adding
-  or changing a component.
+  (including any `plugins/` or sub-component files it composes) in the Astryx
+  repository for variants, sizes, interactive states and token usage before
+  adding or changing a component.
 - When the web source leans on the browser (baseline alignment, font metric
   rounding, CSS counters, `opacity` on a group, pseudo-element struts), also
   read Astryx's native Swift port under
@@ -79,7 +80,12 @@ glyphs and colors across all themes and modes (details in
 1. Run `cargo xtask astryx <Component>` for Astryx's documented props (type,
    default) and theme targets, and which props existing cases exercise.
    Add or extend `parity/cases/<component>.json` with Astryx props covering
-   each variant, size and state (`hover`, `pressed`, `focus`).
+   every variant, size, plugin or sub-control feature the Rust API exposes,
+   and state (`hover`, `pressed`, `focus`). When an interactive sub-control
+   does not sit at the case's center (a row-expansion chevron, a clear button,
+   a sort header), target it with `"pointer": [x, y]` so parity checks its
+   hover/pressed paint instead of resting on empty space. Do not ship a
+   ported feature or sub-control without a parity case exercising it.
 2. Map any new props in `crates/parity/src/cases.rs`: each component has a
    props struct with Astryx's web names, which rejects unknown props, and an
    entry in `MAPPINGS`. Option enums implement `AstryxValue`

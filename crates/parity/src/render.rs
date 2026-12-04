@@ -365,7 +365,7 @@ fn capture(
     } else {
         let case_bounds = laid_out(&page.bounds, k)?;
         cx.update_window(handle, |_, window, cx| {
-            apply_state(window, case.state, case_bounds, cx)
+            apply_state(window, case.state, case.pointer, case_bounds, cx)
         })
         .map_err(|e| e.to_string())?;
     }
@@ -440,15 +440,20 @@ fn center(b: Bounds<Pixels>) -> Point<Pixels> {
 fn apply_state(
     window: &mut Window,
     state: Option<State>,
+    pointer: Option<[f32; 2]>,
     case: Bounds<Pixels>,
     cx: &mut gpui_astryx::App,
 ) {
+    let target = match pointer {
+        Some([dx, dy]) => gpui_astryx::point(case.origin.x + px(dx), case.origin.y + px(dy)),
+        None => center(case),
+    };
     match state {
         None | Some(State::Focus) => {}
-        Some(State::Hover) => window.pointer_move(center(case), None, cx),
+        Some(State::Hover) => window.pointer_move(target, None, cx),
         Some(State::Pressed) => {
-            window.pointer_move(center(case), None, cx);
-            window.pointer_down(center(case), MouseButton::Left, cx);
+            window.pointer_move(target, None, cx);
+            window.pointer_down(target, MouseButton::Left, cx);
         }
     }
     window.render_frame(cx);
@@ -617,10 +622,41 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
             }
             _ => return None,
         }
-        let owner = quads[..n]
-            .iter()
-            .any(|q| q.bounds == outer && plain(q) && !fragment(q))
-            || shown_areas().any(|a| contains(&outer, &a) && !contains(&shown, &a));
+        let has_owner = |idx: usize, b: &Bounds<ScaledPixels>, s: &Bounds<ScaledPixels>| {
+            quads[..idx]
+                .iter()
+                .any(|q| q.bounds == *b && plain(q) && !fragment(q))
+                || shown_areas().any(|a| contains(b, &a) && !contains(s, &a))
+        };
+        // An empty bordered cell (e.g. a Table plugin header gutter) has no
+        // painted background or children of its own, only sibling cells sharing
+        // the same row/column band and matching edge strip.
+        let sibling_band = |idx: usize| -> bool {
+            quads.iter().enumerate().any(|(m, other)| {
+                if m == idx
+                    || !plain(other)
+                    || !fragment(other)
+                    || other.background != strip.background
+                {
+                    return false;
+                }
+                let ob = other.bounds;
+                let os = other.content_mask.bounds.intersect(&ob);
+                let aligned = if full_width {
+                    ob.origin.y == outer.origin.y
+                        && ob.size.height == outer.size.height
+                        && os.origin.y == shown.origin.y
+                        && os.size.height == shown.size.height
+                } else {
+                    ob.origin.x == outer.origin.x
+                        && ob.size.width == outer.size.width
+                        && os.origin.x == shown.origin.x
+                        && os.size.width == shown.size.width
+                };
+                aligned && has_owner(m, &ob, &os)
+            })
+        };
+        let owner = has_owner(n, &outer, &shown) || sibling_band(n);
         (plain(strip) && owner).then(|| Quad {
             background: gpui_astryx::Hsla { a: 0.0, ..color }.into(),
             border_color: color,
@@ -890,6 +926,11 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
                 .map(|s| (s.bounds, s.content_mask.bounds)),
         )
         .map(|(b, mask)| b.intersect(&mask))
+        .chain(scene.paths.iter().filter_map(|path| {
+            let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
+            path.append_to(&mut paints, &mut curves, &mut tiles);
+            paints.first().map(|p| p.bounds)
+        }))
         .collect();
     for (n, quad) in &logical_quads(&scene.quads, &sprites) {
         if !within(&quad.bounds) || !shown(&quad.bounds, &quad.content_mask) {

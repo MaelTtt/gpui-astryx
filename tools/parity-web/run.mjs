@@ -170,13 +170,24 @@ async function runFonts(client, page) {
   return out;
 }
 
-async function applyState(page, i, state, keys = []) {
+async function applyState(page, i, state, keys = [], pointer = null) {
   const target = `[data-parity-case="${i}"] > *`;
   if (!state && keys.length === 0) return;
+  const moveToPointer = async () => {
+    const pos = await page.evaluate((idx, pt) => {
+      const el = document.querySelector(`[data-parity-case="${idx}"]`);
+      el.scrollIntoView({block: 'center', inline: 'nearest'});
+      const r = el.getBoundingClientRect();
+      return {x: r.left + pt[0], y: r.top + pt[1]};
+    }, i, pointer);
+    await page.mouse.move(pos.x, pos.y);
+  };
   if (state === 'hover') {
-    await page.hover(target);
+    if (pointer) await moveToPointer();
+    else await page.hover(target);
   } else if (state === 'pressed') {
-    await page.hover(target);
+    if (pointer) await moveToPointer();
+    else await page.hover(target);
     await page.mouse.down();
   } else if (state === 'focus') {
     await page.keyboard.press('Shift');
@@ -252,7 +263,7 @@ async function capture(browser, url, spec, out, combos) {
         alone = true;
         // A case with a state opens its overlay through it (a key on a
         // focused trigger).
-        if (c.state) await applyState(page, i, c.state, c.keys);
+        if (c.state) await applyState(page, i, c.state, c.keys, c.pointer);
         const open = OPEN_LAYER.split(',').map(s => `[data-parity-case="${i}"] ${s.trim()}`).join(', ');
         await page.waitForSelector(open, {timeout: 5000}).catch(() => {
           throw new Error(`overlay case ${c.name} opened no popover or dialog`);
@@ -262,7 +273,7 @@ async function capture(browser, url, spec, out, combos) {
         await render(undefined);
         alone = false;
       }
-      if (!(c.overlay && c.state)) await applyState(page, i, c.state, c.keys);
+      if (!(c.overlay && c.state)) await applyState(page, i, c.state, c.keys, c.pointer);
       const paint = await page.evaluate(i => window.__parityExtract(i), i);
       const box = await page.evaluate(i => {
         const r = document.querySelector(`[data-parity-case="${i}"]`).getBoundingClientRect();

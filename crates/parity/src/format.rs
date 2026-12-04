@@ -51,6 +51,10 @@ pub(crate) struct Case {
     /// padding, `[24, 24]`.
     #[serde(default)]
     pub at: Option<[f32; 2]>,
+    /// Pointer target for `hover`/`pressed` as `[x, y]` CSS pixels from the
+    /// case's top-left corner; defaults to the case's center.
+    #[serde(default)]
+    pub pointer: Option<[f32; 2]>,
     /// More differing screenshot pixels than the default allows, and why.
     #[serde(default)]
     pub fuzzy: Option<Fuzzy>,

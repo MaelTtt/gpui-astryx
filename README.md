@@ -373,7 +373,7 @@ ported (see above) or ported without a parity mapping yet:
 | `SideNavItem` | `label`, `icon`, `selectedIcon`, `isSelected`, `isDisabled`, `href`, `onClick`, `endContent`, `actions`, `children`, `collapsible`, `size` | `as` |
 | `SideNavCollapseButton` | `collapsible`, `label`, `size`, `children` | `handleRef` |
 | `Slider` | `label`, `value`, `min`, `max`, `step`, `orientation`, `valueDisplay`, `marks`, `minStepsBetweenThumbs`, `isDisabled`, `disabledMessage`, `isOptional`, `isRequired`, `isLabelHidden`, `description`, `status`, `width` | `onChange`, `onChangeEnd`, `formatValue`, `htmlName`, `labelTooltip`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
-| `Table` | `data`, `columns`, `density`, `dividers`, `isStriped`, `hasHover`, `verticalAlign`, `textOverflow`, `rowIndexStart`, `rowCount`, `emptyState`, `children` | `idKey`, `virtualization`, `plugins`, `xstyle` |
+| `Table` | `data`, `columns`, `idKey`, `density`, `dividers`, `isStriped`, `hasHover`, `verticalAlign`, `textOverflow`, `plugins`, `rowIndexStart`, `rowCount`, `emptyState`, `children` | `virtualization`, `xstyle` |
 | `RadioListItem` | `label`, `value`, `description`, `isDisabled` | `aria-label`, `align`, `startContent`, `endContent` |
 | `SegmentedControlItem` | `value`, `label`, `isLabelHidden`, `isDisabled` | `icon` |
 | `Tab` | `value`, `label` | `isLabelHidden`, `href`, `panelId`, `as`, `icon`, `selectedIcon`, `endContent`, `xstyle` |

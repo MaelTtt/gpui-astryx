@@ -68,8 +68,71 @@ function props(value) {
   );
 }
 
+function TableWithPlugins({rawProps, rawChildren}) {
+  const {plugins: spec, data = [], idKey = 'id', ...rest} = rawProps;
+  const plugins = [];
+  if (spec.sortable) {
+    plugins.push(
+      Core.useTableSortable({
+        sort: spec.sortable.sort ?? [],
+        onSortChange: () => {},
+        isMultiSortEnabled: spec.sortable.multiSort ?? false,
+      }),
+    );
+  }
+  if (spec.selection) {
+    const {selectionConfig} = Core.useTableSelectionState({
+      data,
+      idKey,
+      selectedKeys: new Set(spec.selection.selectedKeys ?? []),
+      setSelectedKeys: () => {},
+    });
+    plugins.push(Core.useTableSelection(selectionConfig));
+  }
+  if (spec.rowExpansion) {
+    const detailKey = spec.rowExpansion.detailKey ?? 'detail';
+    plugins.push(
+      Core.useTableRowExpansion({
+        expandedKeys: new Set(spec.rowExpansion.expandedKeys ?? []),
+        onToggle: () => {},
+        getRowKey: r => String(r[idKey]),
+        renderExpanded: r => r[detailKey],
+      }),
+    );
+  }
+  if (spec.rowStatus) {
+    const statusKey = spec.rowStatus.statusKey ?? 'status';
+    plugins.push(
+      Core.useTableRowStatus({
+        getStatus: r => {
+          const v = r[statusKey];
+          if (v == null) return null;
+          if (v === 'success' || v === 'warning' || v === 'error') {
+            return {status: v, label: v};
+          }
+          if (v === 'info') {
+            return {color: 'blue', icon: 'info', label: 'info'};
+          }
+          if (v === 'accent') {
+            return {color: 'accent', label: 'accent'};
+          }
+          if (v === 'neutral') {
+            return {color: 'gray', label: 'neutral'};
+          }
+          return null;
+        },
+      }),
+    );
+  }
+  return h(Core.Table, {...props(rest), data, idKey, plugins}, children(rawChildren));
+}
+
 function caseElement(component, c, i) {
   const Component = coreComponent(component);
+  const el =
+    component === 'Table' && c.props?.plugins && !Array.isArray(c.props.plugins)
+      ? h(TableWithPlugins, {rawProps: c.props, rawChildren: c.children})
+      : h(Component, props(c.props), children(c.children));
   // The slot's height is rounded up to a whole pixel once laid out, so every
   // case starts on whole pixels: Chrome snaps paint to the device pixel grid
   // by page position, and GPUI's capture does the same.
@@ -86,7 +149,7 @@ function caseElement(component, c, i) {
           width: c.width == null ? 'max-content' : `${c.width}px`,
         },
       },
-      h(Component, props(c.props), children(c.children)),
+      el,
     ),
   );
 }

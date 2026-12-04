@@ -286,6 +286,130 @@
           {"name": "Alan Turing", "role": "Researcher"}
         ]
       }
+    },
+    {
+      "name": "sortable",
+      "width": 400,
+      "props": {
+        "idKey": "id",
+        "columns": [
+          {"key": "name", "header": "Name", "sortable": true},
+          {"key": "role", "header": "Role", "sortable": true}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher"}
+        ],
+        "plugins": {
+          "sortable": {
+            "sort": [{"sortKey": "name", "direction": "ascending"}]
+          }
+        }
+      }
+    },
+    {
+      "name": "selectable",
+      "width": 400,
+      "props": {
+        "idKey": "id",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher"}
+        ],
+        "plugins": {
+          "selection": {
+            "selectedKeys": ["ada"]
+          }
+        }
+      }
+    },
+    {
+      "name": "row-expansion",
+      "width": 400,
+      "props": {
+        "idKey": "id",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [
+          {
+            "id": "ada",
+            "name": "Ada Lovelace",
+            "role": "Engineer",
+            "detail": "Published the first algorithm for early computing."
+          },
+          {
+            "id": "alan",
+            "name": "Alan Turing",
+            "role": "Researcher",
+            "detail": "Formalized computation and decidability."
+          }
+        ],
+        "plugins": {
+          "rowExpansion": {
+            "expandedKeys": ["ada"]
+          }
+        }
+      }
+    },
+    {
+      "name": "row-expansion-hover",
+      "width": 400,
+      "state": "hover",
+      "pointer": [20, 65],
+      "props": {
+        "idKey": "id",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [
+          {
+            "id": "ada",
+            "name": "Ada Lovelace",
+            "role": "Engineer",
+            "detail": "Published the first algorithm for early computing."
+          },
+          {
+            "id": "alan",
+            "name": "Alan Turing",
+            "role": "Researcher",
+            "detail": "Formalized computation and decidability."
+          }
+        ],
+        "plugins": {
+          "rowExpansion": {
+            "expandedKeys": []
+          }
+        }
+      }
+    },
+    {
+      "name": "row-status",
+      "width": 400,
+      "props": {
+        "idKey": "id",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [
+          {"id": "1", "name": "Ada", "role": "Engineer", "status": "success"},
+          {"id": "2", "name": "Alan", "role": "Researcher", "status": "warning"},
+          {"id": "3", "name": "Grace", "role": "Architect", "status": "error"},
+          {"id": "4", "name": "Donald", "role": "Author", "status": "info"},
+          {"id": "5", "name": "Barbara", "role": "Lead", "status": "accent"},
+          {"id": "6", "name": "Ken", "role": "Systems", "status": "neutral"}
+        ],
+        "plugins": {
+          "rowStatus": {}
+        }
+      }
     }
   ]
 }
