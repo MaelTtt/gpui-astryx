@@ -99,12 +99,96 @@ pub(crate) struct LayoutSlot {
     pub flush_end: bool,
 }
 
+use crate::components::ElementSize;
+
 #[derive(Default)]
 struct ContainerScope {
     stack: RefCell<Vec<Container>>,
 }
 
 impl gpui::Global for ContainerScope {}
+
+#[derive(Default)]
+struct SizeScope {
+    stack: RefCell<Vec<ElementSize>>,
+}
+
+impl gpui::Global for SizeScope {}
+
+/// The innermost cascaded element size (Astryx's `SizeContext`), if any.
+pub(crate) fn current_size(cx: &App) -> Option<ElementSize> {
+    cx.try_global::<SizeScope>()
+        .and_then(|scope| scope.stack.borrow().last().copied())
+}
+
+/// Wraps `child` so controls inside it inherit `size` when they do not set
+/// their own size (Astryx's `SizeProvider`). Adds no layout node.
+pub(crate) fn publish_size(size: ElementSize, child: impl IntoElement) -> AnyElement {
+    PublishedSize {
+        size,
+        child: child.into_any_element(),
+    }
+    .into_any_element()
+}
+
+struct PublishedSize {
+    size: ElementSize,
+    child: AnyElement,
+}
+
+impl Element for PublishedSize {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        cx.default_global::<SizeScope>()
+            .stack
+            .borrow_mut()
+            .push(self.size);
+        let layout_id = self.child.request_layout(window, cx);
+        cx.global::<SizeScope>().stack.borrow_mut().pop();
+        (layout_id, ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
+}
 
 /// The innermost container around the component rendering now.
 pub(crate) fn current(cx: &App) -> Option<Container> {

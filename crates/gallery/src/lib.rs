@@ -39,6 +39,8 @@ pub struct Gallery {
     fruit: Option<SharedString>,
     timezone: Option<SharedString>,
     sort_by: SharedString,
+    nav_selected: SharedString,
+    nav_collapsed: bool,
 }
 
 impl Default for Gallery {
@@ -81,6 +83,8 @@ impl Gallery {
             fruit: Some("apple".into()),
             timezone: Some("utc".into()),
             sort_by: "Newest".into(),
+            nav_selected: "dashboard".into(),
+            nav_collapsed: false,
         }
     }
 
@@ -1217,6 +1221,82 @@ impl Render for Gallery {
                         )),
                     )),
             );
+        let nav_selected = self.nav_selected.clone();
+        let nav_collapsed = self.nav_collapsed;
+        let pick_nav = |key: &'static str| {
+            cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.nav_selected = key.into();
+                cx.notify();
+            })
+        };
+        let side_navs = div().flex().gap(px(t.space.s3)).child(
+            div()
+                .h(px(340.0))
+                .rounded(px(t.radius.container))
+                .border(px(t.size.border_width))
+                .border_color(t.color.border.hsla())
+                .bg(t.color.background_surface.hsla())
+                .overflow_hidden()
+                .child(
+                    SideNav::new("gallery-sidenav")
+                        .collapsible(true)
+                        .collapsed(nav_collapsed)
+                        .on_collapsed_change(cx.listener(|this, collapsed: &bool, _, cx| {
+                            this.nav_collapsed = *collapsed;
+                            cx.notify();
+                        }))
+                        .header(
+                            SideNavHeading::new("gallery-nav-head", "Astryx")
+                                .superheading("Workspace")
+                                .icon(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .size(px(24.0))
+                                        .rounded(px(t.radius.element))
+                                        .bg(t.color.accent.hsla())
+                                        .text_color(t.color.on_accent.hsla())
+                                        .child("A"),
+                                ),
+                        )
+                        .child(
+                            SideNavSection::new("Main")
+                                .child(
+                                    SideNavItem::new("nav-dash", "Dashboard")
+                                        .icon_named("search")
+                                        .selected(nav_selected == "dashboard")
+                                        .on_click(pick_nav("dashboard")),
+                                )
+                                .child(
+                                    SideNavItem::new("nav-projects", "Projects")
+                                        .icon_named("info")
+                                        .selected(nav_selected == "projects")
+                                        .on_click(pick_nav("projects"))
+                                        .end_content(Badge::new("3"))
+                                        .child(
+                                            SideNavItem::new("nav-alpha", "Alpha")
+                                                .selected(nav_selected == "alpha")
+                                                .on_click(pick_nav("alpha")),
+                                        )
+                                        .child(
+                                            SideNavItem::new("nav-beta", "Beta")
+                                                .selected(nav_selected == "beta")
+                                                .on_click(pick_nav("beta")),
+                                        ),
+                                )
+                                .child(
+                                    SideNavItem::new("nav-done", "Archived")
+                                        .icon_named("check")
+                                        .disabled(true),
+                                ),
+                        )
+                        .footer_icon(
+                            IconButton::new("nav-help", "Help", "?").variant(ButtonVariant::Ghost),
+                        ),
+                ),
+        );
+
         div()
             .flex()
             .size_full()
@@ -1286,6 +1366,11 @@ impl Render for Gallery {
                                         "Dialog",
                                         "Modal; focus stays inside until it closes.",
                                         dialogs,
+                                    ))
+                                    .child(section(
+                                        "SideNav",
+                                        "Collapsible navigation sidebar with sections, nesting and icon rail.",
+                                        side_navs,
                                     )),
                             )
                             .child(

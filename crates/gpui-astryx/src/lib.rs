@@ -66,8 +66,9 @@ pub use components::{
     ProgressBar, ProgressBarVariant, RadioList, RadioListItem, SegmentedControl,
     SegmentedControlItem, SegmentedControlLayout, Selector, SelectorDivider, SelectorEntry,
     SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
-    SelectorVariant, Spinner, SpinnerShade, SpinnerSize, Switch, Tab, TabList, TabListLayout,
-    TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Spinner, SpinnerShade, SpinnerSize, Switch, Tab, TabList, TabListLayout, TabListOverflow, Text,
+    TextArea, TextColor, TextInput, TextRole, Tooltip,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

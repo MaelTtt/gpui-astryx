@@ -24,6 +24,23 @@ pub(crate) enum Glyph {
 }
 
 impl Glyph {
+    /// Looks up a semantic Astryx icon name in the exported set.
+    pub(crate) fn by_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "success" => Self::Success,
+            "error" => Self::Error,
+            "warning" => Self::Warning,
+            "info" => Self::Info,
+            "close" => Self::Close,
+            "chevronDown" => Self::ChevronDown,
+            "chevronLeft" => Self::ChevronLeft,
+            "chevronRight" => Self::ChevronRight,
+            "check" => Self::Check,
+            "search" => Self::Search,
+            _ => return None,
+        })
+    }
+
     /// The shapes `icons` draws for this glyph.
     pub(crate) fn of(self, icons: &'static Icons) -> &'static Icon {
         match self {

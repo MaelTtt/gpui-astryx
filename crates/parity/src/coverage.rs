@@ -31,6 +31,11 @@ const UNDOCUMENTED: &[(&str, &str, &str)] = &[
         "a case sizes the divider as a page would; Astryx passes it to the element",
     ),
     (
+        "SideNav",
+        "style",
+        "a case sizes the sidebar height as a page would; Astryx passes it to the root",
+    ),
+    (
         "Tab",
         "aria-disabled",
         "Astryx's Tab has no disabled prop; it disables a tab whose passed-on aria-disabled is true",

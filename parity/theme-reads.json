@@ -306,6 +306,26 @@
     "selector-section-heading": {
       "reads": []
     },
+    "side-nav": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "side-nav-heading": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "side-nav-item": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "side-nav-section": {
+      "reads": [
+        "--*"
+      ]
+    },
     "spinner": {
       "reads": []
     },

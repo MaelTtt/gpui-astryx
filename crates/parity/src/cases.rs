@@ -21,9 +21,10 @@ use gpui_astryx::{
     ListStyle, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
     SegmentedControlLayout, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
-    SelectorOptionLayout, SelectorSection, SelectorVariant, Spinner, SpinnerShade, SpinnerSize,
-    Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, Text, TextArea, TextColor,
-    TextInput, TextRole, Tooltip, prelude::FluentBuilder as _, px,
+    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Spinner, SpinnerShade, SpinnerSize, Styled as _,
+    Switch, Tab, TabList, TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput,
+    TextRole, Tooltip, prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -73,6 +74,11 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<LayoutContentProps>("LayoutContent", true, layout_content),
     mapping::<LayoutFooterProps>("LayoutFooter", true, layout_footer),
     mapping::<LayoutPanelProps>("LayoutPanel", true, layout_panel),
+    mapping::<SideNavProps>("SideNav", true, side_nav),
+    mapping::<SideNavHeadingProps>("SideNavHeading", false, side_nav_heading),
+    mapping::<SideNavSectionProps>("SideNavSection", true, side_nav_section),
+    mapping::<SideNavItemProps>("SideNavItem", true, side_nav_item),
+    mapping::<SideNavCollapseButtonProps>("SideNavCollapseButton", true, side_nav_collapse_button),
 ];
 
 const fn mapping<T: DeserializeOwned>(
@@ -229,8 +235,7 @@ struct ButtonProps {
     label: String,
     #[serde(default)]
     variant: Astryx<ButtonVariant>,
-    #[serde(default)]
-    size: Astryx<ElementSize>,
+    size: Option<Astryx<ElementSize>>,
     #[serde(default)]
     elevation: Astryx<Elevation>,
     #[serde(default)]
@@ -258,7 +263,7 @@ fn typed_button(props: &Map<String, Value>, id: ElementId) -> Result<Button, Str
     let p: ButtonProps = parse(props)?;
     Ok(Button::new(id, p.label)
         .variant(p.variant.0)
-        .size(p.size.0)
+        .when_some(p.size, |b, s| b.size(s.0))
         .elevation(p.elevation.0)
         .disabled(p.is_disabled)
         .loading(p.is_loading)
@@ -275,8 +280,7 @@ struct IconButtonProps {
     icon: String,
     #[serde(default)]
     variant: Astryx<ButtonVariant>,
-    #[serde(default)]
-    size: Astryx<ElementSize>,
+    size: Option<Astryx<ElementSize>>,
     #[serde(default)]
     elevation: Astryx<Elevation>,
     #[serde(default)]
@@ -295,7 +299,7 @@ fn icon_button(
     let p: IconButtonProps = parse(props)?;
     Ok(IconButton::new(id, p.label, p.icon)
         .variant(p.variant.0)
-        .size(p.size.0)
+        .when_some(p.size, |b, s| b.size(s.0))
         .elevation(p.elevation.0)
         .disabled(p.is_disabled)
         .loading(p.is_loading)
@@ -1862,6 +1866,320 @@ fn divider(
         .when_some(style.height, |d, height| d.h(px(height)))
         .into_any_element())
 }
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ElementOrListProp {
+    One(ElementProp),
+    Many(Vec<ElementProp>),
+}
+
+impl ElementOrListProp {
+    fn build(&self, parent: &ElementId, name: &str) -> Result<Vec<AnyElement>, String> {
+        match self {
+            Self::One(one) => Ok(vec![one.build(parent, name)?]),
+            Self::Many(many) => many
+                .iter()
+                .enumerate()
+                .map(|(i, el)| el.build(parent, &format!("{name}-{i}")))
+                .collect(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SideNavIconProp {
+    Name(String),
+    Element(ElementProp),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavCollapsibleConfig {
+    default_is_collapsed: Option<bool>,
+    is_collapsed: Option<bool>,
+    has_button: Option<bool>,
+    button_label: Option<String>,
+    on_collapsed_change: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SideNavCollapsibleProp {
+    Bool(bool),
+    Config(SideNavCollapsibleConfig),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavResizableConfig {
+    default_width: Option<f32>,
+    min_width: Option<f32>,
+    max_width: Option<f32>,
+    default_is_collapsed: Option<bool>,
+    is_collapsed: Option<bool>,
+    on_width_change: Option<bool>,
+    on_collapse_change: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SideNavResizableProp {
+    Bool(bool),
+    Config(SideNavResizableConfig),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavProps {
+    header: Option<ElementProp>,
+    top_content: Option<ElementProp>,
+    footer: Option<ElementProp>,
+    footer_icons: Option<ElementOrListProp>,
+    collapsible: Option<SideNavCollapsibleProp>,
+    resizable: Option<SideNavResizableProp>,
+    style: Option<DividerStyle>,
+}
+
+fn side_nav(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SideNavProps = parse(props)?;
+    let mut nav = SideNav::new(id.clone());
+    if let Some(header) = p.header {
+        nav = nav.header(header.build(&id, "header")?);
+    }
+    if let Some(top) = p.top_content {
+        nav = nav.top_content(top.build(&id, "top")?);
+    }
+    if let Some(footer) = p.footer {
+        nav = nav.footer(footer.build(&id, "footer")?);
+    }
+    if let Some(icons) = p.footer_icons {
+        nav = nav.footer_icons(icons.build(&id, "footer-icon")?);
+    }
+    if let Some(collapsible) = p.collapsible {
+        match collapsible {
+            SideNavCollapsibleProp::Bool(enabled) => nav = nav.collapsible(enabled),
+            SideNavCollapsibleProp::Config(cfg) => {
+                let _ = cfg.on_collapsed_change;
+                nav = nav
+                    .collapsible(true)
+                    .when_some(cfg.default_is_collapsed, SideNav::default_collapsed)
+                    .when_some(cfg.is_collapsed, SideNav::collapsed)
+                    .when_some(cfg.has_button, SideNav::has_collapse_button)
+                    .when_some(cfg.button_label, SideNav::collapse_button_label);
+            }
+        }
+    }
+    if let Some(resizable) = p.resizable {
+        match resizable {
+            SideNavResizableProp::Bool(enabled) => nav = nav.resizable(enabled),
+            SideNavResizableProp::Config(cfg) => {
+                let _ = (cfg.on_width_change, cfg.on_collapse_change);
+                nav = nav
+                    .resizable(true)
+                    .when_some(cfg.default_width, |n, w| n.default_width(px(w)))
+                    .when_some(cfg.min_width, |n, w| n.min_width(px(w)))
+                    .when_some(cfg.max_width, |n, w| n.max_width(px(w)))
+                    .when_some(cfg.default_is_collapsed, SideNav::default_collapsed)
+                    .when_some(cfg.is_collapsed, SideNav::collapsed);
+            }
+        }
+    }
+    if let Some(style) = p.style {
+        nav = nav
+            .when_some(style.width, |n, w| n.w(px(w)))
+            .when_some(style.height, |n, h| n.h(px(h)));
+    }
+    Ok(nav.children(children.elements(&id)?).into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavHeadingProps {
+    heading: String,
+    icon: Option<ElementProp>,
+    heading_href: Option<String>,
+    superheading: Option<String>,
+    superheading_href: Option<String>,
+    subheading: Option<String>,
+    subheading_href: Option<String>,
+    menu: Option<ElementProp>,
+    header_end_content: Option<ElementProp>,
+}
+
+fn side_nav_heading(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SideNavHeadingProps = parse(props)?;
+    let mut heading = SideNavHeading::new(id.clone(), p.heading)
+        .when_some(p.heading_href, SideNavHeading::heading_href)
+        .when_some(p.superheading, SideNavHeading::superheading)
+        .when_some(p.superheading_href, SideNavHeading::superheading_href)
+        .when_some(p.subheading, SideNavHeading::subheading)
+        .when_some(p.subheading_href, SideNavHeading::subheading_href);
+    if let Some(icon) = p.icon {
+        heading = heading.icon(icon.build(&id, "icon")?);
+    }
+    if let Some(menu) = p.menu {
+        heading = heading.menu(menu.build(&id, "menu")?);
+    }
+    if let Some(end) = p.header_end_content {
+        heading = heading.header_end_content(end.build(&id, "end")?);
+    }
+    Ok(heading.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavSectionProps {
+    title: String,
+    subtitle: Option<String>,
+    end_content: Option<ElementProp>,
+    #[serde(default)]
+    is_header_hidden: bool,
+}
+
+fn side_nav_section(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SideNavSectionProps = parse(props)?;
+    let mut section = SideNavSection::new(p.title)
+        .when_some(p.subtitle, SideNavSection::subtitle)
+        .header_hidden(p.is_header_hidden);
+    if let Some(end) = p.end_content {
+        section = section.end_content(end.build(&id, "end")?);
+    }
+    Ok(section.children(children.elements(&id)?).into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavItemCollapsibleConfig {
+    default_is_collapsed: Option<bool>,
+    is_collapsed: Option<bool>,
+    on_collapsed_change: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SideNavItemCollapsibleProp {
+    Bool(bool),
+    Config(SideNavItemCollapsibleConfig),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavItemProps {
+    label: String,
+    icon: Option<SideNavIconProp>,
+    selected_icon: Option<SideNavIconProp>,
+    #[serde(default)]
+    is_selected: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    href: Option<String>,
+    on_click: Option<bool>,
+    end_content: Option<ElementProp>,
+    actions: Option<ElementOrListProp>,
+    collapsible: Option<SideNavItemCollapsibleProp>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+}
+
+fn side_nav_item(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SideNavItemProps = parse(props)?;
+    let mut item = SideNavItem::new(id.clone(), p.label)
+        .selected(p.is_selected)
+        .disabled(p.is_disabled)
+        .size(p.size.0)
+        .when_some(p.href, SideNavItem::href);
+    if p.on_click == Some(true) {
+        item = item.on_click(|_, _, _| {});
+    }
+    if let Some(icon) = p.icon {
+        item = match icon {
+            SideNavIconProp::Name(name) => item.icon_named(&name),
+            SideNavIconProp::Element(el) => item.icon(el.build(&id, "icon")?),
+        };
+    }
+    if let Some(icon) = p.selected_icon {
+        item = match icon {
+            SideNavIconProp::Name(name) => item.selected_icon_named(&name),
+            SideNavIconProp::Element(el) => item.selected_icon(el.build(&id, "selected-icon")?),
+        };
+    }
+    if let Some(end) = p.end_content {
+        item = item.end_content(end.build(&id, "end")?);
+    }
+    if let Some(actions) = p.actions {
+        let built = actions.build(&id, "action")?;
+        if built.len() == 1 {
+            item = item.actions(built.into_iter().next().unwrap());
+        } else if !built.is_empty() {
+            item = item.actions(gpui_astryx::div().flex().items_center().children(built));
+        }
+    }
+    if let Some(collapsible) = p.collapsible {
+        match collapsible {
+            SideNavItemCollapsibleProp::Bool(enabled) => item = item.collapsible(enabled),
+            SideNavItemCollapsibleProp::Config(cfg) => {
+                let _ = cfg.on_collapsed_change;
+                item = item
+                    .collapsible(true)
+                    .when_some(cfg.default_is_collapsed, SideNavItem::default_collapsed)
+                    .when_some(cfg.is_collapsed, SideNavItem::collapsed);
+            }
+        }
+    }
+    Ok(item.children(children.elements(&id)?).into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavCollapseButtonProps {
+    label: Option<String>,
+    size: Option<Astryx<ElementSize>>,
+    collapsible: Option<SideNavCollapsibleConfig>,
+}
+
+fn side_nav_collapse_button(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SideNavCollapseButtonProps = parse(props)?;
+    let mut btn = SideNavCollapseButton::new(id.clone())
+        .when_some(p.label, SideNavCollapseButton::label)
+        .when_some(p.size, |b, s| b.size(s.0));
+    if let Some(cfg) = p.collapsible {
+        let _ = (
+            cfg.default_is_collapsed,
+            cfg.has_button,
+            cfg.button_label,
+            cfg.on_collapsed_change,
+        );
+        btn = btn.when_some(cfg.is_collapsed, SideNavCollapseButton::collapsed);
+    }
+    let mut kids = children.elements(&id)?;
+    if let Some(icon) = kids.pop() {
+        btn = btn.icon(icon);
+    }
+    Ok(btn.into_any_element())
+}
+
 /// A case's `children`: text, one child component, or a list of them.
 struct Children<'a> {
     value: Option<&'a Value>,

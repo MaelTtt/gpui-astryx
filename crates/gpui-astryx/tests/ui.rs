@@ -13,15 +13,16 @@ use gpui_astryx::{
     BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem, ColorExt as _,
     Context, ControlSize, Dialog, DialogHeader, DialogPurpose, Divider, DividerVariant,
     DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
-    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, Elevation,
+    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, ElementSize, Elevation,
     EnterKeyHint, Heading, IconButton, InputStatus, InteractiveElement as _, IntoElement,
     ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutPanel, List, ListItem, ListStyle, Modifiers, ParentElement as _, Popover,
     ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, ScrollDelta, ScrollEvent,
     SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
-    SelectorOption, SharedString, Spinner, SpinnerShade, SpinnerSize,
-    StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList, TabListOverflow,
-    TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
+    SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
+    SideNavSection, Spinner, SpinnerShade, SpinnerSize, StatefulInteractiveElement as _,
+    Styled as _, Switch, Tab, TabList, TabListOverflow, TestAppContext, Text, TextArea, TextInput,
+    TextRole, Theme, Tooltip, VisualTestContext, Window,
     base::Root,
     div, point,
     prelude::FluentBuilder as _,
@@ -1910,6 +1911,205 @@ fn selector_search_filters_and_disabled_or_readonly_stay_closed(cx: &mut TestApp
     press_settled(cx, "down");
     assert_eq!(*opened.borrow(), [true, false]);
 }
+
+#[gpui::test]
+fn side_nav_collapse_toggles_between_expanded_and_rail(cx: &mut TestAppContext) {
+    let nav_width: Rc<Cell<f32>> = Rc::new(Cell::new(0.0));
+    let toggle_center: Rc<Cell<Option<gpui::Point<gpui::Pixels>>>> = Rc::new(Cell::new(None));
+    let iconless_painted: Rc<Cell<bool>> = Rc::new(Cell::new(false));
+    let events: Rc<RefCell<Vec<bool>>> = Rc::new(RefCell::new(Vec::new()));
+
+    let cx = mount_in_root(cx, {
+        let (nav_width, toggle_center, iconless_painted, events) = (
+            nav_width.clone(),
+            toggle_center.clone(),
+            iconless_painted.clone(),
+            events.clone(),
+        );
+        move || {
+            let (w_cell, t_cell, iconless_cell, ev_ref) = (
+                nav_width.clone(),
+                toggle_center.clone(),
+                iconless_painted.clone(),
+                events.clone(),
+            );
+            div()
+                .flex()
+                .items_start()
+                .child(
+                    div()
+                        .relative()
+                        .h(px(260.0))
+                        .child(
+                            SideNav::new("test-nav")
+                                .collapsible(true)
+                                .on_collapsed_change(move |next, _, _| {
+                                    ev_ref.borrow_mut().push(*next);
+                                })
+                                .header(
+                                    SideNavHeading::new("head", "App").header_end_content(
+                                        div()
+                                            .relative()
+                                            .child(
+                                                SideNavCollapseButton::new("custom-toggle")
+                                                    .size(ElementSize::Sm),
+                                            )
+                                            .child(
+                                                gpui_astryx::canvas(
+                                                    move |bounds, _, _| {
+                                                        t_cell.set(Some(bounds.center()));
+                                                    },
+                                                    |_, _, _, _| {},
+                                                )
+                                                .absolute()
+                                                .inset_0(),
+                                            ),
+                                    ),
+                                )
+                                .has_collapse_button(false)
+                                .child(
+                                    SideNavSection::new("Main")
+                                        .child(
+                                            SideNavItem::new("with-icon", "Search")
+                                                .icon_named("search")
+                                                .selected(true),
+                                        )
+                                        .child(
+                                            SideNavItem::new("no-icon", "Plain").end_content(
+                                                gpui_astryx::canvas(
+                                                    move |_, _, _| iconless_cell.set(true),
+                                                    |_, _, _, _| {},
+                                                )
+                                                .size(px(4.0)),
+                                            ),
+                                        ),
+                                ),
+                        )
+                        .child(
+                            gpui_astryx::canvas(
+                                move |bounds, _, _| w_cell.set(f32::from(bounds.size.width)),
+                                |_, _, _, _| {},
+                            )
+                            .absolute()
+                            .size_full(),
+                        ),
+                )
+                .into_any_element()
+        }
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(nav_width.get(), 260.0, "starts expanded at 260px");
+    assert!(
+        iconless_painted.get(),
+        "iconless item renders while expanded"
+    );
+
+    let btn = toggle_center.get().expect("collapse button measured");
+    click(cx, f32::from(btn.x), f32::from(btn.y));
+    settle(cx);
+    iconless_painted.set(false);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    let rail_width = cx.update(|_, cx| cx.tokens().space.s12);
+    assert_eq!(*events.borrow(), [true], "clicked toggle at {btn:?}");
+    assert_eq!(nav_width.get(), rail_width, "collapses to spacing-12 rail");
+    assert!(
+        !iconless_painted.get(),
+        "items without an icon are omitted in collapsed rail"
+    );
+}
+
+#[gpui::test]
+fn side_nav_nested_items_toggle_and_split_action_separates_clicks(cx: &mut TestAppContext) {
+    let parent_clicks: Rc<Cell<usize>> = Rc::new(Cell::new(0));
+    let child_painted: Rc<Cell<bool>> = Rc::new(Cell::new(false));
+    let row_bounds: Rc<Cell<Option<gpui::Bounds<gpui::Pixels>>>> = Rc::new(Cell::new(None));
+
+    let cx = mount_in_root(cx, {
+        let (parent_clicks, child_painted, row_bounds) = (
+            parent_clicks.clone(),
+            child_painted.clone(),
+            row_bounds.clone(),
+        );
+        move || {
+            let (p_clicks, c_paint, r_bounds) = (
+                parent_clicks.clone(),
+                child_painted.clone(),
+                row_bounds.clone(),
+            );
+            div()
+                .flex()
+                .items_start()
+                .child(
+                    SideNav::new("nested-nav").h(px(240.0)).child(
+                        div()
+                            .relative()
+                            .child(
+                                SideNavItem::new("group", "Projects")
+                                    .collapsible(true)
+                                    .default_collapsed(true)
+                                    .on_click(move |_, _, _| {
+                                        p_clicks.set(p_clicks.get() + 1);
+                                    })
+                                    .child(
+                                        SideNavItem::new("sub", "Alpha").end_content(
+                                            gpui_astryx::canvas(
+                                                move |_, _, _| c_paint.set(true),
+                                                |_, _, _, _| {},
+                                            )
+                                            .size(px(4.0)),
+                                        ),
+                                    ),
+                            )
+                            .child(
+                                gpui_astryx::canvas(
+                                    move |bounds, _, _| r_bounds.set(Some(bounds)),
+                                    |_, _, _, _| {},
+                                )
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .right_0()
+                                .h(px(32.0)),
+                            ),
+                    ),
+                )
+                .into_any_element()
+        }
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(!child_painted.get(), "starts collapsed");
+
+    let bounds = row_bounds.get().expect("row measured");
+    let mid_y = f32::from(bounds.center().y);
+    // Click primary area (left side): fires on_click, stays collapsed.
+    click(cx, f32::from(bounds.left()) + 24.0, mid_y);
+    settle(cx);
+    assert_eq!(parent_clicks.get(), 1);
+    assert!(!child_painted.get(), "primary click does not toggle");
+
+    // Click independent chevron button at trailing edge: expands without firing on_click.
+    click(cx, f32::from(bounds.right()) - 18.0, mid_y);
+    settle(cx);
+    assert_eq!(
+        parent_clicks.get(),
+        1,
+        "chevron click does not fire primary on_click"
+    );
+    assert!(child_painted.get(), "chevron click expands nested child");
+
+    // Clicking chevron again collapses it back.
+    click(cx, f32::from(bounds.right()) - 18.0, mid_y);
+    settle(cx);
+    child_painted.set(false);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        !child_painted.get(),
+        "second chevron click collapses nested child"
+    );
+}
 /// Where a tooltip's content painted in the last frame, if it showed.
 type Shown = Rc<Cell<Option<gpui::Point<gpui::Pixels>>>>;
 
@@ -2327,6 +2527,21 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .status(InputStatus::warning("Too long")),
             )
             .child(TextArea::new("x", "Notes").disabled(true).rows(1))
+            .child(
+                SideNav::new("sn")
+                    .collapsible(true)
+                    .h(px(160.0))
+                    .header(SideNavHeading::new("sn-h", "App"))
+                    .child(
+                        SideNavSection::new("Main")
+                            .child(
+                                SideNavItem::new("sn-1", "Home")
+                                    .icon_named("search")
+                                    .selected(true),
+                            )
+                            .child(SideNavItem::new("sn-2", "Disabled").disabled(true)),
+                    ),
+            )
             .child(
                 Popover::new("o", Button::new("o-trigger", "Open"))
                     .open(true)

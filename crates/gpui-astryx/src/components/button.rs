@@ -53,7 +53,7 @@ pub struct Button {
     id: ElementId,
     label: SharedString,
     variant: ButtonVariant,
-    size: ElementSize,
+    size: Option<ElementSize>,
     elevation: Elevation,
     disabled: bool,
     selected: bool,
@@ -74,7 +74,7 @@ impl Button {
             id: id.into(),
             label: label.into(),
             variant: ButtonVariant::default(),
-            size: ElementSize::default(),
+            size: None,
             elevation: Elevation::None,
             disabled: false,
             selected: false,
@@ -98,7 +98,7 @@ impl Button {
 
     #[must_use]
     pub fn size(mut self, size: ElementSize) -> Self {
-        self.size = size;
+        self.size = Some(size);
         self
     }
 
@@ -166,7 +166,7 @@ impl Button {
     }
 
     pub(crate) fn element_size(&self) -> ElementSize {
-        self.size
+        self.size.unwrap_or_default()
     }
 
     pub(crate) fn label(&self) -> &SharedString {
@@ -225,9 +225,13 @@ impl RenderOnce for Button {
             ButtonVariant::Ghost => (Color::rgba(0), text_primary),
             ButtonVariant::Destructive => (c.error, c.on_error),
         };
+        let size = self
+            .size
+            .or_else(|| crate::container::current_size(cx))
+            .unwrap_or_default();
         let props = [
             ("variant", self.variant.astryx_name()),
-            ("size", self.size.astryx_name()),
+            ("size", size.astryx_name()),
         ];
         let themed = t.component(Component::Button, &props);
         let on_fill = themed.color(Property::Color, on_fill).unwrap_or(on_fill);
@@ -251,7 +255,7 @@ impl RenderOnce for Button {
         let frame = ThemedBox::new(&themed, t.radius.element, on_fill);
         let themed_pad = themed_padding_inline(&themed);
         let [pad_start, pad_end] = themed_pad.unwrap_or([t.space.s3; 2]);
-        let height = px(self.size.element(t));
+        let height = px(size.element(t));
         let label_style = TypeStyle {
             weight: t.font.weight.medium,
             ..t.text.label
@@ -303,7 +307,7 @@ impl RenderOnce for Button {
         // Astryx's `iconSizeByButtonSize`: `sm` (1rem) up to `md`, `md`
         // (1.25rem) for `lg`.
         let icon_box = window.rem_size()
-            * match self.size {
+            * match size {
                 ElementSize::Lg => 1.25,
                 _ => 1.0,
             };
@@ -563,7 +567,7 @@ mod tests {
         assert_eq!(button.label.as_ref(), "Settings");
         assert!(button.icon_only && button.icon.is_some());
         assert_eq!(button.variant, ButtonVariant::Ghost);
-        assert_eq!(button.size, ElementSize::Sm);
+        assert_eq!(button.size, Some(ElementSize::Sm));
         assert_eq!(button.elevation, Elevation::Low);
         assert!(button.disabled && button.loading && button.selected);
         assert_eq!(button.tooltip.as_deref(), Some("Settings"));
@@ -585,7 +589,7 @@ mod tests {
             .on_click(|_, _, _| {});
         assert_eq!(button.label.as_ref(), "Save");
         assert_eq!(button.variant, ButtonVariant::Primary);
-        assert_eq!(button.size, ElementSize::Lg);
+        assert_eq!(button.size, Some(ElementSize::Lg));
         assert_eq!(button.elevation, Elevation::Med);
         assert!(button.disabled && button.selected && button.loading && button.icon_only);
         assert!(button.on_click.is_some() && button.icon.is_some());

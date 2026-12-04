@@ -21,6 +21,7 @@ mod progress_bar;
 mod radio;
 mod segmented;
 mod selector;
+mod side_nav;
 mod spinner;
 mod switch;
 mod tabs;
@@ -55,6 +56,7 @@ pub use selector::{
     Selector, SelectorDivider, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
     SelectorOptionLayout, SelectorSection, SelectorVariant,
 };
+pub use side_nav::{SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection};
 pub use spinner::{Spinner, SpinnerShade, SpinnerSize};
 pub use switch::Switch;
 pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow};
