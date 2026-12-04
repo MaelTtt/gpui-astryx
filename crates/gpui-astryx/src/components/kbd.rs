@@ -199,7 +199,14 @@ mod tests {
 
     /// A key cap in Astryx's English.
     fn english_key(key: &str, apple: bool) -> SharedString {
-        key_text(key, apple, |key| Message { key, args: &[] }.english())
+        key_text(key, apple, |key| {
+            Message {
+                key,
+                args: &[],
+                locale: "en",
+            }
+            .english()
+        })
     }
 
     #[test]
@@ -212,7 +219,14 @@ mod tests {
     #[test]
     fn the_name_spells_the_keys_out() {
         let name = |keys: &str, apple: bool| {
-            spoken_name(keys, apple, |key, args| Message { key, args }.english())
+            spoken_name(keys, apple, |key, args| {
+                Message {
+                    key,
+                    args,
+                    locale: "en",
+                }
+                .english()
+            })
         };
         assert_eq!(name("mod+k", true), "Command + K");
         assert_eq!(name("mod+shift+p", false), "Control + Shift + P");

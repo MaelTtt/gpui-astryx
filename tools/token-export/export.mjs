@@ -474,7 +474,9 @@ async function main(argv) {
  * component module under `src/i18n/generated-english/<Component>/`, so a
  * component's keys are those its maps list. The shared hooks' maps share
  * one folder; each hook is listed on its own, as `hooks/<hook>`. Rust
- * keeps the English of the components and hooks it ports.
+ * keeps the English of the components and hooks it ports. `locales` holds
+ * each translated catalog (`locales/<tag>.json`, the pseudo locale
+ * included), without the messages it leaves as the English.
  */
 function exportMessages(core) {
   const catalog = JSON.parse(fs.readFileSync(path.join(core, 'locales', 'en.json'), 'utf8'));
@@ -499,7 +501,20 @@ function exportMessages(core) {
       components[name] = [...keys].sort();
     }
   }
-  return {english, components};
+  const locales = {};
+  for (const file of fs.readdirSync(path.join(core, 'locales')).sort()) {
+    const tag = path.basename(file, '.json');
+    if (!file.endsWith('.json') || tag === 'en') continue;
+    const entries = JSON.parse(fs.readFileSync(path.join(core, 'locales', file), 'utf8'));
+    const messages = {};
+    for (const key of Object.keys(entries).sort()) {
+      if (!(key in english)) throw new Error(`locales/${file}: ${key} is not in locales/en.json`);
+      const message = entries[key].defaultMessage;
+      if (message !== english[key]) messages[key] = message;
+    }
+    locales[tag] = messages;
+  }
+  return {english, components, locales};
 }
 
 // Each warning starts with its theme and mode ("butter light: ..."); the

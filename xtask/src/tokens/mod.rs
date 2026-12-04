@@ -110,8 +110,9 @@ fn ported_targets(root: &Path, components: &[String]) -> util::Result<Vec<String
 }
 
 /// Astryx's English for the message keys the ported `components` name,
-/// sorted by key so it can be searched. `tokens.json` keeps the whole
-/// catalog.
+/// sorted by key so it can be searched, and each translated catalog's
+/// messages for those keys, sorted by tag then key. `tokens.json` keeps
+/// the whole catalogs.
 fn render_messages(json: &Value, components: &[String], out: &mut String) -> Result<()> {
     let messages = &json["messages"];
     let english = messages["english"]
@@ -135,11 +136,31 @@ fn render_messages(json: &Value, components: &[String], out: &mut String) -> Res
          keys the ported components name, sorted by key.\n\
          pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[\n",
     );
-    for key in keys {
-        let message = english[key]
+    for key in &keys {
+        let message = english[*key]
             .as_str()
             .ok_or_else(|| format!("no English for {key}"))?;
         writeln!(out, "    ({key:?}, {message:?}),").map_err(|e| e.to_string())?;
+    }
+    out.push_str("];\n");
+
+    let locales = messages["locales"]
+        .as_object()
+        .ok_or("tokens.json has no translated catalogs")?;
+    out.push_str(
+        "\n/// Astryx's translated catalogs (`locales/<tag>.json`) for the same keys, \
+         sorted by tag, each sorted by key: only the messages a catalog translates; \
+         the others fall back to the English.\n\
+         pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[\n",
+    );
+    for (tag, catalog) in locales {
+        writeln!(out, "    ({tag:?}, &[").map_err(|e| e.to_string())?;
+        for key in &keys {
+            if let Some(message) = catalog[*key].as_str() {
+                writeln!(out, "        ({key:?}, {message:?}),").map_err(|e| e.to_string())?;
+            }
+        }
+        out.push_str("    ]),\n");
     }
     out.push_str("];\n");
     Ok(())

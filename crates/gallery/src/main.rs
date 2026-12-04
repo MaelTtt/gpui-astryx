@@ -1,7 +1,7 @@
 //! The gpui-astryx gallery: every component in every bundled theme.
 //!
 //! `cargo run` (the gallery is the default member), optionally with
-//! `-- --theme <name> --mode <light|dark>`. `cargo xtask shot` saves
+//! `-- --theme <name> --mode <light|dark> --locale <tag>`. `cargo xtask shot` saves
 //! screenshots of it without a display.
 
 use gallery::Gallery;
@@ -13,10 +13,12 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let mut theme = None;
     let mut mode = None;
+    let mut locale = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--theme" => theme = args.next(),
             "--mode" => mode = args.next(),
+            "--locale" => locale = args.next(),
             _ => {}
         }
     }
@@ -28,6 +30,15 @@ fn main() {
                 Some(theme) => Theme::set_theme(theme, cx),
                 None => eprintln!("unknown theme {name:?}; bundled themes: {}", theme_names()),
             }
+        }
+        if let Some(tag) = locale {
+            if !i18n::locales().any(|bundled| bundled.eq_ignore_ascii_case(&tag)) {
+                eprintln!(
+                    "no catalog for {tag:?}; bundled locales: {}",
+                    i18n::locales().collect::<Vec<_>>().join(", ")
+                );
+            }
+            i18n::set_locale(cx, tag);
         }
         if let Some(name) = mode {
             match Mode::from_name(&name) {

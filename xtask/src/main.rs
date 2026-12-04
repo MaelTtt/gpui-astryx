@@ -8,7 +8,7 @@
 //! - `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b]
 //!   [--fresh]`: check that a component, or every component with cases,
 //!   paints what Astryx web paints (see `parity/README.md`).
-//! - `shot [--theme a,b] [--mode light,dark] [--size WxH]`: screenshots of
+//! - `shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag]`: screenshots of
 //!   the gallery in each theme and mode, rendered headless.
 //! - `astryx [Component]`: what Astryx documents for a component (props,
 //!   theme targets) and which props its parity cases exercise.
@@ -35,7 +35,7 @@ const USAGE: &str = "usage: cargo xtask <command>
   tokens [--check]                 tokens.json -> generated.rs
   export-tokens [--check]          Astryx packages -> tokens.json -> generated.rs
   parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--fresh]
-  shot [--theme a,b] [--mode light,dark] [--size WxH]
+  shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag]
   astryx [Component]";
 
 fn main() -> ExitCode {

@@ -126,21 +126,31 @@ Chrome does. After adding fonts with
 
 Built-in text, such as a banner's Expand and Dismiss, a field's Optional
 marker, a key's Ctrl and a text area's counter, uses Astryx's message keys
-and its English, exported from Astryx's `locales/en.json` with the tokens.
-An app translates it with a translator that answers the keys it knows; the
-rest stay in English:
+and catalogs, exported from Astryx's `locales` with the tokens: its English,
+its 29 translations and its `pseudo` locale. Set the locale with a BCP 47
+tag; plural categories and numbers follow it:
+
+```rust
+gpui_astryx::i18n::set_locale(cx, "fr-FR");
+```
+
+A tag finds its catalog as Astryx's `resolveLocaleChain` does (`fr-CA` falls
+back to `fr-FR`, `pt` to `pt-BR`), and a message a catalog leaves out shows
+in English. An app can still answer the keys it wants worded its own way;
+its translator comes before the bundled catalogs:
 
 ```rust
 gpui_astryx::i18n::set_translator(cx, |message, _| match message.key {
-    "@astryx.banner.expand" => Some("Développer".into()),
-    "@astryx.banner.collapse" => Some("Réduire".into()),
+    "@astryx.banner.expand" => Some(message.format("Déplier")),
     _ => None,
 });
 ```
 
-A message's `args` hold the values its pattern names, and
-`message.english_pattern()` gives Astryx's ICU MessageFormat pattern.
-
+A message's `args` hold the values its pattern names, `message.locale` the
+locale, `message.pattern()` Astryx's ICU MessageFormat pattern for it, and
+`message.format` formats a pattern of the app's own with the locale's rules.
+`cargo run -- --locale ja-JP` and `cargo xtask shot --locale ja-JP` show the
+gallery in a locale.
 ## Layout
 
 | Path | What |
@@ -302,9 +312,13 @@ the pinned packages.
   theme sizes the `progress-bar-mark` target, so none is exported to read.
   The tooltip a focused mark shows has no parity case of its own; it is
   the ported `Tooltip`, which has its own.
-- Astryx's translations (its `locales` catalogs in 31 languages) are not
-  bundled: an app brings its own through `i18n::set_translator`, and
-  Astryx's English applies English plural and digit-group rules.
+- Built-in text follows the locale's language but not its direction: an
+  Arabic or Hebrew locale does not turn the layout right to left. Only
+  Dialog, Popover, Tooltip and Slider follow gpui-base's
+  `LayoutDirection`; the rest lay out left to right. Ordinal
+  plural categories are English's in every locale (no ported message uses
+  them), and plural and number rules cover Astryx's locales only; any other
+  language counts as English does.
 - `TextInput` and `TextArea` have no label tooltip (`labelTooltip` needs
   Astryx's `InfoTip`, which is not ported), and `TextInput` does not join
   an `InputGroup`. Their `loading` spinner shows for the caller's flag

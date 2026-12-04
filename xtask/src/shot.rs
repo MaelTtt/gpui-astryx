@@ -6,16 +6,18 @@ use lexopt::{Arg, Parser, ValueExt as _};
 
 use crate::util::{self, Combos, Result, list, repo_root};
 
-/// `shot [--theme a,b] [--mode light,dark] [--size WxH]`
+/// `shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag]`
 pub(crate) struct Args {
     combos: Combos,
     size: Option<String>,
+    locale: Option<String>,
 }
 
 impl Args {
     pub(crate) fn parse(parser: &mut Parser) -> Result<Self> {
         let mut combos = Combos::default();
         let mut size = None;
+        let mut locale = None;
         while let Some(arg) = parser.next()? {
             match arg {
                 Arg::Long("theme") => combos.themes = Some(list(parser)?),
@@ -33,18 +35,24 @@ impl Args {
                     }
                     size = Some(value);
                 }
+                Arg::Long("locale") => locale = Some(parser.value()?.string()?),
                 _ => return Err(arg.unexpected().into()),
             }
         }
-        Ok(Self { combos, size })
+        Ok(Self {
+            combos,
+            size,
+            locale,
+        })
     }
 }
 
-/// `cargo xtask shot [--theme a,b] [--mode light,dark] [--size WxH]`
+/// `cargo xtask shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag]`
 ///
 /// Renders the gallery headless and saves `target/shots/gallery-<theme>-<mode>.png`
 /// for each theme and mode (every one by default): a way to look at the
-/// components without a display.
+/// components without a display. `--locale` shows the built-in text in one
+/// of Astryx's locales (`i18n::set_locale`).
 pub(crate) fn run(args: &Args) -> Result<()> {
     let root = repo_root();
     let combos = args.combos.resolve(&root)?;
@@ -69,6 +77,9 @@ pub(crate) fn run(args: &Args) -> Result<()> {
         .current_dir(&root);
     if let Some(size) = &args.size {
         command.args(["--size", size]);
+    }
+    if let Some(locale) = &args.locale {
+        command.args(["--locale", locale]);
     }
     util::run(&mut command)
 }

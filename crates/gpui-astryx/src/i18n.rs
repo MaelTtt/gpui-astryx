@@ -1,18 +1,21 @@
 //! Built-in text in the app's language, as Astryx's translator gives it.
 //!
 //! Astryx names every string a component shows or announces with a message
-//! key (`@astryx.banner.expand`) and ships its English as ICU MessageFormat
-//! patterns. Components here look their text up with [`translate`]: the
-//! app's translator, set with [`set_translator`], answers first, and
-//! Astryx's English, formatted with English plural and number rules, fills
-//! in what it does not know.
+//! key (`@astryx.banner.expand`) and ships its English and its translations
+//! as ICU MessageFormat patterns. Components here look their text up with
+//! [`translate`]: the app's translator, set with [`set_translator`], answers
+//! first; then Astryx's catalog for the locale set with [`set_locale`]
+//! (Astryx's 29 translations and its `pseudo` locale are bundled); then
+//! Astryx's English. Plural categories and numbers follow the locale's
+//! rules, the English fallback's too.
 //!
 //! ```no_run
 //! # use gpui_astryx::{App, i18n};
 //! # fn setup(cx: &mut App) {
+//! i18n::set_locale(cx, "fr-FR");
+//! // An app's own wording wins over the bundled catalog.
 //! i18n::set_translator(cx, |message, _| match message.key {
-//!     "@astryx.banner.expand" => Some("Développer".into()),
-//!     "@astryx.banner.collapse" => Some("Réduire".into()),
+//!     "@astryx.banner.expand" => Some(message.format("Déplier")),
 //!     _ => None,
 //! });
 //! # }
@@ -61,12 +64,14 @@ macro_rules! number_args {
 
 number_args!(i32, i64, u32, u64, usize, f32, f64);
 
-/// A message a component asks for: Astryx's key and the values its pattern
-/// names.
+/// A message a component asks for: Astryx's key, the values its pattern
+/// names, and the locale it is wanted in (a BCP 47 tag, `"en"` unless the
+/// app set one with [`set_locale`]).
 #[derive(Clone, Copy, Debug)]
 pub struct Message<'a> {
     pub key: &'a str,
     pub args: &'a [(&'a str, MessageArg)],
+    pub locale: &'a str,
 }
 
 impl Message<'_> {
@@ -77,25 +82,110 @@ impl Message<'_> {
         english_pattern(self.key)
     }
 
-    /// The message in English, as Astryx's English fallback formats it; the
-    /// key itself when Astryx ships no English for it.
+    /// The message in English, as Astryx's English fallback formats it with
+    /// English rules; the key itself when Astryx ships no English for it.
     #[must_use]
     pub fn english(&self) -> SharedString {
         match self.english_pattern() {
-            // Most messages are plain text, which needs no copy.
-            Some(pattern) if !pattern.contains(['{', '\'']) => SharedString::new_static(pattern),
-            Some(pattern) => format_english(pattern, self.args).into(),
+            Some(pattern) => format_static(pattern, self.args, &Rules::ENGLISH),
             None => SharedString::from(self.key.to_owned()),
         }
+    }
+
+    /// Astryx's pattern for the key in the message's locale: its bundled
+    /// catalog's (falling back from `pt-BR` to `pt`), else the English.
+    #[must_use]
+    pub fn pattern(&self) -> Option<&'static str> {
+        catalog_pattern(self.locale, self.key).or_else(|| self.english_pattern())
+    }
+
+    /// The message as Astryx gives it in the message's locale: the bundled
+    /// translation or the English, formatted with the locale's plural and
+    /// number rules; the key itself when Astryx ships neither.
+    #[must_use]
+    pub fn bundled(&self) -> SharedString {
+        match self.pattern() {
+            Some(pattern) => format_static(pattern, self.args, &rules(self.locale)),
+            None => SharedString::from(self.key.to_owned()),
+        }
+    }
+
+    /// Formats `pattern`, an app's own ICU MessageFormat text for the key,
+    /// with the message's arguments and its locale's rules.
+    #[must_use]
+    pub fn format(&self, pattern: &str) -> SharedString {
+        format(pattern, self.args, &rules(self.locale)).into()
     }
 }
 
 fn english_pattern(key: &str) -> Option<&'static str> {
-    let messages = crate::tokens::ENGLISH_MESSAGES;
+    lookup(crate::tokens::ENGLISH_MESSAGES, key)
+}
+
+fn lookup(messages: &'static [(&'static str, &'static str)], key: &str) -> Option<&'static str> {
     messages
         .binary_search_by(|(k, _)| (*k).cmp(key))
         .ok()
         .map(|i| messages[i].1)
+}
+
+/// A plain message is its own text, which needs no copy.
+fn format_static(
+    pattern: &'static str,
+    args: &[(&str, MessageArg)],
+    rules: &Rules,
+) -> SharedString {
+    if pattern.contains(['{', '\'']) {
+        format(pattern, args, rules).into()
+    } else {
+        SharedString::new_static(pattern)
+    }
+}
+
+/// Whether two locale tags (or subtag runs) are the same, ignoring case and
+/// taking `_` for `-`.
+fn same_tag(a: &str, b: &str) -> bool {
+    a.len() == b.len()
+        && a.bytes().zip(b.bytes()).all(|(x, y)| {
+            let norm = |c: u8| {
+                if c == b'_' {
+                    b'-'
+                } else {
+                    c.to_ascii_lowercase()
+                }
+            };
+            norm(x) == norm(y)
+        })
+}
+
+/// The bundled catalog for `locale`, as Astryx's `resolveLocaleChain` walks
+/// it: the tag, then the tag without its last subtag, and so on. A bare
+/// language also finds the first catalog of that language (`fr` finds
+/// `fr-FR`, `pt` finds `pt-BR`, `zh` finds `zh-CN`), which Astryx leaves to
+/// how the app names its catalogs.
+fn catalog(locale: &str) -> Option<&'static [(&'static str, &'static str)]> {
+    let catalogs = crate::tokens::LOCALE_MESSAGES;
+    let mut tag = locale;
+    loop {
+        if let Some((_, messages)) = catalogs.iter().find(|(t, _)| same_tag(t, tag)) {
+            return Some(messages);
+        }
+        match tag.rfind(['-', '_']) {
+            Some(cut) => tag = &tag[..cut],
+            None => break,
+        }
+    }
+    catalogs
+        .iter()
+        .find(|(t, _)| {
+            t.split_once('-')
+                .is_some_and(|(language, _)| same_tag(language, tag))
+        })
+        .map(|(_, messages)| *messages)
+}
+
+fn catalog_pattern(locale: &str, key: &str) -> Option<&'static str> {
+    catalog(locale).and_then(|messages| lookup(messages, key))
 }
 
 type TranslateFn = Rc<dyn Fn(&Message<'_>, &App) -> Option<SharedString>>;
@@ -104,10 +194,15 @@ struct Translator(TranslateFn);
 
 impl Global for Translator {}
 
+struct Locale(SharedString);
+
+impl Global for Locale {}
+
 /// Sets the app's translator, which [`translate`] asks first for each
 /// message, and redraws the windows. It returns the text for a key it
-/// knows, formatted with the message's arguments, and `None` for one it does
-/// not, which then shows in Astryx's English.
+/// knows, formatted with the message's arguments ([`Message::format`]
+/// applies the locale's rules), and `None` for one it does not, which then
+/// shows in Astryx's bundled translation or English.
 pub fn set_translator(
     cx: &mut App,
     translate: impl Fn(&Message<'_>, &App) -> Option<SharedString> + 'static,
@@ -116,42 +211,312 @@ pub fn set_translator(
     cx.refresh_windows();
 }
 
+/// Sets the locale components show their text in, a BCP 47 tag such as
+/// `"fr-FR"`, `"pt-BR"` or `"ja"`, and redraws the windows. A locale
+/// without a bundled catalog shows Astryx's English, with the locale's
+/// plural and number rules where this crate knows them.
+pub fn set_locale(cx: &mut App, locale: impl Into<SharedString>) {
+    cx.set_global(Locale(locale.into()));
+    cx.refresh_windows();
+}
+
+/// The locale set with [`set_locale`]; `"en"` by default.
+#[must_use]
+pub fn locale(cx: &App) -> &str {
+    cx.try_global::<Locale>()
+        .map_or("en", |locale| locale.0.as_ref())
+}
+
+/// The locales with Astryx's text bundled: `en`, its translations and
+/// `pseudo`.
+pub fn locales() -> impl Iterator<Item = &'static str> {
+    std::iter::once("en").chain(crate::tokens::LOCALE_MESSAGES.iter().map(|(tag, _)| *tag))
+}
+
 /// The text for Astryx's message `key` with `args`: the app's translation
-/// (see [`set_translator`]), or Astryx's English.
+/// (see [`set_translator`]), else Astryx's for the locale (see
+/// [`set_locale`]).
 pub fn translate(cx: &App, key: &str, args: &[(&str, MessageArg)]) -> SharedString {
-    let message = Message { key, args };
+    let message = Message {
+        key,
+        args,
+        locale: locale(cx),
+    };
     cx.try_global::<Translator>()
         .map(|translator| translator.0.clone())
         .and_then(|translate| translate(&message, cx))
-        .unwrap_or_else(|| message.english())
+        .unwrap_or_else(|| message.bundled())
 }
 
-/// Formats an ICU MessageFormat `pattern` with English rules: `{name}`,
+/// The CLDR plural operands of a number as formatted (at most three
+/// decimals): `n` its absolute value, `i` its integer digits, `v` its
+/// count of visible fraction digits and `f` those digits.
+#[derive(Clone, Copy)]
+struct Operands {
+    n: f64,
+    i: u64,
+    v: u32,
+    f: u64,
+}
+
+impl Operands {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    fn of(n: f64) -> Self {
+        let n = ((n * 1000.0).round() / 1000.0).abs();
+        let digits = plain_digits(n);
+        let fraction = digits.split_once('.').map_or("", |(_, f)| f);
+        Self {
+            n,
+            i: n.trunc() as u64,
+            v: fraction.len() as u32,
+            f: fraction.parse().unwrap_or(0),
+        }
+    }
+}
+
+/// How a locale formats: its plural categories, digit group and decimal
+/// separators, the fewest integer digits that get grouped, its minus sign
+/// and its zero digit (the rest follow it).
+struct Rules {
+    plural: fn(Operands) -> &'static str,
+    ordinal: fn(f64) -> &'static str,
+    group: char,
+    decimal: char,
+    min_grouping: usize,
+    minus: &'static str,
+    zero: char,
+}
+
+impl Rules {
+    const ENGLISH: Self = Self {
+        plural: one_if_integer_one,
+        ordinal: english_ordinal,
+        group: ',',
+        decimal: '.',
+        min_grouping: 1,
+        minus: "-",
+        zero: '0',
+    };
+}
+
+/// The rules of `locale`'s language (and region, for European Portuguese),
+/// as `Intl` gives them for Astryx's locales; English's for any other.
+/// Ordinal categories are English's only: no ported message uses them in
+/// another language.
+fn rules(locale: &str) -> Rules {
+    let mut subtags = locale.split(['-', '_']);
+    let language = subtags.next().unwrap_or_default().to_ascii_lowercase();
+    let portugal = language == "pt" && subtags.any(|s| s.eq_ignore_ascii_case("PT"));
+    const POINT: (char, char) = (',', '.');
+    const COMMA: (char, char) = ('.', ',');
+    const SPACE: (char, char) = ('\u{a0}', ',');
+    let (plural, (group, decimal)): (fn(Operands) -> &'static str, _) = match language.as_str() {
+        "en" => return Rules::ENGLISH,
+        "ja" | "ko" | "zh" => (other, POINT),
+        "vi" => (other, COMMA),
+        "de" | "nl" => (one_if_integer_one, COMMA),
+        "fi" | "sv" => (one_if_integer_one, SPACE),
+        "af" | "hu" | "no" | "nb" | "nn" => (one_if_one, SPACE),
+        "el" | "tr" => (one_if_one, COMMA),
+        "da" => (danish, COMMA),
+        "he" => (hebrew, POINT),
+        "ca" | "es" | "it" => (romance, COMMA),
+        "pt" if portugal => (romance, SPACE),
+        "pt" => (french, COMMA),
+        "fr" => (french, ('\u{202f}', ',')),
+        "ro" => (romanian, COMMA),
+        "sr" => (serbian, COMMA),
+        "cs" => (czech, SPACE),
+        "pl" => (polish, SPACE),
+        "ru" | "uk" => (east_slavic, SPACE),
+        "ar" => (arabic, ('\u{66c}', '\u{66b}')),
+        _ => return Rules::ENGLISH,
+    };
+    Rules {
+        plural,
+        ordinal: |_| "other",
+        group,
+        decimal,
+        min_grouping: if portugal || matches!(language.as_str(), "es" | "it" | "hu" | "pl") {
+            2
+        } else {
+            1
+        },
+        minus: match language.as_str() {
+            "fi" | "no" | "nb" | "nn" | "sv" => "\u{2212}",
+            "ar" => "\u{61c}-",
+            "he" => "\u{200e}-",
+            _ => "-",
+        },
+        zero: if language == "ar" { '\u{660}' } else { '0' },
+    }
+}
+fn other(_: Operands) -> &'static str {
+    "other"
+}
+
+/// English, German, Dutch, Swedish, Finnish: `one` for 1 without decimals.
+fn one_if_integer_one(o: Operands) -> &'static str {
+    if o.i == 1 && o.v == 0 { "one" } else { "other" }
+}
+
+/// Afrikaans, Greek, Hungarian, Norwegian, Turkish: `one` for 1.
+fn one_if_one(o: Operands) -> &'static str {
+    if o.n == 1.0 { "one" } else { "other" }
+}
+
+fn danish(o: Operands) -> &'static str {
+    if o.n == 1.0 || (o.f != 0 && o.i <= 1) {
+        "one"
+    } else {
+        "other"
+    }
+}
+
+fn hebrew(o: Operands) -> &'static str {
+    match (o.i, o.v) {
+        (1, 0) => "one",
+        (0, v) if v != 0 => "one",
+        (2, 0) => "two",
+        _ => "other",
+    }
+}
+
+/// A million and its exact multiples, which Romance languages call `many`.
+fn millions(o: Operands) -> bool {
+    o.v == 0 && o.i != 0 && o.i.is_multiple_of(1_000_000)
+}
+
+/// Catalan, Spanish, Italian, European Portuguese.
+fn romance(o: Operands) -> &'static str {
+    if o.i == 1 && o.v == 0 {
+        "one"
+    } else if millions(o) {
+        "many"
+    } else {
+        "other"
+    }
+}
+
+/// French, Brazilian Portuguese: `one` for 0 and 1 and the fractions
+/// between.
+fn french(o: Operands) -> &'static str {
+    if o.i <= 1 {
+        "one"
+    } else if millions(o) {
+        "many"
+    } else {
+        "other"
+    }
+}
+
+fn romanian(o: Operands) -> &'static str {
+    let r = o.i % 100;
+    if o.i == 1 && o.v == 0 {
+        "one"
+    } else if o.v != 0 || o.n == 0.0 || (1..=19).contains(&r) {
+        "few"
+    } else {
+        "other"
+    }
+}
+
+/// `one` and `few` by the last digits of `d`, as Slavic languages count.
+fn slavic(d: u64) -> Option<&'static str> {
+    match (d % 10, d % 100) {
+        (1, r) if r != 11 => Some("one"),
+        (2..=4, r) if !(12..=14).contains(&r) => Some("few"),
+        _ => None,
+    }
+}
+
+fn serbian(o: Operands) -> &'static str {
+    let integer = (o.v == 0).then(|| slavic(o.i)).flatten();
+    integer
+        .or_else(|| slavic(o.f).filter(|_| o.v != 0))
+        .unwrap_or("other")
+}
+
+fn czech(o: Operands) -> &'static str {
+    match (o.i, o.v) {
+        (1, 0) => "one",
+        (2..=4, 0) => "few",
+        (_, v) if v != 0 => "many",
+        _ => "other",
+    }
+}
+
+fn polish(o: Operands) -> &'static str {
+    if o.v != 0 {
+        return "other";
+    }
+    if o.i == 1 {
+        return "one";
+    }
+    match slavic(o.i) {
+        Some("few") => "few",
+        _ => "many",
+    }
+}
+
+/// Russian, Ukrainian.
+fn east_slavic(o: Operands) -> &'static str {
+    if o.v != 0 {
+        return "other";
+    }
+    slavic(o.i).unwrap_or("many")
+}
+
+fn arabic(o: Operands) -> &'static str {
+    if o.v != 0 {
+        return "other";
+    }
+    match (o.i, o.i % 100) {
+        (0, _) => "zero",
+        (1, _) => "one",
+        (2, _) => "two",
+        (_, 3..=10) => "few",
+        (_, 11..=99) => "many",
+        _ => "other",
+    }
+}
+
+/// Formats an ICU MessageFormat `pattern` with `rules`: `{name}`,
 /// `{name, number}` with digit groups, `{name, plural, …}` and
-/// `{name, selectordinal, …}` with English categories (`=n` first, `#` for
-/// the number) and `{name, select, …}`. An argument the pattern names but
-/// `args` lacks shows as its `{name}`.
-fn format_english(pattern: &str, args: &[(&str, MessageArg)]) -> String {
+/// `{name, selectordinal, …}` with the locale's categories (`=n` first,
+/// `#` for the number) and `{name, select, …}`. An argument the pattern
+/// names but `args` lacks shows as its `{name}`.
+fn format(pattern: &str, args: &[(&str, MessageArg)], rules: &Rules) -> String {
     let mut out = String::new();
-    write_pattern(pattern, args, None, &mut out);
+    write_pattern(pattern, args, None, rules, &mut out);
     out
 }
 
+#[cfg(test)]
+fn format_english(pattern: &str, args: &[(&str, MessageArg)]) -> String {
+    format(pattern, args, &Rules::ENGLISH)
+}
 /// Writes `pattern`; `hash` is the number a plural branch's `#` shows.
-fn write_pattern(pattern: &str, args: &[(&str, MessageArg)], hash: Option<f64>, out: &mut String) {
+fn write_pattern(
+    pattern: &str,
+    args: &[(&str, MessageArg)],
+    hash: Option<f64>,
+    rules: &Rules,
+    out: &mut String,
+) {
     let chars: Vec<char> = pattern.chars().collect();
     let mut i = 0;
     while i < chars.len() {
         match chars[i] {
             '\'' => i = quoted(&chars, i, hash.is_some(), out),
             '#' if hash.is_some() => {
-                out.push_str(&english_number(hash.unwrap_or_default()));
+                out.push_str(&number(hash.unwrap_or_default(), rules));
                 i += 1;
             }
             '{' => {
                 let end = closing_brace(&chars, i);
                 let inner: String = chars[i + 1..end].iter().collect();
-                write_argument(&inner, args, out);
+                write_argument(&inner, args, rules, out);
                 i = end + 1;
             }
             c => {
@@ -219,7 +584,7 @@ fn closing_brace(chars: &[char], open: usize) -> usize {
     chars.len()
 }
 
-fn write_argument(inner: &str, args: &[(&str, MessageArg)], out: &mut String) {
+fn write_argument(inner: &str, args: &[(&str, MessageArg)], rules: &Rules, out: &mut String) {
     let (name, rest) = inner.split_once(',').unwrap_or((inner, ""));
     let name = name.trim();
     let Some(value) = args.iter().find(|(n, _)| *n == name).map(|(_, v)| v) else {
@@ -235,11 +600,11 @@ fn write_argument(inner: &str, args: &[(&str, MessageArg)], out: &mut String) {
             let (offset, branches) = plural_offset(style);
             let n = n - offset;
             let category = if ordinal {
-                english_ordinal(n)
+                (rules.ordinal)(n)
             } else {
-                english_plural(n)
+                (rules.plural)(Operands::of(n))
             };
-            let exact = format!("={}", english_digits(n + offset));
+            let exact = format!("={}", plain_digits(n + offset));
             let branches = branches_of(branches);
             let branch = branches
                 .iter()
@@ -247,13 +612,13 @@ fn write_argument(inner: &str, args: &[(&str, MessageArg)], out: &mut String) {
                 .or_else(|| branches.iter().find(|(selector, _)| *selector == category))
                 .or_else(|| branches.iter().find(|(selector, _)| *selector == "other"));
             if let Some((_, message)) = branch {
-                write_pattern(message, args, Some(n), out);
+                write_pattern(message, args, Some(n), rules, out);
             }
         }
         ("select", value) => {
             let text = match value {
                 MessageArg::Text(text) => text.to_string(),
-                MessageArg::Number(n) => english_digits(*n),
+                MessageArg::Number(n) => plain_digits(*n),
             };
             let branches = branches_of(style);
             let branch = branches
@@ -261,10 +626,10 @@ fn write_argument(inner: &str, args: &[(&str, MessageArg)], out: &mut String) {
                 .find(|(selector, _)| *selector == text)
                 .or_else(|| branches.iter().find(|(selector, _)| *selector == "other"));
             if let Some((_, message)) = branch {
-                write_pattern(message, args, None, out);
+                write_pattern(message, args, None, rules, out);
             }
         }
-        (_, MessageArg::Number(n)) => out.push_str(&english_number(*n)),
+        (_, MessageArg::Number(n)) => out.push_str(&number(*n, rules)),
         (_, MessageArg::Text(text)) => out.push_str(text),
     }
 }
@@ -309,11 +674,6 @@ fn branches_of(style: &str) -> Vec<(String, String)> {
     }
 }
 
-/// English's cardinal categories: `one` for exactly 1, else `other`.
-fn english_plural(n: f64) -> &'static str {
-    if n == 1.0 { "one" } else { "other" }
-}
-
 /// English's ordinal categories (1st, 2nd, 3rd, 4th; 11th to 13th).
 fn english_ordinal(n: f64) -> &'static str {
     if n.fract() != 0.0 {
@@ -328,31 +688,37 @@ fn english_ordinal(n: f64) -> &'static str {
     }
 }
 
-/// `n` as `Intl.NumberFormat('en')` writes it: digit groups of three and at
-/// most three decimals.
-fn english_number(n: f64) -> String {
+/// `n` as `Intl.NumberFormat` writes it in the locale of `rules`: digit
+/// groups of three (from `min_grouping` integer digits on), at most three
+/// decimals, and the locale's separators and digits.
+fn number(n: f64, rules: &Rules) -> String {
     let rounded = (n * 1000.0).round() / 1000.0;
-    let digits = english_digits(rounded.abs());
+    let digits = plain_digits(rounded.abs());
     let (whole, fraction) = digits.split_once('.').unwrap_or((&digits, ""));
+    let digit = |c: char| match c.to_digit(10) {
+        Some(d) => char::from_u32(rules.zero as u32 + d).unwrap_or(c),
+        None => c,
+    };
+    let grouped = whole.len() >= 4 && whole.len() >= 3 + rules.min_grouping;
     let mut out = String::new();
     if rounded < 0.0 {
-        out.push('-');
+        out.push_str(rules.minus);
     }
-    for (i, digit) in whole.chars().enumerate() {
-        if i > 0 && (whole.len() - i) % 3 == 0 {
-            out.push(',');
+    for (i, c) in whole.chars().enumerate() {
+        if grouped && i > 0 && (whole.len() - i) % 3 == 0 {
+            out.push(rules.group);
         }
-        out.push(digit);
+        out.push(digit(c));
     }
     if !fraction.is_empty() {
-        out.push('.');
-        out.push_str(fraction);
+        out.push(rules.decimal);
+        out.extend(fraction.chars().map(digit));
     }
     out
 }
 
-/// `n` without a trailing `.0`.
-fn english_digits(n: f64) -> String {
+/// `n` in ASCII digits without a trailing `.0`.
+fn plain_digits(n: f64) -> String {
     if n.fract() == 0.0 && n.abs() < 1e15 {
         format!("{n:.0}")
     } else {
@@ -365,7 +731,13 @@ mod tests {
     use super::*;
 
     fn english(key: &str, args: &[(&str, MessageArg)]) -> String {
-        Message { key, args }.english().to_string()
+        Message {
+            key,
+            args,
+            locale: "en",
+        }
+        .english()
+        .to_string()
     }
 
     #[test]
@@ -446,6 +818,355 @@ mod tests {
         assert_eq!(format_english("Hi {name}", &[]), "Hi {name}");
     }
 
+    /// What `Intl.PluralRules` (Node 20) picks for each of `PLURAL_SAMPLES`
+    /// (`z`ero, `o`ne, `t`wo, `f`ew, `m`any, `x` other) and how
+    /// `Intl.NumberFormat` writes `NUMBER_SAMPLES`, per Astryx locale.
+    const INTL: &[(&str, &str, [&str; 5])] = &[
+        (
+            "af-ZA",
+            "xoxxxxxxxxxxxxxxxxxx",
+            [
+                "1\u{a0}234",
+                "12\u{a0}345",
+                "1\u{a0}234\u{a0}567,891",
+                "-1\u{a0}234,5",
+                "0,5",
+            ],
+        ),
+        (
+            "ar-SA",
+            "zotffmmmmmxxxmxxxxxx",
+            ["١٬٢٣٤", "١٢٬٣٤٥", "١٬٢٣٤٬٥٦٧٫٨٩١", "\u{61c}-١٬٢٣٤٫٥", "٠٫٥"],
+        ),
+        (
+            "ca-ES",
+            "xoxxxxxxxxxxxxmmxxxx",
+            ["1.234", "12.345", "1.234.567,891", "-1.234,5", "0,5"],
+        ),
+        (
+            "cs-CZ",
+            "xoffxxxxxxxxxxxxmmmm",
+            [
+                "1\u{a0}234",
+                "12\u{a0}345",
+                "1\u{a0}234\u{a0}567,891",
+                "-1\u{a0}234,5",
+                "0,5",
+            ],
+        ),
+        (
+            "da-DK",
+            "xoxxxxxxxxxxxxxxooxo",
+            ["1.234", "12.345", "1.234.567,891", "-1.234,5", "0,5"],
+        ),
+        (
+            "de-DE",
+            "xoxxxxxxxxxxxxxxxxxx",
+            ["1.234", "12.345", "1.234.567,891", "-1.234,5", "0,5"],
+        ),
+        (
+            "el-GR",
+            "xoxxxxxxxxxxxxxxxxxx",
+            ["1.234", "12.345", "1.234.567,891", "-1.234,5", "0,5"],
+        ),
+        (
+            "es-ES",
+            "xoxxxxxxxxxxxxmmxxxx",
+            ["1234", "12.345", "1.234.567,891", "-1234,5", "0,5"],
+        ),
+        (
+            "fi-FI",
+            "xoxxxxxxxxxxxxxxxxxx",
+            [
+                "1\u{a0}234",
+                "12\u{a0}345",
+                "1\u{a0}234\u{a0}567,891",
+                "\u{2212}1\u{a0}234,5",
+                "0,5",
+            ],
+        ),
+        (
+            "fr-FR",
+            "ooxxxxxxxxxxxxmmooxo",
+            [
+                "1\u{202f}234",
+                "12\u{202f}345",
+                "1\u{202f}234\u{202f}567,891",
+                "-1\u{202f}234,5",
+                "0,5",
+            ],
+        ),
+        (
+            "he-IL",
+            "xotxxxxxxxxxxxxxoxxx",
+            [
+                "1,234",
+                "12,345",
+                "1,234,567.891",
+                "\u{200e}-1,234.5",
+                "0.5",
+            ],
+        ),
+        (
+            "hu-HU",
+            "xoxxxxxxxxxxxxxxxxxx",
+            [
+                "1234",
+                "12\u{a0}345",
+                "1\u{a0}234\u{a0}567,891",
+                "-1234,5",
+                "0,5",
+            ],
+        ),
+        (
+            "it-IT",
+            "xoxxxxxxxxxxxxmmxxxx",
+            ["1234", "12.345", "1.234.567,891", "-1234,5", "0,5"],
+        ),
+        (
+            "ja-JP",
+            "xxxxxxxxxxxxxxxxxxxx",
+            ["1,234", "12,345", "1,234,567.891", "-1,234.5", "0.5"],
+        ),
+        (
+            "ko-KR",
+            "xxxxxxxxxxxxxxxxxxxx",
+            ["1,234", "12,345", "1,234,567.891", "-1,234.5", "0.5"],
+        ),
+        (
+            "nl-NL",
+            "xoxxxxxxxxxxxxxxxxxx",
+            ["1.234", "12.345", "1.234.567,891", "-1.234,5", "0,5"],
+        ),
+        (
+            "no-NO",
+            "xoxxxxxxxxxxxxxxxxxx",
+            [
+                "1\u{a0}234",
+                "12\u{a0}345",
+                "1\u{a0}234\u{a0}567,891",
+                "\u{2212}1\u{a0}234,5",
+                "0,5",
+            ],
+        ),
+        (
+            "pl-PL",
+            "moffmmmmfmmmfmmmxxxx",
+            [
+                "1234",
+                "12\u{a0}345",
+                "1\u{a0}234\u{a0}567,891",
+                "-1234,5",
+                "0,5",
+            ],
+        ),
+        (
+            "pt-BR",
+            "ooxxxxxxxxxxxxmmooxo",
+            ["1.234", "12.345", "1.234.567,891", "-1.234,5", "0,5"],
+        ),
+        (
+            "pt-PT",
+            "xoxxxxxxxxxxxxmmxxxx",
+            [
+                "1234",
+                "12\u{a0}345",
+                "1\u{a0}234\u{a0}567,891",
+                "-1234,5",
+                "0,5",
+            ],
+        ),
+        (
+            "ro-RO",
+            "fofffffxxxxfffxxffff",
+            ["1.234", "12.345", "1.234.567,891", "-1.234,5", "0,5"],
+        ),
+        (
+            "ru-RU",
+            "moffmmmofmmofmmmxxxx",
+            [
+                "1\u{a0}234",
+                "12\u{a0}345",
+                "1\u{a0}234\u{a0}567,891",
+                "-1\u{a0}234,5",
+                "0,5",
+            ],
+        ),
+        (
+            "sr-SP",
+            "xoffxxxofxxofxxxxxox",
+            ["1.234", "12.345", "1.234.567,891", "-1.234,5", "0,5"],
+        ),
+        (
+            "sv-SE",
+            "xoxxxxxxxxxxxxxxxxxx",
+            [
+                "1\u{a0}234",
+                "12\u{a0}345",
+                "1\u{a0}234\u{a0}567,891",
+                "\u{2212}1\u{a0}234,5",
+                "0,5",
+            ],
+        ),
+        (
+            "tr-TR",
+            "xoxxxxxxxxxxxxxxxxxx",
+            ["1.234", "12.345", "1.234.567,891", "-1.234,5", "0,5"],
+        ),
+        (
+            "uk-UA",
+            "moffmmmofmmofmmmxxxx",
+            [
+                "1\u{a0}234",
+                "12\u{a0}345",
+                "1\u{a0}234\u{a0}567,891",
+                "-1\u{a0}234,5",
+                "0,5",
+            ],
+        ),
+        (
+            "vi-VN",
+            "xxxxxxxxxxxxxxxxxxxx",
+            ["1.234", "12.345", "1.234.567,891", "-1.234,5", "0,5"],
+        ),
+        (
+            "zh-CN",
+            "xxxxxxxxxxxxxxxxxxxx",
+            ["1,234", "12,345", "1,234,567.891", "-1,234.5", "0.5"],
+        ),
+        (
+            "zh-TW",
+            "xxxxxxxxxxxxxxxxxxxx",
+            ["1,234", "12,345", "1,234,567.891", "-1,234.5", "0.5"],
+        ),
+        (
+            "en-US",
+            "xoxxxxxxxxxxxxxxxxxx",
+            ["1,234", "12,345", "1,234,567.891", "-1,234.5", "0.5"],
+        ),
+    ];
+    const PLURAL_SAMPLES: [f64; 20] = [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        5.0,
+        11.0,
+        12.0,
+        21.0,
+        22.0,
+        25.0,
+        100.0,
+        101.0,
+        102.0,
+        111.0,
+        1_000_000.0,
+        2_000_000.0,
+        0.5,
+        1.5,
+        2.1,
+        1.25,
+    ];
+    const NUMBER_SAMPLES: [f64; 5] = [1234.0, 12345.0, 1_234_567.891, -1234.5, 0.5];
+
+    #[test]
+    fn plurals_and_numbers_follow_intl() {
+        for (tag, plurals, numbers) in INTL {
+            let rules = rules(tag);
+            let picked: String = PLURAL_SAMPLES
+                .iter()
+                .map(|&n| match (rules.plural)(Operands::of(n)) {
+                    "zero" => 'z',
+                    "one" => 'o',
+                    "two" => 't',
+                    "few" => 'f',
+                    "many" => 'm',
+                    _ => 'x',
+                })
+                .collect();
+            assert_eq!(picked, *plurals, "plural categories in {tag}");
+            let written = NUMBER_SAMPLES.map(|n| number(n, &rules));
+            assert_eq!(written, *numbers, "numbers in {tag}");
+        }
+    }
+
+    #[test]
+    fn every_bundled_locale_has_rules() {
+        let tags: Vec<_> = INTL.iter().map(|(tag, ..)| *tag).collect();
+        for tag in locales().filter(|tag| !["en", "pseudo"].contains(tag)) {
+            assert!(tags.contains(&tag), "no Intl fixture for {tag}");
+        }
+    }
+
+    #[test]
+    fn catalogs_are_sorted_for_lookup() {
+        let catalogs = crate::tokens::LOCALE_MESSAGES;
+        assert!(catalogs.windows(2).all(|w| w[0].0 < w[1].0));
+        assert_eq!(catalogs.len(), 30);
+        for (tag, messages) in catalogs {
+            assert!(messages.windows(2).all(|w| w[0].0 < w[1].0), "{tag}");
+            for (key, _) in *messages {
+                assert!(english_pattern(key).is_some(), "{tag} {key} has no English");
+            }
+        }
+    }
+
+    fn bundled(locale: &str, key: &str, args: &[(&str, MessageArg)]) -> String {
+        Message { key, args, locale }.bundled().to_string()
+    }
+
+    #[test]
+    fn formats_astryx_translations() {
+        assert_eq!(bundled("fr-FR", "@astryx.banner.expand", &[]), "Développer");
+        let remaining = |locale, count: i32| {
+            bundled(
+                locale,
+                "@astryx.textArea.charactersRemaining",
+                &[("count", count.into())],
+            )
+        };
+        assert_eq!(remaining("ru-RU", 21), "осталось 21 символ");
+        assert_eq!(remaining("ru-RU", 22), "осталось 22 символа");
+        assert_eq!(remaining("ru-RU", 25), "осталось 25 символов");
+        assert_eq!(remaining("ru-RU", 1500), "осталось 1\u{a0}500 символов");
+        assert_eq!(remaining("ar-SA", 22), "تبقّى ٢٢ حرفًا");
+        assert_eq!(remaining("de-DE", 1), "1 Zeichen übrig");
+        assert_eq!(bundled("pseudo", "@astryx.banner.expand", &[]), "⟦Éẋþàñð⟧");
+        // A message the catalog leaves out is the English, in the locale's
+        // numbers.
+        assert_eq!(
+            bundled(
+                "pl-PL",
+                "@astryx.textArea.counter",
+                &[("count", 1234.into()), ("limit", 20000.into())]
+            ),
+            "1234/20\u{a0}000"
+        );
+    }
+
+    #[test]
+    fn finds_the_catalog_along_the_locale_chain() {
+        let expand = |locale| bundled(locale, "@astryx.banner.expand", &[]);
+        assert_eq!(expand("fr-CA"), "Développer");
+        assert_eq!(expand("fr"), "Développer");
+        assert_eq!(expand("zh_cn"), "展开");
+        assert_eq!(expand("pt"), bundled("pt-BR", "@astryx.banner.expand", &[]));
+        assert_eq!(
+            expand("de-AT-1996"),
+            bundled("de-DE", "@astryx.banner.expand", &[])
+        );
+        assert_eq!(expand("xx-YY"), "Expand");
+        assert_eq!(expand("en"), "Expand");
+        // A locale without a catalog still counts in its own language.
+        assert_eq!(
+            bundled(
+                "fr-CA",
+                "@astryx.textArea.counter",
+                &[("count", 1234.into()), ("limit", 2000.into())]
+            ),
+            "1\u{202f}234/2\u{202f}000"
+        );
+    }
     #[gpui::test]
     fn the_apps_translator_comes_first(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
@@ -455,6 +1176,23 @@ mod tests {
             });
             assert_eq!(translate(cx, "@astryx.banner.expand", &[]), "Développer");
             assert_eq!(translate(cx, "@astryx.banner.collapse", &[]), "Collapse");
+            assert_eq!(locale(cx), "en");
+            set_locale(cx, "fr-FR");
+            assert_eq!(locale(cx), "fr-FR");
+            assert_eq!(translate(cx, "@astryx.banner.expand", &[]), "Développer");
+            assert_eq!(translate(cx, "@astryx.banner.collapse", &[]), "Réduire");
+            set_translator(cx, |message, _| {
+                (message.key == "@astryx.textArea.counter")
+                    .then(|| message.format("{count, number} sur {limit, number}"))
+            });
+            assert_eq!(
+                translate(
+                    cx,
+                    "@astryx.textArea.counter",
+                    &[("count", 1500.into()), ("limit", 2000.into())]
+                ),
+                "1\u{202f}500 sur 2\u{202f}000"
+            );
         });
     }
 }
