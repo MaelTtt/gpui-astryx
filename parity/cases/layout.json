@@ -1,0 +1,97 @@
+{
+  "component": "Layout",
+  "cases": [
+    {
+      "name": "header-content-footer",
+      "props": {
+        "style": {"width": 320},
+        "header": {"component": "LayoutHeader", "children": {"component": "Heading", "props": {"level": 3}, "children": "Files"}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "Nothing here yet."}},
+        "footer": {"component": "LayoutFooter", "children": {"component": "Text", "props": {"display": "block"}, "children": "2 files"}}
+      }
+    },
+    {
+      "name": "dividers",
+      "props": {
+        "style": {"width": 320},
+        "header": {"component": "LayoutHeader", "props": {"hasDivider": true}, "children": {"component": "Heading", "props": {"level": 3}, "children": "Files"}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "Nothing here yet."}},
+        "footer": {"component": "LayoutFooter", "props": {"hasDivider": true}, "children": {"component": "Text", "props": {"display": "block"}, "children": "2 files"}}
+      }
+    },
+    {
+      "name": "default-dividers",
+      "props": {
+        "style": {"width": 320},
+        "defaultHasDividers": true,
+        "header": {"component": "LayoutHeader", "children": {"component": "Heading", "props": {"level": 3}, "children": "Files"}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "Nothing here yet."}},
+        "footer": {"component": "LayoutFooter", "props": {"hasDivider": false}, "children": {"component": "Text", "props": {"display": "block"}, "children": "2 files"}}
+      }
+    },
+    {
+      "name": "children-as-content",
+      "props": {
+        "style": {"width": 320},
+        "header": {"component": "LayoutHeader", "props": {"hasDivider": true}, "children": {"component": "Heading", "props": {"level": 3}, "children": "Notes"}}
+      },
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Children fill the content slot."}
+    },
+    {
+      "name": "panels-dividers",
+      "props": {
+        "style": {"width": 480},
+        "header": {"component": "LayoutHeader", "props": {"hasDivider": true}, "children": {"component": "Heading", "props": {"level": 3}, "children": "Mail"}},
+        "start": {"component": "LayoutPanel", "props": {"hasDivider": true, "width": 120}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Inbox"}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "No messages."}},
+        "end": {"component": "LayoutPanel", "props": {"hasDivider": true, "width": 120}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Details"}}
+      }
+    },
+    {
+      "name": "panels-collapsed",
+      "props": {
+        "style": {"width": 480},
+        "start": {"component": "LayoutPanel", "props": {"width": 120}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Inbox"}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "No messages."}},
+        "end": {"component": "LayoutPanel", "props": {"width": 120}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Details"}},
+        "footer": {"component": "LayoutFooter", "props": {"hasDivider": true}, "children": {"component": "Text", "props": {"display": "block"}, "children": "3 folders"}}
+      }
+    },
+    {
+      "name": "full-bleed",
+      "props": {
+        "style": {"width": 320},
+        "padding": 0,
+        "header": {"component": "LayoutHeader", "props": {"hasDivider": true}, "children": {"component": "Heading", "props": {"level": 3}, "children": "Edge"}},
+        "content": {"component": "LayoutContent", "props": {"padding": 0}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Touches the edges."}}
+      }
+    },
+    {
+      "name": "content-width",
+      "props": {
+        "style": {"width": 480},
+        "contentWidth": 240,
+        "header": {"component": "LayoutHeader", "props": {"hasDivider": true}, "children": {"component": "Heading", "props": {"level": 3}, "children": "Settings"}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "Kept to the content width."}},
+        "footer": {"component": "LayoutFooter", "props": {"hasDivider": true}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Saved"}}
+      }
+    },
+    {
+      "name": "header-padding-block-end",
+      "props": {
+        "style": {"width": 320},
+        "header": {"component": "LayoutHeader", "props": {"hasDivider": true, "paddingBlockEnd": 0}, "children": {"component": "Heading", "props": {"level": 3}, "children": "Docked"}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "The header's bottom padding is gone."}}
+      }
+    },
+    {
+      "name": "auto-height",
+      "props": {
+        "style": {"width": 320},
+        "height": "auto",
+        "header": {"component": "LayoutHeader", "children": {"component": "Heading", "props": {"level": 3}, "children": "Grows"}},
+        "content": {"component": "LayoutContent", "props": {"isScrollable": false}, "children": {"component": "Text", "props": {"display": "block"}, "children": "With its content."}}
+      }
+    }
+  ]
+}

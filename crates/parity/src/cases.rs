@@ -16,8 +16,9 @@ use gpui_astryx::{
     DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
     DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
     ElementId, ElementSize, Elevation, EnterKeyHint, Heading, IconButton, InputStatus,
-    InputStatusType, IntoElement as _, ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem,
-    ListStyle, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
+    InputStatusType, IntoElement as _, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutHeight, LayoutPanel, List, ListDensity, ListEdge, ListItem, ListStyle,
+    ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
     SegmentedControlLayout, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList,
     TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
@@ -65,6 +66,11 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<DialogProps>("Dialog", true, dialog),
     mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
     mapping::<DropdownMenuProps>("DropdownMenu", true, dropdown_menu),
+    mapping::<LayoutProps>("Layout", true, layout),
+    mapping::<LayoutHeaderProps>("LayoutHeader", true, layout_header),
+    mapping::<LayoutContentProps>("LayoutContent", true, layout_content),
+    mapping::<LayoutFooterProps>("LayoutFooter", true, layout_footer),
+    mapping::<LayoutPanelProps>("LayoutPanel", true, layout_panel),
 ];
 
 const fn mapping<T: DeserializeOwned>(
@@ -1130,13 +1136,227 @@ fn dialog_header(
     _: &mut Children<'_>,
     id: ElementId,
 ) -> Result<AnyElement, String> {
+    Ok(typed_dialog_header(props, id)?.into_any_element())
+}
+
+fn typed_dialog_header(props: &Map<String, Value>, id: ElementId) -> Result<DialogHeader, String> {
     let p: DialogHeaderProps = parse(props)?;
     Ok(DialogHeader::new(id, p.title)
         .when_some(p.subtitle, DialogHeader::subtitle)
         .when(p.on_open_change == Some(true), |header| {
             header.on_open_change(|_, _, _| {})
         })
-        .when_some(p.has_divider, DialogHeader::divider)
+        .when_some(p.has_divider, DialogHeader::has_divider))
+}
+
+/// A Layout `padding` step. Steps but 0 come from the theme's spacing
+/// scale, which a case's props cannot reach, so only 0 maps.
+fn zero_step(name: &str, step: Option<f32>) -> Result<Option<f32>, String> {
+    match step {
+        None => Ok(None),
+        Some(0.0) => Ok(Some(0.0)),
+        Some(step) => Err(format!(
+            "{name} {step}: only step 0 maps (other steps read the theme)"
+        )),
+    }
+}
+
+/// A Layout header or footer slot, kept typed so the Layout sees the
+/// divider it asks for.
+fn layout_edge(prop: &ElementProp, parent: &ElementId, name: &str) -> Result<LayoutEdge, String> {
+    let id = ElementId::Name(format!("{parent}-{name}").into());
+    let mut children = Children {
+        value: prop.children.as_ref(),
+        used: false,
+    };
+    let edge = match prop.component.as_str() {
+        "LayoutHeader" => LayoutEdge::Header(typed_layout_header(&prop.props, &mut children, &id)?),
+        "LayoutFooter" => LayoutEdge::Footer(typed_layout_footer(&prop.props, &mut children, &id)?),
+        "DialogHeader" => LayoutEdge::Dialog(typed_dialog_header(&prop.props, id)?),
+        _ => return prop.build(parent, name).map(LayoutEdge::Other),
+    };
+    if children.value.is_some() && !children.used {
+        return Err(format!("{} does not take children", prop.component));
+    }
+    Ok(edge)
+}
+
+enum LayoutEdge {
+    Header(LayoutHeader),
+    Footer(LayoutFooter),
+    Dialog(DialogHeader),
+    Other(AnyElement),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct LayoutProps {
+    header: Option<ElementProp>,
+    start: Option<ElementProp>,
+    content: Option<ElementProp>,
+    end: Option<ElementProp>,
+    footer: Option<ElementProp>,
+    height: Option<Astryx<LayoutHeight>>,
+    content_width: Option<f32>,
+    default_has_dividers: Option<bool>,
+    padding: Option<f32>,
+    /// A Layout fills its container's height, not its width: a case gives
+    /// it a width as a page would.
+    style: Option<DividerStyle>,
+}
+
+fn layout(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: LayoutProps = parse(props)?;
+    let mut layout = Layout::new()
+        .when_some(p.height, |layout, height| layout.height(height.0))
+        .when_some(p.content_width, |layout, width| {
+            layout.content_width(px(width))
+        })
+        .when_some(p.default_has_dividers, Layout::default_has_dividers)
+        .when_some(zero_step("padding", p.padding)?, Layout::padding)
+        .when_some(p.style.as_ref().and_then(|s| s.width), |layout, width| {
+            layout.w(px(width))
+        })
+        .when_some(p.style.as_ref().and_then(|s| s.height), |layout, height| {
+            layout.h(px(height))
+        })
+        .children(children.elements(&id)?);
+    for (slot, name, header) in [(&p.header, "header", true), (&p.footer, "footer", false)] {
+        let Some(prop) = slot else { continue };
+        let edge = layout_edge(prop, &id, name)?;
+        layout = match (header, edge) {
+            (true, LayoutEdge::Header(e)) => layout.header(e),
+            (true, LayoutEdge::Footer(e)) => layout.header(e),
+            (true, LayoutEdge::Dialog(e)) => layout.header(e),
+            (true, LayoutEdge::Other(e)) => layout.header(e),
+            (false, LayoutEdge::Header(e)) => layout.footer(e),
+            (false, LayoutEdge::Footer(e)) => layout.footer(e),
+            (false, LayoutEdge::Dialog(e)) => layout.footer(e),
+            (false, LayoutEdge::Other(e)) => layout.footer(e),
+        };
+    }
+    if let Some(start) = &p.start {
+        layout = layout.start(start.build(&id, "start")?);
+    }
+    if let Some(content) = &p.content {
+        layout = layout.content(content.build(&id, "content")?);
+    }
+    if let Some(end) = &p.end {
+        layout = layout.end(end.build(&id, "end")?);
+    }
+    Ok(layout.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct LayoutHeaderProps {
+    has_divider: Option<bool>,
+    height: Option<f32>,
+    padding: Option<f32>,
+    padding_block_end: Option<f32>,
+}
+
+fn typed_layout_header(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: &ElementId,
+) -> Result<LayoutHeader, String> {
+    let p: LayoutHeaderProps = parse(props)?;
+    Ok(LayoutHeader::new()
+        .when_some(p.has_divider, LayoutHeader::has_divider)
+        .when_some(p.height, |header, height| header.height(px(height)))
+        .when_some(zero_step("padding", p.padding)?, LayoutHeader::padding)
+        .when_some(
+            zero_step("paddingBlockEnd", p.padding_block_end)?,
+            LayoutHeader::padding_block_end,
+        )
+        .children(children.elements(id)?))
+}
+
+fn layout_header(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    Ok(typed_layout_header(props, children, &id)?.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct LayoutFooterProps {
+    has_divider: Option<bool>,
+    height: Option<f32>,
+    padding: Option<f32>,
+}
+
+fn typed_layout_footer(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: &ElementId,
+) -> Result<LayoutFooter, String> {
+    let p: LayoutFooterProps = parse(props)?;
+    Ok(LayoutFooter::new()
+        .when_some(p.has_divider, LayoutFooter::has_divider)
+        .when_some(p.height, |footer, height| footer.height(px(height)))
+        .when_some(zero_step("padding", p.padding)?, LayoutFooter::padding)
+        .children(children.elements(id)?))
+}
+
+fn layout_footer(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    Ok(typed_layout_footer(props, children, &id)?.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct LayoutContentProps {
+    padding: Option<f32>,
+    is_scrollable: Option<bool>,
+}
+
+fn layout_content(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: LayoutContentProps = parse(props)?;
+    Ok(LayoutContent::new()
+        .id(id.clone())
+        .when_some(zero_step("padding", p.padding)?, LayoutContent::padding)
+        .when_some(p.is_scrollable, LayoutContent::scrollable)
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct LayoutPanelProps {
+    has_divider: Option<bool>,
+    padding: Option<f32>,
+    is_scrollable: Option<bool>,
+    width: Option<f32>,
+}
+
+fn layout_panel(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: LayoutPanelProps = parse(props)?;
+    Ok(LayoutPanel::new()
+        .id(id.clone())
+        .when_some(p.has_divider, LayoutPanel::has_divider)
+        .when_some(zero_step("padding", p.padding)?, LayoutPanel::padding)
+        .when_some(p.is_scrollable, LayoutPanel::scrollable)
+        .when_some(p.width, |panel, width| panel.width(px(width)))
+        .children(children.elements(&id)?)
         .into_any_element())
 }
 
@@ -1408,7 +1628,7 @@ fn tooltip(
 }
 
 /// A divider fills its parent, which a case shrinks to fit; `style` gives
-/// it a size, as a page would.
+/// it a size, as a page would. A Layout takes the same.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DividerStyle {
@@ -1551,9 +1771,9 @@ mod tests {
         AstryxValue, AutoCapitalize, Axis, BadgeVariant, BannerContainer, BannerStatus,
         ButtonVariant, CardVariant, ControlSize, DialogPurpose, DialogVariant, DividerVariant,
         DropdownMenuItemVariant, ElementSize, Elevation, EnterKeyHint, InputStatusType, ItemAlign,
-        ListDensity, ListEdge, ListStyle, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
-        SegmentedControlLayout, SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow,
-        TextColor, TextRole,
+        LayoutHeight, ListDensity, ListEdge, ListStyle, PopoverAlignment, PopoverPlacement,
+        ProgressBarVariant, SegmentedControlLayout, SpinnerShade, SpinnerSize, TabListLayout,
+        TabListOverflow, TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -1678,6 +1898,7 @@ mod tests {
             ("Popover", "placement", names::<PopoverPlacement>()),
             ("Dialog", "variant", names::<DialogVariant>()),
             ("Dialog", "purpose", names::<DialogPurpose>()),
+            ("Layout", "height", names::<LayoutHeight>()),
             ("Popover", "alignment", names::<PopoverAlignment>()),
             ("Tooltip", "placement", names::<PopoverPlacement>()),
             ("Tooltip", "alignment", names::<PopoverAlignment>()),

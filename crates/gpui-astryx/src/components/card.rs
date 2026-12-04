@@ -7,7 +7,7 @@ use gpui::{
 use super::{Elevation, drop_shadows, padding_box, snap_border_width};
 use crate::{
     components::{AstryxValue as _, astryx_values},
-    container::{self, Container},
+    container::{self, Container, LayoutVars},
     fade,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
@@ -144,6 +144,18 @@ impl RenderOnce for Card {
         let [tl, tr, br, bl] = themed
             .edges(Property::BorderRadius)
             .unwrap_or([t.radius.container; 4]);
+        // A Layout inside insets its regions by the card's inline-start and
+        // block-start padding (Astryx's `container({useThemeDefault: 'card'})`).
+        let inset = [padding[3], padding[0]];
+        let layout = LayoutVars {
+            outer: Some(inset),
+            inner: Some(inset),
+            own_outer: None,
+            max_height: None,
+            kind: Some("card"),
+            slot: None,
+            ..container::current(cx).map(|c| c.layout).unwrap_or_default()
+        };
         // Each child reads the padding, the first the top corners and the
         // last the bottom ones, as Astryx's container publishes them.
         let last = self.children.len().saturating_sub(1);
@@ -164,7 +176,14 @@ impl RenderOnce for Card {
                     Some(bg) => fade::publish_backdrop(bg, child, cx),
                     None => child,
                 };
-                container::publish(Container { padding, corners }, child)
+                container::publish(
+                    Container {
+                        padding,
+                        corners,
+                        layout,
+                    },
+                    child,
+                )
             })
             .collect();
         let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))

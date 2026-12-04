@@ -757,6 +757,57 @@ impl Render for Gallery {
             }),
         );
 
+        let layouts = row()
+            .items_start()
+            .child(
+                Card::new().w(px(260.0)).child(
+                    Layout::new()
+                        .header(LayoutHeader::new().child(Heading::new(4, "Files")))
+                        .content(
+                            LayoutContent::new().child(
+                                Text::new(
+                                    "Without a divider the header shares one gap with the content.",
+                                )
+                                .color(TextColor::Secondary),
+                            ),
+                        )
+                        .footer(
+                            LayoutFooter::new()
+                                .has_divider(true)
+                                .child(row().child(Button::new("layout-add", "Add file"))),
+                        ),
+                ),
+            )
+            .child(
+                Card::new().w(px(340.0)).child(
+                    Layout::new()
+                        .header(
+                            LayoutHeader::new()
+                                .has_divider(true)
+                                .child(Heading::new(4, "Mail")),
+                        )
+                        .start(
+                            LayoutPanel::new().width(px(110.0)).has_divider(true).child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .child(Text::new("Inbox").role(TextRole::Label))
+                                    .child(Text::new("Sent").color(TextColor::Secondary))
+                                    .child(Text::new("Archive").color(TextColor::Secondary)),
+                            ),
+                        )
+                        .content(
+                            LayoutContent::new().child(
+                                Text::new(
+                                    "Regions take the card's padding, and dividers reach its edges.",
+                                )
+                                .color(TextColor::Secondary),
+                            ),
+                        ),
+                ),
+            );
+
         let popover_content = |title: &'static str, body: &'static str| {
             div()
                 .flex()
@@ -1014,9 +1065,10 @@ impl Render for Gallery {
         };
         let dialog_actions = |delete: bool, label: &'static str, variant| {
             let (cancel, confirm) = (set_dialog(delete), set_dialog(delete));
-            row()
+            div()
+                .flex()
                 .justify_end()
-                .pt(px(t.space.s4))
+                .gap_2()
                 .child(
                     Button::new(SharedString::from(format!("cancel-{label}")), "Cancel")
                         .variant(ButtonVariant::Ghost)
@@ -1027,6 +1079,14 @@ impl Render for Gallery {
                         .variant(variant)
                         .on_click(move |_, window, cx| confirm(&false, window, cx)),
                 )
+        };
+        // Astryx's dialog anatomy: a Layout with the header, the content and
+        // a footer of actions.
+        let dialog_layout = |header: DialogHeader, body: &'static str, footer: LayoutFooter| {
+            Layout::new()
+                .header(header)
+                .content(LayoutContent::new().child(Text::new(body)))
+                .footer(footer)
         };
         let opener = |id: &'static str, label: &'static str, delete: bool| {
             let open = set_dialog(delete);
@@ -1039,15 +1099,18 @@ impl Render for Gallery {
                 Dialog::new("delete-dialog")
                     .open(delete_dialog)
                     .on_open_change(set_dialog(true))
-                    .header(
+                    .aria_label("Delete file?")
+                    .child(dialog_layout(
                         DialogHeader::new("delete-header", "Delete file?")
                             .subtitle("report-final.pdf")
                             .on_open_change(set_dialog(true)),
-                    )
-                    .child(Text::new(
                         "The file moves to the trash, where it stays for 30 days.",
-                    ))
-                    .child(dialog_actions(true, "Delete", ButtonVariant::Destructive)),
+                        LayoutFooter::new().child(dialog_actions(
+                            true,
+                            "Delete",
+                            ButtonVariant::Destructive,
+                        )),
+                    )),
             )
             .child(
                 Dialog::new("rename-dialog")
@@ -1055,15 +1118,18 @@ impl Render for Gallery {
                     .purpose(DialogPurpose::Form)
                     .width(px(360.0))
                     .on_open_change(set_dialog(false))
-                    .header(
+                    .aria_label("Rename")
+                    .child(dialog_layout(
                         DialogHeader::new("rename-header", "Rename")
                             .on_open_change(set_dialog(false))
-                            .divider(true),
-                    )
-                    .child(Text::new(
+                            .has_divider(true),
                         "Escape closes this one; a click outside does not.",
-                    ))
-                    .child(dialog_actions(false, "Save", ButtonVariant::Primary)),
+                        LayoutFooter::new().has_divider(true).child(dialog_actions(
+                            false,
+                            "Save",
+                            ButtonVariant::Primary,
+                        )),
+                    )),
             );
         div()
             .flex()
@@ -1179,6 +1245,11 @@ impl Render for Gallery {
                                         spinners,
                                     ))
                                     .child(section("Card", "Variants and elevation.", cards))
+                                    .child(section(
+                                        "Layout",
+                                        "Header, panels, content and footer, inset by their container.",
+                                        layouts,
+                                    ))
                                     .child(section(
                                         "Divider",
                                         "Subtle, strong, labelled and vertical.",

@@ -14,6 +14,7 @@ mod focus;
 mod icon;
 mod indicator;
 mod kbd;
+mod layout;
 mod list;
 mod popover;
 mod progress_bar;
@@ -42,6 +43,7 @@ pub use dropdown_menu::{
     DropdownMenuRadioItem,
 };
 pub use kbd::Kbd;
+pub use layout::{Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel};
 pub use list::{ItemAlign, List, ListDensity, ListEdge, ListItem, ListStyle};
 pub use popover::{Popover, PopoverAlignment, PopoverPlacement};
 pub use progress_bar::{ProgressBar, ProgressBarVariant};

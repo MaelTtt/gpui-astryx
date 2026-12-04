@@ -76,6 +76,36 @@
         {"component": "DialogHeader", "props": {"title": "Rename", "onOpenChange": true}},
         {"component": "Text", "children": "Pick a new name."}
       ]
+    },
+    {
+      "name": "layout",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": {"component": "Layout", "props": {
+        "header": {"component": "DialogHeader", "props": {"title": "Delete file?", "subtitle": "report.pdf", "onOpenChange": true}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "The file moves to the trash."}},
+        "footer": {"component": "LayoutFooter", "children": {"component": "Text", "props": {"display": "block"}, "children": "Kept for 30 days"}}
+      }}
+    },
+    {
+      "name": "layout-dividers",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": {"component": "Layout", "props": {
+        "header": {"component": "DialogHeader", "props": {"title": "Settings", "onOpenChange": true, "hasDivider": true}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "Notifications are on."}},
+        "footer": {"component": "LayoutFooter", "props": {"hasDivider": true}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Saved as you go"}}
+      }}
+    },
+    {
+      "name": "layout-max-height",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "maxHeight": 180},
+      "children": {"component": "Layout", "props": {
+        "header": {"component": "DialogHeader", "props": {"title": "Terms", "hasDivider": true}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "These terms run longer than the dialog is tall. Everything between the header and the footer scrolls while both stay in place."}},
+        "footer": {"component": "LayoutFooter", "props": {"hasDivider": true}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Read to the end"}}
+      }}
     }
   ]
 }

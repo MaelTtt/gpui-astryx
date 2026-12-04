@@ -6,26 +6,26 @@ use std::{
 
 use astryx_tokens::{Component, TypeStyle};
 use gpui::{
-    AnyElement, App, ElementId, FocusHandle, IntoElement, ParentElement, Pixels, RenderOnce,
+    AnyElement, App, ElementId, FocusHandle, IntoElement, ParentElement, Pixels, Point, RenderOnce,
     SharedString, Styled as _, Window,
     base::{
         AlertDialog,
         motion::{self, Transition},
     },
-    div,
+    div, point,
     prelude::FluentBuilder as _,
     px,
 };
 
 use super::{
-    Button, ButtonVariant, Heading, Text, TextColor, drop_shadows,
+    Button, ButtonVariant, Heading, LayoutHeader, Text, TextColor, drop_shadows, focus,
     icon::{Glyph, current_color_icon},
     padding_box,
 };
 use crate::{
     AstryxStyled as _,
     components::{AstryxValue as _, astryx_values},
-    container::{self, Container},
+    container::{self, Container, LayoutVars},
     fade,
     i18n::translate,
     scope::{scope, scoped_tokens},
@@ -62,8 +62,9 @@ astryx_values!(DialogPurpose { Required => "required", Form => "form", Info => "
 const DEFAULT_WIDTH: f32 = 400.0;
 /// Astryx's default `maxHeight`, `75dvh`, as a fraction of the window.
 const DEFAULT_MAX_HEIGHT: f32 = 0.75;
-/// How far Astryx's dialog rises as it enters (`translate(0, 16px)`).
-const ENTRANCE_RISE: f32 = 16.0;
+/// How far Astryx's dialog travels as it enters, from its opener toward the
+/// window's center (`getDialogDirection`'s `distance`).
+const ENTRANCE_DISTANCE: f32 = 16.0;
 
 type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
@@ -179,7 +180,9 @@ impl Dialog {
         self
     }
 
-    /// The name assistive technology reads, over the header's title.
+    /// The name assistive technology reads, over the title of the
+    /// [`header`](Self::header). Give one when the header sits in a
+    /// [`Layout`](crate::Layout), where the dialog does not see its title.
     #[must_use]
     pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
         self.aria_label = Some(label.into());
@@ -199,12 +202,38 @@ struct DialogState {
     was_open: Cell<bool>,
     /// What had focus when the dialog opened, focused again as it closes.
     opener: RefCell<Option<FocusHandle>>,
+    /// Where the dialog enters from, relative to where it settles.
+    from: Cell<Point<Pixels>>,
 }
 
-/// Astryx's dialog entrance, keyed by `id`: the dialog fades in and rises
-/// into place over `--duration-medium-max` on `--ease-standard`. It also
-/// grows from 95%, which GPUI cannot do: it cannot scale an element. Under
-/// reduced motion it appears at once. Returns the progress, 0 to 1.
+/// Astryx's `getDialogDirection`: the way from the opener's center toward
+/// the window's center, `ENTRANCE_DISTANCE` long, in whole pixels. The
+/// opener is the focused control, else the pointer that opened the dialog;
+/// with neither the dialog rises from below.
+fn entrance_offset(opener: Option<&FocusHandle>, window: &Window) -> Point<Pixels> {
+    let origin = opener
+        .and_then(focus::bounds_of)
+        .map(|bounds| bounds.center())
+        .or_else(|| (!window.last_input_was_keyboard()).then(|| window.mouse_position()));
+    let Some(origin) = origin else {
+        return point(px(0.0), px(ENTRANCE_DISTANCE));
+    };
+    let viewport = window.viewport_size();
+    let dx = f32::from(origin.x - viewport.width / 2.0);
+    let dy = f32::from(origin.y - viewport.height / 2.0);
+    let distance = dx.hypot(dy);
+    let distance = if distance == 0.0 { 1.0 } else { distance };
+    point(
+        px((dx / distance * ENTRANCE_DISTANCE).round()),
+        px((dy / distance * ENTRANCE_DISTANCE).round()),
+    )
+}
+
+/// Astryx's dialog entrance, keyed by `id`: the dialog fades in and moves
+/// into place from its opener's side over `--duration-medium-max` on
+/// `--ease-standard`. It also grows from 95%, which GPUI cannot do: it
+/// cannot scale an element. Under reduced motion it appears at once.
+/// Returns the progress, 0 to 1.
 fn entrance(id: &ElementId, open: bool, window: &mut Window, cx: &mut App) -> f32 {
     let id = ElementId::NamedChild(std::sync::Arc::new(id.clone()), "entrance".into());
     let t = cx.tokens();
@@ -235,7 +264,9 @@ impl RenderOnce for Dialog {
             .clone();
         let was_open = state.was_open.replace(open);
         if open && !was_open {
-            *state.opener.borrow_mut() = window.focused(cx);
+            let opener = window.focused(cx);
+            state.from.set(entrance_offset(opener.as_ref(), window));
+            *state.opener.borrow_mut() = opener;
             let focus = focus.clone();
             window.defer(cx, move |window, cx| window.focus(&focus, cx));
         } else if !open && was_open {
@@ -274,6 +305,16 @@ impl RenderOnce for Dialog {
             )
         };
         let padding = self.padding.unwrap_or(t.space.s4);
+        // A Layout inside insets its regions by the padding, and fills at
+        // most the dialog's height (Astryx's `container({maxHeight})`). The
+        // dialog is an overlay: nothing outside it reaches in.
+        let layout = LayoutVars {
+            outer: Some([padding; 2]),
+            inner: Some([padding; 2]),
+            max_height: (!fullscreen).then_some(max_height),
+            kind: Some("dialog"),
+            ..LayoutVars::default()
+        };
         let surface_color = t.color.background_surface;
         let label = self
             .aria_label
@@ -299,6 +340,7 @@ impl RenderOnce for Dialog {
                 Container {
                     padding: [padding; 4],
                     corners,
+                    layout,
                 },
                 child,
             )
@@ -310,11 +352,17 @@ impl RenderOnce for Dialog {
                 .into_iter()
                 .partition(|shadow| shadow.inset)
         };
-        let rise = if fullscreen { 0.0 } else { ENTRANCE_RISE };
+        // The fullscreen dialog only fades in.
+        let from = if fullscreen {
+            point(px(0.0), px(0.0))
+        } else {
+            state.from.get()
+        };
 
         let surface = gpui::base::DialogPopup::new()
             .relative()
-            .top(px(rise * (1.0 - progress)))
+            .left(from.x * (1.0 - progress))
+            .top(from.y * (1.0 - progress))
             .when(progress < 1.0, |this| this.opacity(progress))
             .flex()
             .flex_col()
@@ -393,7 +441,7 @@ pub struct DialogHeader {
     on_open_change: Option<OpenChange>,
     start_content: Option<AnyElement>,
     end_content: Option<AnyElement>,
-    divider: bool,
+    pub(super) has_divider: Option<bool>,
 }
 
 impl DialogHeader {
@@ -405,7 +453,7 @@ impl DialogHeader {
             on_open_change: None,
             start_content: None,
             end_content: None,
-            divider: false,
+            has_divider: None,
         }
     }
 
@@ -440,10 +488,14 @@ impl DialogHeader {
         self
     }
 
-    /// A border along the header's bottom edge.
+    /// A border along the header's bottom edge. Without one, in a
+    /// [`Layout`](crate::Layout), the header shares one gap with the
+    /// content. Defaults to the Layout's
+    /// [`default_has_dividers`](crate::Layout::default_has_dividers), else
+    /// none.
     #[must_use]
-    pub fn divider(mut self, divider: bool) -> Self {
-        self.divider = divider;
+    pub fn has_divider(mut self, has_divider: bool) -> Self {
+        self.has_divider = Some(has_divider);
         self
     }
 }
@@ -453,10 +505,6 @@ impl RenderOnce for DialogHeader {
         let t = cx.tokens();
         let theme = cx.theme();
         let icon_size = f32::from(window.rem_size());
-        // Astryx's `LayoutHeader` insets its row by the container's padding
-        // (`--layout-padding-outer-*`, `--layout-padding-inner-y`).
-        let [top, right, bottom, left] =
-            container::current(cx).map_or([t.space.s4; 4], |container| container.padding);
         let close = self.on_open_change.map(|handler| {
             let label = translate(cx, "@astryx.dialog.close", &[]);
             Button::new(
@@ -488,68 +536,58 @@ impl RenderOnce for DialogHeader {
             size: t.font.size.sm,
             ..t.text.body
         };
-        div()
-            .flex_none()
-            .when(self.divider, |this| {
-                this.border_b(px(t.size.border_width))
-                    .border_color(t.color.border.hsla())
-            })
+        // Astryx's `LayoutHeader` insets the row by the container's padding.
+        LayoutHeader::new()
+            .when_some(self.has_divider, LayoutHeader::has_divider)
             .child(
                 div()
-                    .pt(px(top))
-                    .pr(px(right))
-                    .pb(px(bottom))
-                    .pl(px(left))
+                    .flex()
+                    .items_start()
+                    .justify_between()
+                    .gap(px(t.space.s3))
+                    .my(px(row))
+                    .when_some(self.start_content, |this, content| {
+                        this.child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .items_center()
+                                .gap(px(t.space.s2))
+                                .my(px(-row))
+                                .child(content),
+                        )
+                    })
                     .child(
                         div()
                             .flex()
-                            .items_start()
-                            .justify_between()
-                            .gap(px(t.space.s3))
-                            .my(px(row))
-                            .when_some(self.start_content, |this, content| {
+                            .flex_col()
+                            .gap(px(t.space.s0))
+                            .flex_1()
+                            .min_w_0()
+                            .my(px(title_offset - row))
+                            .child(Heading::new(2, self.title))
+                            .when_some(self.subtitle, |this, subtitle| {
                                 this.child(
-                                    div()
-                                        .flex()
-                                        .flex_none()
-                                        .items_center()
-                                        .gap(px(t.space.s2))
-                                        .my(px(-row))
-                                        .child(content),
-                                )
-                            })
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap(px(t.space.s0))
-                                    .flex_1()
-                                    .min_w_0()
-                                    .my(px(title_offset - row))
-                                    .child(Heading::new(2, self.title))
-                                    .when_some(self.subtitle, |this, subtitle| {
-                                        this.child(
-                                            Text::new(subtitle)
-                                                .color(TextColor::Secondary)
-                                                .font_stack(theme.body_font())
-                                                .type_style(&subtitle_style),
-                                        )
-                                    }),
-                            )
-                            .when(has_end, |this| {
-                                this.child(
-                                    div()
-                                        .flex()
-                                        .flex_none()
-                                        .items_center()
-                                        .gap(px(t.space.s2))
-                                        .my(px(end_offset - row))
-                                        .when(has_close, |this| this.mr(px(-t.space.s2)))
-                                        .children(self.end_content)
-                                        .children(close),
+                                    Text::new(subtitle)
+                                        .color(TextColor::Secondary)
+                                        .font_stack(theme.body_font())
+                                        .type_style(&subtitle_style),
                                 )
                             }),
-                    ),
+                    )
+                    .when(has_end, |this| {
+                        this.child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .items_center()
+                                .gap(px(t.space.s2))
+                                .my(px(end_offset - row))
+                                .when(has_close, |this| this.mr(px(-t.space.s2)))
+                                .children(self.end_content)
+                                .children(close),
+                        )
+                    }),
             )
     }
 }
@@ -592,11 +630,11 @@ mod tests {
             .on_open_change(|_, _, _| {})
             .start_content("Back")
             .end_content("Act")
-            .divider(true);
+            .has_divider(true);
         assert_eq!(header.subtitle.as_deref(), Some("Sub"));
         assert!(header.on_open_change.is_some());
         assert!(header.start_content.is_some() && header.end_content.is_some());
-        assert!(header.divider);
+        assert_eq!(header.has_divider, Some(true));
         assert_eq!(DialogHeader::new("h", "T").subtitle("").subtitle, None);
     }
 }

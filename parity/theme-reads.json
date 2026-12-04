@@ -183,6 +183,25 @@
     "kbd-key": {
       "reads": []
     },
+    "layout": {
+      "reads": []
+    },
+    "layout-content": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "layout-footer": {
+      "reads": []
+    },
+    "layout-header": {
+      "reads": []
+    },
+    "layout-panel": {
+      "reads": [
+        "--*"
+      ]
+    },
     "list": {
       "reads": []
     },

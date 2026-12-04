@@ -15,11 +15,13 @@ use gpui_astryx::{
     DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
     DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, Elevation,
     EnterKeyHint, Heading, IconButton, InputStatus, InteractiveElement as _, IntoElement,
-    ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, List, ListItem, ListStyle, Modifiers,
-    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
+    ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutPanel, List, ListItem, ListStyle, Modifiers, ParentElement as _, Popover,
+    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, ScrollDelta, ScrollEvent,
     SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SharedString, Spinner,
-    SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList, TabListOverflow, TestAppContext,
-    Text, TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
+    SpinnerShade, SpinnerSize, StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList,
+    TabListOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip,
+    VisualTestContext, Window,
     base::Root,
     div, point, px,
     tokens::{Mode, themes},
@@ -1490,6 +1492,166 @@ fn a_dialog_traps_focus_and_gives_it_back(cx: &mut TestAppContext) {
     press(cx, "enter");
     assert!(open.get(), "focus went back to the opener");
 }
+
+/// The top edge of the quad painted in exactly `color`.
+fn quad_top(cx: &mut VisualTestContext, color: gpui_astryx::Hsla) -> Option<f32> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .find(|q| q.background.as_solid() == Some(color))
+            .map(|q| q.bounds.origin.y.0 / scale)
+    })
+}
+
+#[gpui::test]
+fn layout_content_scrolls_under_a_fixed_header(cx: &mut TestAppContext) {
+    let (in_header, in_content) = (gpui_astryx::blue(), gpui_astryx::red());
+    let cx = mount(cx, move || {
+        Card::new()
+            .h(px(160.0))
+            .child(
+                Layout::new()
+                    .header(
+                        LayoutHeader::new()
+                            .has_divider(true)
+                            .child(div().size(px(10.0)).bg(in_header)),
+                    )
+                    .content(
+                        LayoutContent::new().child(
+                            div()
+                                .h(px(400.0))
+                                .child(div().size(px(10.0)).bg(in_content)),
+                        ),
+                    ),
+            )
+            .into_any_element()
+    });
+    let header = quad_top(cx, in_header).expect("header painted");
+    let content = quad_top(cx, in_content).expect("content painted");
+    assert!(content > header);
+    cx.simulate_event(ScrollEvent {
+        position: point(px(100.0), px(120.0)),
+        delta: ScrollDelta::Pixels(point(px(0.0), px(-10.0))),
+        ..Default::default()
+    });
+    assert_eq!(quad_top(cx, in_header), Some(header), "the header stays");
+    assert_eq!(
+        quad_top(cx, in_content),
+        Some(content - 10.0),
+        "the content scrolls"
+    );
+}
+
+/// Where the dialog's surface is painted, at whatever opacity: the last quad
+/// in its color, since the dialog paints above the page.
+fn dialog_surface(cx: &mut VisualTestContext) -> Option<(f32, f32)> {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let surface = cx.tokens().color.background_surface.hsla();
+        let scale = window.scale_factor();
+        window.rendered_scene().quads.iter().rev().find_map(|q| {
+            let color = q.background.as_solid()?;
+            let same = (color.h - surface.h).abs() < 1e-4
+                && (color.s - surface.s).abs() < 1e-4
+                && (color.l - surface.l).abs() < 1e-4;
+            same.then(|| (q.bounds.origin.x.0 / scale, q.bounds.origin.y.0 / scale))
+        })
+    })
+}
+
+/// The dialog's surface a moment after it opens and once it settles.
+fn dialog_entrance(cx: &mut VisualTestContext) -> ((f32, f32), (f32, f32)) {
+    let medium_max = cx.update(|_, cx| cx.tokens().motion.duration.medium_max.as_millis() as u64);
+    wait(cx, 10);
+    let start = dialog_surface(cx).expect("open");
+    wait(cx, medium_max);
+    let end = dialog_surface(cx).expect("open");
+    (start, end)
+}
+
+#[gpui::test]
+fn a_dialog_slides_in_from_the_control_that_opened_it(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, dialog(&open, &requests, DialogPurpose::Info, false));
+    activate(cx);
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(open.get());
+    // The opener sits at the window's top-left corner, so the dialog comes
+    // from up and left of its place, at most 16px away (`getDialogDirection`).
+    let ((x0, y0), (x1, y1)) = dialog_entrance(cx);
+    assert!(
+        x0 < x1 && y0 < y1,
+        "from the opener: ({x0}, {y0}) to ({x1}, {y1})"
+    );
+    assert!(((x1 - x0).powi(2) + (y1 - y0).powi(2)).sqrt() <= 16.5);
+}
+
+#[gpui::test]
+fn a_dialog_without_an_opener_rises_from_below(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, dialog(&open, &requests, DialogPurpose::Info, false));
+    activate(cx);
+    // Keyboard input with nothing focused: no control and no pointer opened it.
+    press(cx, "escape");
+    open.set(true);
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    let ((x0, y0), (x1, y1)) = dialog_entrance(cx);
+    assert_eq!(x0, x1);
+    assert!(y0 > y1 && y0 - y1 <= 16.5, "from below: {y0} to {y1}");
+}
+
+#[gpui::test]
+fn a_dialog_opened_by_the_pointer_comes_from_it(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let open = open.clone();
+        move || {
+            let on_click = open.clone();
+            div()
+                .id("page")
+                .size_full()
+                .on_click(move |_, _, _| on_click.set(true))
+                .child(
+                    Dialog::new("dialog")
+                        .open(open.get())
+                        .child(Text::new("Saved.")),
+                )
+                .into_any_element()
+        }
+    });
+    // The page is the window's top-left 300px, so a click at its far
+    // corner is still up and left of the window's center.
+    click(cx, 290.0, 290.0);
+    assert!(open.get());
+    let ((x0, y0), (x1, y1)) = dialog_entrance(cx);
+    assert!(
+        x0 < x1 && y0 < y1,
+        "from the pointer: ({x0}, {y0}) to ({x1}, {y1})"
+    );
+    // Along the line from the pointer to the window's center (the start is
+    // a frame into the entrance, and the offset is rounded to pixels).
+    let viewport = cx.update(|window, _| window.viewport_size());
+    let (dx, dy) = (
+        f32::from(viewport.width) / 2.0 - 290.0,
+        f32::from(viewport.height) / 2.0 - 290.0,
+    );
+    let (along, expected) = ((x1 - x0) / (y1 - y0), dx / dy);
+    assert!(
+        (along / expected - 1.0).abs() < 0.1,
+        "along the line from the pointer to the center: {along} for {expected}"
+    );
+}
 /// A dropdown menu logging each chosen row into `chosen` and each open
 /// request into `opened`: Edit, Duplicate (disabled), Archive, Delete, a
 /// checkbox row and two radio rows.
@@ -1976,6 +2138,24 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                 Card::new()
                     .variant(CardVariant::Muted)
                     .child(Divider::horizontal().label("or")),
+            )
+            .child(
+                Card::new().child(
+                    Layout::new()
+                        .header(
+                            LayoutHeader::new()
+                                .has_divider(true)
+                                .child(Heading::new(4, "Files")),
+                        )
+                        .start(
+                            LayoutPanel::new()
+                                .width(px(80.0))
+                                .has_divider(true)
+                                .child("Nav"),
+                        )
+                        .content(LayoutContent::new().child("Body"))
+                        .footer(LayoutFooter::new().has_divider(true).child("Done")),
+                ),
             )
             .child(Divider::vertical().variant(DividerVariant::Strong))
             .child(Switch::new("s", "On").checked(true).size(ControlSize::Sm))

@@ -430,6 +430,7 @@ impl RenderOnce for Button {
                 )
             })
             .children(focus.ring(t, ring_color, frame.corners[0], frame.border.0))
+            .children(focus.locator(window))
             .map(|mut this| {
                 this.style().refine(&style);
                 this

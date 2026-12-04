@@ -157,6 +157,20 @@ impl Win {
         })
     }
 
+    /// Draws every case at its natural height and returns those heights,
+    /// rounded up to whole pixels.
+    fn lay_out(&self, cx: &mut HeadlessAppContext) -> Result<Vec<f32>, String> {
+        self.show.set(Show::All);
+        self.slots.borrow_mut().clear();
+        self.frame(cx)?;
+        Ok(self
+            .bounds
+            .borrow()
+            .iter()
+            .map(|b| f32::from(b.size.height).ceil())
+            .collect())
+    }
+
     fn frame(&self, cx: &mut HeadlessAppContext) -> Result<(), String> {
         cx.update_window(self.handle, |_, window, cx| window.render_frame(cx))
             .map_err(|e| e.to_string())
@@ -230,8 +244,8 @@ pub(crate) fn render(
         .copied()
         .partition(|&i| file.cases[i].overlay);
     let page_cases = |list: &[usize]| list.iter().map(|&i| file.cases[i].clone()).collect();
-    let height = (flat.len() as f32 * 160.0 + 100.0).min(8000.0);
-    let page = Win::open(&mut cx, &file.component, page_cases(&flat), height)?;
+    let mut height = (flat.len() as f32 * 160.0 + 100.0).min(8000.0);
+    let mut page = Win::open(&mut cx, &file.component, page_cases(&flat), height)?;
     let overlay_page = (!overlays.is_empty())
         .then(|| Win::open(&mut cx, &file.component, page_cases(&overlays), VIEWPORT[1]))
         .transpose()?;
@@ -250,15 +264,17 @@ pub(crate) fn render(
         for k in 0..flat.len() {
             fonts.push(page.record_fonts(&mut cx, &text_system, k, 1)?);
         }
-        page.show.set(Show::All);
-        page.slots.borrow_mut().clear();
-        page.frame(&mut cx)?;
-        *page.slots.borrow_mut() = page
-            .bounds
-            .borrow()
-            .iter()
-            .map(|b| f32::from(b.size.height).ceil())
-            .collect();
+        let mut slots = page.lay_out(&mut cx)?;
+        // The first guess at the page's height can fall short in a theme
+        // with large type, and a case below the window's bottom draws
+        // nothing: such a theme gets a taller window.
+        let needed = (slots.iter().map(|h| h + 24.0).sum::<f32>() + 48.0).min(8000.0);
+        if needed > height {
+            height = needed;
+            page = Win::open(&mut cx, &file.component, page_cases(&flat), height)?;
+            slots = page.lay_out(&mut cx)?;
+        }
+        *page.slots.borrow_mut() = slots;
         cx.update_window(page.handle, |_, window, _| window.refresh())
             .map_err(|e| e.to_string())?;
         page.frame(&mut cx)?;

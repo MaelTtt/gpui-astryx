@@ -23,6 +23,80 @@ pub(crate) struct Container {
     /// top-right, bottom-right, bottom-left. The top corners go only to the
     /// container's first child and the bottom ones to its last.
     pub corners: [f32; 4],
+    /// What a `Layout` and its regions read, which descendants inherit as
+    /// CSS custom properties and contexts are.
+    pub layout: LayoutVars,
+}
+
+/// Astryx's `--layout-padding-*`, `--container-max-height` and
+/// `--layout-content-width` properties, and its Layout contexts.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct LayoutVars {
+    /// `--layout-padding-outer-x` and `-y`: a region's inset on the edges
+    /// it shares with the container.
+    pub outer: Option<[f32; 2]>,
+    /// `--layout-padding-inner-x` and `-y`: its inset on the edges it
+    /// shares with another region.
+    pub inner: Option<[f32; 2]>,
+    /// `--layout-padding-own-outer-x` and `-y`: a Layout's own `padding`,
+    /// read before the container's.
+    pub own_outer: Option<[f32; 2]>,
+    /// `--container-max-height`: the most a filling Layout grows to.
+    pub max_height: Option<Pixels>,
+    /// `--layout-content-width`.
+    pub content_width: Option<Pixels>,
+    /// `LayoutDividerContext`.
+    pub default_has_dividers: Option<bool>,
+    /// `LayoutContainerContext`: the container's name, a theme prop.
+    pub kind: Option<&'static str>,
+    /// The Layout slot a region renders in, for the region itself.
+    pub slot: Option<LayoutSlot>,
+}
+
+impl LayoutVars {
+    /// The inset on the container's edges, `x` and `y`: the Layout's own,
+    /// else the container's, else the spacing scale's step 4 (`fallback`).
+    pub(crate) fn outer(&self, fallback: f32) -> [f32; 2] {
+        self.own_outer.or(self.outer).unwrap_or([fallback; 2])
+    }
+
+    /// The inset between regions, `x` and `y`.
+    pub(crate) fn inner(&self, fallback: f32) -> [f32; 2] {
+        self.inner.unwrap_or([fallback; 2])
+    }
+
+    /// What the content of a region inherits: everything but the slot.
+    pub(crate) fn inherited(self) -> Self {
+        Self {
+            slot: None,
+            max_height: None,
+            ..self
+        }
+    }
+}
+
+/// A Layout area, as Astryx's `LayoutAreaContext`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LayoutArea {
+    Header,
+    Start,
+    Content,
+    End,
+    Footer,
+}
+
+/// Which slots a Layout fills (Astryx's `LayoutSlotsContext`), the area a
+/// region renders in, and whether the content's block padding collapses
+/// against a header or footer without a divider.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct LayoutSlot {
+    pub area: LayoutArea,
+    pub has_header: bool,
+    pub has_footer: bool,
+    pub has_start: bool,
+    pub has_end: bool,
+    pub flush_start: bool,
+    pub flush_end: bool,
 }
 
 #[derive(Default)]
