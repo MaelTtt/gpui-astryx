@@ -70,8 +70,8 @@ cargo run -- --theme matcha --mode dark
 | `Divider` | horizontal, vertical; subtle, strong; label |
 | `Switch` | controlled; sm, md; disabled; hidden label |
 | `Checkbox` | controlled; checked, indeterminate; sm, md; disabled; hidden label |
-| `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label |
-| `SegmentedControl` | controlled; sm, md, lg; hug, fill; icons, icon-only segments; disabled group or segment; the selection slides between segments (reduced motion moves it at once) |
+| `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label; one Tab stop, arrow keys pick |
+| `SegmentedControl` | controlled; sm, md, lg; hug, fill; icons, icon-only segments; disabled group or segment; one Tab stop, arrow keys pick; the selection slides between segments (reduced motion moves it at once) |
 | `TabList`, `Tab` | controlled; sm, md, lg; hug, fill; divider; icons, selected icons, end content, icon-only tabs; disabled tab; the underline and label color fade to the new tab; arrow keys, Home and End move between tabs; tabs that do not fit scroll, with faded edges and arrows that page smoothly, and the selected or focused tab scrolls into view; full bleed in a `Card` |
 | `ProgressBar` | value, max; accent, success, warning, error, neutral; value label with custom format; indeterminate (reduced motion pulses); disabled; hidden label; marks colored by what they sit on, which take Tab focus and show their label in a tooltip |
 | `TextInput` | controlled; placeholder; description; sm, md, lg; disabled, read-only; password (masked); optional, required marker; error, warning, success status with message; width; hidden label; on Enter; autofocus; touch-keyboard Enter hint, capitalization, autocorrect |
@@ -194,13 +194,7 @@ the pinned packages.
   the link with the platform, so `target`, `rel` and `as` are not ported.
   Its `tooltip` does not describe it to screen readers, for the reason
   given under `Tooltip`.
-- `RadioList` makes every enabled option a Tab stop. Astryx web gives the
-  group one Tab stop and moves between options with the arrow keys;
-  gpui-base's `RadioGroup` and `ToggleGroup` only set the group's role and
-  orientation, and none of its primitives moves focus or selection within
-  a radio group or toggle group with the arrow keys.
-- `SegmentedControl` has the same Tab-stop gap as `RadioList`, so it has no
-  arrow-key selection and no "← → to navigate" hint, and a disabled group
+- `SegmentedControl` has no "← → to navigate" hint, and a disabled group
   leaves the tab order (Astryx web keeps its selected segment focusable). The
   selection slides for pointer and keyboard changes; touch drags and their
   spring, and the disabled message tooltip, are not ported.
@@ -216,9 +210,7 @@ the pinned packages.
 - `TabList` paints its scrolled edges' fades over the tabs in what lies
   behind the list, since GPUI has no masks: over a backdrop that is not one
   flat color (an image, a gradient) the fade shows as a band of the
-  nearest flat color. The arrows show whenever an edge is scrolled past;
-  Astryx shows them only to a hovering pointer (`@media (hover: hover)`),
-  which GPUI cannot query. Link tabs (`href`) and the navigation pattern
+  nearest flat color. Link tabs (`href`) and the navigation pattern
   (`role="navigation"`) are not ported: gpui-base's `Tab` sets its
   accessibility role itself, after the caller's, so a tab cannot become a
   link. The overflow menu (`TabMenu`), the panel link (`panelId`) and the

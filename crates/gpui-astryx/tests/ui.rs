@@ -711,14 +711,23 @@ fn radio_list_reports_the_picked_value(cx: &mut TestAppContext) {
     click(cx, 8.0, 76.0);
     assert_eq!(changes.get(), 1);
 
-    // The first radio is the first tab stop; Space picks it.
+    // The group is one tab stop, entered on the checked radio; the arrow
+    // keys move and pick, skipping the disabled option and wrapping.
     cx.update(|window, cx| {
         window.blur(cx);
         window.focus_next(cx);
     });
     press(cx, "space");
+    assert_eq!(
+        changes.get(),
+        1,
+        "Space on the checked radio reports nothing"
+    );
+    press(cx, "down");
     assert_eq!(&*value.borrow(), "email");
-    assert_eq!(changes.get(), 2);
+    press(cx, "up");
+    assert_eq!(&*value.borrow(), "sms");
+    assert_eq!(changes.get(), 3);
 }
 
 /// A fill-layout segmented control across the 300px harness: Day, Week,
@@ -759,15 +768,19 @@ fn segmented_control_reports_the_picked_value(cx: &mut TestAppContext) {
     click(cx, 250.0, 16.0);
     assert_eq!(changes.get(), 1);
 
-    // Every enabled segment is a tab stop; Space picks the focused one.
+    // The group is one tab stop, entered on the selected segment; the arrow
+    // keys move and pick, skipping the disabled segment and wrapping.
     cx.update(|window, cx| {
         window.blur(cx);
         window.focus_next(cx);
-        window.focus_next(cx);
     });
-    press(cx, "space");
+    press(cx, "right");
     assert_eq!(&*value.borrow(), "week");
-    assert_eq!(changes.get(), 2);
+    press(cx, "right");
+    assert_eq!(&*value.borrow(), "day");
+    press(cx, "left");
+    assert_eq!(&*value.borrow(), "week");
+    assert_eq!(changes.get(), 4);
 }
 
 #[gpui::test]

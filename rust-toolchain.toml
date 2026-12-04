@@ -1,6 +1,6 @@
 [toolchain]
 # CI lints and tests with this toolchain. Bump it deliberately, together with
 # `rust-version` in Cargo.toml when a newer language feature is needed.
-channel = "1.98.1"
+channel = "1.100.1"
 components = ["rustfmt", "clippy"]
 profile = "minimal"

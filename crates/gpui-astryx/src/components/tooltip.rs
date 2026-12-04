@@ -650,7 +650,7 @@ fn paint_dashed_underline(
     );
     for (x, length) in dashes(left, left + f32::from(width), thickness.round()) {
         for &(top, height, coverage) in &rows {
-            // gpui-pre-wgpu 0.3.14's shader applies a straight underline's
+            // gpui-pre-wgpu's shader (0.3.14 and 0.3.15) applies a straight underline's
             // alpha twice (`fs_underline`), so it gets the square root.
             let color = Hsla {
                 a: (color.a * coverage).sqrt(),
