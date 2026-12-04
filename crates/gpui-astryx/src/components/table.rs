@@ -1,0 +1,2614 @@
+use std::rc::Rc;
+
+use astryx_tokens::{Color, Component, Property, Tokens, TypeStyle};
+use gpui::{
+    AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent,
+    ParentElement as _, Refineable as _, RenderOnce, ScrollHandle, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, base as base_table, div,
+    prelude::FluentBuilder as _, px,
+};
+
+use super::{
+    AstryxValue as _, Checkbox, ControlSize, astryx_values,
+    focus::{ControlFocus, hover_group},
+    icon::{Glyph, current_color_icon, icon},
+    snap_border_width,
+    text::plain_text,
+    truncate::truncated_line,
+};
+use crate::{
+    AstryxStyled as _, container, i18n,
+    theme::{ActiveTheme as _, ColorExt as _},
+};
+
+/// Default minimum width (px) for explicit proportional columns (`Table/columnUtils.ts`).
+const DEFAULT_MIN_COLUMN_WIDTH: f32 = 120.0;
+
+/// Compact readability floor (px) for flexible columns with no width (`Table/columnUtils.ts`).
+const DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH: f32 = 60.0;
+
+/// Fixed pixel width for the synthetic selection checkbox column (`useTableSelection.tsx`).
+const SELECTION_COLUMN_WIDTH: f32 = 36.0;
+
+/// Fixed pixel width for the synthetic expansion chevron column (`useTableRowExpansion.tsx`).
+const EXPANSION_COLUMN_WIDTH: f32 = 40.0;
+
+/// Fixed pixel width for the synthetic row-status column (`useTableRowStatus.tsx`).
+const STATUS_COLUMN_WIDTH: f32 = 28.0;
+
+/// `Icon` `xsm` box size (`0.75rem`, `Icon/IconSize.stylex.ts`).
+const ICON_XSM_SIZE: f32 = 12.0;
+
+/// `Icon` `sm` box size (`1rem`, `Icon/IconSize.stylex.ts`).
+const ICON_SM_SIZE: f32 = 16.0;
+
+/// Multi-sort rank badge size (`useTableSortable.tsx`).
+const SORT_RANK_FONT_SIZE: f32 = 10.0;
+
+/// Unsorted sort-indicator resting opacity (`useTableSortable.tsx`).
+const SORT_UNSORTED_OPACITY: f32 = 0.35;
+
+/// Expansion chevron button hit area (`useTableRowExpansion.tsx`).
+const EXPAND_BUTTON_SIZE: f32 = 24.0;
+
+/// Row-status dot diameter (`useTableRowStatus.tsx`).
+const STATUS_DOT_SIZE: f32 = 8.0;
+
+/// EmptyState text-group max width (`EmptyState/EmptyState.tsx`).
+const EMPTY_STATE_MAX_TEXT_WIDTH: f32 = 360.0;
+
+/// Row density controlling cell padding.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TableDensity {
+    Compact,
+    #[default]
+    Balanced,
+    Spacious,
+}
+
+astryx_values!(TableDensity {
+    Compact => "compact",
+    Balanced => "balanced",
+    Spacious => "spacious",
+});
+
+impl TableDensity {
+    const fn padding_block(self, t: &Tokens) -> f32 {
+        match self {
+            Self::Compact => t.space.s1,
+            Self::Balanced => t.space.s2,
+            Self::Spacious => t.space.s3,
+        }
+    }
+
+    const fn padding_inline(self, t: &Tokens) -> f32 {
+        match self {
+            Self::Compact => t.space.s2,
+            Self::Balanced => t.space.s3,
+            Self::Spacious => t.space.s4,
+        }
+    }
+}
+
+/// Divider style rendered between cells.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TableDividers {
+    #[default]
+    Rows,
+    Columns,
+    Grid,
+    None,
+}
+
+astryx_values!(TableDividers {
+    Rows => "rows",
+    Columns => "columns",
+    Grid => "grid",
+    None => "none",
+});
+
+impl TableDividers {
+    const fn has_rows(self) -> bool {
+        matches!(self, Self::Rows | Self::Grid)
+    }
+
+    const fn has_columns(self) -> bool {
+        matches!(self, Self::Columns | Self::Grid)
+    }
+}
+
+/// Vertical alignment for body row cells.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TableVerticalAlign {
+    #[default]
+    Middle,
+    Top,
+    Bottom,
+}
+
+astryx_values!(TableVerticalAlign {
+    Middle => "middle",
+    Top => "top",
+    Bottom => "bottom",
+});
+
+/// How cell text behaves when it exceeds the column width.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TableTextOverflow {
+    #[default]
+    Wrap,
+    Truncate,
+}
+
+astryx_values!(TableTextOverflow {
+    Wrap => "wrap",
+    Truncate => "truncate",
+});
+
+/// Horizontal alignment for a column's header and body cells.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TableColumnAlign {
+    #[default]
+    Start,
+    Center,
+    End,
+}
+
+astryx_values!(TableColumnAlign {
+    Start => "start",
+    Center => "center",
+    End => "end",
+});
+
+/// Sort direction for a column.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TableSortDirection {
+    Ascending,
+    Descending,
+}
+
+astryx_values!(TableSortDirection {
+    Ascending => "ascending",
+    Descending => "descending",
+});
+
+/// One active column sort entry.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TableSortEntry {
+    pub sort_key: SharedString,
+    pub direction: TableSortDirection,
+}
+
+impl TableSortEntry {
+    pub fn new(sort_key: impl Into<SharedString>, direction: TableSortDirection) -> Self {
+        Self {
+            sort_key: sort_key.into(),
+            direction,
+        }
+    }
+
+    pub fn ascending(sort_key: impl Into<SharedString>) -> Self {
+        Self::new(sort_key, TableSortDirection::Ascending)
+    }
+
+    pub fn descending(sort_key: impl Into<SharedString>) -> Self {
+        Self::new(sort_key, TableSortDirection::Descending)
+    }
+}
+
+/// Column width: either proportional (fr-like with a minimum floor) or fixed pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ColumnWidth {
+    /// Shares remaining space proportionally, keeping at least `min_width` pixels.
+    Proportional { value: f32, min_width: f32 },
+    /// Fixed pixel width.
+    Pixel(f32),
+}
+
+impl ColumnWidth {
+    /// Proportional column width with Astryx's default 120px readability floor.
+    #[must_use]
+    pub const fn proportional(value: f32) -> Self {
+        Self::Proportional {
+            value,
+            min_width: DEFAULT_MIN_COLUMN_WIDTH,
+        }
+    }
+
+    /// Proportional column width with a custom minimum width in pixels.
+    #[must_use]
+    pub const fn proportional_min(value: f32, min_width: f32) -> Self {
+        Self::Proportional { value, min_width }
+    }
+
+    /// Fixed pixel column width.
+    #[must_use]
+    pub const fn pixel(value: f32) -> Self {
+        Self::Pixel(value)
+    }
+
+    /// Default flexible width for columns that omit an explicit width (weight 1, 60px floor).
+    const fn omitted() -> Self {
+        Self::Proportional {
+            value: 1.0,
+            min_width: DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH,
+        }
+    }
+}
+
+/// Optional status indicator displayed in a leading gutter column (`useTableRowStatus`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TableRowStatus {
+    Success,
+    Warning,
+    Error,
+    Info,
+    Accent,
+    Neutral,
+}
+
+/// Column definition for data-driven [`Table`] rendering.
+pub struct TableColumn {
+    key: SharedString,
+    header_text: Option<SharedString>,
+    header_element: Option<AnyElement>,
+    width: Option<ColumnWidth>,
+    align: TableColumnAlign,
+    sortable: bool,
+    sort_key: Option<SharedString>,
+}
+
+impl TableColumn {
+    /// A column with a key and text header.
+    pub fn new(key: impl Into<SharedString>, header: impl Into<SharedString>) -> Self {
+        Self {
+            key: key.into(),
+            header_text: Some(header.into()),
+            header_element: None,
+            width: None,
+            align: TableColumnAlign::Start,
+            sortable: false,
+            sort_key: None,
+        }
+    }
+
+    /// A column with a custom header element.
+    pub fn with_header(key: impl Into<SharedString>, header: impl IntoElement + 'static) -> Self {
+        let header_text = plain_text(&header);
+        let header_element = if header_text.is_some() {
+            None
+        } else {
+            Some(header.into_any_element())
+        };
+        Self {
+            key: key.into(),
+            header_text,
+            header_element,
+            width: None,
+            align: TableColumnAlign::Start,
+            sortable: false,
+            sort_key: None,
+        }
+    }
+
+    #[must_use]
+    pub fn width(mut self, width: ColumnWidth) -> Self {
+        self.width = Some(width);
+        self
+    }
+
+    #[must_use]
+    pub fn align(mut self, align: TableColumnAlign) -> Self {
+        self.align = align;
+        self
+    }
+
+    /// Whether clicking this column's header sorts by its key.
+    #[must_use]
+    pub fn sortable(mut self, sortable: bool) -> Self {
+        self.sortable = sortable;
+        self
+    }
+
+    /// Marks this column as sortable under a custom sort key.
+    #[must_use]
+    pub fn sort_key(mut self, sort_key: impl Into<SharedString>) -> Self {
+        self.sortable = true;
+        self.sort_key = Some(sort_key.into());
+        self
+    }
+
+    #[must_use]
+    pub fn key(&self) -> &SharedString {
+        &self.key
+    }
+
+    fn resolved_sort_key(&self) -> Option<SharedString> {
+        self.sortable
+            .then(|| self.sort_key.clone().unwrap_or_else(|| self.key.clone()))
+    }
+
+    fn effective_width(&self) -> ColumnWidth {
+        self.width.unwrap_or_else(ColumnWidth::omitted)
+    }
+}
+
+/// Cell content: either plain text (which participates in smart truncation and
+/// auto-column measurement) or an arbitrary GPUI element.
+enum CellContent {
+    Text(SharedString),
+    Element(AnyElement),
+}
+
+/// A data cell inside a [`TableRow`].
+pub struct TableCell {
+    content: CellContent,
+    col_span: usize,
+    align: Option<TableColumnAlign>,
+    is_header: bool,
+    style: StyleRefinement,
+}
+
+impl TableCell {
+    /// A cell holding any element. Plain strings are automatically kept as text
+    /// so [`TableTextOverflow::Truncate`] can clip them cleanly.
+    pub fn new(content: impl IntoElement + 'static) -> Self {
+        let content = match plain_text(&content) {
+            Some(text) => CellContent::Text(text),
+            None => CellContent::Element(content.into_any_element()),
+        };
+        Self {
+            content,
+            col_span: 1,
+            align: None,
+            is_header: false,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    /// A cell holding plain text.
+    pub fn text(text: impl Into<SharedString>) -> Self {
+        Self {
+            content: CellContent::Text(text.into()),
+            col_span: 1,
+            align: None,
+            is_header: false,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    /// Number of columns this cell spans (minimum 1).
+    #[must_use]
+    pub fn col_span(mut self, span: usize) -> Self {
+        self.col_span = span.max(1);
+        self
+    }
+
+    /// Overrides the column's horizontal alignment for this cell.
+    #[must_use]
+    pub fn align(mut self, align: TableColumnAlign) -> Self {
+        self.align = Some(align);
+        self
+    }
+}
+
+impl Styled for TableCell {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl From<&str> for TableCell {
+    fn from(text: &str) -> Self {
+        Self::text(text.to_owned())
+    }
+}
+
+impl From<String> for TableCell {
+    fn from(text: String) -> Self {
+        Self::text(text)
+    }
+}
+
+impl From<SharedString> for TableCell {
+    fn from(text: SharedString) -> Self {
+        Self::text(text)
+    }
+}
+
+/// A header cell inside a [`TableHeader`] row (children mode).
+pub struct TableHeaderCell {
+    content: CellContent,
+    col_span: usize,
+    align: Option<TableColumnAlign>,
+    style: StyleRefinement,
+}
+
+impl TableHeaderCell {
+    /// A header cell holding any element or text.
+    pub fn new(content: impl IntoElement + 'static) -> Self {
+        let content = match plain_text(&content) {
+            Some(text) => CellContent::Text(text),
+            None => CellContent::Element(content.into_any_element()),
+        };
+        Self {
+            content,
+            col_span: 1,
+            align: None,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    /// A header cell holding plain text.
+    pub fn text(text: impl Into<SharedString>) -> Self {
+        Self {
+            content: CellContent::Text(text.into()),
+            col_span: 1,
+            align: None,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    /// Number of columns this header cell spans (minimum 1).
+    #[must_use]
+    pub fn col_span(mut self, span: usize) -> Self {
+        self.col_span = span.max(1);
+        self
+    }
+
+    #[must_use]
+    pub fn align(mut self, align: TableColumnAlign) -> Self {
+        self.align = Some(align);
+        self
+    }
+}
+
+impl Styled for TableHeaderCell {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+impl From<TableHeaderCell> for TableCell {
+    fn from(cell: TableHeaderCell) -> Self {
+        Self {
+            content: cell.content,
+            col_span: cell.col_span,
+            align: cell.align,
+            is_header: true,
+            style: cell.style,
+        }
+    }
+}
+
+/// One row of a [`Table`], used in both data-driven and children modes.
+pub struct TableRow {
+    key: SharedString,
+    cells: Vec<TableCell>,
+    is_header_row: bool,
+    selected: bool,
+    selectable: bool,
+    selection_disabled: bool,
+    selection_label: Option<SharedString>,
+    expanded: bool,
+    expandable: bool,
+    detail: Option<AnyElement>,
+    status: Option<TableRowStatus>,
+    style: StyleRefinement,
+}
+
+impl TableRow {
+    /// Creates a row with a stable identity key.
+    pub fn new(key: impl Into<SharedString>) -> Self {
+        Self {
+            key: key.into(),
+            cells: Vec::new(),
+            is_header_row: false,
+            selected: false,
+            selectable: true,
+            selection_disabled: false,
+            selection_label: None,
+            expanded: false,
+            expandable: true,
+            detail: None,
+            status: None,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    /// Appends one cell (`TableCell`, `TableHeaderCell`, `&str`, `String`, `SharedString`).
+    #[must_use]
+    pub fn cell(mut self, cell: impl Into<TableCell>) -> Self {
+        self.cells.push(cell.into());
+        self
+    }
+
+    /// Appends multiple cells.
+    #[must_use]
+    pub fn cells(mut self, cells: impl IntoIterator<Item = impl Into<TableCell>>) -> Self {
+        self.cells.extend(cells.into_iter().map(Into::into));
+        self
+    }
+
+    /// Marks this row as a header row (skips striping and hover highlight).
+    #[must_use]
+    pub fn header_row(mut self, is_header_row: bool) -> Self {
+        self.is_header_row = is_header_row;
+        self
+    }
+
+    /// Whether this row is selected (when the table has selection enabled).
+    #[must_use]
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    /// Whether this row shows a selection checkbox (defaults to `true`).
+    #[must_use]
+    pub fn selectable(mut self, selectable: bool) -> Self {
+        self.selectable = selectable;
+        self
+    }
+
+    /// Disables this row's selection checkbox.
+    #[must_use]
+    pub fn selection_disabled(mut self, disabled: bool) -> Self {
+        self.selection_disabled = disabled;
+        self
+    }
+
+    /// Human-readable row identity for checkbox and expand button accessibility labels.
+    #[must_use]
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.selection_label = Some(label.into());
+        self
+    }
+
+    /// Whether this row's detail panel is expanded.
+    #[must_use]
+    pub fn expanded(mut self, expanded: bool) -> Self {
+        self.expanded = expanded;
+        self
+    }
+
+    /// Whether this row can be expanded (defaults to `true`).
+    #[must_use]
+    pub fn expandable(mut self, expandable: bool) -> Self {
+        self.expandable = expandable;
+        self
+    }
+
+    /// Detail panel rendered below this row when [`expanded`](Self::expanded) is `true`.
+    #[must_use]
+    pub fn detail(mut self, detail: impl IntoElement) -> Self {
+        self.detail = Some(detail.into_any_element());
+        self
+    }
+
+    /// Optional status indicator displayed in a leading status gutter.
+    #[must_use]
+    pub fn status(mut self, status: TableRowStatus) -> Self {
+        self.status = Some(status);
+        self
+    }
+}
+
+impl Styled for TableRow {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+/// Header section (`<thead>`) for children-mode tables.
+#[derive(Default)]
+pub struct TableHeader {
+    rows: Vec<TableRow>,
+    style: StyleRefinement,
+}
+
+impl TableHeader {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    #[must_use]
+    pub fn row(mut self, mut row: TableRow) -> Self {
+        row.is_header_row = true;
+        self.rows.push(row);
+        self
+    }
+
+    #[must_use]
+    pub fn rows(mut self, rows: impl IntoIterator<Item = TableRow>) -> Self {
+        for mut row in rows {
+            row.is_header_row = true;
+            self.rows.push(row);
+        }
+        self
+    }
+}
+
+impl Styled for TableHeader {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+/// Body section (`<tbody>`) for children-mode tables.
+#[derive(Default)]
+pub struct TableBody {
+    rows: Vec<TableRow>,
+    style: StyleRefinement,
+}
+
+impl TableBody {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    #[must_use]
+    pub fn row(mut self, row: TableRow) -> Self {
+        self.rows.push(row);
+        self
+    }
+
+    #[must_use]
+    pub fn rows(mut self, rows: impl IntoIterator<Item = TableRow>) -> Self {
+        self.rows.extend(rows);
+        self
+    }
+}
+
+impl Styled for TableBody {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+/// Footer section (`<tfoot>`) for children-mode tables.
+#[derive(Default)]
+pub struct TableFooter {
+    rows: Vec<TableRow>,
+    style: StyleRefinement,
+}
+
+impl TableFooter {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    #[must_use]
+    pub fn row(mut self, row: TableRow) -> Self {
+        self.rows.push(row);
+        self
+    }
+
+    #[must_use]
+    pub fn rows(mut self, rows: impl IntoIterator<Item = TableRow>) -> Self {
+        self.rows.extend(rows);
+        self
+    }
+}
+
+impl Styled for TableFooter {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+enum EmptyStateMode {
+    Default,
+    Custom(AnyElement),
+    Hidden,
+}
+
+type SortHandler = Rc<dyn Fn(&[TableSortEntry], &mut Window, &mut App)>;
+type RowToggleHandler = Rc<dyn Fn(&(SharedString, bool), &mut Window, &mut App)>;
+type SelectAllHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+
+/// Astryx data table: supports both data-driven (`columns` + `rows`) and
+/// children (`header` / `body` / `footer`) modes, with sorting, row selection,
+/// expandable detail panels, row status indicators, density, dividers, zebra
+/// striping, hover highlighting, and container bleed inside a [`Card`](super::Card).
+#[derive(IntoElement)]
+pub struct Table {
+    id: ElementId,
+    columns: Vec<TableColumn>,
+    rows: Vec<TableRow>,
+    has_data_rows: bool,
+    header: Option<TableHeader>,
+    body: Option<TableBody>,
+    footer: Option<TableFooter>,
+    density: TableDensity,
+    dividers: TableDividers,
+    striped: bool,
+    hover: bool,
+    vertical_align: TableVerticalAlign,
+    text_overflow: TableTextOverflow,
+    empty_state: EmptyStateMode,
+    row_index_start: Option<usize>,
+    row_count: Option<usize>,
+    accessibility_label: Option<SharedString>,
+    // Sorting
+    sort: Vec<TableSortEntry>,
+    on_sort_change: Option<SortHandler>,
+    allow_unsorted: bool,
+    multi_sort: bool,
+    // Selection
+    selectable: bool,
+    selection_highlight: bool,
+    on_select_row: Option<RowToggleHandler>,
+    on_select_all: Option<SelectAllHandler>,
+    // Row expansion
+    expandable: bool,
+    on_toggle_expand: Option<RowToggleHandler>,
+    // Style
+    style: StyleRefinement,
+}
+
+impl Table {
+    /// Creates an empty table with Astryx defaults (`Balanced` density,
+    /// `Rows` dividers, `Middle` vertical alignment, `Wrap` text overflow).
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            id: id.into(),
+            columns: Vec::new(),
+            rows: Vec::new(),
+            has_data_rows: false,
+            header: None,
+            body: None,
+            footer: None,
+            density: TableDensity::default(),
+            dividers: TableDividers::default(),
+            striped: false,
+            hover: false,
+            vertical_align: TableVerticalAlign::default(),
+            text_overflow: TableTextOverflow::default(),
+            empty_state: EmptyStateMode::Default,
+            row_index_start: None,
+            row_count: None,
+            accessibility_label: None,
+            sort: Vec::new(),
+            on_sort_change: None,
+            allow_unsorted: true,
+            multi_sort: false,
+            selectable: false,
+            selection_highlight: true,
+            on_select_row: None,
+            on_select_all: None,
+            expandable: false,
+            on_toggle_expand: None,
+            style: StyleRefinement::default(),
+        }
+    }
+
+    /// Sets the column definitions for data-driven mode.
+    #[must_use]
+    pub fn columns(mut self, columns: impl IntoIterator<Item = TableColumn>) -> Self {
+        self.columns = columns.into_iter().collect();
+        self
+    }
+
+    /// Appends one column definition.
+    #[must_use]
+    pub fn column(mut self, column: TableColumn) -> Self {
+        self.columns.push(column);
+        self
+    }
+
+    /// Sets the body rows for data-driven mode.
+    #[must_use]
+    pub fn rows(mut self, rows: impl IntoIterator<Item = TableRow>) -> Self {
+        self.rows = rows.into_iter().collect();
+        self.has_data_rows = true;
+        self
+    }
+
+    /// Appends one body row in data-driven mode.
+    #[must_use]
+    pub fn row(mut self, row: TableRow) -> Self {
+        self.rows.push(row);
+        self.has_data_rows = true;
+        self
+    }
+
+    /// Sets the `<thead>` section for children mode.
+    #[must_use]
+    pub fn header(mut self, header: TableHeader) -> Self {
+        self.header = Some(header);
+        self
+    }
+
+    /// Sets the `<tbody>` section for children mode.
+    #[must_use]
+    pub fn body(mut self, body: TableBody) -> Self {
+        self.body = Some(body);
+        self
+    }
+
+    /// Sets the `<tfoot>` section for children mode.
+    #[must_use]
+    pub fn footer(mut self, footer: TableFooter) -> Self {
+        self.footer = Some(footer);
+        self
+    }
+
+    #[must_use]
+    pub fn density(mut self, density: TableDensity) -> Self {
+        self.density = density;
+        self
+    }
+
+    #[must_use]
+    pub fn dividers(mut self, dividers: TableDividers) -> Self {
+        self.dividers = dividers;
+        self
+    }
+
+    /// Stripes every even-numbered body and footer row with `background_muted`.
+    #[must_use]
+    pub fn striped(mut self, striped: bool) -> Self {
+        self.striped = striped;
+        self
+    }
+
+    /// Highlights body and footer rows on pointer hover.
+    #[must_use]
+    pub fn hover(mut self, hover: bool) -> Self {
+        self.hover = hover;
+        self
+    }
+
+    #[must_use]
+    pub fn vertical_align(mut self, align: TableVerticalAlign) -> Self {
+        self.vertical_align = align;
+        self
+    }
+
+    #[must_use]
+    pub fn text_overflow(mut self, overflow: TableTextOverflow) -> Self {
+        self.text_overflow = overflow;
+        self
+    }
+
+    /// Custom element rendered when data-driven `rows` is empty.
+    #[must_use]
+    pub fn empty_state(mut self, content: impl IntoElement) -> Self {
+        self.empty_state = EmptyStateMode::Custom(content.into_any_element());
+        self
+    }
+
+    /// Hides the default compact "No data" empty state (Astryx `emptyState={false}`).
+    #[must_use]
+    pub fn no_empty_state(mut self) -> Self {
+        self.empty_state = EmptyStateMode::Hidden;
+        self
+    }
+
+    /// 1-based ARIA row index for the first rendered body row.
+    #[must_use]
+    pub fn row_index_start(mut self, start: usize) -> Self {
+        self.row_index_start = Some(start.max(1));
+        self
+    }
+
+    /// Total body row count across pages/windows for assistive technology.
+    #[must_use]
+    pub fn row_count(mut self, count: usize) -> Self {
+        self.row_count = Some(count);
+        self
+    }
+
+    /// Accessible name for the table (defaults to Astryx's `@astryx.table.label`).
+    #[must_use]
+    pub fn accessibility_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.accessibility_label = Some(label.into());
+        self
+    }
+
+    /// Current controlled sort state.
+    #[must_use]
+    pub fn sort(mut self, entries: impl IntoIterator<Item = TableSortEntry>) -> Self {
+        self.sort = entries.into_iter().collect();
+        self
+    }
+
+    /// Called when the user clicks or activates a sortable column header.
+    #[must_use]
+    pub fn on_sort_change(
+        mut self,
+        handler: impl Fn(&[TableSortEntry], &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_sort_change = Some(Rc::new(handler));
+        self
+    }
+
+    /// Whether clicking a descending column returns to unsorted (default `true`).
+    #[must_use]
+    pub fn allow_unsorted(mut self, allow: bool) -> Self {
+        self.allow_unsorted = allow;
+        self
+    }
+
+    /// Enables Shift+click secondary sorting with priority rank badges.
+    #[must_use]
+    pub fn multi_sort(mut self, enabled: bool) -> Self {
+        self.multi_sort = enabled;
+        self
+    }
+
+    /// Enables the leading row-selection checkbox column.
+    #[must_use]
+    pub fn selectable(mut self, selectable: bool) -> Self {
+        self.selectable = selectable;
+        self
+    }
+
+    /// Paints selected rows with `accent_muted` (default `true`).
+    #[must_use]
+    pub fn selection_highlight(mut self, highlight: bool) -> Self {
+        self.selection_highlight = highlight;
+        self
+    }
+
+    /// Called when an individual row checkbox is toggled with `&(row_key, next_selected)`.
+    #[must_use]
+    pub fn on_select_row(
+        mut self,
+        handler: impl Fn(&(SharedString, bool), &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.selectable = true;
+        self.on_select_row = Some(Rc::new(handler));
+        self
+    }
+
+    /// Called when the select-all header checkbox is toggled with `&next_all_selected`.
+    #[must_use]
+    pub fn on_select_all(
+        mut self,
+        handler: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.selectable = true;
+        self.on_select_all = Some(Rc::new(handler));
+        self
+    }
+
+    /// Enables the leading row-expansion chevron column.
+    #[must_use]
+    pub fn expandable(mut self, expandable: bool) -> Self {
+        self.expandable = expandable;
+        self
+    }
+
+    /// Called when a row's expand chevron is toggled with `&(row_key, next_expanded)`.
+    #[must_use]
+    pub fn on_toggle_expand(
+        mut self,
+        handler: impl Fn(&(SharedString, bool), &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.expandable = true;
+        self.on_toggle_expand = Some(Rc::new(handler));
+        self
+    }
+}
+
+impl Styled for Table {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
+}
+
+/// Space plan for data-driven columns (`Table/columnUtils.ts: planColumnSpace`).
+#[derive(Clone, Copy, Debug)]
+struct ColumnSpacePlan {
+    table_min_width: f32,
+}
+
+fn plan_column_space(widths: &[ColumnWidth]) -> ColumnSpacePlan {
+    let mut total_proportion = 0.0_f32;
+    let mut pixel_total = 0.0_f32;
+    let mut flexible = Vec::new();
+    for &w in widths {
+        match w {
+            ColumnWidth::Pixel(px_val) => pixel_total += px_val.max(0.0),
+            ColumnWidth::Proportional { value, min_width } => {
+                let proportion = value.max(0.0);
+                total_proportion += proportion;
+                flexible.push((proportion, min_width.max(0.0)));
+            }
+        }
+    }
+    let mut max_proportional_space = 0.0_f32;
+    if total_proportion > 0.0 {
+        for (proportion, min_width) in flexible {
+            if proportion > 0.0 {
+                let required = (min_width * total_proportion) / proportion;
+                if required > max_proportional_space {
+                    max_proportional_space = required;
+                }
+            }
+        }
+    }
+    ColumnSpacePlan {
+        table_min_width: pixel_total + max_proportional_space,
+    }
+}
+
+/// Resolved column track geometry shared by every row in the table.
+#[derive(Clone, Copy, Debug)]
+enum TrackWidth {
+    Pixel(f32),
+    Flex { weight: f32 },
+}
+
+/// Shared styling parameters computed once per table render.
+struct TablePaintCtx {
+    table_id: ElementId,
+    dividers: TableDividers,
+    striped: bool,
+    hover: bool,
+    vertical_align: TableVerticalAlign,
+    text_overflow: TableTextOverflow,
+    auto_layout: bool,
+    border_width: f32,
+    border_color: Color,
+    header_type: TypeStyle,
+    body_type: TypeStyle,
+    text_primary: Color,
+    text_secondary: Color,
+    stripe_bg: Color,
+    hover_bg: Color,
+    selected_bg: Color,
+    selection_highlight: bool,
+    pad_block: f32,
+    pad_inline: f32,
+    edge_inline_start: f32,
+    edge_inline_end: f32,
+    tracks: Vec<TrackWidth>,
+    col_aligns: Vec<TableColumnAlign>,
+}
+
+impl TablePaintCtx {
+    fn cell_pad_inline(
+        &self,
+        col_start: usize,
+        col_end_exclusive: usize,
+        total_cols: usize,
+    ) -> (f32, f32) {
+        let start = if col_start == 0 {
+            self.edge_inline_start
+        } else {
+            self.pad_inline
+        };
+        let end = if col_end_exclusive >= total_cols {
+            self.edge_inline_end
+        } else {
+            self.pad_inline
+        };
+        (start, end)
+    }
+
+    fn apply_track<E: Styled>(&self, el: E, col_start: usize, col_span: usize) -> E {
+        let total = self.tracks.len();
+        if total == 0 {
+            return el.flex_1().min_w_0();
+        }
+        let span = col_span.max(1);
+        let end = (col_start + span).min(total);
+        if col_start == 0 && end >= total {
+            return el.w_full().min_w_0();
+        }
+        let mut px_sum = 0.0_f32;
+        let mut flex_sum = 0.0_f32;
+        for track in &self.tracks[col_start..end] {
+            match *track {
+                TrackWidth::Pixel(w) => px_sum += w,
+                TrackWidth::Flex { weight } => flex_sum += weight,
+            }
+        }
+        if flex_sum == 0.0 {
+            el.w(px(px_sum))
+                .min_w(px(px_sum))
+                .max_w(px(px_sum))
+                .flex_none()
+        } else if px_sum == 0.0 {
+            el.flex_grow(flex_sum)
+                .flex_shrink(1.0)
+                .flex_basis(px(0.0))
+                .min_w_0()
+        } else {
+            el.flex_grow(flex_sum)
+                .flex_shrink(1.0)
+                .flex_basis(px(px_sum))
+                .min_w(px(px_sum))
+        }
+    }
+}
+
+/// Computes the next sort state on click / keyboard activation (`useTableSortable.tsx`).
+fn next_sort_state(
+    current: &[TableSortEntry],
+    sort_key: &SharedString,
+    allow_unsorted: bool,
+    multi_sort: bool,
+    shift: bool,
+) -> Vec<TableSortEntry> {
+    let next_dir = |dir: Option<TableSortDirection>| match dir {
+        None => Some(TableSortDirection::Ascending),
+        Some(TableSortDirection::Ascending) => Some(TableSortDirection::Descending),
+        Some(TableSortDirection::Descending) => {
+            if allow_unsorted {
+                None
+            } else {
+                Some(TableSortDirection::Ascending)
+            }
+        }
+    };
+
+    if multi_sort && shift {
+        let mut next = current.to_vec();
+        if let Some(idx) = next.iter().position(|e| &e.sort_key == sort_key) {
+            match next_dir(Some(next[idx].direction)) {
+                Some(dir) => next[idx].direction = dir,
+                None => {
+                    next.remove(idx);
+                }
+            }
+        } else {
+            next.push(TableSortEntry::ascending(sort_key.clone()));
+        }
+        next
+    } else {
+        let current_dir = current
+            .iter()
+            .find(|e| &e.sort_key == sort_key)
+            .map(|e| e.direction);
+        match next_dir(current_dir) {
+            Some(dir) => vec![TableSortEntry::new(sort_key.clone(), dir)],
+            None => Vec::new(),
+        }
+    }
+}
+
+/// Shapes one line of text in the given type style to estimate its natural CSS
+/// max-content width (for children-mode `table-layout: auto`).
+fn measure_text_width(
+    text: &SharedString,
+    style: &TypeStyle,
+    window: &mut Window,
+    cx: &App,
+) -> f32 {
+    if text.is_empty() {
+        return 0.0;
+    }
+    let mut text_style = window.text_style();
+    let theme = cx.theme();
+    text_style.font_family = theme.body_font().family.clone();
+    text_style.font_fallbacks = Some(theme.body_font().fallbacks.clone());
+    text_style.font_size = px(style.size).into();
+    text_style.font_weight = gpui::FontWeight(style.weight);
+    let run = text_style.to_run(text.len());
+    let line = window
+        .text_system()
+        .shape_line(text.clone(), px(style.size), &[run], None);
+    f32::from(line.width())
+}
+
+/// Estimates natural column widths for a children-mode table (`table-layout: auto`).
+fn measure_auto_columns(
+    sections: &[&[TableRow]],
+    ctx_pad_inline: f32,
+    edge_start: f32,
+    edge_end: f32,
+    border_width: f32,
+    has_col_dividers: bool,
+    header_type: &TypeStyle,
+    body_type: &TypeStyle,
+    window: &mut Window,
+    cx: &App,
+) -> (Vec<TrackWidth>, f32) {
+    let mut n_cols = 0_usize;
+    for rows in sections {
+        for row in *rows {
+            let span_sum: usize = row.cells.iter().map(|c| c.col_span.max(1)).sum();
+            n_cols = n_cols.max(span_sum);
+        }
+    }
+    if n_cols == 0 {
+        return (Vec::new(), 0.0);
+    }
+    let mut col_widths = vec![0.0_f32; n_cols];
+    for rows in sections {
+        for row in *rows {
+            let mut col = 0;
+            for cell in &row.cells {
+                let span = cell.col_span.max(1);
+                let end = (col + span).min(n_cols);
+                let pad_l = if col == 0 { edge_start } else { ctx_pad_inline };
+                let pad_r = if end >= n_cols {
+                    edge_end
+                } else {
+                    ctx_pad_inline
+                };
+                let content_w = match &cell.content {
+                    CellContent::Text(s) => {
+                        let ts = if cell.is_header || row.is_header_row {
+                            header_type
+                        } else {
+                            body_type
+                        };
+                        measure_text_width(s, ts, window, cx)
+                    }
+                    CellContent::Element(_) => DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH,
+                };
+                // Under CSS border-collapse, outer columns own half a column border
+                // ([0.5, 1.0, ..., 0.5]), whereas Taffy's border_r puts [1.0, 1.0, ..., 0.0]
+                // into flex bases. Compensate the first/last column weights by 0.5 * bw.
+                let border_adj = if has_col_dividers && n_cols > 1 {
+                    let first_excess = if col == 0 { border_width * 0.25 } else { 0.0 };
+                    let last_deficit = if end >= n_cols {
+                        border_width * 0.25
+                    } else {
+                        0.0
+                    };
+                    last_deficit - first_excess
+                } else {
+                    0.0
+                };
+                let cell_w = (content_w + pad_l + pad_r + border_adj).max(1.0);
+                if span == 1 && col < n_cols {
+                    col_widths[col] = col_widths[col].max(cell_w);
+                } else if end > col {
+                    let current_sum: f32 = col_widths[col..end].iter().sum();
+                    if cell_w > current_sum {
+                        let extra = (cell_w - current_sum) / (end - col) as f32;
+                        for w in &mut col_widths[col..end] {
+                            *w += extra;
+                        }
+                    }
+                }
+                col = end;
+            }
+        }
+    }
+    let total: f32 = col_widths.iter().sum();
+    let tracks = col_widths
+        .into_iter()
+        .map(|w| TrackWidth::Flex { weight: w.max(1.0) })
+        .collect();
+    (tracks, total)
+}
+
+/// Reads theme rules for table targets so theme overrides apply and the
+/// theme-read audit records every table target.
+fn read_table_theme_targets(t: &Tokens, density: TableDensity, striped: bool) {
+    let _ = t.component(Component::Table, &[]);
+    let _ = t.component(Component::TableScrollWrapper, &[]);
+    let _ = t.component(Component::TableHeader, &[]);
+    let _ = t.component(Component::TableBody, &[]);
+    let _ = t.component(Component::TableFooter, &[]);
+    let density_name = density.astryx_name();
+    let _ = t.component(Component::TableCell, &[("density", density_name)]);
+    let _ = t.component(Component::TableHeaderCell, &[("density", density_name)]);
+    if striped {
+        let _ = t.component(Component::TableRow, &[("striped", "striped")]);
+    } else {
+        let _ = t.component(Component::TableRow, &[]);
+    }
+}
+
+/// Renders one cell's text or custom element, respecting horizontal alignment
+/// and `TableTextOverflow`.
+fn render_cell_content(
+    content: CellContent,
+    is_header: bool,
+    align: TableColumnAlign,
+    overflow: TableTextOverflow,
+    auto_layout: bool,
+) -> AnyElement {
+    match content {
+        CellContent::Text(text) => {
+            if overflow == TableTextOverflow::Truncate {
+                div()
+                    .w_full()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .flex()
+                    .map(|this| match align {
+                        TableColumnAlign::Start => this.justify_start(),
+                        TableColumnAlign::Center => this.justify_center(),
+                        TableColumnAlign::End => this.justify_end(),
+                    })
+                    .child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .child(truncated_line(text)),
+                    )
+                    .into_any_element()
+            } else {
+                div()
+                    .w_full()
+                    .min_w_0()
+                    .when(is_header && auto_layout, |this| this.whitespace_nowrap())
+                    .map(|this| match align {
+                        TableColumnAlign::Start => this.text_left(),
+                        TableColumnAlign::Center => this.text_center(),
+                        TableColumnAlign::End => this.text_right(),
+                    })
+                    .child(text)
+                    .into_any_element()
+            }
+        }
+        CellContent::Element(el) => div()
+            .w_full()
+            .min_w_0()
+            .flex()
+            .map(|this| match align {
+                TableColumnAlign::Start => this.justify_start(),
+                TableColumnAlign::Center => this.justify_center(),
+                TableColumnAlign::End => this.justify_end(),
+            })
+            .child(el)
+            .into_any_element(),
+    }
+}
+
+/// Renders the compact default empty state (`<EmptyState title="No data" isCompact />`).
+fn render_default_empty_state(t: &Tokens, cx: &App) -> AnyElement {
+    let root_style = t.component(Component::EmptyState, &[("variant", "compact")]);
+    let title_style = t.component(Component::EmptyStateTitle, &[("variant", "compact")]);
+    let _ = t.component(Component::EmptyStateDescription, &[("variant", "compact")]);
+
+    let title_text = i18n::translate(cx, "@astryx.table.noData", &[]);
+    let title_type = TypeStyle {
+        size: title_style
+            .length(Property::FontSize)
+            .unwrap_or(t.text.label.size),
+        weight: title_style
+            .number(Property::FontWeight)
+            .unwrap_or(t.font.weight.semibold),
+        leading: title_style
+            .number(Property::LineHeight)
+            .unwrap_or(t.text.label.leading),
+    };
+    let title_color = title_style
+        .color(Property::Color, t.color.text_primary)
+        .unwrap_or(t.color.text_primary);
+    let bg = root_style.color(Property::BackgroundColor, t.color.text_primary);
+
+    div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(t.space.s2))
+        .py(px(t.space.s4))
+        .px(px(t.space.s4))
+        .when_some(bg, |this, bg| this.bg(bg.hsla()))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .max_w(px(EMPTY_STATE_MAX_TEXT_WIDTH))
+                .child(
+                    div()
+                        .type_style(&title_type)
+                        .text_color(title_color.hsla())
+                        .text_center()
+                        .child(title_text),
+                ),
+        )
+        .into_any_element()
+}
+
+/// Renders a row status indicator (semantic icon or colored dot).
+fn render_row_status(status: TableRowStatus, t: &Tokens, cx: &App) -> AnyElement {
+    let icons = &cx.theme().astryx().icons;
+    match status {
+        TableRowStatus::Success => icon(
+            Glyph::Success.of(icons),
+            ICON_SM_SIZE,
+            t.color.icon_success.hsla(),
+        )
+        .into_any_element(),
+        TableRowStatus::Warning => icon(
+            Glyph::Warning.of(icons),
+            ICON_SM_SIZE,
+            t.color.icon_warning.hsla(),
+        )
+        .into_any_element(),
+        TableRowStatus::Error => icon(
+            Glyph::Error.of(icons),
+            ICON_SM_SIZE,
+            t.color.icon_error.hsla(),
+        )
+        .into_any_element(),
+        TableRowStatus::Info => icon(
+            Glyph::Info.of(icons),
+            ICON_SM_SIZE,
+            t.color.icon_info.hsla(),
+        )
+        .into_any_element(),
+        TableRowStatus::Accent => div()
+            .size(px(STATUS_DOT_SIZE))
+            .rounded(px(t.radius.full))
+            .bg(t.color.icon_accent.hsla())
+            .into_any_element(),
+        TableRowStatus::Neutral => div()
+            .size(px(STATUS_DOT_SIZE))
+            .rounded(px(t.radius.full))
+            .bg(t.color.icon_gray.hsla())
+            .into_any_element(),
+    }
+}
+
+/// Renders a header cell (`<th>`) with optional sort control.
+#[allow(clippy::too_many_arguments)]
+fn render_header_cell(
+    id: ElementId,
+    col_idx: usize,
+    col_span: usize,
+    total_cols: usize,
+    content: CellContent,
+    align: TableColumnAlign,
+    sort_info: Option<(SharedString, Option<(TableSortDirection, Option<usize>)>)>,
+    on_sort_change: Option<&SortHandler>,
+    current_sort: &[TableSortEntry],
+    allow_unsorted: bool,
+    multi_sort: bool,
+    above_has_border: bool,
+    below_has_row: bool,
+    extra_style: Option<&StyleRefinement>,
+    ctx: &TablePaintCtx,
+    t: &Tokens,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let end = (col_idx + col_span.max(1)).min(total_cols);
+    let (pad_l, pad_r) = ctx.cell_pad_inline(col_idx, end, total_cols);
+    let right_border = ctx.dividers.has_columns() && end < total_cols;
+
+    let inner = if let Some((sort_key, active)) = sort_info {
+        let direction = active.map(|(d, _)| d);
+        let rank = active.and_then(|(_, r)| r);
+        let btn_id: ElementId = (id.clone(), SharedString::from("sort")).into();
+        let focus = ControlFocus::new(&btn_id, false, window, cx);
+        let group = hover_group("table-sort", &btn_id);
+        let icons = &cx.theme().astryx().icons;
+        let glyph = match direction {
+            Some(TableSortDirection::Ascending) => Glyph::ArrowUp,
+            Some(TableSortDirection::Descending) => Glyph::ArrowDown,
+            None => Glyph::ArrowsUpDown,
+        };
+        let icon_color = if direction.is_some() {
+            t.color.icon_accent
+        } else {
+            t.color
+                .icon_secondary
+                .with_alpha_factor(SORT_UNSORTED_OPACITY)
+        };
+        let icon_hover_color = if direction.is_some() {
+            t.color.icon_accent
+        } else {
+            t.color.icon_secondary
+        };
+
+        let label_el = match content {
+            CellContent::Text(text) => {
+                if ctx.text_overflow == TableTextOverflow::Truncate {
+                    div()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .child(truncated_line(text))
+                        .into_any_element()
+                } else {
+                    div().min_w_0().child(text).into_any_element()
+                }
+            }
+            CellContent::Element(el) => div().min_w_0().child(el).into_any_element(),
+        };
+
+        let click_handler = on_sort_change.cloned();
+        let key_handler = on_sort_change.cloned();
+        let sort_snapshot = current_sort.to_vec();
+        let sort_snapshot_key = sort_snapshot.clone();
+        let sort_key_click = sort_key.clone();
+        let sort_key_kb = sort_key;
+
+        div()
+            .id(btn_id)
+            .relative()
+            .group(group.clone())
+            .track_focus(&focus.handle)
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(t.space.s1))
+            .w_full()
+            .min_w_0()
+            .rounded(px(t.radius.inner))
+            .cursor_pointer()
+            .map(|this| match align {
+                TableColumnAlign::Start => this.justify_start(),
+                TableColumnAlign::Center => this.justify_center(),
+                TableColumnAlign::End => this.justify_end(),
+            })
+            .when_some(click_handler, |this, handler| {
+                this.on_click(move |event: &ClickEvent, window, cx| {
+                    let shift = event.modifiers().shift;
+                    let next = next_sort_state(
+                        &sort_snapshot,
+                        &sort_key_click,
+                        allow_unsorted,
+                        multi_sort,
+                        shift,
+                    );
+                    handler(&next, window, cx);
+                })
+            })
+            .when_some(key_handler, |this, handler| {
+                this.on_key_down(move |event: &KeyDownEvent, window, cx| {
+                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        cx.stop_propagation();
+                        let shift = event.keystroke.modifiers.shift;
+                        let next = next_sort_state(
+                            &sort_snapshot_key,
+                            &sort_key_kb,
+                            allow_unsorted,
+                            multi_sort,
+                            shift,
+                        );
+                        handler(&next, window, cx);
+                    }
+                })
+            })
+            .child(label_el)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .flex_none()
+                    .text_color(if focus.visible {
+                        icon_hover_color.hsla()
+                    } else {
+                        icon_color.hsla()
+                    })
+                    .group_hover(group, |s| s.text_color(icon_hover_color.hsla()))
+                    .child(current_color_icon(glyph.of(icons), ICON_XSM_SIZE, 0.0)),
+            )
+            .when_some(rank, |this, rank| {
+                this.child(
+                    div()
+                        .flex_none()
+                        .text_size(px(SORT_RANK_FONT_SIZE))
+                        .line_height(px(SORT_RANK_FONT_SIZE))
+                        .text_color(t.color.text_accent.hsla())
+                        .child(rank.to_string()),
+                )
+            })
+            .children(focus.ring(t, t.focus.outline_color, t.radius.inner, 0.0))
+            .into_any_element()
+    } else {
+        render_cell_content(content, true, align, ctx.text_overflow, ctx.auto_layout)
+    };
+
+    // Match CSS `border-collapse: collapse` (`BaseTable.tsx`), where a shared
+    // horizontal border splits half its width into the row above and half into
+    // the row below.
+    let half = ctx.border_width * 0.5;
+    let pad_t = ctx.pad_block + if above_has_border { half } else { 0.0 };
+    let pad_b = (ctx.pad_block - if below_has_row { half } else { 0.0 }).max(0.0);
+    let padded = div()
+        .w_full()
+        .min_w_0()
+        .pt(px(pad_t))
+        .pb(px(pad_b))
+        .pl(px(pad_l))
+        .pr(px(pad_r))
+        .child(inner);
+
+    let cell = base_table::TableHead::new(id, col_idx + 1)
+        .flex()
+        .flex_col()
+        .justify_center()
+        .overflow_hidden()
+        .border_b(px(ctx.border_width))
+        .when(right_border, |this| this.border_r(px(ctx.border_width)))
+        .border_color(ctx.border_color.hsla())
+        .type_style(&ctx.header_type)
+        .text_color(ctx.text_secondary.hsla())
+        .child(padded)
+        .when_some(extra_style, |mut this, style| {
+            this.style().refine(style);
+            this
+        });
+
+    ctx.apply_track(cell, col_idx, col_span).into_any_element()
+}
+
+/// Renders one body or footer data cell (`<td>`).
+#[allow(clippy::too_many_arguments)]
+fn render_data_cell(
+    id: ElementId,
+    col_idx: usize,
+    col_span: usize,
+    total_cols: usize,
+    content: CellContent,
+    align: TableColumnAlign,
+    above_has_border: bool,
+    has_bottom_border: bool,
+    extra_style: Option<&StyleRefinement>,
+    ctx: &TablePaintCtx,
+) -> AnyElement {
+    let end = (col_idx + col_span.max(1)).min(total_cols);
+    let (pad_l, pad_r) = ctx.cell_pad_inline(col_idx, end, total_cols);
+    let right_border = ctx.dividers.has_columns() && end < total_cols;
+    let half = ctx.border_width * 0.5;
+    let pad_t = ctx.pad_block + if above_has_border { half } else { 0.0 };
+    let pad_b = (ctx.pad_block - if has_bottom_border { half } else { 0.0 }).max(0.0);
+
+    let padded = div()
+        .w_full()
+        .min_w_0()
+        .pt(px(pad_t))
+        .pb(px(pad_b))
+        .pl(px(pad_l))
+        .pr(px(pad_r))
+        .child(render_cell_content(
+            content,
+            false,
+            align,
+            ctx.text_overflow,
+            ctx.auto_layout,
+        ));
+
+    let cell = base_table::TableCell::new(id, col_idx + 1)
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .map(|this| match ctx.vertical_align {
+            TableVerticalAlign::Middle => this.justify_center(),
+            TableVerticalAlign::Top => this.justify_start(),
+            TableVerticalAlign::Bottom => this.justify_end(),
+        })
+        .when(has_bottom_border, |this| {
+            this.border_b(px(ctx.border_width))
+        })
+        .when(right_border, |this| this.border_r(px(ctx.border_width)))
+        .when(has_bottom_border || right_border, |this| {
+            this.border_color(ctx.border_color.hsla())
+        })
+        .type_style(&ctx.body_type)
+        .text_color(ctx.text_primary.hsla())
+        .child(padded)
+        .when_some(extra_style, |mut this, style| {
+            this.style().refine(style);
+            this
+        });
+
+    ctx.apply_track(cell, col_idx, col_span).into_any_element()
+}
+
+/// Renders a synthetic narrow utility cell (selection checkbox, expand chevron, or row status).
+#[allow(clippy::too_many_arguments)]
+fn render_utility_cell(
+    id: ElementId,
+    col_idx: usize,
+    total_cols: usize,
+    is_header: bool,
+    has_bottom_border: bool,
+    content: Option<AnyElement>,
+    ctx: &TablePaintCtx,
+) -> AnyElement {
+    let right_border = ctx.dividers.has_columns() && col_idx + 1 < total_cols;
+    let body = div()
+        .w_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .children(content);
+
+    if is_header {
+        let cell = base_table::TableHead::new(id, col_idx + 1)
+            .flex()
+            .flex_col()
+            .justify_center()
+            .items_center()
+            .py(px(ctx.pad_block))
+            .border_b(px(ctx.border_width))
+            .when(right_border, |this| this.border_r(px(ctx.border_width)))
+            .border_color(ctx.border_color.hsla())
+            .child(body);
+        ctx.apply_track(cell, col_idx, 1).into_any_element()
+    } else {
+        let cell = base_table::TableCell::new(id, col_idx + 1)
+            .flex()
+            .flex_col()
+            .items_center()
+            .map(|this| match ctx.vertical_align {
+                TableVerticalAlign::Middle => this.justify_center(),
+                TableVerticalAlign::Top => this.justify_start(),
+                TableVerticalAlign::Bottom => this.justify_end(),
+            })
+            .py(px(ctx.pad_block))
+            .when(has_bottom_border, |this| {
+                this.border_b(px(ctx.border_width))
+            })
+            .when(right_border, |this| this.border_r(px(ctx.border_width)))
+            .when(has_bottom_border || right_border, |this| {
+                this.border_color(ctx.border_color.hsla())
+            })
+            .child(body);
+        ctx.apply_track(cell, col_idx, 1).into_any_element()
+    }
+}
+
+/// Renders one row (header, body, or footer) plus its optional expanded detail panel.
+#[allow(clippy::too_many_arguments)]
+fn render_row(
+    row: TableRow,
+    display_index: usize,
+    aria_row_index: usize,
+    above_has_border: bool,
+    is_last_in_section: bool,
+    below_has_row: bool,
+    has_selection_col: bool,
+    has_expansion_col: bool,
+    has_status_col: bool,
+    on_select_row: Option<&RowToggleHandler>,
+    on_toggle_expand: Option<&RowToggleHandler>,
+    ctx: &TablePaintCtx,
+    t: &Tokens,
+    window: &mut Window,
+    cx: &mut App,
+) -> Vec<AnyElement> {
+    let total_cols = ctx.tracks.len();
+    let is_header = row.is_header_row;
+    let is_even = display_index % 2 == 1;
+    let has_detail = !is_header && row.expanded && row.detail.is_some();
+    let row_bottom_border = if is_header {
+        true
+    } else {
+        ctx.dividers.has_rows() && (!is_last_in_section || has_detail)
+    };
+    let row_bg = if is_header {
+        None
+    } else if row.selected && ctx.selection_highlight {
+        Some(ctx.selected_bg)
+    } else if ctx.striped && is_even {
+        Some(ctx.stripe_bg)
+    } else {
+        None
+    };
+
+    let row_id: ElementId = (
+        ctx.table_id.clone(),
+        SharedString::from(format!("row-{aria_row_index}-{}", row.key)),
+    )
+        .into();
+
+    let mut rendered_cells: Vec<AnyElement> = Vec::with_capacity(total_cols);
+    let mut col_cursor = 0;
+
+    if !is_header && has_selection_col {
+        let cb_id: ElementId = (row_id.clone(), SharedString::from("select")).into();
+        let cb_el = if row.selectable {
+            let label = match &row.selection_label {
+                Some(label) => i18n::translate(
+                    cx,
+                    "@astryx.table.selection.selectRowNamed",
+                    &[("label", label.clone().into())],
+                ),
+                None => i18n::translate(cx, "@astryx.table.selection.selectRow", &[]),
+            };
+            let row_key = row.key.clone();
+            let handler = on_select_row.cloned();
+            let mut cb = Checkbox::new(cb_id, label)
+                .size(ControlSize::Sm)
+                .label_hidden(true)
+                .checked(row.selected)
+                .disabled(row.selection_disabled);
+            if let Some(handler) = handler {
+                cb = cb.on_change(move |next, window, cx| {
+                    handler(&(row_key.clone(), *next), window, cx)
+                });
+            }
+            Some(cb.into_any_element())
+        } else {
+            None
+        };
+        let cell_id: ElementId = (row_id.clone(), SharedString::from("sel-cell")).into();
+        rendered_cells.push(render_utility_cell(
+            cell_id,
+            col_cursor,
+            total_cols,
+            false,
+            row_bottom_border,
+            cb_el,
+            ctx,
+        ));
+        col_cursor += 1;
+    }
+
+    if !is_header && has_expansion_col {
+        let exp_id: ElementId = (row_id.clone(), SharedString::from("expand")).into();
+        let exp_el = if row.expandable && (row.detail.is_some() || on_toggle_expand.is_some()) {
+            let focus = ControlFocus::new(&exp_id, false, window, cx);
+            let icons = &cx.theme().astryx().icons;
+            let degrees = if row.expanded { 90.0 } else { 0.0 };
+            let row_key = row.key.clone();
+            let next_expanded = !row.expanded;
+            let click_h = on_toggle_expand.cloned();
+            let key_h = on_toggle_expand.cloned();
+            let row_key_kb = row_key.clone();
+            let a11y_label = match (row.expanded, &row.selection_label) {
+                (true, Some(l)) => i18n::translate(
+                    cx,
+                    "@astryx.tableRowExpansion.collapseRowNamed",
+                    &[("label", l.clone().into())],
+                ),
+                (false, Some(l)) => i18n::translate(
+                    cx,
+                    "@astryx.tableRowExpansion.expandRowNamed",
+                    &[("label", l.clone().into())],
+                ),
+                (true, None) => i18n::translate(cx, "@astryx.tableRowExpansion.collapseRow", &[]),
+                (false, None) => i18n::translate(cx, "@astryx.tableRowExpansion.expandRow", &[]),
+            };
+            let btn = div()
+                .id(exp_id)
+                .relative()
+                .track_focus(&focus.handle)
+                .aria_label(a11y_label)
+                .size(px(EXPAND_BUTTON_SIZE))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(t.radius.inner))
+                .cursor_pointer()
+                .text_color(t.color.icon_secondary.hsla())
+                .hover(|s| s.bg(t.color.tint_hover.hsla()))
+                .when_some(click_h, |this, handler| {
+                    this.on_click(move |_, window, cx| {
+                        handler(&(row_key.clone(), next_expanded), window, cx)
+                    })
+                })
+                .when_some(key_h, |this, handler| {
+                    this.on_key_down(move |event: &KeyDownEvent, window, cx| {
+                        if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                            cx.stop_propagation();
+                            handler(&(row_key_kb.clone(), next_expanded), window, cx);
+                        }
+                    })
+                })
+                .child(current_color_icon(
+                    Glyph::ChevronRight.of(icons),
+                    ICON_XSM_SIZE,
+                    degrees,
+                ))
+                .children(focus.ring(t, t.focus.outline_color, t.radius.inner, 0.0));
+            Some(btn.into_any_element())
+        } else {
+            None
+        };
+        let cell_id: ElementId = (row_id.clone(), SharedString::from("exp-cell")).into();
+        rendered_cells.push(render_utility_cell(
+            cell_id,
+            col_cursor,
+            total_cols,
+            false,
+            row_bottom_border,
+            exp_el,
+            ctx,
+        ));
+        col_cursor += 1;
+    }
+
+    if !is_header && has_status_col {
+        let st_el = row.status.map(|s| render_row_status(s, t, cx));
+        let cell_id: ElementId = (row_id.clone(), SharedString::from("status-cell")).into();
+        rendered_cells.push(render_utility_cell(
+            cell_id,
+            col_cursor,
+            total_cols,
+            false,
+            row_bottom_border,
+            st_el,
+            ctx,
+        ));
+        col_cursor += 1;
+    }
+
+    for (i, cell) in row.cells.into_iter().enumerate() {
+        let span = cell.col_span.max(1);
+        let align = cell
+            .align
+            .or_else(|| ctx.col_aligns.get(col_cursor).copied())
+            .unwrap_or(TableColumnAlign::Start);
+        let cell_id: ElementId = (row_id.clone(), SharedString::from(format!("c-{i}"))).into();
+        let el = if cell.is_header || is_header {
+            render_header_cell(
+                cell_id,
+                col_cursor,
+                span,
+                total_cols,
+                cell.content,
+                align,
+                None,
+                None,
+                &[],
+                true,
+                false,
+                above_has_border,
+                below_has_row,
+                Some(&cell.style),
+                ctx,
+                t,
+                window,
+                cx,
+            )
+        } else {
+            render_data_cell(
+                cell_id,
+                col_cursor,
+                span,
+                total_cols,
+                cell.content,
+                align,
+                above_has_border,
+                row_bottom_border,
+                Some(&cell.style),
+                ctx,
+            )
+        };
+        rendered_cells.push(el);
+        col_cursor += span;
+    }
+
+    let hover_bg = ctx.hover_bg;
+    let apply_hover = ctx.hover && !is_header;
+    let row_style = row.style;
+    let row_el = base_table::TableRow::new(row_id.clone(), aria_row_index)
+        .flex()
+        .flex_row()
+        .w_full()
+        .when_some(row_bg, |this, bg| this.bg(bg.hsla()))
+        .when(apply_hover, |this| {
+            this.hover(move |s| s.bg(hover_bg.hsla()))
+        })
+        .children(rendered_cells)
+        .map(|mut this| {
+            this.style().refine(&row_style);
+            this
+        })
+        .into_any_element();
+
+    let mut out = vec![row_el];
+
+    if let Some(detail) = row.detail.filter(|_| !is_header && row.expanded) {
+        let detail_border = ctx.dividers.has_rows() && !is_last_in_section;
+        let detail_id: ElementId = (row_id, SharedString::from("detail")).into();
+        let indent = if has_selection_col {
+            SELECTION_COLUMN_WIDTH
+        } else {
+            0.0
+        } + if has_expansion_col {
+            EXPANSION_COLUMN_WIDTH
+        } else {
+            0.0
+        };
+        let detail_el = div()
+            .id(detail_id)
+            .w_full()
+            .pt(px(ctx.pad_block))
+            .pb(px(ctx.pad_block))
+            .pl(px(if indent > 0.0 {
+                indent + ctx.pad_inline
+            } else {
+                ctx.edge_inline_start
+            }))
+            .pr(px(ctx.edge_inline_end))
+            .when(detail_border, |this| {
+                this.border_b(px(ctx.border_width))
+                    .border_color(ctx.border_color.hsla())
+            })
+            .type_style(&ctx.body_type)
+            .text_color(ctx.text_primary.hsla())
+            .child(detail)
+            .into_any_element();
+        out.push(detail_el);
+    }
+
+    out
+}
+
+impl RenderOnce for Table {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = cx.tokens();
+        read_table_theme_targets(t, self.density, self.striped);
+
+        let container_ctx = container::current(cx);
+        let pad_block = self.density.padding_block(t);
+        let pad_inline = self.density.padding_inline(t);
+        let (edge_inline_start, edge_inline_end) = match container_ctx {
+            Some(c) => (c.padding[3].max(t.space.s2), c.padding[1].max(t.space.s2)),
+            None => (pad_inline, pad_inline),
+        };
+        let border_width = snap_border_width(t.size.border_width);
+
+        let header_type = TypeStyle {
+            size: t.text.label.size,
+            weight: t.font.weight.semibold,
+            leading: t.text.label.leading,
+        };
+        let body_type = t.text.body;
+
+        let children_mode = self.columns.is_empty()
+            && (self.header.is_some() || self.body.is_some() || self.footer.is_some());
+
+        let has_selection_col = !children_mode && self.selectable;
+        let has_expansion_col =
+            !children_mode && (self.expandable || self.rows.iter().any(|r| r.detail.is_some()));
+        let has_status_col = !children_mode && self.rows.iter().any(|r| r.status.is_some());
+
+        // Compute track widths & table minimum width.
+        let (tracks, col_aligns, table_min_width) = if children_mode {
+            let mut section_slices: Vec<&[TableRow]> = Vec::new();
+            if let Some(h) = &self.header {
+                section_slices.push(&h.rows);
+            }
+            if let Some(b) = &self.body {
+                section_slices.push(&b.rows);
+            }
+            if let Some(f) = &self.footer {
+                section_slices.push(&f.rows);
+            }
+            let (tracks, auto_min) = measure_auto_columns(
+                &section_slices,
+                pad_inline,
+                edge_inline_start,
+                edge_inline_end,
+                border_width,
+                self.dividers.has_columns(),
+                &header_type,
+                &body_type,
+                window,
+                cx,
+            );
+            let aligns = vec![TableColumnAlign::Start; tracks.len()];
+            (tracks, aligns, auto_min)
+        } else {
+            let mut widths: Vec<ColumnWidth> = Vec::new();
+            let mut aligns: Vec<TableColumnAlign> = Vec::new();
+            if has_selection_col {
+                widths.push(ColumnWidth::pixel(SELECTION_COLUMN_WIDTH));
+                aligns.push(TableColumnAlign::Center);
+            }
+            if has_expansion_col {
+                widths.push(ColumnWidth::pixel(EXPANSION_COLUMN_WIDTH));
+                aligns.push(TableColumnAlign::Center);
+            }
+            if has_status_col {
+                widths.push(ColumnWidth::pixel(STATUS_COLUMN_WIDTH));
+                aligns.push(TableColumnAlign::Center);
+            }
+            for col in &self.columns {
+                widths.push(col.effective_width());
+                aligns.push(col.align);
+            }
+            let plan = plan_column_space(&widths);
+            let tracks = widths
+                .into_iter()
+                .map(|w| match w {
+                    ColumnWidth::Pixel(px_val) => TrackWidth::Pixel(px_val.max(0.0)),
+                    ColumnWidth::Proportional { value, .. } => TrackWidth::Flex {
+                        weight: value.max(0.0),
+                    },
+                })
+                .collect();
+            (tracks, aligns, plan.table_min_width)
+        };
+
+        let total_cols = tracks.len();
+        let ctx = TablePaintCtx {
+            table_id: self.id.clone(),
+            dividers: self.dividers,
+            striped: self.striped,
+            hover: self.hover,
+            vertical_align: self.vertical_align,
+            text_overflow: self.text_overflow,
+            auto_layout: children_mode,
+            border_width,
+            border_color: t.color.border,
+            header_type,
+            body_type,
+            text_primary: t.color.text_primary,
+            text_secondary: t.color.text_secondary,
+            stripe_bg: t.color.background_muted,
+            hover_bg: t.color.overlay_hover,
+            selected_bg: t.color.accent_muted,
+            selection_highlight: self.selection_highlight,
+            pad_block,
+            pad_inline,
+            edge_inline_start,
+            edge_inline_end,
+            tracks,
+            col_aligns,
+        };
+
+        let a11y_label = self
+            .accessibility_label
+            .unwrap_or_else(|| i18n::translate(cx, "@astryx.table.label", &[]));
+
+        let mut table_sections: Vec<AnyElement> = Vec::new();
+        let mut total_aria_rows = 0_usize;
+
+        if children_mode {
+            let mut next_aria_row = self.row_index_start.unwrap_or(1);
+            let mut prev_had_border = false;
+            let has_body_rows = self.body.as_ref().is_some_and(|b| !b.rows.is_empty());
+            let has_footer_rows = self.footer.as_ref().is_some_and(|f| !f.rows.is_empty());
+            if let Some(header) = self.header {
+                let h_style = header.style;
+                let mut rows_out = Vec::new();
+                let count = header.rows.len();
+                for (i, mut row) in header.rows.into_iter().enumerate() {
+                    row.is_header_row = true;
+                    let below = i + 1 < count || has_body_rows || has_footer_rows;
+                    rows_out.extend(render_row(
+                        row,
+                        i,
+                        next_aria_row,
+                        prev_had_border,
+                        i + 1 == count,
+                        below,
+                        false,
+                        false,
+                        false,
+                        None,
+                        None,
+                        &ctx,
+                        t,
+                        window,
+                        cx,
+                    ));
+                    prev_had_border = true;
+                    next_aria_row += 1;
+                }
+                let header_id: ElementId = (self.id.clone(), SharedString::from("thead")).into();
+                table_sections.push(
+                    base_table::TableHeader::new(header_id)
+                        .flex()
+                        .flex_col()
+                        .w_full()
+                        .children(rows_out)
+                        .map(|mut this| {
+                            this.style().refine(&h_style);
+                            this
+                        })
+                        .into_any_element(),
+                );
+            }
+            if let Some(body) = self.body {
+                let b_style = body.style;
+                let mut rows_out = Vec::new();
+                let count = body.rows.len();
+                for (i, row) in body.rows.into_iter().enumerate() {
+                    let is_last = i + 1 == count;
+                    let below = !is_last || has_footer_rows;
+                    let row_will_have_border = row.is_header_row
+                        || (ctx.dividers.has_rows()
+                            && (!is_last || (row.expanded && row.detail.is_some())));
+                    rows_out.extend(render_row(
+                        row,
+                        i,
+                        next_aria_row,
+                        prev_had_border,
+                        is_last,
+                        below,
+                        false,
+                        false,
+                        false,
+                        None,
+                        None,
+                        &ctx,
+                        t,
+                        window,
+                        cx,
+                    ));
+                    prev_had_border = row_will_have_border;
+                    next_aria_row += 1;
+                }
+                let body_id: ElementId = (self.id.clone(), SharedString::from("tbody")).into();
+                table_sections.push(
+                    base_table::TableBody::new(body_id)
+                        .flex()
+                        .flex_col()
+                        .w_full()
+                        .children(rows_out)
+                        .map(|mut this| {
+                            this.style().refine(&b_style);
+                            this
+                        })
+                        .into_any_element(),
+                );
+            }
+            if let Some(footer) = self.footer {
+                let f_style = footer.style;
+                let mut rows_out = Vec::new();
+                let count = footer.rows.len();
+                for (i, row) in footer.rows.into_iter().enumerate() {
+                    let is_last = i + 1 == count;
+                    let row_will_have_border = row.is_header_row
+                        || (ctx.dividers.has_rows()
+                            && (!is_last || (row.expanded && row.detail.is_some())));
+                    rows_out.extend(render_row(
+                        row,
+                        i,
+                        next_aria_row,
+                        prev_had_border,
+                        is_last,
+                        !is_last,
+                        false,
+                        false,
+                        false,
+                        None,
+                        None,
+                        &ctx,
+                        t,
+                        window,
+                        cx,
+                    ));
+                    prev_had_border = row_will_have_border;
+                    next_aria_row += 1;
+                }
+                let footer_id: ElementId = (self.id.clone(), SharedString::from("tfoot")).into();
+                table_sections.push(
+                    base_table::TableBody::new(footer_id)
+                        .flex()
+                        .flex_col()
+                        .w_full()
+                        .children(rows_out)
+                        .map(|mut this| {
+                            this.style().refine(&f_style);
+                            this
+                        })
+                        .into_any_element(),
+                );
+            }
+            total_aria_rows = next_aria_row.saturating_sub(1);
+        } else {
+            // Data-driven mode
+            let has_header = !self.columns.is_empty();
+            let has_empty_row = self.rows.is_empty()
+                && self.has_data_rows
+                && !matches!(self.empty_state, EmptyStateMode::Hidden);
+            let header_has_below = !self.rows.is_empty() || has_empty_row;
+            if has_header {
+                let header_row_id: ElementId =
+                    (self.id.clone(), SharedString::from("header-row")).into();
+                let mut header_cells: Vec<AnyElement> = Vec::with_capacity(total_cols);
+                let mut col_cursor = 0;
+
+                if has_selection_col {
+                    let selectable_rows: Vec<&TableRow> =
+                        self.rows.iter().filter(|r| r.selectable).collect();
+                    let selected_count = selectable_rows.iter().filter(|r| r.selected).count();
+                    let all_selected =
+                        !selectable_rows.is_empty() && selected_count == selectable_rows.len();
+                    let indeterminate = !all_selected && selected_count > 0;
+                    let cb_id: ElementId =
+                        (self.id.clone(), SharedString::from("select-all")).into();
+                    let label = i18n::translate(cx, "@astryx.table.selection.selectAllRows", &[]);
+                    let mut cb = Checkbox::new(cb_id, label)
+                        .size(ControlSize::Sm)
+                        .label_hidden(true)
+                        .checked(all_selected)
+                        .indeterminate(indeterminate);
+                    if let Some(handler) = self.on_select_all.clone() {
+                        cb = cb.on_change(move |_, window, cx| handler(&!all_selected, window, cx));
+                    }
+                    let cell_id: ElementId =
+                        (header_row_id.clone(), SharedString::from("sel-h")).into();
+                    header_cells.push(render_utility_cell(
+                        cell_id,
+                        col_cursor,
+                        total_cols,
+                        true,
+                        true,
+                        Some(cb.into_any_element()),
+                        &ctx,
+                    ));
+                    col_cursor += 1;
+                }
+
+                if has_expansion_col {
+                    let cell_id: ElementId =
+                        (header_row_id.clone(), SharedString::from("exp-h")).into();
+                    header_cells.push(render_utility_cell(
+                        cell_id, col_cursor, total_cols, true, true, None, &ctx,
+                    ));
+                    col_cursor += 1;
+                }
+
+                if has_status_col {
+                    let cell_id: ElementId =
+                        (header_row_id.clone(), SharedString::from("status-h")).into();
+                    header_cells.push(render_utility_cell(
+                        cell_id, col_cursor, total_cols, true, true, None, &ctx,
+                    ));
+                    col_cursor += 1;
+                }
+
+                let is_multi_active = self.multi_sort && self.sort.len() > 1;
+                for (i, col) in self.columns.into_iter().enumerate() {
+                    let sort_info = col.resolved_sort_key().map(|sort_key| {
+                        let active = self
+                            .sort
+                            .iter()
+                            .enumerate()
+                            .find(|(_, e)| e.sort_key == sort_key)
+                            .map(|(idx, e)| (e.direction, is_multi_active.then_some(idx + 1)));
+                        (sort_key, active)
+                    });
+                    let content = if let Some(el) = col.header_element {
+                        CellContent::Element(el)
+                    } else {
+                        CellContent::Text(col.header_text.unwrap_or(col.key))
+                    };
+                    let cell_id: ElementId =
+                        (header_row_id.clone(), SharedString::from(format!("h-{i}"))).into();
+                    header_cells.push(render_header_cell(
+                        cell_id,
+                        col_cursor,
+                        1,
+                        total_cols,
+                        content,
+                        col.align,
+                        sort_info,
+                        self.on_sort_change.as_ref(),
+                        &self.sort,
+                        self.allow_unsorted,
+                        self.multi_sort,
+                        false,
+                        header_has_below,
+                        None,
+                        &ctx,
+                        t,
+                        window,
+                        cx,
+                    ));
+                    col_cursor += 1;
+                }
+
+                let header_id: ElementId = (self.id.clone(), SharedString::from("thead")).into();
+                table_sections.push(
+                    base_table::TableHeader::new(header_id)
+                        .flex()
+                        .flex_col()
+                        .w_full()
+                        .child(
+                            base_table::TableRow::new(header_row_id, 1)
+                                .flex()
+                                .flex_row()
+                                .w_full()
+                                .children(header_cells),
+                        )
+                        .into_any_element(),
+                );
+            }
+
+            let body_id: ElementId = (self.id.clone(), SharedString::from("tbody")).into();
+            if !self.rows.is_empty() {
+                let first_aria = self
+                    .row_index_start
+                    .unwrap_or(if has_header { 2 } else { 1 });
+                let count = self.rows.len();
+                let mut rows_out = Vec::with_capacity(count);
+                let mut prev_had_border = has_header;
+                for (i, row) in self.rows.into_iter().enumerate() {
+                    let is_last = i + 1 == count;
+                    let row_will_have_border = row.is_header_row
+                        || (ctx.dividers.has_rows()
+                            && (!is_last || (row.expanded && row.detail.is_some())));
+                    rows_out.extend(render_row(
+                        row,
+                        i,
+                        first_aria + i,
+                        prev_had_border,
+                        is_last,
+                        !is_last,
+                        has_selection_col,
+                        has_expansion_col,
+                        has_status_col,
+                        self.on_select_row.as_ref(),
+                        self.on_toggle_expand.as_ref(),
+                        &ctx,
+                        t,
+                        window,
+                        cx,
+                    ));
+                    prev_had_border = row_will_have_border;
+                }
+                total_aria_rows = (if has_header { 1 } else { 0 }) + count;
+                table_sections.push(
+                    base_table::TableBody::new(body_id)
+                        .flex()
+                        .flex_col()
+                        .w_full()
+                        .children(rows_out)
+                        .into_any_element(),
+                );
+            } else if self.has_data_rows {
+                let empty_el = match self.empty_state {
+                    EmptyStateMode::Default => Some(render_default_empty_state(t, cx)),
+                    EmptyStateMode::Custom(el) => Some(el),
+                    EmptyStateMode::Hidden => None,
+                };
+                if let Some(empty_el) = empty_el {
+                    let empty_row_id: ElementId =
+                        (self.id.clone(), SharedString::from("empty-row")).into();
+                    let empty_cell_id: ElementId =
+                        (self.id.clone(), SharedString::from("empty-cell")).into();
+                    table_sections.push(
+                        base_table::TableBody::new(body_id)
+                            .flex()
+                            .flex_col()
+                            .w_full()
+                            .child(
+                                base_table::TableRow::new(
+                                    empty_row_id,
+                                    if has_header { 2 } else { 1 },
+                                )
+                                .flex()
+                                .flex_row()
+                                .w_full()
+                                .child(
+                                    // Astryx BaseTable.tsx renders emptyState inside a bare
+                                    // `<td colSpan={...}>`, which carries the HTML UA 1px cell padding
+                                    // plus half of the header row's collapsed bottom border.
+                                    base_table::TableCell::new(empty_cell_id, 1)
+                                        .w_full()
+                                        .pt(px(1.0
+                                            + if has_header {
+                                                ctx.border_width * 0.5
+                                            } else {
+                                                0.0
+                                            }))
+                                        .pb(px(1.0))
+                                        .pl(px(1.0))
+                                        .pr(px(1.0))
+                                        .child(empty_el),
+                                ),
+                            )
+                            .into_any_element(),
+                    );
+                }
+                total_aria_rows = if has_header { 1 } else { 0 };
+            }
+        }
+
+        let scroll_handle = window
+            .use_keyed_state(
+                (self.id.clone(), SharedString::from("scroll")),
+                cx,
+                |_, _| ScrollHandle::new(),
+            )
+            .read(cx)
+            .clone();
+
+        let table_el_id: ElementId = (self.id.clone(), SharedString::from("table")).into();
+        let aria_row_count = self.row_count.unwrap_or(total_aria_rows);
+        let style = self.style;
+        let table = base_table::Table::new(table_el_id)
+            .accessibility_label(a11y_label)
+            .when(aria_row_count > 0, |this| this.row_count(aria_row_count))
+            .when(total_cols > 0, |this| this.column_count(total_cols))
+            .flex()
+            .flex_col()
+            .w_full()
+            .when(table_min_width > 0.0, |this| {
+                this.min_w(px(table_min_width))
+            })
+            .text_color(t.color.text_primary.hsla())
+            .children(table_sections)
+            .map(|mut this| {
+                this.style().refine(&style);
+                this
+            });
+
+        // Outer scroll wrapper with Card/container bleed (`Table.tsx: scrollWrapperStyles`).
+        let [bleed_top, bleed_right, bleed_bottom, bleed_left] =
+            container_ctx.map_or([0.0; 4], |c| c.padding);
+        let [tl, tr, br, bl] = container_ctx.map_or([0.0; 4], |c| c.corners);
+        let bleed_top = if tl > 0.0 || tr > 0.0 { bleed_top } else { 0.0 };
+        let bleed_bottom = if bl > 0.0 || br > 0.0 {
+            bleed_bottom
+        } else {
+            0.0
+        };
+
+        // Omit w_full() on the negative-margin scroll wrapper so Taffy's
+        // flex-col stretch widens it across both inline bleed margins (matching
+        // CSS `width: calc(100% + bleed_left + bleed_right)`).
+        let scroll_wrapper = div()
+            .id(self.id)
+            .overflow_x_scroll()
+            .track_scroll(&scroll_handle)
+            .when(bleed_left > 0.0, |this| this.ml(px(-bleed_left)))
+            .when(bleed_right > 0.0, |this| this.mr(px(-bleed_right)))
+            .when(bleed_top > 0.0, |this| this.mt(px(-bleed_top)))
+            .when(bleed_bottom > 0.0, |this| this.mb(px(-bleed_bottom)))
+            .when(tl > 0.0, |this| this.rounded_tl(px(tl)))
+            .when(tr > 0.0, |this| this.rounded_tr(px(tr)))
+            .when(br > 0.0, |this| this.rounded_br(px(br)))
+            .when(bl > 0.0, |this| this.rounded_bl(px(bl)))
+            .child(table);
+
+        div().w_full().flex().flex_col().child(scroll_wrapper)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn column_space_plan_matches_astryx() {
+        // Two omitted columns (60px floor each) -> 120px min width.
+        let plan = plan_column_space(&[ColumnWidth::omitted(), ColumnWidth::omitted()]);
+        assert_eq!(plan.table_min_width, 120.0);
+
+        // Pixel 80 + proportional(2, min 120) + proportional(1, min 100):
+        // total_proportion = 3; required for col1 = 120*3/2 = 180; for col2 = 100*3/1 = 300;
+        // max_proportional_space = 300 -> table_min_width = 80 + 300 = 380.
+        let plan = plan_column_space(&[
+            ColumnWidth::pixel(80.0),
+            ColumnWidth::proportional_min(2.0, 120.0),
+            ColumnWidth::proportional_min(1.0, 100.0),
+        ]);
+        assert_eq!(plan.table_min_width, 380.0);
+    }
+
+    #[test]
+    fn sort_cycle_and_multi_sort() {
+        let k_name: SharedString = "name".into();
+        let k_age: SharedString = "age".into();
+
+        // Single sort with allow_unsorted = true: none -> asc -> desc -> none
+        let s1 = next_sort_state(&[], &k_name, true, false, false);
+        assert_eq!(s1, vec![TableSortEntry::ascending("name")]);
+        let s2 = next_sort_state(&s1, &k_name, true, false, false);
+        assert_eq!(s2, vec![TableSortEntry::descending("name")]);
+        let s3 = next_sort_state(&s2, &k_name, true, false, false);
+        assert!(s3.is_empty());
+
+        // Single sort with allow_unsorted = false: desc -> asc
+        let s4 = next_sort_state(&s2, &k_name, false, false, false);
+        assert_eq!(s4, vec![TableSortEntry::ascending("name")]);
+
+        // Multi-sort with Shift+click appends secondary key and toggles in place
+        let m1 = next_sort_state(&s1, &k_age, true, true, true);
+        assert_eq!(
+            m1,
+            vec![
+                TableSortEntry::ascending("name"),
+                TableSortEntry::ascending("age"),
+            ]
+        );
+        let m2 = next_sort_state(&m1, &k_age, true, true, true);
+        assert_eq!(
+            m2,
+            vec![
+                TableSortEntry::ascending("name"),
+                TableSortEntry::descending("age"),
+            ]
+        );
+        let m3 = next_sort_state(&m2, &k_age, true, true, true);
+        assert_eq!(m3, vec![TableSortEntry::ascending("name")]);
+    }
+}

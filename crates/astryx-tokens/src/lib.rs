@@ -146,6 +146,10 @@ pub struct Icons {
     pub check: Icon,
     /// A search field's magnifier.
     pub search: Icon,
+    /// Table sort direction indicators.
+    pub arrow_up: Icon,
+    pub arrow_down: Icon,
+    pub arrows_up_down: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current

@@ -25,6 +25,7 @@ mod side_nav;
 mod slider;
 mod spinner;
 mod switch;
+mod table;
 mod tabs;
 mod text;
 mod text_area;
@@ -61,6 +62,11 @@ pub use side_nav::{SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, 
 pub use slider::{Slider, SliderMark, SliderValue, SliderValueDisplay};
 pub use spinner::{Spinner, SpinnerShade, SpinnerSize};
 pub use switch::Switch;
+pub use table::{
+    ColumnWidth, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity,
+    TableDividers, TableFooter, TableHeader, TableHeaderCell, TableRow, TableRowStatus,
+    TableSortDirection, TableSortEntry, TableTextOverflow, TableVerticalAlign,
+};
 pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow};
 pub use text::{Heading, Text, TextColor, TextRole};
 pub use text_area::TextArea;

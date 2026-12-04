@@ -92,6 +92,9 @@ pub(super) fn render_icons(name: &str, icons: &Value) -> Result<String> {
         ("chevronRight", "chevron_right"),
         ("check", "check"),
         ("search", "search"),
+        ("arrowUp", "arrow_up"),
+        ("arrowDown", "arrow_down"),
+        ("arrowsUpDown", "arrows_up_down"),
     ] {
         let icon = &icons[which];
         let missing = || format!("{name} has no {which} icon");

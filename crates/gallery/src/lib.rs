@@ -44,6 +44,10 @@ pub struct Gallery {
     slider_volume: f32,
     slider_range: (f32, f32),
     slider_gain: f32,
+    table_density: TableDensity,
+    table_sort: Vec<TableSortEntry>,
+    table_selected: Vec<SharedString>,
+    table_expanded: Vec<SharedString>,
 }
 
 impl Default for Gallery {
@@ -91,6 +95,10 @@ impl Gallery {
             slider_volume: 60.0,
             slider_range: (25.0, 75.0),
             slider_gain: 40.0,
+            table_density: TableDensity::Balanced,
+            table_sort: vec![TableSortEntry::ascending("name")],
+            table_selected: vec!["ada".into()],
+            table_expanded: vec!["ada".into()],
         }
     }
 
@@ -1371,6 +1379,196 @@ impl Render for Gallery {
                 ),
         );
 
+        let table_density = self.table_density;
+        let table_sort = self.table_sort.clone();
+        let table_selected = self.table_selected.clone();
+        let table_expanded = self.table_expanded.clone();
+        let mut people = [
+            (
+                "ada",
+                "Ada Lovelace",
+                "Engineer",
+                "Core",
+                98_u32,
+                TableRowStatus::Success,
+                "Published the first algorithm intended for the Analytical Engine.",
+            ),
+            (
+                "alan",
+                "Alan Turing",
+                "Researcher",
+                "Foundations",
+                94_u32,
+                TableRowStatus::Info,
+                "Formalized computation and the Entscheidungsproblem.",
+            ),
+            (
+                "grace",
+                "Grace Hopper",
+                "Architect",
+                "Compilers",
+                91_u32,
+                TableRowStatus::Accent,
+                "Pioneered machine-independent programming languages and COBOL.",
+            ),
+            (
+                "donald",
+                "Donald Knuth",
+                "Author",
+                "Algorithms",
+                89_u32,
+                TableRowStatus::Warning,
+                "Created TeX and The Art of Computer Programming.",
+            ),
+        ];
+        for entry in table_sort.iter().rev() {
+            let asc = entry.direction == TableSortDirection::Ascending;
+            people.sort_by(|a, b| {
+                let ord = match entry.sort_key.as_ref() {
+                    "name" => a.1.cmp(b.1),
+                    "role" => a.2.cmp(b.2),
+                    "score" => a.4.cmp(&b.4),
+                    _ => std::cmp::Ordering::Equal,
+                };
+                if asc { ord } else { ord.reverse() }
+            });
+        }
+        let table_rows: Vec<TableRow> = people
+            .iter()
+            .map(|(key, name, role, _team, score, status, bio)| {
+                let is_sel = table_selected.iter().any(|k| k == *key);
+                let is_exp = table_expanded.iter().any(|k| k == *key);
+                TableRow::new(*key)
+                    .selected(is_sel)
+                    .expanded(is_exp)
+                    .status(*status)
+                    .label(*name)
+                    .detail(Text::new(*bio).color(TextColor::Secondary))
+                    .cells([
+                        TableCell::text(*name),
+                        TableCell::text(*role),
+                        TableCell::text(format!("{score}")),
+                    ])
+            })
+            .collect();
+        let all_keys: Vec<SharedString> = people.iter().map(|p| SharedString::from(p.0)).collect();
+        let tables = div()
+            .flex()
+            .flex_col()
+            .gap(px(t.space.s4))
+            .w_full()
+            .child(
+                row().child(
+                    SegmentedControl::new("tbl-density", "Table density")
+                        .size(ElementSize::Sm)
+                        .value(match table_density {
+                            TableDensity::Compact => "compact",
+                            TableDensity::Balanced => "balanced",
+                            TableDensity::Spacious => "spacious",
+                        })
+                        .item(SegmentedControlItem::new("compact", "Compact"))
+                        .item(SegmentedControlItem::new("balanced", "Balanced"))
+                        .item(SegmentedControlItem::new("spacious", "Spacious"))
+                        .on_change(cx.listener(|this, v: &SharedString, _, cx| {
+                            this.table_density = match v.as_ref() {
+                                "compact" => TableDensity::Compact,
+                                "spacious" => TableDensity::Spacious,
+                                _ => TableDensity::Balanced,
+                            };
+                            cx.notify();
+                        })),
+                ),
+            )
+            .child(
+                Card::new().child(
+                    Table::new("gallery-table")
+                        .density(table_density)
+                        .striped(true)
+                        .hover(true)
+                        .selectable(true)
+                        .expandable(true)
+                        .multi_sort(true)
+                        .sort(table_sort)
+                        .on_sort_change(cx.listener(|this, next: &[TableSortEntry], _, cx| {
+                            this.table_sort = next.to_vec();
+                            cx.notify();
+                        }))
+                        .on_select_row(cx.listener(
+                            |this, (key, next): &(SharedString, bool), _, cx| {
+                                if *next {
+                                    if !this.table_selected.contains(key) {
+                                        this.table_selected.push(key.clone());
+                                    }
+                                } else {
+                                    this.table_selected.retain(|k| k != key);
+                                }
+                                cx.notify();
+                            },
+                        ))
+                        .on_select_all(cx.listener(move |this, next_all: &bool, _, cx| {
+                            if *next_all {
+                                this.table_selected = all_keys.clone();
+                            } else {
+                                this.table_selected.clear();
+                            }
+                            cx.notify();
+                        }))
+                        .on_toggle_expand(cx.listener(
+                            |this, (key, next): &(SharedString, bool), _, cx| {
+                                if *next {
+                                    if !this.table_expanded.contains(key) {
+                                        this.table_expanded.push(key.clone());
+                                    }
+                                } else {
+                                    this.table_expanded.retain(|k| k != key);
+                                }
+                                cx.notify();
+                            },
+                        ))
+                        .columns([
+                            TableColumn::new("name", "Name")
+                                .width(ColumnWidth::proportional_min(2.0, 140.0))
+                                .sortable(true),
+                            TableColumn::new("role", "Role")
+                                .width(ColumnWidth::proportional_min(1.0, 100.0))
+                                .sortable(true),
+                            TableColumn::new("score", "Score")
+                                .width(ColumnWidth::pixel(96.0))
+                                .align(TableColumnAlign::End)
+                                .sortable(true),
+                        ])
+                        .rows(table_rows),
+                ),
+            )
+            .child(
+                Table::new("gallery-table-children")
+                    .density(TableDensity::Compact)
+                    .dividers(TableDividers::Grid)
+                    .header(
+                        TableHeader::new().row(TableRow::new("h").header_row(true).cells([
+                            TableHeaderCell::text("Quarter"),
+                            TableHeaderCell::text("Revenue"),
+                            TableHeaderCell::text("Net"),
+                        ])),
+                    )
+                    .body(TableBody::new().rows([
+                        TableRow::new("q1").cells([
+                            TableCell::text("Q1"),
+                            TableCell::text("$120k"),
+                            TableCell::text("$40k"),
+                        ]),
+                        TableRow::new("q2").cells([
+                            TableCell::text("Q2"),
+                            TableCell::text("$145k"),
+                            TableCell::text("$57k"),
+                        ]),
+                    ]))
+                    .footer(TableFooter::new().row(TableRow::new("tot").cells([
+                        TableCell::text("Total"),
+                        TableCell::text("$265k"),
+                        TableCell::text("$97k"),
+                    ]))),
+            );
         div()
             .flex()
             .size_full()
@@ -1445,6 +1643,11 @@ impl Render for Gallery {
                                         "SideNav",
                                         "Collapsible navigation sidebar with sections, nesting and icon rail.",
                                         side_navs,
+                                    ))
+                                    .child(section(
+                                        "Table",
+                                        "Sortable, selectable, expandable data table in a Card plus a children-mode summary.",
+                                        tables,
                                     )),
                             )
                             .child(

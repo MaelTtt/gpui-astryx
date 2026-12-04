@@ -21,6 +21,9 @@ pub(crate) enum Glyph {
     ChevronRight,
     Check,
     Search,
+    ArrowUp,
+    ArrowDown,
+    ArrowsUpDown,
 }
 
 impl Glyph {
@@ -37,6 +40,9 @@ impl Glyph {
             "chevronRight" => Self::ChevronRight,
             "check" => Self::Check,
             "search" => Self::Search,
+            "arrowUp" => Self::ArrowUp,
+            "arrowDown" => Self::ArrowDown,
+            "arrowsUpDown" => Self::ArrowsUpDown,
             _ => return None,
         })
     }
@@ -54,6 +60,9 @@ impl Glyph {
             Self::ChevronRight => &icons.chevron_right,
             Self::Check => &icons.check,
             Self::Search => &icons.search,
+            Self::ArrowUp => &icons.arrow_up,
+            Self::ArrowDown => &icons.arrow_down,
+            Self::ArrowsUpDown => &icons.arrows_up_down,
         }
     }
 }
@@ -398,6 +407,9 @@ mod tests {
                 Glyph::ChevronDown,
                 Glyph::ChevronLeft,
                 Glyph::ChevronRight,
+                Glyph::ArrowUp,
+                Glyph::ArrowDown,
+                Glyph::ArrowsUpDown,
             ] {
                 for data in glyph.of(&theme.icons).paths {
                     let commands = parse(data);

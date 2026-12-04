@@ -1,0 +1,291 @@
+{
+  "component": "Table",
+  "cases": [
+    {
+      "name": "default",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ]
+      }
+    },
+    {
+      "name": "density-compact",
+      "width": 480,
+      "props": {
+        "density": "compact",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ]
+      }
+    },
+    {
+      "name": "density-spacious",
+      "width": 480,
+      "props": {
+        "density": "spacious",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ]
+      }
+    },
+    {
+      "name": "dividers-columns",
+      "width": 480,
+      "props": {
+        "dividers": "columns",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ]
+      }
+    },
+    {
+      "name": "dividers-grid",
+      "width": 480,
+      "props": {
+        "dividers": "grid",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ]
+      }
+    },
+    {
+      "name": "dividers-none",
+      "width": 480,
+      "props": {
+        "dividers": "none",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ]
+      }
+    },
+    {
+      "name": "striped",
+      "width": 480,
+      "props": {
+        "isStriped": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"},
+          {"name": "Donald Knuth", "role": "Author", "team": "Algorithms"}
+        ]
+      }
+    },
+    {
+      "name": "column-widths-align",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "id", "header": "ID", "width": {"type": "pixel", "value": 64}, "align": "center"},
+          {"key": "item", "header": "Item", "width": {"type": "proportional", "value": 2, "minWidth": 120}},
+          {"key": "qty", "header": "Qty", "width": {"type": "pixel", "value": 72}, "align": "end"},
+          {"key": "total", "header": "Total", "width": {"type": "proportional", "value": 1, "minWidth": 100}, "align": "end"}
+        ],
+        "data": [
+          {"id": "01", "item": "Ceramic mug", "qty": 2, "total": "$24.00"},
+          {"id": "02", "item": "Linen towel", "qty": 1, "total": "$18.50"},
+          {"id": "03", "item": "Cast iron kettle", "qty": 1, "total": "$89.00"}
+        ]
+      }
+    },
+    {
+      "name": "vertical-align-top",
+      "width": 360,
+      "props": {
+        "verticalAlign": "top",
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 100}},
+          {"key": "notes", "header": "Notes", "width": {"type": "proportional", "value": 1, "minWidth": 120}}
+        ],
+        "data": [
+          {"name": "Alpha", "notes": "Longer note that wraps across multiple lines inside the column"},
+          {"name": "Beta", "notes": "Short note"}
+        ]
+      }
+    },
+    {
+      "name": "vertical-align-bottom",
+      "width": 360,
+      "props": {
+        "verticalAlign": "bottom",
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 100}},
+          {"key": "notes", "header": "Notes", "width": {"type": "proportional", "value": 1, "minWidth": 120}}
+        ],
+        "data": [
+          {"name": "Alpha", "notes": "Longer note that wraps across multiple lines inside the column"},
+          {"name": "Beta", "notes": "Short note"}
+        ]
+      }
+    },
+    {
+      "name": "text-overflow-truncate",
+      "width": 320,
+      "props": {
+        "textOverflow": "truncate",
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 100}},
+          {"key": "notes", "header": "Description", "width": {"type": "proportional", "value": 1, "minWidth": 120}}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "notes": "Very long description that should truncate cleanly with an ellipsis"},
+          {"name": "Alan Turing", "notes": "Short"}
+        ]
+      }
+    },
+    {
+      "name": "empty-default",
+      "width": 400,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": []
+      }
+    },
+    {
+      "name": "empty-hidden",
+      "width": 400,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [],
+        "emptyState": false
+      }
+    },
+    {
+      "name": "empty-custom",
+      "width": 400,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [],
+        "emptyState": {"component": "Text", "props": {"color": "secondary"}, "children": "Nothing matches your filter"}
+      }
+    },
+    {
+      "name": "children-mode",
+      "width": 400,
+      "props": {
+        "dividers": "grid"
+      },
+      "children": [
+        {
+          "component": "TableHeader",
+          "children": [
+            {
+              "component": "TableRow",
+              "props": {"isHeaderRow": true},
+              "children": [
+                {"component": "TableHeaderCell", "children": "Metric"},
+                {"component": "TableHeaderCell", "children": "Q1"},
+                {"component": "TableHeaderCell", "children": "Q2"}
+              ]
+            }
+          ]
+        },
+        {
+          "component": "TableBody",
+          "children": [
+            {
+              "component": "TableRow",
+              "children": [
+                {"component": "TableCell", "children": "Revenue"},
+                {"component": "TableCell", "children": "$120k"},
+                {"component": "TableCell", "children": "$145k"}
+              ]
+            },
+            {
+              "component": "TableRow",
+              "children": [
+                {"component": "TableCell", "children": "Costs"},
+                {"component": "TableCell", "children": "$80k"},
+                {"component": "TableCell", "children": "$88k"}
+              ]
+            }
+          ]
+        },
+        {
+          "component": "TableFooter",
+          "children": [
+            {
+              "component": "TableRow",
+              "children": [
+                {"component": "TableCell", "children": "Net"},
+                {"component": "TableCell", "children": "$40k"},
+                {"component": "TableCell", "children": "$57k"}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hover",
+      "width": 400,
+      "state": "hover",
+      "props": {
+        "hasHover": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer"},
+          {"name": "Alan Turing", "role": "Researcher"}
+        ]
+      }
+    }
+  ]
+}

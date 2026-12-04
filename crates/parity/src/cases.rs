@@ -11,8 +11,8 @@ use serde_json::{Map, Value};
 
 use gpui_astryx::{
     AnyElement, AstryxValue, AutoCapitalize, Axis, Badge, BadgeVariant, Banner, BannerContainer,
-    BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Dialog,
-    DialogHeader, DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu,
+    BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ColumnWidth, ControlSize,
+    Dialog, DialogHeader, DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu,
     DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
     DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
     ElementId, ElementSize, Elevation, EnterKeyHint, FieldStatusVariant, Heading, IconButton,
@@ -24,7 +24,9 @@ use gpui_astryx::{
     SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
     SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
     SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList,
-    TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
+    TabListLayout, TabListOverflow, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
+    TableDensity, TableDividers, TableFooter, TableHeader, TableHeaderCell, TableRow,
+    TableTextOverflow, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
     prelude::FluentBuilder as _, px,
 };
 
@@ -81,6 +83,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<SideNavItemProps>("SideNavItem", true, side_nav_item),
     mapping::<SideNavCollapseButtonProps>("SideNavCollapseButton", true, side_nav_collapse_button),
     mapping::<SliderProps>("Slider", false, slider),
+    mapping::<TableProps>("Table", true, table),
 ];
 
 const fn mapping<T: DeserializeOwned>(
@@ -137,6 +140,18 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     group.push("children");
     supported.push(("DropdownMenuGroup", group));
     supported.push(("DropdownMenuDivider", Vec::new()));
+    supported.push(("TableHeader", vec!["children"]));
+    supported.push(("TableBody", vec!["children"]));
+    supported.push(("TableFooter", vec!["children"]));
+    let mut table_row = fields::<TableRowProps>().to_vec();
+    table_row.push("children");
+    supported.push(("TableRow", table_row));
+    let mut table_cell = fields::<TableCellProps>().to_vec();
+    table_cell.push("children");
+    supported.push(("TableCell", table_cell));
+    let mut table_header_cell = fields::<TableHeaderCellProps>().to_vec();
+    table_header_cell.push("children");
+    supported.push(("TableHeaderCell", table_header_cell));
     supported.push((
         "SelectorOption",
         fields::<SelectorOptionComponentProps>().to_vec(),
@@ -2264,6 +2279,259 @@ fn slider(
         .into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum TableColumnWidthProp {
+    Pixel {
+        value: f32,
+    },
+    #[serde(rename_all = "camelCase")]
+    Proportional {
+        value: f32,
+        min_width: Option<f32>,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableColumnProp {
+    key: String,
+    header: Option<String>,
+    width: Option<TableColumnWidthProp>,
+    #[serde(default)]
+    align: Astryx<TableColumnAlign>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum TableEmptyStateProp {
+    Bool(bool),
+    Element(ElementProp),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableProps {
+    data: Option<Vec<Map<String, Value>>>,
+    columns: Option<Vec<TableColumnProp>>,
+    #[serde(default)]
+    density: Astryx<TableDensity>,
+    #[serde(default)]
+    dividers: Astryx<TableDividers>,
+    #[serde(default)]
+    is_striped: bool,
+    #[serde(default)]
+    has_hover: bool,
+    #[serde(default)]
+    vertical_align: Astryx<TableVerticalAlign>,
+    #[serde(default)]
+    text_overflow: Astryx<TableTextOverflow>,
+    row_index_start: Option<usize>,
+    row_count: Option<usize>,
+    empty_state: Option<TableEmptyStateProp>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableSectionProps {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableRowProps {
+    #[serde(default)]
+    is_header_row: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableCellProps {
+    col_span: Option<usize>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableHeaderCellProps {
+    col_span: Option<usize>,
+}
+
+fn value_to_cell_text(val: Option<&Value>) -> String {
+    match val {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Number(n)) => n.to_string(),
+        Some(Value::Bool(b)) => b.to_string(),
+        Some(_) => String::new(),
+    }
+}
+
+fn build_table_cell(child: Child<'_>, parent: &ElementId, idx: usize) -> Result<TableCell, String> {
+    let cell_id = ElementId::Name(format!("{parent}-c{idx}").into());
+    match child.component {
+        "TableCell" => {
+            let p: TableCellProps = parse(child.props).map_err(|e| format!("TableCell: {e}"))?;
+            let mut kids = Children {
+                value: child.children,
+                used: false,
+            };
+            let cell = match kids.value {
+                None => TableCell::text(""),
+                Some(Value::String(s)) => TableCell::text(s.clone()),
+                Some(_) => {
+                    let mut els = kids.elements(&cell_id)?;
+                    if els.len() == 1 {
+                        TableCell::new(els.pop().unwrap())
+                    } else {
+                        TableCell::new(gpui_astryx::div().flex().items_center().children(els))
+                    }
+                }
+            };
+            Ok(match p.col_span {
+                Some(span) => cell.col_span(span),
+                None => cell,
+            })
+        }
+        "TableHeaderCell" => {
+            let p: TableHeaderCellProps =
+                parse(child.props).map_err(|e| format!("TableHeaderCell: {e}"))?;
+            let mut kids = Children {
+                value: child.children,
+                used: false,
+            };
+            let cell = match kids.value {
+                None => TableHeaderCell::text(""),
+                Some(Value::String(s)) => TableHeaderCell::text(s.clone()),
+                Some(_) => {
+                    let mut els = kids.elements(&cell_id)?;
+                    if els.len() == 1 {
+                        TableHeaderCell::new(els.pop().unwrap())
+                    } else {
+                        TableHeaderCell::new(gpui_astryx::div().flex().items_center().children(els))
+                    }
+                }
+            };
+            Ok(TableCell::from(match p.col_span {
+                Some(span) => cell.col_span(span),
+                None => cell,
+            }))
+        }
+        other => Err(format!(
+            "expected TableCell or TableHeaderCell, got {other}"
+        )),
+    }
+}
+
+fn build_table_rows(children: Option<&Value>, parent: &ElementId) -> Result<Vec<TableRow>, String> {
+    let mut kids = Children {
+        value: children,
+        used: false,
+    };
+    let rows = kids.components()?;
+    let mut out = Vec::with_capacity(rows.len());
+    for (i, row_child) in rows.into_iter().enumerate() {
+        if row_child.component != "TableRow" {
+            return Err(format!("expected TableRow, got {}", row_child.component));
+        }
+        let p: TableRowProps = parse(row_child.props).map_err(|e| format!("TableRow: {e}"))?;
+        let row_id = ElementId::Name(format!("{parent}-r{i}").into());
+        let mut cell_kids = Children {
+            value: row_child.children,
+            used: false,
+        };
+        let mut row = TableRow::new(format!("{i}")).header_row(p.is_header_row);
+        for (j, cell_child) in cell_kids.components()?.into_iter().enumerate() {
+            row = row.cell(build_table_cell(cell_child, &row_id, j)?);
+        }
+        out.push(row);
+    }
+    Ok(out)
+}
+
+fn table(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TableProps = parse(props)?;
+    let mut table = Table::new(id.clone())
+        .density(p.density.0)
+        .dividers(p.dividers.0)
+        .striped(p.is_striped)
+        .hover(p.has_hover)
+        .vertical_align(p.vertical_align.0)
+        .text_overflow(p.text_overflow.0)
+        .when_some(p.row_index_start, Table::row_index_start)
+        .when_some(p.row_count, Table::row_count);
+
+    if let Some(empty_state) = p.empty_state {
+        match empty_state {
+            TableEmptyStateProp::Bool(false) => table = table.no_empty_state(),
+            TableEmptyStateProp::Bool(true) => {}
+            TableEmptyStateProp::Element(el) => {
+                table = table.empty_state(el.build(&id, "empty")?);
+            }
+        }
+    }
+
+    let child_sections = children.components()?;
+    if !child_sections.is_empty() {
+        for (i, section) in child_sections.into_iter().enumerate() {
+            let sec_id = ElementId::Name(format!("{id}-s{i}").into());
+            let _: TableSectionProps =
+                parse(section.props).map_err(|e| format!("{}: {e}", section.component))?;
+            let rows = build_table_rows(section.children, &sec_id)?;
+            match section.component {
+                "TableHeader" => table = table.header(TableHeader::new().rows(rows)),
+                "TableBody" => table = table.body(TableBody::new().rows(rows)),
+                "TableFooter" => table = table.footer(TableFooter::new().rows(rows)),
+                other => {
+                    return Err(format!(
+                        "Table child must be TableHeader, TableBody, or TableFooter, got {other}"
+                    ));
+                }
+            }
+        }
+    } else {
+        let cols_spec = p.columns.unwrap_or_default();
+        let keys: Vec<String> = cols_spec.iter().map(|c| c.key.clone()).collect();
+        let columns: Vec<TableColumn> = cols_spec
+            .into_iter()
+            .map(|c| {
+                let header = c.header.unwrap_or_else(|| c.key.clone());
+                let mut col = TableColumn::new(c.key, header).align(c.align.0);
+                if let Some(w) = c.width {
+                    col = col.width(match w {
+                        TableColumnWidthProp::Pixel { value } => ColumnWidth::pixel(value),
+                        TableColumnWidthProp::Proportional { value, min_width } => {
+                            match min_width {
+                                Some(min) => ColumnWidth::proportional_min(value, min),
+                                None => ColumnWidth::proportional(value),
+                            }
+                        }
+                    });
+                }
+                col
+            })
+            .collect();
+        table = table.columns(columns);
+        if let Some(data) = p.data {
+            let rows: Vec<TableRow> = data
+                .into_iter()
+                .enumerate()
+                .map(|(i, item)| {
+                    let mut row = TableRow::new(format!("{i}"));
+                    for key in &keys {
+                        row = row.cell(value_to_cell_text(item.get(key)));
+                    }
+                    row
+                })
+                .collect();
+            table = table.rows(rows);
+        }
+    }
+
+    Ok(table.into_any_element())
+}
+
 /// A case's `children`: text, one child component, or a list of them.
 struct Children<'a> {
     value: Option<&'a Value>,
@@ -2371,7 +2639,8 @@ mod tests {
         InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle,
         PopoverAlignment, PopoverPlacement, ProgressBarVariant, SegmentedControlLayout,
         SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SliderValueDisplay,
-        SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow, TextColor, TextRole,
+        SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow, TableDensity, TableDividers,
+        TableTextOverflow, TableVerticalAlign, TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -2519,6 +2788,10 @@ mod tests {
             ("SelectorOption", "layout", names::<SelectorOptionLayout>()),
             ("Slider", "orientation", names::<Axis>()),
             ("Slider", "valueDisplay", names::<SliderValueDisplay>()),
+            ("Table", "density", names::<TableDensity>()),
+            ("Table", "dividers", names::<TableDividers>()),
+            ("Table", "verticalAlign", names::<TableVerticalAlign>()),
+            ("Table", "textOverflow", names::<TableTextOverflow>()),
         ];
         let mut problems = Vec::new();
         for (component, prop, ours) in checks {

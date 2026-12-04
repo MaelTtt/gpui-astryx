@@ -25,7 +25,7 @@ type Result<T, E = String> = std::result::Result<T, E>;
 
 /// Astryx components a ported component renders inside, whose theme
 /// targets count as ported: TextInput and TextArea sit in a Field.
-const COMPOSED: &[&str] = &["Field", "FieldStatus"];
+const COMPOSED: &[&str] = &["Field", "FieldStatus", "EmptyState"];
 
 /// Theme targets a ported component renders that no contract lists:
 /// RadioList's rows are Astryx `Item`s, which carry the radio's props.

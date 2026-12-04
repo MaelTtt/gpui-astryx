@@ -135,6 +135,22 @@
         "--*"
       ]
     },
+    "empty-state": {
+      "reads": [
+        "background-color"
+      ]
+    },
+    "empty-state-description": {
+      "reads": []
+    },
+    "empty-state-title": {
+      "reads": [
+        "color",
+        "font-size",
+        "font-weight",
+        "line-height"
+      ]
+    },
     "field": {
       "reads": [],
       "unread": {
@@ -378,6 +394,30 @@
       "reads": []
     },
     "tab-strip": {
+      "reads": []
+    },
+    "table": {
+      "reads": []
+    },
+    "table-body": {
+      "reads": []
+    },
+    "table-cell": {
+      "reads": []
+    },
+    "table-footer": {
+      "reads": []
+    },
+    "table-header": {
+      "reads": []
+    },
+    "table-header-cell": {
+      "reads": []
+    },
+    "table-row": {
+      "reads": []
+    },
+    "table-scroll-wrapper": {
       "reads": []
     },
     "text": {

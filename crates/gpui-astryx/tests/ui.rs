@@ -11,19 +11,20 @@ use std::{
 use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Badge, BadgeVariant, Banner,
     BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem, ColorExt as _,
-    Context, ControlSize, Dialog, DialogHeader, DialogPurpose, Divider, DividerVariant,
-    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
+    ColumnWidth, Context, ControlSize, Dialog, DialogHeader, DialogPurpose, Divider,
+    DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
     DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, ElementSize, Elevation,
     EnterKeyHint, Heading, IconButton, InputStatus, InteractiveElement as _, IntoElement,
     ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutPanel, List, ListItem, ListStyle, Modifiers, ParentElement as _, Popover,
-    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, ScrollDelta, ScrollEvent,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
-    SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
-    SideNavSection, Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade,
-    SpinnerSize, StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList,
-    TabListOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip,
-    VisualTestContext, Window,
+    LayoutHeader, LayoutPanel, List, ListItem, ListStyle, Modifiers, MouseButton,
+    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
+    ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    Selector, SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
+    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, StatefulInteractiveElement as _,
+    Styled as _, Switch, Tab, TabList, TabListOverflow, Table, TableCell, TableColumn, TableRow,
+    TableRowStatus, TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme,
+    Tooltip, VisualTestContext, Window,
     base::Root,
     div, point,
     prelude::FluentBuilder as _,
@@ -2575,6 +2576,28 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                             .end_content(Badge::new("2")),
                     ),
             )
+            .child(
+                Table::new("tbl")
+                    .striped(true)
+                    .hover(true)
+                    .selectable(true)
+                    .expandable(true)
+                    .columns([
+                        TableColumn::new("name", "Name").sortable(true),
+                        TableColumn::new("role", "Role").width(ColumnWidth::pixel(100.0)),
+                    ])
+                    .sort([TableSortEntry::ascending("name")])
+                    .rows([
+                        TableRow::new("r1")
+                            .selected(true)
+                            .expanded(true)
+                            .status(TableRowStatus::Success)
+                            .detail(Text::new("Expanded detail"))
+                            .cells([TableCell::text("Ada"), TableCell::text("Engineer")]),
+                        TableRow::new("r2")
+                            .cells([TableCell::text("Alan"), TableCell::text("Researcher")]),
+                    ]),
+            )
             .into_any_element()
     });
 
@@ -3039,4 +3062,185 @@ fn disabled_slider_refuses_keys_and_shows_disabled_message_on_focus(cx: &mut Tes
 
     press(cx, "right");
     assert_eq!(value.get(), 50.0, "disabled slider ignores arrow keys");
+}
+#[gpui::test]
+fn table_sort_header_cycles_and_supports_shift_multi_sort(cx: &mut TestAppContext) {
+    let sort = Rc::new(RefCell::new(Vec::<TableSortEntry>::new()));
+    let cx = mount_in_root(cx, {
+        let sort = sort.clone();
+        move || {
+            let current = sort.borrow().clone();
+            let s = sort.clone();
+            div()
+                .w(px(300.0))
+                .child(
+                    Table::new("sort-tbl")
+                        .columns([
+                            TableColumn::new("name", "Name")
+                                .width(ColumnWidth::pixel(150.0))
+                                .sortable(true),
+                            TableColumn::new("role", "Role")
+                                .width(ColumnWidth::pixel(150.0))
+                                .sortable(true),
+                        ])
+                        .sort(current)
+                        .multi_sort(true)
+                        .on_sort_change(move |next, _, _| {
+                            *s.borrow_mut() = next.to_vec();
+                        })
+                        .rows([TableRow::new("r1")
+                            .cells([TableCell::text("Ada"), TableCell::text("Engineer")])]),
+                )
+                .into_any_element()
+        }
+    });
+
+    // Clicking the first sortable header cycles: none -> ascending -> descending -> none.
+    click(cx, 40.0, 18.0);
+    assert_eq!(
+        *sort.borrow(),
+        vec![TableSortEntry::ascending("name")],
+        "first click sorts ascending"
+    );
+
+    click(cx, 40.0, 18.0);
+    assert_eq!(
+        *sort.borrow(),
+        vec![TableSortEntry::descending("name")],
+        "second click flips to descending"
+    );
+
+    // Shift-clicking the second sortable header appends a secondary sort key.
+    cx.simulate_mouse_move(point(px(200.0), px(18.0)), None, Modifiers::shift());
+    cx.simulate_mouse_down(
+        point(px(200.0), px(18.0)),
+        MouseButton::Left,
+        Modifiers::shift(),
+    );
+    cx.simulate_mouse_up(
+        point(px(200.0), px(18.0)),
+        MouseButton::Left,
+        Modifiers::shift(),
+    );
+    cx.run_until_parked();
+    assert_eq!(
+        *sort.borrow(),
+        vec![
+            TableSortEntry::descending("name"),
+            TableSortEntry::ascending("role"),
+        ],
+        "shift-click adds a secondary sort entry"
+    );
+
+    // Plain click on "name" clears multi-sort and transitions descending -> unsorted.
+    click(cx, 40.0, 18.0);
+    assert!(
+        sort.borrow().is_empty(),
+        "third click clears sort when allow_unsorted"
+    );
+}
+
+#[gpui::test]
+fn table_selection_checkboxes_report_row_and_select_all_changes(cx: &mut TestAppContext) {
+    let selected = Rc::new(RefCell::new(Vec::<SharedString>::new()));
+    let cx = mount_in_root(cx, {
+        let selected = selected.clone();
+        move || {
+            let sel_now = selected.borrow().clone();
+            let s_row = selected.clone();
+            let s_all = selected.clone();
+            div()
+                .w(px(320.0))
+                .child(
+                    Table::new("sel-tbl")
+                        .selectable(true)
+                        .columns([TableColumn::new("name", "Name")])
+                        .on_select_row(move |(key, next), _, _| {
+                            let mut v = s_row.borrow_mut();
+                            if *next {
+                                if !v.contains(key) {
+                                    v.push(key.clone());
+                                }
+                            } else {
+                                v.retain(|k| k != key);
+                            }
+                        })
+                        .on_select_all(move |next_all, _, _| {
+                            let mut v = s_all.borrow_mut();
+                            if *next_all {
+                                *v = vec!["r1".into(), "r2".into()];
+                            } else {
+                                v.clear();
+                            }
+                        })
+                        .rows([
+                            TableRow::new("r1")
+                                .selected(sel_now.iter().any(|k| k == "r1"))
+                                .cells([TableCell::text("Ada")]),
+                            TableRow::new("r2")
+                                .selected(sel_now.iter().any(|k| k == "r2"))
+                                .cells([TableCell::text("Alan")]),
+                        ]),
+                )
+                .into_any_element()
+        }
+    });
+
+    // First body row's checkbox sits inside the leading 36px selection column (y ~ 55px).
+    click(cx, 18.0, 55.0);
+    assert_eq!(*selected.borrow(), vec![SharedString::from("r1")]);
+
+    // Header select-all checkbox sits at (18, 18) and selects every row.
+    click(cx, 18.0, 18.0);
+    assert_eq!(
+        *selected.borrow(),
+        vec![SharedString::from("r1"), SharedString::from("r2")]
+    );
+
+    // Clicking select-all again when all rows are selected clears selection.
+    click(cx, 18.0, 18.0);
+    assert!(selected.borrow().is_empty());
+}
+
+#[gpui::test]
+fn table_expansion_toggle_reports_expand_and_shows_detail(cx: &mut TestAppContext) {
+    let expanded = Rc::new(Cell::new(false));
+    let detail_painted = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let expanded = expanded.clone();
+        let detail_painted = detail_painted.clone();
+        move || {
+            let exp = expanded.clone();
+            let painted = detail_painted.clone();
+            let is_exp = expanded.get();
+            div()
+                .w(px(320.0))
+                .child(
+                    Table::new("exp-tbl")
+                        .expandable(true)
+                        .columns([TableColumn::new("name", "Name")])
+                        .on_toggle_expand(move |(_key, next), _, _| {
+                            exp.set(*next);
+                        })
+                        .rows([TableRow::new("r1")
+                            .expanded(is_exp)
+                            .detail(
+                                div()
+                                    .on_children_prepainted(move |_, _, _| painted.set(true))
+                                    .child(Text::new("Row detail body")),
+                            )
+                            .cells([TableCell::text("Ada")])]),
+                )
+                .into_any_element()
+        }
+    });
+
+    assert!(!expanded.get());
+    assert!(!detail_painted.get(), "detail is hidden while collapsed");
+
+    // Expansion chevron button sits in the leading 40px column on row 1 (y ~ 55px).
+    click(cx, 20.0, 55.0);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(expanded.get(), "clicking chevron toggles row expanded");
+    assert!(detail_painted.get(), "detail panel renders once expanded");
 }

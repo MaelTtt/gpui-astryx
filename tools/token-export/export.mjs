@@ -306,7 +306,7 @@ function componentRules(theme, mode, tokens, warnings) {
 // box with one paint. A theme's icon registry swaps in another icon library
 // (Lucide in every published theme), so the shapes come from rendering the
 // icon each theme resolves. An icon this cannot express fails the export.
-const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight', 'check', 'search'];
+const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight', 'check', 'search', 'arrowUp', 'arrowDown', 'arrowsUpDown'];
 
 function svgTags(markup) {
   return [...markup.matchAll(/<(\w+)((?:\s+[\w:-]+="[^"]*")*)\s*\/?>/g)].map(([, tag, attrs]) => [
@@ -488,7 +488,7 @@ function exportMessages(core) {
     const folder = path.join(dir, component);
     if (!fs.statSync(folder).isDirectory()) continue;
     const keys = new Set();
-    for (const file of fs.readdirSync(folder).filter(f => f.endsWith('.generated.ts'))) {
+    for (const file of fs.readdirSync(folder, {recursive: true}).filter(f => f.endsWith('.generated.ts'))) {
       const source = fs.readFileSync(path.join(folder, file), 'utf8');
       for (const [, key] of source.matchAll(/^\s*"(@astryx\.[^"]+)":/gm)) {
         if (!(key in english)) throw new Error(`${component}/${file}: ${key} is not in locales/en.json`);
