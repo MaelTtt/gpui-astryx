@@ -1,0 +1,10 @@
+{
+  "component": "AvatarGroupOverflow",
+  "cases": [
+    {"name": "default", "props": {"count": 5}},
+    {"name": "pill", "props": {"count": 4912}},
+    {"name": "children", "props": {"count": 3}, "children": "99+"},
+    {"name": "button", "props": {"count": 8, "onClick": true}},
+    {"name": "hover", "props": {"count": 8, "onClick": true}, "state": "hover"}
+  ]
+}

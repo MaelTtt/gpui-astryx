@@ -10,25 +10,26 @@ use serde::{
 use serde_json::{Map, Value};
 
 use gpui_astryx::{
-    AnyElement, AstryxValue, AutoCapitalize, Avatar, AvatarShape, AvatarSize, AvatarStatusDot,
-    AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
-    Button, ButtonVariant, Card, CardVariant, Checkbox, ColumnWidth, ControlSize, Dialog,
-    DialogHeader, DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu,
-    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
-    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-    ElementId, ElementSize, Elevation, EnterKeyHint, FieldStatusVariant, Heading, IconButton,
-    InputStatus, InputStatusType, IntoElement as _, ItemAlign, Kbd, Layout, LayoutContent,
-    LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, List, ListDensity, ListEdge, ListItem,
-    ListStyle, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
-    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
-    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList,
-    TabListLayout, TabListOverflow, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
-    TableDensity, TableDividers, TableFooter, TableHeader, TableHeaderCell, TableRow,
-    TableRowStatus, TableSortEntry, TableTextOverflow, TableVerticalAlign, Text, TextArea,
-    TextColor, TextInput, TextRole, Tooltip, prelude::FluentBuilder as _, px,
+    AnyElement, AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow, AvatarShape,
+    AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner,
+    BannerContainer, BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ColumnWidth,
+    ControlSize, Dialog, DialogHeader, DialogPurpose, DialogVariant, Divider, DividerVariant,
+    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, ElementId, ElementSize, Elevation, EnterKeyHint, FieldStatusVariant,
+    Heading, IconButton, InputStatus, InputStatusType, IntoElement as _, ItemAlign, Kbd, Layout,
+    LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, List, ListDensity,
+    ListEdge, ListItem, ListStyle, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement,
+    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
+    Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFooter, TableHeader,
+    TableHeaderCell, TableRow, TableRowStatus, TableSortEntry, TableTextOverflow,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -53,6 +54,8 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<BadgeProps>("Badge", false, badge),
     mapping::<KbdProps>("Kbd", false, kbd),
     mapping::<AvatarProps>("Avatar", false, avatar),
+    mapping::<AvatarGroupProps>("AvatarGroup", true, avatar_group),
+    mapping::<AvatarGroupOverflowProps>("AvatarGroupOverflow", true, avatar_group_overflow),
     mapping::<BannerProps>("Banner", true, banner),
     mapping::<CardProps>("Card", true, card),
     mapping::<TextProps>("Text", true, text),
@@ -400,6 +403,10 @@ fn avatar(
     _: &mut Children<'_>,
     id: ElementId,
 ) -> Result<AnyElement, String> {
+    Ok(typed_avatar(props, id)?.into_any_element())
+}
+
+fn typed_avatar(props: &Map<String, Value>, id: ElementId) -> Result<Avatar, String> {
     let p: AvatarProps = parse(props)?;
     let status = match p.status {
         Some(status) if status.component == "AvatarStatusDot" => {
@@ -451,8 +458,87 @@ fn avatar(
             None => avatar,
         })
         .when_some(p.href, Avatar::href)
-        .when(p.on_click, |avatar| avatar.on_click(|_, _, _| {}))
-        .into_any_element())
+        .when(p.on_click, |avatar| avatar.on_click(|_, _, _| {})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct AvatarGroupProps {
+    size: Option<AvatarSizeProp>,
+    #[serde(default)]
+    shape: Astryx<AvatarShape>,
+}
+
+fn avatar_group(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: AvatarGroupProps = parse(props)?;
+    let mut group = AvatarGroup::new(id.clone())
+        .map(|group| match p.size {
+            Some(AvatarSizeProp::Named(size)) => group.size(size.0),
+            Some(AvatarSizeProp::Pixels(side)) => group.size_px(side),
+            None => group,
+        })
+        .shape(p.shape.0);
+    let faces = children.components()?;
+    let count = faces.len();
+    for (i, child) in faces.into_iter().enumerate() {
+        let child_id = ElementId::Name(format!("{id}-{i}").into());
+        match child.component {
+            "Avatar" if child.children.is_none() => {
+                let avatar =
+                    typed_avatar(child.props, child_id).map_err(|e| format!("Avatar: {e}"))?;
+                group = group.child(avatar);
+            }
+            "AvatarGroupOverflow" if i + 1 == count => {
+                let overflow = typed_avatar_group_overflow(child.props, child.children, child_id)
+                    .map_err(|e| format!("AvatarGroupOverflow: {e}"))?;
+                group = group.overflow(overflow);
+            }
+            other => {
+                return Err(format!(
+                    "a child must be an Avatar without children, or a last AvatarGroupOverflow, \
+                     got {other}"
+                ));
+            }
+        }
+    }
+    Ok(group.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct AvatarGroupOverflowProps {
+    count: usize,
+    #[serde(default)]
+    on_click: bool,
+}
+
+fn avatar_group_overflow(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    children.used = true;
+    Ok(typed_avatar_group_overflow(props, children.value, id)?.into_any_element())
+}
+
+fn typed_avatar_group_overflow(
+    props: &Map<String, Value>,
+    children: Option<&Value>,
+    id: ElementId,
+) -> Result<AvatarGroupOverflow, String> {
+    let p: AvatarGroupOverflowProps = parse(props)?;
+    let content = match children {
+        None => None,
+        Some(Value::String(text)) => Some(text.clone()),
+        Some(other) => return Err(format!("children must be text, got {other}")),
+    };
+    Ok(AvatarGroupOverflow::new(id, p.count)
+        .when_some(content, AvatarGroupOverflow::content)
+        .when(p.on_click, |overflow| overflow.on_click(|_, _, _| {})))
 }
 
 #[derive(Deserialize)]
@@ -2968,6 +3054,8 @@ mod tests {
             ("Badge", "variant", names::<BadgeVariant>()),
             ("Avatar", "size", names::<AvatarSize>()),
             ("Avatar", "shape", names::<AvatarShape>()),
+            ("AvatarGroup", "size", names::<AvatarSize>()),
+            ("AvatarGroup", "shape", names::<AvatarShape>()),
             (
                 "AvatarStatusDot",
                 "variant",

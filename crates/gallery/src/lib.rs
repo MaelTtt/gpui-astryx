@@ -409,7 +409,43 @@ impl Render for Gallery {
                             .size(AvatarSize::Lg)
                             .href("https://github.com/meta/astryx"),
                     ),
-            );
+            )
+            .child({
+                let team = [
+                    "Ada Lovelace",
+                    "Grace Hopper",
+                    "Alan Turing",
+                    "Linus Torvalds",
+                    "Margaret Hamilton",
+                    "Katherine Johnson",
+                ];
+                row()
+                    .child(
+                        AvatarGroup::new("team")
+                            .children(team[..4].iter().map(|name| Avatar::new(*name).name(*name)))
+                            .overflow(AvatarGroupOverflow::new("team-more", team.len() - 4)),
+                    )
+                    .child(
+                        AvatarGroup::new("reviewers")
+                            .size(AvatarSize::Lg)
+                            .shape(AvatarShape::Rounded)
+                            .child(
+                                Avatar::new("reviewer-ada")
+                                    .name(team[0])
+                                    .status(AvatarStatusDot::new().label("Online"))
+                                    .on_click(|_, _, _| {}),
+                            )
+                            .children(team[1..3].iter().map(|name| {
+                                Avatar::new(SharedString::from(format!("reviewer-{name}")))
+                                    .name(*name)
+                                    .on_click(|_, _, _| {})
+                            }))
+                            .overflow(
+                                AvatarGroupOverflow::new("reviewers-more", 12)
+                                    .on_click(|_, _, _| {}),
+                            ),
+                    )
+            });
 
         let controls = div()
             .flex()
@@ -1690,7 +1726,7 @@ impl Render for Gallery {
                                     ))
                                     .child(section(
                                         "Avatar",
-                                        "Initials, icon, sizes, shapes and status; hover for the name.",
+                                        "Initials, icon, sizes, shapes, status and groups; hover for the name.",
                                         avatars,
                                     ))
                                     .child(section(

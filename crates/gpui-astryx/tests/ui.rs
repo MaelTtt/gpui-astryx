@@ -9,22 +9,23 @@ use std::{
 };
 
 use gpui_astryx::{
-    ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Avatar, AvatarSize,
-    AvatarStatusDot, AvatarStatusDotVariant, Badge, BadgeVariant, Banner, BannerStatus, Button,
-    ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem, ColorExt as _, ColumnWidth, Context,
-    ControlSize, Dialog, DialogHeader, DialogPurpose, Divider, DividerVariant, DropdownMenu,
-    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant,
-    DropdownMenuRadioGroup, DropdownMenuRadioItem, ElementSize, Elevation, EnterKeyHint, Heading,
-    IconButton, InputStatus, InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent,
-    KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, List,
-    ListItem, ListStyle, Modifiers, MouseButton, ParentElement as _, Popover, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, Render, ScrollDelta, ScrollEvent,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
-    SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
-    SideNavSection, Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade,
-    SpinnerSize, StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList,
-    TabListOverflow, Table, TableCell, TableColumn, TableRow, TableRowStatus, TableSortEntry,
-    TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
+    ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Avatar, AvatarGroup,
+    AvatarGroupOverflow, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge, BadgeVariant,
+    Banner, BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem,
+    ColorExt as _, ColumnWidth, Context, ControlSize, Dialog, DialogHeader, DialogPurpose, Divider,
+    DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
+    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, ElementSize, Elevation,
+    EnterKeyHint, Heading, IconButton, InputStatus, InteractiveElement as _, IntoElement,
+    ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutPanel, List, ListItem, ListStyle, Modifiers, MouseButton,
+    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
+    ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    Selector, SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
+    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, StatefulInteractiveElement as _,
+    Styled as _, Switch, Tab, TabList, TabListOverflow, Table, TableCell, TableColumn, TableRow,
+    TableRowStatus, TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme,
+    Tooltip, VisualTestContext, Window,
     base::Root,
     div, point,
     prelude::FluentBuilder as _,
@@ -304,6 +305,110 @@ fn an_avatar_shows_its_name_on_hover_and_keyboard_focus(cx: &mut TestAppContext)
     assert!(tooltip_surface(cx).is_none(), "without a tooltip");
 }
 
+#[gpui::test]
+fn an_avatar_group_sizes_and_overlaps_its_faces(cx: &mut TestAppContext) {
+    let clicked = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let clicked = clicked.clone();
+        move || {
+            let clicked = clicked.clone();
+            AvatarGroup::new("team")
+                .size(AvatarSize::Lg)
+                .child(Avatar::new("ada").name("Ada Lovelace").size(AvatarSize::Xl))
+                .child(Avatar::new("grace").name("Grace Hopper"))
+                .overflow(
+                    AvatarGroupOverflow::new("more", 4912)
+                        .on_click(move |_, _, _| clicked.set(true)),
+                )
+                .into_any_element()
+        }
+    });
+    let rings = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let surface = cx.tokens().color.background_surface.hsla();
+        let scale = window.scale_factor();
+        let mut rings: Vec<(f32, f32, f32)> = window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter(|q| q.border_color == surface && q.border_widths.left.0 > 0.0)
+            .map(|q| {
+                (
+                    q.bounds.origin.x.0 / scale,
+                    q.bounds.size.width.0 / scale,
+                    q.bounds.size.height.0 / scale,
+                )
+            })
+            .collect();
+        rings.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // A bordered quad may be painted in pieces with the same bounds.
+        rings.dedup();
+        rings
+    });
+    // Two 48px faces and the overflow, each in a 2px ring, overlapping by 12.
+    assert_eq!(rings.len(), 3, "{rings:?}");
+    for (_, _, height) in &rings {
+        assert_eq!(*height, 52.0, "the group's size wins: {rings:?}");
+    }
+    assert_eq!(rings[0].1, 52.0);
+    assert_eq!(rings[1].0 - rings[0].0, 40.0, "faces overlap by a quarter");
+    assert_eq!(rings[2].0 - rings[1].0, 40.0);
+    assert!(
+        rings[2].1 > 52.0,
+        "a long count grows into a pill: {rings:?}"
+    );
+
+    let x = rings[2].0 + rings[2].1 / 2.0;
+    click(cx, x, 26.0);
+    assert!(clicked.get(), "the overflow is a button");
+}
+#[gpui::test]
+fn an_interactive_avatar_group_moves_focus_with_the_arrow_keys(cx: &mut TestAppContext) {
+    let clicks = Rc::new(RefCell::new(Vec::<&str>::new()));
+    let cx = mount_in_root(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let click = |name: &'static str| {
+                let clicks = clicks.clone();
+                move |_: &gpui::ClickEvent, _: &mut Window, _: &mut gpui::App| {
+                    clicks.borrow_mut().push(name)
+                }
+            };
+            AvatarGroup::new("team")
+                .child(
+                    Avatar::new("ada")
+                        .name("Ada Lovelace")
+                        .on_click(click("ada")),
+                )
+                .child(
+                    Avatar::new("grace")
+                        .name("Grace Hopper")
+                        .on_click(click("grace")),
+                )
+                .overflow(AvatarGroupOverflow::new("more", 3).on_click(click("more")))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 50);
+    assert!(
+        tooltip_surface(cx).is_some(),
+        "keyboard focus shows the name"
+    );
+    press(cx, "enter");
+    press(cx, "right");
+    press(cx, "enter");
+    press(cx, "right");
+    press(cx, "enter");
+    press(cx, "right");
+    press(cx, "enter");
+    assert_eq!(
+        *clicks.borrow(),
+        ["ada", "grace", "more", "ada"],
+        "arrows wrap"
+    );
+}
 /// The status dot's quad: the one bordered in the surface color.
 fn status_dot(cx: &mut VisualTestContext) -> gpui::Quad {
     cx.update(|window, cx| {

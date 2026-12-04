@@ -2,6 +2,7 @@
 //! sizes and token usage; behavior comes from GPUI Kit's `gpui-base`.
 
 mod avatar;
+mod avatar_group;
 mod badge;
 mod banner;
 mod button;
@@ -36,6 +37,7 @@ mod tooltip;
 mod truncate;
 
 pub use avatar::{Avatar, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant};
+pub use avatar_group::{AvatarGroup, AvatarGroupOverflow};
 pub use badge::{Badge, BadgeVariant};
 pub use banner::{Banner, BannerContainer, BannerStatus};
 pub use button::{Button, ButtonVariant, IconButton};

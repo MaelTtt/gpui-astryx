@@ -361,7 +361,7 @@ fn capture(
         // Alone, so the case's control is the first tab stop.
         page.show.set(Show::One(k));
         page.frame(cx)?;
-        tab_once(cx, handle, &page.bounds, k)?;
+        tab_once(cx, handle, &page.bounds, k, case.overlay)?;
     } else {
         let case_bounds = laid_out(&page.bounds, k)?;
         cx.update_window(handle, |_, window, cx| {
@@ -502,8 +502,19 @@ fn tab_once(
     handle: gpui_astryx::AnyWindowHandle,
     bounds: &RefCell<Vec<Bounds<Pixels>>>,
     k: usize,
+    overlay: bool,
 ) -> Result<(), String> {
+    // GPUI reports focus moves (`on_focus_in`, what opens a tooltip on
+    // keyboard focus) only in the active window, which the test platform
+    // activates from a task. Only an overlay case needs it: an active
+    // window also shows a text field's caret, which the web side hides.
+    if overlay {
+        cx.update_window(handle, |_, window, _| window.activate_window())
+            .map_err(|e| e.to_string())?;
+        cx.run_until_parked();
+    }
     cx.update_window(handle, |_, window, cx| {
+        window.render_frame(cx);
         window.key_down("tab", false, cx);
         window.key_up("tab", cx);
     })
@@ -832,13 +843,19 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
     for (n, quad) in quads {
         let border_only =
             has_border(&quad) && quad.background.as_solid().is_some_and(|c| c.a == 0.0);
+        // The box's own background first: a child may fill inside a border
+        // that also has a background behind it (a ring).
+        let same_box = |q: &Quad| q.bounds == quad.bounds && q.corner_radii == quad.corner_radii;
         let owner = border_only
             .then(|| {
-                out.iter_mut().rev().find(|(_, q)| {
-                    !has_border(q)
-                        && (q.bounds == quad.bounds && q.corner_radii == quad.corner_radii
-                            || inside_border(q, &quad))
-                })
+                let at = out
+                    .iter()
+                    .rposition(|(_, q)| !has_border(q) && same_box(q))
+                    .or_else(|| {
+                        out.iter()
+                            .rposition(|(_, q)| !has_border(q) && inside_border(q, &quad))
+                    })?;
+                Some(&mut out[at])
             })
             .flatten();
         match owner {
@@ -1141,6 +1158,26 @@ mod tests {
         assert_eq!(n, 0);
         assert_eq!(q.border_widths, Edges::all(ScaledPixels(2.0)));
         assert_eq!(q.background.as_solid(), Some(white()));
+    }
+
+    #[test]
+    fn a_border_prefers_its_own_background_over_a_fill_inside_it() {
+        // A ring: the box fills behind its border, and a child fills inside.
+        let outer = bounds(0.0, 0.0, 20.0, 20.0);
+        let own = Quad {
+            corner_radii: Corners::all(ScaledPixels(10.0)),
+            ..quad(outer, white())
+        };
+        let inner = Quad {
+            corner_radii: Corners::all(ScaledPixels(8.0)),
+            ..quad(bounds(2.0, 2.0, 16.0, 16.0), black())
+        };
+        let merged = merge_borders(vec![(0, own), (1, inner), (2, border(outer, 2.0, 10.0))]);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].1.border_widths, Edges::all(ScaledPixels(2.0)));
+        assert_eq!(merged[0].1.background.as_solid(), Some(white()));
+        assert_eq!(merged[1].1.border_widths, Edges::default());
+        assert_eq!(merged[1].1.bounds, bounds(2.0, 2.0, 16.0, 16.0));
     }
 
     #[test]

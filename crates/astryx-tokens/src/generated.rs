@@ -19,6 +19,10 @@ pub enum Component {
     Avatar,
     /// `avatar-fallback`
     AvatarFallback,
+    /// `avatar-group`
+    AvatarGroup,
+    /// `avatar-group-overflow`
+    AvatarGroupOverflow,
     /// `avatar-status-dot`
     AvatarStatusDot,
     /// `avatar-status-dot-glyph`
@@ -233,12 +237,14 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 107;
+    pub const COUNT: usize = 109;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
         Self::Avatar,
         Self::AvatarFallback,
+        Self::AvatarGroup,
+        Self::AvatarGroupOverflow,
         Self::AvatarStatusDot,
         Self::AvatarStatusDotGlyph,
         Self::Badge,
@@ -352,6 +358,8 @@ impl Component {
         match self {
             Self::Avatar => "avatar",
             Self::AvatarFallback => "avatar-fallback",
+            Self::AvatarGroup => "avatar-group",
+            Self::AvatarGroupOverflow => "avatar-group-overflow",
             Self::AvatarStatusDot => "avatar-status-dot",
             Self::AvatarStatusDotGlyph => "avatar-status-dot-glyph",
             Self::Badge => "badge",
@@ -1421,6 +1429,8 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -3883,6 +3893,8 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_LIGHT_AVATAR_RULES,
     &[],
     &[],
+    BUTTER_LIGHT_AVATAR_RULES,
+    &[],
     &[],
     BUTTER_BADGE_RULES,
     BUTTER_BANNER_RULES,
@@ -3991,6 +4003,8 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
 const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_DARK_AVATAR_RULES,
     &[],
+    &[],
+    BUTTER_DARK_AVATAR_RULES,
     &[],
     &[],
     BUTTER_BADGE_RULES,
@@ -5299,6 +5313,8 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     CHOCOLATE_LIGHT_BUTTON_RULES,
     CHOCOLATE_LIGHT_CARD_RULES,
     &[],
@@ -5395,6 +5411,8 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -7058,6 +7076,8 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     GOTHIC_AVATAR_RULES,
     &[],
     &[],
+    GOTHIC_AVATAR_RULES,
+    &[],
     &[],
     GOTHIC_BADGE_RULES,
     GOTHIC_BANNER_RULES,
@@ -8369,6 +8389,8 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     MATCHA_BUTTON_RULES,
     MATCHA_LIGHT_CARD_RULES,
     &[],
@@ -8465,6 +8487,8 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -10236,6 +10260,8 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     NEUTRAL_LIGHT_BADGE_RULES,
     &[],
     &[],
@@ -10341,6 +10367,8 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -12407,6 +12435,8 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     STONE_LIGHT_BADGE_RULES,
     STONE_LIGHT_BANNER_RULES,
     &[],
@@ -12512,6 +12542,8 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -14418,6 +14450,8 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     Y2K_LIGHT_AVATAR_RULES,
     &[],
     &[],
+    Y2K_LIGHT_AVATAR_RULES,
+    &[],
     &[],
     Y2K_LIGHT_BADGE_RULES,
     Y2K_LIGHT_BANNER_RULES,
@@ -14526,6 +14560,8 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
 const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     Y2K_DARK_AVATAR_RULES,
     &[],
+    &[],
+    Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
     Y2K_DARK_BADGE_RULES,
@@ -15322,6 +15358,12 @@ pub(crate) mod bundled {
 /// Astryx's English (`locales/en.json`, ICU MessageFormat) for the message keys the ported components name, sorted by key.
 pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ("@astryx.avatar.nameWithStatus", "{name}, {status}"),
+    (
+        "@astryx.avatarGroup.keyboardHint",
+        "Use arrow keys to move between avatars",
+    ),
+    ("@astryx.avatarGroup.label", "Avatars"),
+    ("@astryx.avatarGroup.overflow", "{count, number} more"),
     ("@astryx.banner.collapse", "Collapse"),
     ("@astryx.banner.dismiss", "Dismiss"),
     ("@astryx.banner.dismissTitled", "{dismiss} {title}"),

@@ -33,6 +33,10 @@ const INITIALS_FONT_SIZE_RATIO: f32 = 0.4;
 /// (`DefaultIcon` in Astryx's Avatar.tsx).
 const DEFAULT_ICON_RATIO: f32 = 0.6;
 
+/// The surface-colored ring around each face of an `AvatarGroup`
+/// (`BORDER_WIDTH` in Astryx's Avatar.tsx and AvatarGroupOverflow.tsx).
+pub(crate) const GROUP_RING_WIDTH: f32 = 2.0;
+
 /// Astryx's `DefaultIcon`: its path data with the smooth curves (`s`)
 /// written out as the cubic curves they stand for.
 static PERSON: Icon = Icon {
@@ -91,7 +95,7 @@ pub enum AvatarShape {
 astryx_values!(AvatarShape { Circle => "circle", Rounded => "rounded", Square => "square" });
 
 impl AvatarShape {
-    fn radius(self, t: &Tokens, side: f32) -> f32 {
+    pub(crate) fn radius(self, t: &Tokens, side: f32) -> f32 {
         match self {
             // `--radius-full` is a large length; half the side draws the
             // same circle.
@@ -388,17 +392,32 @@ fn meaningful(text: Option<SharedString>) -> Option<SharedString> {
     text.filter(|text| !text.trim().is_empty())
 }
 
+/// An avatar's side: a named size or pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Side {
+pub(crate) enum Side {
     Named(AvatarSize),
     Px(f32),
 }
 
+impl Default for Side {
+    fn default() -> Self {
+        Self::Named(AvatarSize::default())
+    }
+}
+
 impl Side {
-    fn pixels(self) -> f32 {
+    pub(crate) fn pixels(self) -> f32 {
         match self {
             Self::Named(size) => size.pixels(),
             Self::Px(px) => px,
+        }
+    }
+
+    /// The size as Astryx's theme rules name it.
+    pub(crate) fn astryx_name(self) -> SharedString {
+        match self {
+            Self::Named(size) => size.astryx_name().into(),
+            Self::Px(px) => px.to_string().into(),
         }
     }
 }
@@ -433,6 +452,8 @@ pub struct Avatar {
     tooltip: AvatarTooltip,
     href: Option<SharedString>,
     on_click: Option<ClickHandler>,
+    /// The overlap an `AvatarGroup` gives its faces, once in one.
+    group_overlap: Option<f32>,
     style: StyleRefinement,
 }
 
@@ -450,8 +471,23 @@ impl Avatar {
             tooltip: AvatarTooltip::Name,
             href: None,
             on_click: None,
+            group_overlap: None,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// A face of an `AvatarGroup`: its size and shape win, the face sits in a
+    /// surface-colored ring and overlaps the one before it by `overlap`.
+    pub(crate) fn grouped(mut self, size: Side, shape: AvatarShape, overlap: f32) -> Self {
+        self.size = size;
+        self.shape = shape;
+        self.group_overlap = Some(overlap);
+        self
+    }
+
+    /// A link or a button.
+    pub(crate) fn is_interactive(&self) -> bool {
+        self.href.is_some() || self.on_click.is_some()
     }
 
     /// The person's name: the initials when there is no image, the tooltip
@@ -600,10 +636,7 @@ impl RenderOnce for Avatar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
         let side = self.size.pixels();
-        let size_name: SharedString = match self.size {
-            Side::Named(size) => size.astryx_name().into(),
-            Side::Px(px) => px.to_string().into(),
-        };
+        let size_name = self.size.astryx_name();
         let props = [
             ("size", size_name.as_ref()),
             ("shape", self.shape.astryx_name()),
@@ -611,6 +644,16 @@ impl RenderOnce for Avatar {
         let scoped = scoped_tokens(base, Component::Avatar, &props, cx);
         let t = scoped.unwrap_or(base);
         let radius = self.shape.radius(t, side);
+        // In a group the face's ring is a border around it, outside its side.
+        let group_overlap = self.group_overlap;
+        let ring_width = if group_overlap.is_some() {
+            GROUP_RING_WIDTH
+        } else {
+            0.0
+        };
+        let outer = side + 2.0 * ring_width;
+        let outer_radius = self.shape.radius(t, outer);
+        let surface = t.color.background_surface.hsla();
 
         let name = meaningful(self.name);
         let name_label = meaningful(self.alt).or_else(|| name.clone());
@@ -634,9 +677,11 @@ impl RenderOnce for Avatar {
             AvatarTooltip::Text(text) => meaningful(Some(text)),
             AvatarTooltip::Name => name.clone(),
         };
+        let interactive = self.href.is_some() || self.on_click.is_some();
         let link = self.href;
-        let interactive = link.is_some() || self.on_click.is_some();
-        let focusable = interactive || tooltip.is_some();
+        // A static face of a group shows its tooltip to the pointer only: the
+        // group owns the keyboard.
+        let focusable = interactive || (tooltip.is_some() && group_overlap.is_none());
 
         let fallback_props = [("size", size_name.as_ref())];
         let fallback = t.component(Component::AvatarFallback, &fallback_props);
@@ -690,6 +735,21 @@ impl RenderOnce for Avatar {
             }
         };
 
+        // GPUI paints a border after the children, so the ring is a box of
+        // its own, under the status dot that sits on it.
+        let content = match group_overlap {
+            Some(_) => div()
+                .flex()
+                .flex_none()
+                .size(px(outer))
+                .when(outer_radius > 0.0, |this| this.rounded(px(outer_radius)))
+                .border(px(ring_width))
+                .border_color(surface)
+                .bg(surface)
+                .child(content)
+                .into_any_element(),
+            None => content,
+        };
         let status = self.status.map(|mut status| {
             status.avatar_size = side;
             let dot = DotTier::for_avatar(side).dot;
@@ -703,15 +763,15 @@ impl RenderOnce for Avatar {
             };
             div()
                 .absolute()
-                .left(px(start))
-                .top(px(start))
+                .left(px(ring_width + start))
+                .top(px(ring_width + start))
                 .child(status)
         });
 
         let focus = focusable.then(|| ControlFocus::new(&self.id, false, window, cx));
         let ring = focus
             .as_ref()
-            .and_then(|focus| focus.ring(t, t.focus.outline_color, radius, 0.0));
+            .and_then(|focus| focus.ring(t, t.focus.outline_color, outer_radius, 0.0));
         let locator = focus.as_ref().and_then(|focus| focus.locator(window));
         let style = self.style;
         let tooltip_id = ElementId::NamedChild(Arc::new(self.id.clone()), "tooltip".into());
@@ -723,8 +783,9 @@ impl RenderOnce for Avatar {
                 .relative()
                 .flex()
                 .flex_none()
-                .size(px(side))
-                .when(radius > 0.0, |this| this.rounded(px(radius)))
+                .size(px(outer))
+                .when(outer_radius > 0.0, |this| this.rounded(px(outer_radius)))
+                .when_some(group_overlap, |this, overlap| this.ml(px(-overlap)))
                 .track_focus(&focus.handle)
                 .when_some(accessible_name, |this, name| this.accessibility_label(name))
                 .when(link.is_some(), |this| this.role(Role::Link))
@@ -751,8 +812,9 @@ impl RenderOnce for Avatar {
                 .relative()
                 .flex()
                 .flex_none()
-                .size(px(side))
-                .when(radius > 0.0, |this| this.rounded(px(radius)))
+                .size(px(outer))
+                .when(outer_radius > 0.0, |this| this.rounded(px(outer_radius)))
+                .when_some(group_overlap, |this, overlap| this.ml(px(-overlap)))
                 .when_some(focus.as_ref(), |this, focus| {
                     this.track_focus(&focus.handle.clone().tab_index(0).tab_stop(true))
                 })
