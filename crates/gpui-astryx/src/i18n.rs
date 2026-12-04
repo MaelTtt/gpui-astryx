@@ -82,6 +82,8 @@ impl Message<'_> {
     #[must_use]
     pub fn english(&self) -> SharedString {
         match self.english_pattern() {
+            // Most messages are plain text, which needs no copy.
+            Some(pattern) if !pattern.contains(['{', '\'']) => SharedString::new_static(pattern),
             Some(pattern) => format_english(pattern, self.args).into(),
             None => SharedString::from(self.key.to_owned()),
         }

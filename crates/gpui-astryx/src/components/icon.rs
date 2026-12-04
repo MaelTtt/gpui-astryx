@@ -2,6 +2,8 @@
 //! icon set (Astryx's `getIcon`): core's solid icons, or Lucide's stroked
 //! ones in the published themes. The shapes are exported with the tokens.
 
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
+
 use astryx_tokens::{Icon, IconPaint, Icons, StrokeCap, StrokeJoin};
 use gpui::{
     Bounds, FillOptions, FillRule, Hsla, IntoElement, LineCap, LineJoin, PathBuilder, PathStyle,
@@ -133,8 +135,8 @@ fn paint(
         let [x, y] = turn(p, icon.view_box / 2.0, degrees);
         point(origin.x + px(x * scale), origin.y + px(y * scale))
     };
-    let trace = |path: &mut PathBuilder, data: &str| {
-        for command in parse(data) {
+    let trace = |path: &mut PathBuilder, data: &'static str| {
+        for &command in parsed(data).iter() {
             match command {
                 Command::Move(p) => path.move_to(at(p)),
                 Command::Line(p) => path.line_to(at(p)),
@@ -177,6 +179,21 @@ fn paint(
             }
         }
     }
+}
+
+/// The parsed commands of an icon's path data, parsed once per thread:
+/// icons repaint every frame, and their data never changes.
+fn parsed(data: &'static str) -> Rc<[Command]> {
+    thread_local! {
+        static PARSED: RefCell<HashMap<(usize, usize), Rc<[Command]>>> = RefCell::default();
+    }
+    PARSED.with(|cache| {
+        cache
+            .borrow_mut()
+            .entry((data.as_ptr() as usize, data.len()))
+            .or_insert_with(|| parse(data).into())
+            .clone()
+    })
 }
 
 /// `p` turned clockwise on screen (where y points down) by `degrees` about
