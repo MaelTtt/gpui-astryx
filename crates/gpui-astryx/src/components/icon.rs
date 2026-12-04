@@ -19,6 +19,8 @@ pub(crate) enum Glyph {
     ChevronDown,
     ChevronLeft,
     ChevronRight,
+    Check,
+    Search,
 }
 
 impl Glyph {
@@ -33,6 +35,8 @@ impl Glyph {
             Self::ChevronDown => &icons.chevron_down,
             Self::ChevronLeft => &icons.chevron_left,
             Self::ChevronRight => &icons.chevron_right,
+            Self::Check => &icons.check,
+            Self::Search => &icons.search,
         }
     }
 }

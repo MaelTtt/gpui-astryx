@@ -151,7 +151,10 @@
       ]
     },
     "field-status-icon": {
-      "reads": []
+      "reads": [
+        "color",
+        "font-size"
+      ]
     },
     "heading": {
       "reads": [
@@ -257,6 +260,51 @@
         "box-shadow",
         "height"
       ]
+    },
+    "selector": {
+      "reads": [
+        "--*",
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style",
+        "border-width",
+        "color",
+        "padding",
+        "padding-block",
+        "padding-inline"
+      ]
+    },
+    "selector-check": {
+      "reads": []
+    },
+    "selector-empty-state": {
+      "reads": []
+    },
+    "selector-indicator-icon": {
+      "reads": [
+        "color",
+        "font-size"
+      ]
+    },
+    "selector-option": {
+      "reads": []
+    },
+    "selector-option-row": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "selector-popup": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "selector-search": {
+      "reads": []
+    },
+    "selector-section-heading": {
+      "reads": []
     },
     "spinner": {
       "reads": []

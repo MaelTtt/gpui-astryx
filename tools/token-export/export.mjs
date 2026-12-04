@@ -184,6 +184,12 @@ const PROPERTY_KINDS = {
   boxShadow: 'shadow',
 };
 const STATES = new Set([':hover', ':active', ':focus-visible']);
+// Rules guarded against an InputGroup ancestor apply unconditionally while
+// InputGroup is not ported; components gate hover on disabled/readonly.
+const STATE_ALIASES = new Map([
+  [':not(.astryx-input-group *)', null],
+  [':hover:not([data-disabled], [data-readonly], .astryx-input-group *)', ':hover'],
+]);
 
 const kebab = s => (s.startsWith('--') ? s : s.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`));
 
@@ -266,6 +272,8 @@ function componentRules(theme, mode, tokens, warnings) {
           if (prop.startsWith(':')) {
             if (STATES.has(prop)) {
               blocks.push([prop, value]);
+            } else if (STATE_ALIASES.has(prop)) {
+              blocks.push([STATE_ALIASES.get(prop), value]);
             } else if (/\s/.test(prop)) {
               // A rule for the component inside some ancestor (a colored
               // card): components here do not see their ancestors.
@@ -298,7 +306,7 @@ function componentRules(theme, mode, tokens, warnings) {
 // box with one paint. A theme's icon registry swaps in another icon library
 // (Lucide in every published theme), so the shapes come from rendering the
 // icon each theme resolves. An icon this cannot express fails the export.
-const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight'];
+const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight', 'check', 'search'];
 
 function svgTags(markup) {
   return [...markup.matchAll(/<(\w+)((?:\s+[\w:-]+="[^"]*")*)\s*\/?>/g)].map(([, tag, attrs]) => [

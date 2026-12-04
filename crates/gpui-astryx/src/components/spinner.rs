@@ -162,6 +162,15 @@ impl Spinner {
         self
     }
 
+    /// Restart the shared spinner phase at zero (used by parity captures
+    /// after advancing the headless clock past overlay entrance animations).
+    #[doc(hidden)]
+    pub fn reset_clock(cx: &mut App) {
+        if cx.has_global::<SpinnerClock>() {
+            cx.remove_global::<SpinnerClock>();
+        }
+    }
+
     /// Paint the arc and the track in these colors, the track's opacity
     /// already applied: for a component that works out what a faded group
     /// shows (a disabled loading [`Button`]).

@@ -254,6 +254,9 @@ pub(crate) fn render(
         cx.update(|cx| {
             Theme::set_theme(theme, cx);
             Theme::set_mode(mode, cx);
+            // Overlay captures advance the mock clock past entrance animations;
+            // reset spinner phase so the next theme matches Chrome's frozen 0°.
+            gpui_astryx::Spinner::reset_clock(cx);
         });
         let dir = out.join(crate::combos::stem(theme, mode));
         fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;

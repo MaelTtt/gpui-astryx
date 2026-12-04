@@ -36,6 +36,9 @@ pub struct Gallery {
     show_owner: bool,
     show_size: bool,
     sort: SharedString,
+    fruit: Option<SharedString>,
+    timezone: Option<SharedString>,
+    sort_by: SharedString,
 }
 
 impl Default for Gallery {
@@ -75,6 +78,9 @@ impl Gallery {
             show_owner: true,
             show_size: false,
             sort: "newest".into(),
+            fruit: Some("apple".into()),
+            timezone: Some("utc".into()),
+            sort_by: "Newest".into(),
         }
     }
 
@@ -953,6 +959,86 @@ impl Render for Gallery {
                 cx.notify();
             })
         };
+        let selectors = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .w(px(320.0))
+            .child(
+                Selector::new("sel-fruit", "Favorite food")
+                    .description("Sections, descriptions and a clear button.")
+                    .has_clear(true)
+                    .when_some(self.fruit.clone(), Selector::value)
+                    .options([
+                        SelectorEntry::Section(SelectorSection::new().title("Fruit").options([
+                            SelectorOption::new("apple", "Apple").description("Crisp and sweet"),
+                            SelectorOption::new("banana", "Banana"),
+                            SelectorOption::new("pear", "Pear").disabled(true),
+                        ])),
+                        SelectorEntry::Divider,
+                        SelectorEntry::Section(
+                            SelectorSection::new()
+                                .title("Grain")
+                                .options([SelectorOption::new("oats", "Oats")]),
+                        ),
+                    ])
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.fruit = Some(value.clone());
+                        cx.notify();
+                    }))
+                    .on_clear(cx.listener(|this, _, _, cx| {
+                        this.fruit = None;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Selector::new("sel-tz", "Timezone (searchable)")
+                    .has_search(true)
+                    .when_some(self.timezone.clone(), Selector::value)
+                    .options([
+                        SelectorOption::new("utc", "UTC"),
+                        SelectorOption::new("est", "Eastern (US)"),
+                        SelectorOption::new("pst", "Pacific (US)"),
+                        SelectorOption::new("cet", "Central European"),
+                        SelectorOption::new("jst", "Japan Standard"),
+                    ])
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.timezone = Some(value.clone());
+                        cx.notify();
+                    })),
+            )
+            .child(
+                row()
+                    .child(
+                        Selector::new("sel-sort", "Sort")
+                            .label_hidden(true)
+                            .variant(SelectorVariant::Secondary)
+                            .value(self.sort_by.clone())
+                            .options(["Newest", "Oldest", "Name"])
+                            .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                                this.sort_by = value.clone();
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Selector::new("sel-sort-ghost", "Sort ghost")
+                            .label_hidden(true)
+                            .variant(SelectorVariant::Ghost)
+                            .value(self.sort_by.clone())
+                            .options(["Newest", "Oldest", "Name"])
+                            .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                                this.sort_by = value.clone();
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                Selector::new("sel-status", "Workspace")
+                    .size(ElementSize::Sm)
+                    .status(InputStatus::error("Pick a workspace."))
+                    .options(["Design", "Core"]),
+            );
+
         let menus = div()
             .flex()
             .flex_col()
@@ -1180,6 +1266,11 @@ impl Render for Gallery {
                                         "Popover",
                                         "Click a trigger or press Enter; Escape closes.",
                                         popovers,
+                                    ))
+                                    .child(section(
+                                        "Selector",
+                                        "Controlled dropdown field; arrows, typeahead, search and clear.",
+                                        selectors,
                                     ))
                                     .child(section(
                                         "DropdownMenu",

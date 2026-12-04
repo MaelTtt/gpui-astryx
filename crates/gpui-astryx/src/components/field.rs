@@ -4,7 +4,10 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 
-use super::{AstryxValue as _, InputStatusType};
+use super::{
+    AstryxValue as _, InputStatusType, astryx_values,
+    icon::{Glyph, current_color_icon},
+};
 use crate::{
     AstryxStyled as _,
     i18n::translate,
@@ -43,6 +46,24 @@ impl Optionality {
     }
 }
 
+/// How a field's status message is shown.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum FieldStatusVariant {
+    /// Overlaps the lower corners of a bordered input.
+    #[default]
+    Attached,
+    /// Separate rounded box with a leading status icon below the control.
+    Detached,
+    /// Message is exposed in a tooltip on the control's status icon.
+    Tooltip,
+}
+
+astryx_values!(FieldStatusVariant {
+    Attached => "attached",
+    Detached => "detached",
+    Tooltip => "tooltip",
+});
+
 /// A status message attached under a bordered control, as Astryx's
 /// `FieldStatus` with `variant="attached"` draws it.
 pub(crate) struct AttachedStatus {
@@ -53,8 +74,17 @@ pub(crate) struct AttachedStatus {
     pub overlap: f32,
 }
 
+/// Either an attached or detached `FieldStatus` box.
+pub(crate) enum FieldStatusBox {
+    Attached(AttachedStatus),
+    Detached {
+        status: InputStatusType,
+        message: SharedString,
+    },
+}
+
 /// Astryx's `Field`: a label, and an optional description under it, above a
-/// control, with an optional status message attached under the control. With
+/// control, with an optional status message under the control. With
 /// `label_hidden` only the control (and status) is drawn; the caller keeps
 /// the label as the control's accessible name.
 pub(crate) struct Field {
@@ -63,7 +93,7 @@ pub(crate) struct Field {
     pub label_hidden: bool,
     pub disabled: bool,
     pub optionality: Optionality,
-    pub status: Option<AttachedStatus>,
+    pub status: Option<FieldStatusBox>,
 }
 
 impl Field {
@@ -80,17 +110,24 @@ impl Field {
 
     pub(crate) fn render(self, control: impl IntoElement, cx: &App) -> Div {
         let t = cx.tokens();
-        let control = match self.status {
-            None => control.into_any_element(),
+        let (control, detached) = match self.status {
+            None => (control.into_any_element(), None),
             // The message box comes first so the control paints over the
             // part it reaches behind; the reversed column still shows it
             // below.
-            Some(status) => div()
-                .flex()
-                .flex_col_reverse()
-                .child(attached_status(status, cx))
-                .child(control)
-                .into_any_element(),
+            Some(FieldStatusBox::Attached(status)) => (
+                div()
+                    .flex()
+                    .flex_col_reverse()
+                    .child(attached_status(status, cx))
+                    .child(control)
+                    .into_any_element(),
+                None,
+            ),
+            Some(FieldStatusBox::Detached { status, message }) => (
+                control.into_any_element(),
+                Some(detached_status(status, message, cx)),
+            ),
         };
         div()
             .flex()
@@ -113,6 +150,7 @@ impl Field {
                 )
             })
             .child(control)
+            .children(detached)
     }
 }
 
@@ -205,4 +243,50 @@ fn attached_status(status: AttachedStatus, cx: &App) -> Div {
         .type_style(&t.text.supporting)
         .font_weight(FontWeight(t.font.weight.normal))
         .child(status.message)
+}
+
+fn detached_status(status: InputStatusType, message: SharedString, cx: &App) -> Div {
+    let t = cx.tokens();
+    let c = &t.color;
+    let (fill, on_fill, glyph) = match status {
+        InputStatusType::Warning => (c.warning_muted, c.on_warning_muted, Glyph::Warning),
+        InputStatusType::Error => (c.error_muted, c.on_error_muted, Glyph::Error),
+        InputStatusType::Success => (c.success_muted, c.on_success_muted, Glyph::Success),
+    };
+    let props = [("type", status.astryx_name()), ("variant", "detached")];
+    let themed = t.component(Component::FieldStatus, &props);
+    let on_fill = themed.color(Property::Color, on_fill).unwrap_or(on_fill);
+    let fill = themed
+        .color(Property::BackgroundColor, on_fill)
+        .unwrap_or(fill);
+    let icon_props = [("type", status.astryx_name())];
+    let icon_themed = t.component(Component::FieldStatusIcon, &icon_props);
+    let icon_color = icon_themed
+        .color(Property::Color, on_fill)
+        .unwrap_or(on_fill);
+    let icon_size = icon_themed.length(Property::FontSize).unwrap_or(16.0);
+    let icons = &cx.theme().astryx().icons;
+    div()
+        .mt(px(t.space.s1))
+        .py(px(t.space.s2))
+        .px(px(t.space.s2))
+        .rounded(px(t.radius.element))
+        .bg(fill.hsla())
+        .text_color(on_fill.hsla())
+        .font_stack(cx.theme().body_font())
+        .type_style(&t.text.supporting)
+        .font_weight(FontWeight(t.font.weight.normal))
+        .flex()
+        .items_start()
+        .gap(px(t.space.s1))
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .h(px(t.text.supporting.line_height()))
+                .text_color(icon_color.hsla())
+                .child(current_color_icon(glyph.of(icons), icon_size, 0.0)),
+        )
+        .child(div().flex_1().min_w_0().child(message))
 }

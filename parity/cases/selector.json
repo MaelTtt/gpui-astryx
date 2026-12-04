@@ -1,0 +1,272 @@
+{
+  "component": "Selector",
+  "cases": [
+    {
+      "name": "placeholder",
+      "props": {
+        "label": "Fruit",
+        "options": ["Apple", "Banana", "Orange"],
+        "width": 220
+      }
+    },
+    {
+      "name": "selected",
+      "props": {
+        "label": "Fruit",
+        "options": ["Apple", "Banana", "Orange"],
+        "value": "Banana",
+        "width": 220
+      }
+    },
+    {
+      "name": "small",
+      "props": {
+        "label": "Fruit",
+        "options": ["Apple", "Banana"],
+        "value": "Apple",
+        "size": "sm",
+        "width": 220
+      }
+    },
+    {
+      "name": "large",
+      "props": {
+        "label": "Fruit",
+        "options": ["Apple", "Banana"],
+        "value": "Apple",
+        "size": "lg",
+        "width": 220
+      }
+    },
+    {
+      "name": "secondary",
+      "props": {
+        "label": "Sort",
+        "isLabelHidden": true,
+        "variant": "secondary",
+        "options": ["Newest", "Oldest"],
+        "value": "Newest"
+      }
+    },
+    {
+      "name": "ghost",
+      "props": {
+        "label": "Sort",
+        "isLabelHidden": true,
+        "variant": "ghost",
+        "options": ["Newest", "Oldest"],
+        "value": "Newest"
+      }
+    },
+    {
+      "name": "description-optional",
+      "props": {
+        "label": "Timezone",
+        "description": "Used for scheduled reports",
+        "isOptional": true,
+        "placeholder": "Pick a timezone",
+        "options": ["UTC", "Pacific"],
+        "width": 240
+      }
+    },
+    {
+      "name": "required",
+      "props": {
+        "label": "Country",
+        "isRequired": true,
+        "options": ["Canada", "France"],
+        "value": "France",
+        "width": 220
+      }
+    },
+    {
+      "name": "disabled",
+      "props": {
+        "label": "Role",
+        "options": ["Editor", "Viewer"],
+        "value": "Viewer",
+        "isDisabled": true,
+        "width": 220
+      }
+    },
+    {
+      "name": "readonly",
+      "props": {
+        "label": "Plan",
+        "options": ["Starter", "Team"],
+        "value": "Team",
+        "isReadOnly": true,
+        "width": 220
+      }
+    },
+    {
+      "name": "clearable",
+      "props": {
+        "label": "Owner",
+        "options": ["Mina", "Theo"],
+        "value": "Mina",
+        "hasClear": true,
+        "width": 220
+      }
+    },
+    {
+      "name": "loading",
+      "props": {
+        "label": "Region",
+        "options": ["East", "West"],
+        "value": "East",
+        "isLoading": true,
+        "width": 220
+      }
+    },
+    {
+      "name": "error",
+      "props": {
+        "label": "Workspace",
+        "options": ["Design", "Core"],
+        "status": {"type": "error", "message": "Pick a workspace."},
+        "width": 220
+      }
+    },
+    {
+      "name": "warning",
+      "props": {
+        "label": "Channel",
+        "options": ["Stable", "Beta"],
+        "value": "Beta",
+        "status": {"type": "warning", "message": "Beta builds change daily."},
+        "width": 220
+      }
+    },
+    {
+      "name": "success-detached",
+      "props": {
+        "label": "Tier",
+        "variant": "secondary",
+        "options": ["Free", "Pro"],
+        "value": "Pro",
+        "status": {"type": "success", "message": "Saved."},
+        "width": 220
+      }
+    },
+    {
+      "name": "focus",
+      "state": "focus",
+      "props": {
+        "label": "Fruit",
+        "options": ["Apple", "Banana"],
+        "value": "Apple",
+        "width": 220
+      }
+    },
+    {
+      "name": "open-below",
+      "overlay": true,
+      "props": {
+        "label": "Fruit",
+        "options": ["Apple", "Banana", "Orange"],
+        "value": "Banana",
+        "placement": "below",
+        "isDefaultOpen": true,
+        "width": 220
+      }
+    },
+    {
+      "name": "open-small",
+      "overlay": true,
+      "props": {
+        "label": "Fruit",
+        "options": ["Apple", "Banana"],
+        "value": "Apple",
+        "size": "sm",
+        "placement": "below",
+        "isDefaultOpen": true,
+        "width": 220
+      }
+    },
+    {
+      "name": "open-sections",
+      "overlay": true,
+      "props": {
+        "label": "Food",
+        "options": [
+          {"type": "section", "title": "Fruit", "options": [
+            {"value": "apple", "label": "Apple", "description": "Crisp and sweet"},
+            {"value": "pear", "label": "Pear", "disabled": true}
+          ]},
+          {"type": "divider"},
+          {"type": "section", "title": "Grain", "options": [
+            {"value": "oats", "label": "Oats"}
+          ]}
+        ],
+        "value": "apple",
+        "placement": "below",
+        "isDefaultOpen": true,
+        "width": 240
+      }
+    },
+    {
+      "name": "open-indicator-start",
+      "overlay": true,
+      "props": {
+        "label": "Fruit",
+        "options": ["Apple", "Banana", "Orange"],
+        "value": "Banana",
+        "indicatorPosition": "start",
+        "placement": "below",
+        "isDefaultOpen": true,
+        "width": 220
+      }
+    },
+    {
+      "name": "open-empty",
+      "overlay": true,
+      "props": {
+        "label": "Fruit",
+        "options": [],
+        "placement": "below",
+        "isDefaultOpen": true,
+        "width": 220
+      }
+    },
+    {
+      "name": "open-search",
+      "overlay": true,
+      "props": {
+        "label": "Fruit",
+        "options": ["Apple", "Banana", "Orange"],
+        "value": "Apple",
+        "hasSearch": true,
+        "placement": "below",
+        "isDefaultOpen": true,
+        "width": 320
+      }
+    },
+    {
+      "name": "open-secondary",
+      "overlay": true,
+      "props": {
+        "label": "Sort",
+        "isLabelHidden": true,
+        "variant": "secondary",
+        "options": ["Newest", "Oldest"],
+        "value": "Newest",
+        "placement": "below",
+        "isDefaultOpen": true
+      }
+    },
+    {
+      "name": "open-keyboard-focus",
+      "overlay": true,
+      "state": "focus",
+      "keys": ["ArrowDown"],
+      "props": {
+        "label": "Fruit",
+        "options": ["Apple", "Banana", "Orange"],
+        "value": "Apple",
+        "placement": "below",
+        "width": 220
+      }
+    }
+  ]
+}

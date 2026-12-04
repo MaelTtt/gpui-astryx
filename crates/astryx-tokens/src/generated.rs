@@ -127,6 +127,24 @@ pub enum Component {
     SegmentedControl,
     /// `segmented-control-item`
     SegmentedControlItem,
+    /// `selector`
+    Selector,
+    /// `selector-check`
+    SelectorCheck,
+    /// `selector-empty-state`
+    SelectorEmptyState,
+    /// `selector-indicator-icon`
+    SelectorIndicatorIcon,
+    /// `selector-option`
+    SelectorOption,
+    /// `selector-option-row`
+    SelectorOptionRow,
+    /// `selector-popup`
+    SelectorPopup,
+    /// `selector-search`
+    SelectorSearch,
+    /// `selector-section-heading`
+    SelectorSectionHeading,
     /// `spinner`
     Spinner,
     /// `switch`
@@ -169,7 +187,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 75;
+    pub const COUNT: usize = 84;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -229,6 +247,15 @@ impl Component {
         Self::RadioListItem,
         Self::SegmentedControl,
         Self::SegmentedControlItem,
+        Self::Selector,
+        Self::SelectorCheck,
+        Self::SelectorEmptyState,
+        Self::SelectorIndicatorIcon,
+        Self::SelectorOption,
+        Self::SelectorOptionRow,
+        Self::SelectorPopup,
+        Self::SelectorSearch,
+        Self::SelectorSectionHeading,
         Self::Spinner,
         Self::Switch,
         Self::SwitchField,
@@ -310,6 +337,15 @@ impl Component {
             Self::RadioListItem => "radio-list-item",
             Self::SegmentedControl => "segmented-control",
             Self::SegmentedControlItem => "segmented-control-item",
+            Self::Selector => "selector",
+            Self::SelectorCheck => "selector-check",
+            Self::SelectorEmptyState => "selector-empty-state",
+            Self::SelectorIndicatorIcon => "selector-indicator-icon",
+            Self::SelectorOption => "selector-option",
+            Self::SelectorOptionRow => "selector-option-row",
+            Self::SelectorPopup => "selector-popup",
+            Self::SelectorSearch => "selector-search",
+            Self::SelectorSectionHeading => "selector-section-heading",
             Self::Spinner => "spinner",
             Self::Switch => "switch",
             Self::SwitchField => "switch-field",
@@ -1246,8 +1282,35 @@ const DEFAULT_ICONS: Icons = Icons {
         },
         paths: &["M9 6l6 6-6 6"],
     },
+    check: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M5 13l4 4L19 7"],
+    },
+    search: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z", "M21 21l-4.35-4.35"],
+    },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -2179,6 +2242,24 @@ const BUTTER_ICONS: Icons = Icons {
             join: StrokeJoin::Round,
         },
         paths: &["m9 18 6-6-6-6"],
+    },
+    check: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M20 6 9 17l-5-5"],
+    },
+    search: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["m21 21-4.34-4.34", "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z"],
     },
 };
 const BADGE_0: &[Declaration] = &[
@@ -3208,6 +3289,158 @@ const BUTTER_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRu
     state: None,
     declarations: BANNER_CONTENT_1,
 }];
+const SELECTOR_0: &[Declaration] = &[
+    Declaration {
+        property: Property::PaddingBlock,
+        value: StyleValue::Lengths(&[8.0]),
+    },
+    Declaration {
+        property: Property::PaddingInline,
+        value: StyleValue::Lengths(&[12.0]),
+    },
+    Declaration {
+        property: Property::BorderColor,
+        value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
+    },
+];
+const SELECTOR_1: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-success"),
+        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-success"),
+        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+    },
+];
+const SELECTOR_2: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-warning"),
+        value: StyleValue::Color(Color::rgba(0x958500FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-warning"),
+        value: StyleValue::Color(Color::rgba(0x958500FF)),
+    },
+];
+const SELECTOR_3: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-error"),
+        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-error"),
+        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+    },
+];
+const SELECTOR_4: &[Declaration] = &[
+    Declaration {
+        property: Property::PaddingBlock,
+        value: StyleValue::Lengths(&[8.0]),
+    },
+    Declaration {
+        property: Property::PaddingInline,
+        value: StyleValue::Lengths(&[12.0]),
+    },
+    Declaration {
+        property: Property::BorderColor,
+        value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
+    },
+];
+const SELECTOR_5: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-success"),
+        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-success"),
+        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+    },
+];
+const SELECTOR_6: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-warning"),
+        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-warning"),
+        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+    },
+];
+const BUTTER_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: SELECTOR_0,
+    },
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: SELECTOR_1,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: SELECTOR_2,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: SELECTOR_3,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_1,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_2,
+    },
+    ComponentRule {
+        when: &[("variant", "input")],
+        state: None,
+        declarations: BANNER_CONTENT_0,
+    },
+];
+const BUTTER_DARK_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: SELECTOR_4,
+    },
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: SELECTOR_5,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: SELECTOR_6,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: SELECTOR_3,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_5,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_6,
+    },
+    ComponentRule {
+        when: &[("variant", "input")],
+        state: None,
+        declarations: BANNER_CONTENT_1,
+    },
+];
 const TEXT_0: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
@@ -3409,36 +3642,6 @@ const TEXT_AREA_0: &[Declaration] = &[
 ];
 const TEXT_AREA_1: &[Declaration] = &[
     Declaration {
-        property: Property::Token("--color-border-success"),
-        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-success"),
-        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
-    },
-];
-const TEXT_AREA_2: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-warning"),
-        value: StyleValue::Color(Color::rgba(0x958500FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-warning"),
-        value: StyleValue::Color(Color::rgba(0x958500FF)),
-    },
-];
-const TEXT_AREA_3: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-error"),
-        value: StyleValue::Color(Color::rgba(0xE56241FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-error"),
-        value: StyleValue::Color(Color::rgba(0xE56241FF)),
-    },
-];
-const TEXT_AREA_4: &[Declaration] = &[
-    Declaration {
         property: Property::Token("--color-text-primary"),
         value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
     },
@@ -3463,26 +3666,6 @@ const TEXT_AREA_4: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
     },
 ];
-const TEXT_AREA_5: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-success"),
-        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-success"),
-        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
-    },
-];
-const TEXT_AREA_6: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-warning"),
-        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-warning"),
-        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
-    },
-];
 const BUTTER_LIGHT_TEXT_AREA_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
@@ -3492,39 +3675,39 @@ const BUTTER_LIGHT_TEXT_AREA_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: TEXT_AREA_1,
+        declarations: SELECTOR_1,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: TEXT_AREA_2,
+        declarations: SELECTOR_2,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: TEXT_AREA_3,
+        declarations: SELECTOR_3,
     },
 ];
 const BUTTER_DARK_TEXT_AREA_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: TEXT_AREA_4,
+        declarations: TEXT_AREA_1,
     },
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: TEXT_AREA_5,
+        declarations: SELECTOR_5,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: TEXT_AREA_6,
+        declarations: SELECTOR_6,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: TEXT_AREA_3,
+        declarations: SELECTOR_3,
     },
 ];
 const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
@@ -3584,6 +3767,15 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
+    BUTTER_LIGHT_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    BUTTER_LIGHT_BANNER_CONTENT_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -3661,6 +3853,15 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_DARK_SEGMENTED_CONTROL_ITEM_RULES,
+    BUTTER_DARK_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    BUTTER_DARK_BANNER_CONTENT_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -4748,6 +4949,16 @@ const CHOCOLATE_HEADING_RULES: &[ComponentRule] = &[
         declarations: HEADING_17,
     },
 ];
+const CHOCOLATE_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "secondary")],
+    state: None,
+    declarations: BUTTON_10,
+}];
+const CHOCOLATE_DARK_SELECTOR_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "secondary")],
+    state: None,
+    declarations: BUTTON_11,
+}];
 const TEXT_7: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
@@ -4916,6 +5127,15 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    CHOCOLATE_LIGHT_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -4985,6 +5205,15 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    CHOCOLATE_DARK_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -6364,6 +6593,18 @@ const GOTHIC_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: BANNER_CONTENT_2,
 }];
+const GOTHIC_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_12,
+    },
+    ComponentRule {
+        when: &[("variant", "input")],
+        state: None,
+        declarations: BANNER_CONTENT_2,
+    },
+];
 const TEXT_10: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
@@ -6609,6 +6850,15 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     GOTHIC_SEGMENTED_CONTROL_ITEM_RULES,
+    GOTHIC_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    GOTHIC_BANNER_CONTENT_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -7891,6 +8141,15 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     MATCHA_TEXT_RULES,
     &[],
     &[],
@@ -7931,6 +8190,15 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_HEADING_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -9691,6 +9959,15 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     NEUTRAL_SEGMENTED_CONTROL_RULES,
     NEUTRAL_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     NEUTRAL_LIGHT_SWITCH_RULES,
     &[],
     &[],
@@ -9767,6 +10044,15 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     NEUTRAL_SEGMENTED_CONTROL_RULES,
     NEUTRAL_DARK_SEGMENTED_CONTROL_ITEM_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     NEUTRAL_DARK_SWITCH_RULES,
     &[],
@@ -11486,6 +11772,120 @@ const STONE_DARK_PROGRESS_BAR_TRACK_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: PROGRESS_BAR_TRACK_3,
 }];
+const SELECTOR_7: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-success"),
+        value: StyleValue::Color(Color::rgba(0x609757FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-success"),
+        value: StyleValue::Color(Color::rgba(0x609757FF)),
+    },
+];
+const SELECTOR_8: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-warning"),
+        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-warning"),
+        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+    },
+];
+const SELECTOR_9: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-error"),
+        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-error"),
+        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+    },
+];
+const SELECTOR_10: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-success"),
+        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-success"),
+        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+    },
+];
+const SELECTOR_11: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-warning"),
+        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-warning"),
+        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+    },
+];
+const SELECTOR_12: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-error"),
+        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-error"),
+        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+    },
+];
+const STONE_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: SELECTOR_7,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: SELECTOR_8,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: SELECTOR_9,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_15,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_16,
+    },
+];
+const STONE_DARK_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: SELECTOR_10,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: SELECTOR_11,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: SELECTOR_12,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_17,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_18,
+    },
+];
 const SWITCH_2: &[Declaration] = &[Declaration {
     property: Property::Token("--color-background-gray"),
     value: StyleValue::Color(Color::rgba(0xD4D3DDFF)),
@@ -11592,98 +11992,38 @@ const STONE_TEXT_RULES: &[ComponentRule] = &[
         declarations: HEADING_53,
     },
 ];
-const TEXT_AREA_7: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-success"),
-        value: StyleValue::Color(Color::rgba(0x609757FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-success"),
-        value: StyleValue::Color(Color::rgba(0x609757FF)),
-    },
-];
-const TEXT_AREA_8: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-warning"),
-        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-warning"),
-        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
-    },
-];
-const TEXT_AREA_9: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-error"),
-        value: StyleValue::Color(Color::rgba(0xA98984FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-error"),
-        value: StyleValue::Color(Color::rgba(0xA98984FF)),
-    },
-];
-const TEXT_AREA_10: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-success"),
-        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-success"),
-        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
-    },
-];
-const TEXT_AREA_11: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-warning"),
-        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-warning"),
-        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
-    },
-];
-const TEXT_AREA_12: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-error"),
-        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-error"),
-        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
-    },
-];
 const STONE_LIGHT_TEXT_AREA_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: TEXT_AREA_7,
+        declarations: SELECTOR_7,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: TEXT_AREA_8,
+        declarations: SELECTOR_8,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: TEXT_AREA_9,
+        declarations: SELECTOR_9,
     },
 ];
 const STONE_DARK_TEXT_AREA_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: TEXT_AREA_10,
+        declarations: SELECTOR_10,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: TEXT_AREA_11,
+        declarations: SELECTOR_11,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: TEXT_AREA_12,
+        declarations: SELECTOR_12,
     },
 ];
 const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
@@ -11737,6 +12077,15 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     STONE_LIGHT_PROGRESS_BAR_FILL_RULES,
     STONE_LIGHT_PROGRESS_BAR_MARK_RULES,
     STONE_LIGHT_PROGRESS_BAR_TRACK_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    STONE_LIGHT_SELECTOR_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -11814,6 +12163,15 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     STONE_DARK_PROGRESS_BAR_FILL_RULES,
     STONE_DARK_PROGRESS_BAR_MARK_RULES,
     STONE_DARK_PROGRESS_BAR_TRACK_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    STONE_DARK_SELECTOR_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -13429,6 +13787,40 @@ const Y2K_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule 
     state: None,
     declarations: BANNER_CONTENT_4,
 }];
+const Y2K_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_21,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_22,
+    },
+    ComponentRule {
+        when: &[("variant", "input")],
+        state: None,
+        declarations: BANNER_CONTENT_3,
+    },
+];
+const Y2K_DARK_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_27,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_28,
+    },
+    ComponentRule {
+        when: &[("variant", "input")],
+        state: None,
+        declarations: BANNER_CONTENT_4,
+    },
+];
 const TEXT_26: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
@@ -13657,6 +14049,15 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
+    Y2K_LIGHT_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    Y2K_LIGHT_BANNER_CONTENT_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -13734,6 +14135,15 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_DARK_SEGMENTED_CONTROL_ITEM_RULES,
+    Y2K_DARK_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    Y2K_DARK_BANNER_CONTENT_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -14456,6 +14866,10 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ("@astryx.field.labelTooltip", "About {label}"),
     ("@astryx.field.optional", "Optional"),
     ("@astryx.field.required", "Required"),
+    ("@astryx.input.readOnly", "Read only"),
+    ("@astryx.input.statusButton.error", "Error details"),
+    ("@astryx.input.statusButton.success", "Success details"),
+    ("@astryx.input.statusButton.warning", "Warning details"),
     ("@astryx.inputClearButton.tooltip", "Clear"),
     ("@astryx.kbd.key.alt", "Alt"),
     ("@astryx.kbd.key.altShort", "Alt"),
@@ -14520,6 +14934,16 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ),
     ("@astryx.list.reorderRefused", "Can't move past {label}"),
     ("@astryx.popover.close", "Close popover"),
+    ("@astryx.selector.clearLabel", "Clear {label}"),
+    ("@astryx.selector.empty", "No options"),
+    ("@astryx.selector.emptySearchResults", "No results found"),
+    ("@astryx.selector.placeholder", "Select…"),
+    (
+        "@astryx.selector.resultCount",
+        "{count, number} {count, plural, one {result} other {results}}",
+    ),
+    ("@astryx.selector.searchOptions", "Search options"),
+    ("@astryx.selector.searchPlaceholder", "Search…"),
     ("@astryx.spinner.loading", "Loading"),
     ("@astryx.switch.loading", "Loading"),
     ("@astryx.tabList.label", "Tabs"),

@@ -60,12 +60,14 @@ pub use components::{
     DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
     DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
     DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, ElementSize, Elevation,
-    EnterKeyHint, Heading, IconButton, InputStatus, InputStatusType, ItemAlign, Kbd, Layout,
-    LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, List, ListDensity,
-    ListEdge, ListItem, ListStyle, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Spinner, SpinnerShade, SpinnerSize, Switch, Tab, TabList,
-    TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
+    EnterKeyHint, FieldStatusVariant, Heading, IconButton, InputStatus, InputStatusType, ItemAlign,
+    Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, List,
+    ListDensity, ListEdge, ListItem, ListStyle, Popover, PopoverAlignment, PopoverPlacement,
+    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorDivider, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, Spinner, SpinnerShade, SpinnerSize, Switch, Tab, TabList, TabListLayout,
+    TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

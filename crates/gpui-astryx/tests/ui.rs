@@ -18,12 +18,14 @@ use gpui_astryx::{
     ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutPanel, List, ListItem, ListStyle, Modifiers, ParentElement as _, Popover,
     ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, ScrollDelta, ScrollEvent,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SharedString, Spinner,
-    SpinnerShade, SpinnerSize, StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList,
-    TabListOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip,
-    VisualTestContext, Window,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SelectorOption, SharedString, Spinner, SpinnerShade, SpinnerSize,
+    StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList, TabListOverflow,
+    TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
     base::Root,
-    div, point, px,
+    div, point,
+    prelude::FluentBuilder as _,
+    px,
     tokens::{Mode, themes},
 };
 /// One control at the window's top-left corner.
@@ -1800,6 +1802,113 @@ fn dropdown_menu_rows_follow_the_pointer(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(*chosen.borrow(), ["Edit"]);
     assert_eq!(*opened.borrow(), [true, false], "choosing a row closes it");
+}
+
+#[gpui::test]
+fn selector_opens_navigates_and_picks_by_keyboard(cx: &mut TestAppContext) {
+    let value: Rc<RefCell<Option<SharedString>>> = Rc::new(RefCell::new(Some("apple".into())));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let (value, opened) = (value.clone(), opened.clone());
+        move || {
+            let (on_pick, on_clear, on_open) = (value.clone(), value.clone(), opened.clone());
+            Selector::new("fruit", "Fruit")
+                .width(px(220.0))
+                .when_some(value.borrow().clone(), Selector::value)
+                .has_clear(true)
+                .options([
+                    SelectorEntry::Option(SelectorOption::new("apple", "Apple")),
+                    SelectorEntry::Option(SelectorOption::new("pear", "Pear").disabled(true)),
+                    SelectorEntry::Option(SelectorOption::new("banana", "Banana")),
+                    SelectorEntry::Option(SelectorOption::new("orange", "Orange")),
+                ])
+                .on_change(move |next, _, _| *on_pick.borrow_mut() = Some(next.clone()))
+                .on_clear(move |_, _, _| *on_clear.borrow_mut() = None)
+                .on_open_change(move |open, _, _| on_open.borrow_mut().push(*open))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    press(cx, "tab");
+    // Down opens on the selected option (Apple); another Down skips disabled Pear to Banana.
+    press_settled(cx, "down");
+    assert_eq!(*opened.borrow(), [true]);
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(value.borrow().as_deref(), Some("banana"));
+    assert_eq!(*opened.borrow(), [true, false]);
+
+    // Escape closes without changing the selection.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "escape");
+    assert_eq!(value.borrow().as_deref(), Some("banana"));
+    assert_eq!(opened.borrow().last(), Some(&false));
+
+    // Typeahead on a closed trigger picks directly.
+    press_settled(cx, "o");
+    assert_eq!(value.borrow().as_deref(), Some("orange"));
+
+    // Backspace on a closed clearable trigger clears the value.
+    press_settled(cx, "backspace");
+    assert_eq!(*value.borrow(), None);
+
+    // Up on an empty selection opens on the last enabled option (Orange).
+    press_settled(cx, "up");
+    press_settled(cx, "enter");
+    assert_eq!(value.borrow().as_deref(), Some("orange"));
+}
+
+#[gpui::test]
+fn selector_search_filters_and_disabled_or_readonly_stay_closed(cx: &mut TestAppContext) {
+    let value: Rc<RefCell<Option<SharedString>>> = Rc::new(RefCell::new(None));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let (value, opened) = (value.clone(), opened.clone());
+        move || {
+            let (on_pick, on_open) = (value.clone(), opened.clone());
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    Selector::new("searchable", "Fruit")
+                        .width(px(260.0))
+                        .has_search(true)
+                        .when_some(value.borrow().clone(), Selector::value)
+                        .options(["Apple", "Banana", "Blueberry", "Cherry"])
+                        .on_change(move |next, _, _| *on_pick.borrow_mut() = Some(next.clone()))
+                        .on_open_change(move |open, _, _| on_open.borrow_mut().push(*open)),
+                )
+                .child(
+                    Selector::new("readonly", "Plan")
+                        .width(px(260.0))
+                        .read_only(true)
+                        .value("Team")
+                        .options(["Starter", "Team"])
+                        .on_open_change({
+                            let on_open = opened.clone();
+                            move |open, _, _| on_open.borrow_mut().push(*open)
+                        }),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    press(cx, "tab");
+    // Typing while closed seeds search and opens the popup.
+    press_settled(cx, "c");
+    assert_eq!(*opened.borrow(), [true]);
+    // ArrowDown highlights the only filtered match ("Cherry") and Enter picks it.
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(value.borrow().as_deref(), Some("Cherry"));
+    assert_eq!(*opened.borrow(), [true, false]);
+
+    // Move to the read-only selector: Down must not open it.
+    press(cx, "tab");
+    press_settled(cx, "down");
+    assert_eq!(*opened.borrow(), [true, false]);
 }
 /// Where a tooltip's content painted in the last frame, if it showed.
 type Shown = Rc<Cell<Option<gpui::Point<gpui::Pixels>>>>;

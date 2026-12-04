@@ -142,6 +142,10 @@ pub struct Icons {
     /// A scroll button's chevrons, pointing to the start and the end.
     pub chevron_left: Icon,
     pub chevron_right: Icon,
+    /// A single-selection checkmark.
+    pub check: Icon,
+    /// A search field's magnifier.
+    pub search: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current

@@ -12,7 +12,7 @@ use gpui::{
 
 use super::{
     astryx_values,
-    field::AttachedStatus,
+    field::{AttachedStatus, FieldStatusBox},
     focus::hover_group,
     text_field::{
         EditorSlot, EnterHandler, FieldFrame, FieldProps, Handlers, Sync, editor_style,
@@ -74,12 +74,26 @@ impl InputStatus {
         self.status_type
     }
 
+    pub(super) fn message_text(&self) -> Option<&SharedString> {
+        self.message.as_ref()
+    }
+
     /// The message box attached under a control, if there is a message.
-    pub(super) fn attached(self, overlap: f32) -> Option<AttachedStatus> {
-        self.message.map(|message| AttachedStatus {
+    pub(super) fn attached(self, overlap: f32) -> Option<FieldStatusBox> {
+        self.message.map(|message| {
+            FieldStatusBox::Attached(AttachedStatus {
+                status: self.status_type,
+                message,
+                overlap,
+            })
+        })
+    }
+
+    /// The message box detached below a control, if there is a message.
+    pub(super) fn detached(self) -> Option<FieldStatusBox> {
+        self.message.map(|message| FieldStatusBox::Detached {
             status: self.status_type,
             message,
-            overlap,
         })
     }
 }

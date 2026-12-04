@@ -15,14 +15,15 @@ use gpui_astryx::{
     DialogHeader, DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu,
     DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
     DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-    ElementId, ElementSize, Elevation, EnterKeyHint, Heading, IconButton, InputStatus,
-    InputStatusType, IntoElement as _, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutHeight, LayoutPanel, List, ListDensity, ListEdge, ListItem, ListStyle,
-    ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
+    ElementId, ElementSize, Elevation, EnterKeyHint, FieldStatusVariant, Heading, IconButton,
+    InputStatus, InputStatusType, IntoElement as _, ItemAlign, Kbd, Layout, LayoutContent,
+    LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, List, ListDensity, ListEdge, ListItem,
+    ListStyle, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList,
-    TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
-    prelude::FluentBuilder as _, px,
+    SegmentedControlLayout, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
+    SelectorOptionLayout, SelectorSection, SelectorVariant, Spinner, SpinnerShade, SpinnerSize,
+    Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, Text, TextArea, TextColor,
+    TextInput, TextRole, Tooltip, prelude::FluentBuilder as _, px,
 };
 
 use crate::format::Case;
@@ -66,6 +67,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<DialogProps>("Dialog", true, dialog),
     mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
     mapping::<DropdownMenuProps>("DropdownMenu", true, dropdown_menu),
+    mapping::<SelectorProps>("Selector", false, selector),
     mapping::<LayoutProps>("Layout", true, layout),
     mapping::<LayoutHeaderProps>("LayoutHeader", true, layout_header),
     mapping::<LayoutContentProps>("LayoutContent", true, layout_content),
@@ -127,6 +129,10 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     group.push("children");
     supported.push(("DropdownMenuGroup", group));
     supported.push(("DropdownMenuDivider", Vec::new()));
+    supported.push((
+        "SelectorOption",
+        fields::<SelectorOptionComponentProps>().to_vec(),
+    ));
     supported
 }
 
@@ -1573,6 +1579,195 @@ fn menu_entries(
         })
         .collect()
 }
+/// Option fields matching Astryx's `SelectorOption` component (used for
+/// README coverage).
+#[cfg(test)]
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[expect(dead_code, reason = "read by the coverage test")]
+struct SelectorOptionComponentProps {
+    label: String,
+    description: Option<String>,
+    #[serde(default)]
+    layout: Astryx<SelectorOptionLayout>,
+    end_content: Option<ElementProp>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SelectorOptionObjectProps {
+    value: String,
+    label: String,
+    description: Option<String>,
+    #[serde(default)]
+    disabled: bool,
+    layout: Option<Astryx<SelectorOptionLayout>>,
+    end_content: Option<ElementProp>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SelectorSectionProps {
+    #[serde(rename = "type")]
+    kind: String,
+    title: Option<String>,
+    options: Vec<SelectorOptionItem>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SelectorDividerProps {
+    #[serde(rename = "type")]
+    kind: String,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SelectorOptionItem {
+    String(String),
+    Divider(SelectorDividerProps),
+    Section(SelectorSectionProps),
+    Object(SelectorOptionObjectProps),
+}
+
+fn selector_option_from_object(
+    o: SelectorOptionObjectProps,
+    parent: &ElementId,
+    index: usize,
+) -> Result<SelectorOption, String> {
+    let mut opt = SelectorOption::new(o.value, o.label)
+        .disabled(o.disabled)
+        .when_some(o.description, SelectorOption::description)
+        .when_some(o.layout, |opt, l| opt.layout(l.0));
+    if let Some(end) = o.end_content {
+        opt = opt.end_content(end.build(parent, &format!("end-{index}"))?);
+    }
+    Ok(opt)
+}
+
+fn selector_entries(
+    items: Vec<SelectorOptionItem>,
+    parent: &ElementId,
+) -> Result<Vec<SelectorEntry>, String> {
+    let mut out = Vec::with_capacity(items.len());
+    for (i, item) in items.into_iter().enumerate() {
+        match item {
+            SelectorOptionItem::String(s) => {
+                out.push(SelectorEntry::Option(SelectorOption::from(s)))
+            }
+            SelectorOptionItem::Divider(d) => {
+                if d.kind != "divider" {
+                    return Err(format!("unknown selector entry type `{}`", d.kind));
+                }
+                out.push(SelectorEntry::Divider);
+            }
+            SelectorOptionItem::Section(sec) => {
+                if sec.kind != "section" {
+                    return Err(format!("unknown selector entry type `{}`", sec.kind));
+                }
+                let mut opts = Vec::with_capacity(sec.options.len());
+                for (j, sub) in sec.options.into_iter().enumerate() {
+                    match sub {
+                        SelectorOptionItem::String(s) => opts.push(SelectorOption::from(s)),
+                        SelectorOptionItem::Object(o) => {
+                            opts.push(selector_option_from_object(o, parent, i * 100 + j)?);
+                        }
+                        _ => return Err("nested section or divider in selector section".into()),
+                    }
+                }
+                let section = SelectorSection::new()
+                    .when_some(sec.title, SelectorSection::title)
+                    .options(opts);
+                out.push(SelectorEntry::Section(section));
+            }
+            SelectorOptionItem::Object(o) => {
+                out.push(SelectorEntry::Option(selector_option_from_object(
+                    o, parent, i,
+                )?));
+            }
+        }
+    }
+    Ok(out)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SelectorProps {
+    label: String,
+    options: Vec<SelectorOptionItem>,
+    value: Option<String>,
+    /// Astryx accepts a handler; the harness passes a no-op for `true`.
+    on_change: Option<bool>,
+    #[serde(default)]
+    has_clear: bool,
+    #[serde(default)]
+    has_search: bool,
+    search_placeholder: Option<String>,
+    empty_text: Option<String>,
+    empty_search_text: Option<String>,
+    placeholder: Option<String>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    #[serde(default)]
+    variant: Astryx<SelectorVariant>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_read_only: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+    description: Option<String>,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    status: Option<StatusProps>,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    #[serde(default)]
+    indicator_position: Astryx<SelectorIndicatorPosition>,
+    placement: Option<Astryx<PopoverPlacement>>,
+    #[serde(default)]
+    is_default_open: bool,
+    width: Option<f32>,
+    #[serde(default)]
+    is_loading: bool,
+}
+
+fn selector(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SelectorProps = parse(props)?;
+    let _ = p.on_change;
+    let entries = selector_entries(p.options, &id)?;
+    Ok(Selector::new(id, p.label)
+        .options(entries)
+        .when_some(p.value, Selector::value)
+        .has_clear(p.has_clear)
+        .has_search(p.has_search)
+        .when_some(p.search_placeholder, Selector::search_placeholder)
+        .when_some(p.empty_text, Selector::empty_text)
+        .when_some(p.empty_search_text, Selector::empty_search_text)
+        .when_some(p.placeholder, Selector::placeholder)
+        .size(p.size.0)
+        .variant(p.variant.0)
+        .disabled(p.is_disabled)
+        .read_only(p.is_read_only)
+        .label_hidden(p.is_label_hidden)
+        .when_some(p.description, Selector::description)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .when_some(p.status, |sel, status| sel.status(status.status()))
+        .when_some(p.status_variant, |sel, v| sel.status_variant(v.0))
+        .indicator_position(p.indicator_position.0)
+        .when_some(p.placement, |sel, pl| sel.placement(pl.0))
+        .default_open(p.is_default_open)
+        .when_some(p.width, |sel, w| sel.width(px(w)))
+        .loading(p.is_loading)
+        .into_any_element())
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct TooltipProps {
@@ -1770,10 +1965,11 @@ mod tests {
     use gpui_astryx::{
         AstryxValue, AutoCapitalize, Axis, BadgeVariant, BannerContainer, BannerStatus,
         ButtonVariant, CardVariant, ControlSize, DialogPurpose, DialogVariant, DividerVariant,
-        DropdownMenuItemVariant, ElementSize, Elevation, EnterKeyHint, InputStatusType, ItemAlign,
-        LayoutHeight, ListDensity, ListEdge, ListStyle, PopoverAlignment, PopoverPlacement,
-        ProgressBarVariant, SegmentedControlLayout, SpinnerShade, SpinnerSize, TabListLayout,
-        TabListOverflow, TextColor, TextRole,
+        DropdownMenuItemVariant, ElementSize, Elevation, EnterKeyHint, FieldStatusVariant,
+        InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle,
+        PopoverAlignment, PopoverPlacement, ProgressBarVariant, SegmentedControlLayout,
+        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SpinnerShade,
+        SpinnerSize, TabListLayout, TabListOverflow, TextColor, TextRole,
     };
     use serde_json::{Map, Value, json};
 
@@ -1909,6 +2105,16 @@ mod tests {
                 "variant",
                 names::<DropdownMenuItemVariant>(),
             ),
+            ("Selector", "size", names::<ElementSize>()),
+            ("Selector", "variant", names::<SelectorVariant>()),
+            ("Selector", "statusVariant", names::<FieldStatusVariant>()),
+            (
+                "Selector",
+                "indicatorPosition",
+                names::<SelectorIndicatorPosition>(),
+            ),
+            ("Selector", "placement", names::<PopoverPlacement>()),
+            ("SelectorOption", "layout", names::<SelectorOptionLayout>()),
         ];
         let mut problems = Vec::new();
         for (component, prop, ours) in checks {

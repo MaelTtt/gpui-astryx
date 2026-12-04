@@ -20,6 +20,7 @@ mod popover;
 mod progress_bar;
 mod radio;
 mod segmented;
+mod selector;
 mod spinner;
 mod switch;
 mod tabs;
@@ -42,6 +43,7 @@ pub use dropdown_menu::{
     DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
     DropdownMenuRadioItem,
 };
+pub use field::FieldStatusVariant;
 pub use kbd::Kbd;
 pub use layout::{Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel};
 pub use list::{ItemAlign, List, ListDensity, ListEdge, ListItem, ListStyle};
@@ -49,6 +51,10 @@ pub use popover::{Popover, PopoverAlignment, PopoverPlacement};
 pub use progress_bar::{ProgressBar, ProgressBarVariant};
 pub use radio::{RadioList, RadioListItem};
 pub use segmented::{SegmentedControl, SegmentedControlItem, SegmentedControlLayout};
+pub use selector::{
+    Selector, SelectorDivider, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
+    SelectorOptionLayout, SelectorSection, SelectorVariant,
+};
 pub use spinner::{Spinner, SpinnerShade, SpinnerSize};
 pub use switch::Switch;
 pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow};
@@ -61,6 +67,7 @@ pub use tooltip::Tooltip;
 /// Registers what components need once per app: key bindings.
 pub(crate) fn init(cx: &mut gpui::App) {
     dropdown_menu::init(cx);
+    selector::init(cx);
 }
 
 use astryx_tokens::{Color, ComponentStyle, Property, ShadowLayer, Tokens};
@@ -398,6 +405,16 @@ pub(crate) fn themed_padding_inline(style: &ComponentStyle<'_>) -> Option<[f32; 
         style
             .edges(Property::Padding)
             .map(|[_, right, _, left]| [left, right])
+    })
+}
+
+/// A theme's block padding (top, bottom), from `padding-block` or the
+/// `padding` shorthand.
+pub(crate) fn themed_padding_block(style: &ComponentStyle<'_>) -> Option<[f32; 2]> {
+    style.pair(Property::PaddingBlock).or_else(|| {
+        style
+            .edges(Property::Padding)
+            .map(|[top, _, bottom, _]| [top, bottom])
     })
 }
 
