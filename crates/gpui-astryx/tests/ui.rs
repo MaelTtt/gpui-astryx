@@ -4484,6 +4484,145 @@ fn table_load_more_is_not_offered_for_grouped_rows(cx: &mut TestAppContext) {
     assert_eq!(loads.get(), 0);
 }
 
+/// A 300px table of three flexible columns whose widths the app keeps,
+/// merging each resize it reports.
+fn resize_table(
+    widths: &Rc<RefCell<Vec<(SharedString, f32)>>>,
+    reports: &Rc<RefCell<Vec<Vec<(SharedString, f32)>>>>,
+) -> AnyElement {
+    let (kept, reports) = (widths.clone(), reports.clone());
+    div()
+        .w(px(300.0))
+        .child(
+            Table::new("resize-tbl")
+                .columns([
+                    TableColumn::new("a", "A"),
+                    TableColumn::new("b", "B"),
+                    TableColumn::new("c", "C"),
+                ])
+                .rows([TableRow::new("r").cells(["1", "2", "3"])])
+                .column_widths(widths.borrow().clone())
+                .on_column_resize_end(move |updates, window, _| {
+                    reports.borrow_mut().push(updates.to_vec());
+                    let mut kept = kept.borrow_mut();
+                    for (key, width) in updates {
+                        match kept.iter_mut().find(|(k, _)| k == key) {
+                            Some(entry) => entry.1 = *width,
+                            None => kept.push((key.clone(), *width)),
+                        }
+                    }
+                    window.refresh();
+                }),
+        )
+        .into_any_element()
+}
+
+fn widths_of(widths: &Rc<RefCell<Vec<(SharedString, f32)>>>) -> Vec<(String, f32)> {
+    let mut out: Vec<(String, f32)> = widths
+        .borrow()
+        .iter()
+        .map(|(k, w)| (k.to_string(), w.round()))
+        .collect();
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
+#[gpui::test]
+fn table_column_resize_keys_trade_width_with_the_next_column(cx: &mut TestAppContext) {
+    let widths = Rc::new(RefCell::new(Vec::new()));
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let (widths, reports) = (widths.clone(), reports.clone());
+        move || resize_table(&widths, &reports)
+    });
+    let ab = |a: f32, b: f32| vec![("a".to_owned(), a), ("b".to_owned(), b)];
+    // The first separator is A's; a proportional column hands the resize
+    // to B, and the last column, C, is never reported.
+    press(cx, "tab");
+    press(cx, "right");
+    assert_eq!(widths_of(&widths), ab(110.0, 90.0));
+    // Shift takes 50px, but B stops at its 60px floor.
+    press(cx, "shift-right");
+    assert_eq!(widths_of(&widths), ab(140.0, 60.0));
+    // Home takes A to its floor.
+    press(cx, "home");
+    assert_eq!(widths_of(&widths), ab(60.0, 140.0));
+    // Unbounded, End does nothing; nor do keys a separator does not own.
+    let count = reports.borrow().len();
+    press(cx, "end");
+    press(cx, "ctrl-right");
+    press(cx, "up");
+    assert_eq!(reports.borrow().len(), count);
+}
+
+#[gpui::test]
+fn table_column_resize_has_no_handle_on_the_last_flexible_column(cx: &mut TestAppContext) {
+    let widths = Rc::new(RefCell::new(Vec::new()));
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let widths = widths.clone();
+        move || resize_table(&widths, &reports)
+    });
+    // Two separators, A's and B's: the Tab after B's comes back to A's.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "left");
+    assert_eq!(
+        widths_of(&widths),
+        vec![("a".to_owned(), 100.0), ("b".to_owned(), 90.0)]
+    );
+    press(cx, "tab");
+    press(cx, "left");
+    assert_eq!(
+        widths_of(&widths),
+        vec![("a".to_owned(), 90.0), ("b".to_owned(), 100.0)]
+    );
+}
+
+#[gpui::test]
+fn table_column_resize_drags_and_reports_on_release(cx: &mut TestAppContext) {
+    let widths = Rc::new(RefCell::new(Vec::new()));
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let (widths, reports) = (widths.clone(), reports.clone());
+        move || resize_table(&widths, &reports)
+    });
+    let left = Some(MouseButton::Left);
+    let draw = |cx: &mut VisualTestContext| cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    // A's 8px strip ends on the boundary at x = 100; it reaches down the
+    // whole table, so a body row's height down grabs it too.
+    cx.simulate_mouse_move(point(px(97.0), px(50.0)), None, Modifiers::default());
+    draw(cx);
+    cx.simulate_mouse_down(
+        point(px(97.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    draw(cx);
+    cx.simulate_mouse_move(point(px(127.0), px(50.0)), left, Modifiers::default());
+    draw(cx);
+    // Nothing is reported until the release.
+    assert!(reports.borrow().is_empty());
+    cx.simulate_mouse_move(point(px(400.0), px(50.0)), left, Modifiers::default());
+    draw(cx);
+    cx.simulate_mouse_up(
+        point(px(137.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    draw(cx);
+    assert_eq!(reports.borrow().len(), 1);
+    assert_eq!(
+        widths_of(&widths),
+        vec![("a".to_owned(), 140.0), ("b".to_owned(), 60.0)]
+    );
+
+    // Moving after the release changes nothing.
+    cx.simulate_mouse_move(point(px(50.0), px(50.0)), None, Modifiers::default());
+    draw(cx);
+    assert_eq!(reports.borrow().len(), 1);
+}
 #[gpui::test]
 fn table_inside_card_clips_bottom_row_to_card_inner_radii(cx: &mut TestAppContext) {
     let expanded = Rc::new(Cell::new(false));

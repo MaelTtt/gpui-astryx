@@ -57,6 +57,7 @@ pub struct Gallery {
     tree_expanded: Vec<SharedString>,
     load_shown: usize,
     load_busy: bool,
+    column_widths: Vec<(SharedString, f32)>,
 }
 
 impl Default for Gallery {
@@ -117,6 +118,7 @@ impl Gallery {
             tree_expanded: vec!["src".into()],
             load_shown: 3,
             load_busy: false,
+            column_widths: Vec::new(),
         }
     }
 
@@ -1865,6 +1867,40 @@ impl Render for Gallery {
                     .detach();
                 })),
         );
+        let resize_table = Card::new().child(
+            Table::new("gallery-table-resize")
+                .density(TableDensity::Compact)
+                .dividers(TableDividers::Grid)
+                .columns([
+                    TableColumn::new("service", "Service")
+                        .width(ColumnWidth::proportional_min(1.0, 100.0)),
+                    TableColumn::new("owner", "Owner"),
+                    TableColumn::new("region", "Region").resizable(false),
+                    TableColumn::new("uptime", "Uptime").align(TableColumnAlign::End),
+                ])
+                .rows(
+                    [
+                        ("web", "Frontend", "iad", "99.98%"),
+                        ("api", "Platform", "sjc", "99.95%"),
+                        ("docs", "Developer relations", "fra", "99.99%"),
+                    ]
+                    .map(|(service, owner, region, uptime)| {
+                        TableRow::new(service).cells([service, owner, region, uptime])
+                    }),
+                )
+                .column_widths(self.column_widths.clone())
+                .on_column_resize_end(cx.listener(
+                    |this, updates: &[(SharedString, f32)], _, cx| {
+                        for (key, width) in updates {
+                            match this.column_widths.iter_mut().find(|(k, _)| k == key) {
+                                Some(entry) => entry.1 = *width,
+                                None => this.column_widths.push((key.clone(), *width)),
+                            }
+                        }
+                        cx.notify();
+                    },
+                )),
+        );
         let crew = [
             ("ada", "Ada Lovelace", "Engineer", 98_u32, "Core"),
             ("alan", "Alan Turing", "Researcher", 94, "Research"),
@@ -1995,6 +2031,7 @@ impl Render for Gallery {
             .child(grouped_table)
             .child(tree_table)
             .child(load_more_table)
+            .child(resize_table)
             .child(
                 Table::new("gallery-table-children")
                     .density(TableDensity::Compact)

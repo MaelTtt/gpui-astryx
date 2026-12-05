@@ -2860,6 +2860,7 @@ struct TableColumnProp {
     align: Astryx<TableColumnAlign>,
     #[serde(default)]
     sortable: bool,
+    resizable: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -2917,6 +2918,18 @@ struct TablePluginsProp {
     grouped_rows: Option<TableGroupedRowsPluginProp>,
     tree: Option<TableTreePluginProp>,
     infinite_scroll: Option<TableInfiniteScrollPluginProp>,
+    column_resize: Option<TableColumnResizePluginProp>,
+}
+
+/// `useTableColumnResize`'s config; `columns` are the table's own and
+/// `onColumnResizeEnd` is implied.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableColumnResizePluginProp {
+    #[serde(default)]
+    column_widths: std::collections::BTreeMap<String, f32>,
+    min_width: Option<f32>,
+    max_width: Option<f32>,
 }
 
 /// `useTableInfiniteScroll`'s controlled state; `onLoadMore` is implied.
@@ -3216,6 +3229,13 @@ fn table(
                         this.on_expand_all_tree_rows(|_, _, _| {})
                     });
             }
+            if let Some(ref r) = pl.column_resize {
+                table = table
+                    .column_widths(r.column_widths.clone())
+                    .on_column_resize_end(|_, _, _| {})
+                    .when_some(r.min_width, Table::resize_min_width)
+                    .when_some(r.max_width, Table::resize_max_width);
+            }
             if let Some(ref s) = pl.infinite_scroll {
                 table = table
                     .has_more(s.has_more)
@@ -3231,7 +3251,8 @@ fn table(
                 let header = c.header.unwrap_or_else(|| c.key.clone());
                 let mut col = TableColumn::new(c.key, header)
                     .align(c.align.0)
-                    .sortable(c.sortable);
+                    .sortable(c.sortable)
+                    .resizable(c.resizable.unwrap_or(true));
                 if let Some(w) = c.width {
                     col = col.width(match w {
                         TableColumnWidthProp::Pixel { value } => ColumnWidth::pixel(value),

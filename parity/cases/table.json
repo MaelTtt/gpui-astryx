@@ -1291,6 +1291,151 @@
         ],
         "plugins": {"groupedRows": {"groupBy": "team"}, "infiniteScroll": {"hasMore": true}}
       }
+    },
+    {
+      "name": "resize-widths",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {"columnWidths": {"name": 220}, "minWidth": 80, "maxWidth": 400}}
+      }
+    },
+    {
+      "name": "resize-header-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [80, 16],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {}}
+      }
+    },
+    {
+      "name": "resize-handle-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [157, 16],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {}}
+      }
+    },
+    {
+      "name": "resize-pressed",
+      "width": 480,
+      "state": "pressed",
+      "pointer": [157, 16],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {"minWidth": 150}}
+      }
+    },
+    {
+      "name": "resize-dividers-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [80, 16],
+      "props": {
+        "dividers": "grid",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {}}
+      }
+    },
+    {
+      "name": "resize-compact-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [80, 16],
+      "props": {
+        "density": "compact",
+        "isStriped": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {"columnWidths": {"name": 140}}}
+      }
+    },
+    {
+      "name": "resize-pixel-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [80, 16],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 180}},
+          {"key": "role", "header": "Role", "resizable": false},
+          {"key": "team", "header": "Team", "width": {"type": "pixel", "value": 140}}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {}}
+      }
+    },
+    {
+      "name": "resize-selection-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [200, 16],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"selection": {"selectedKeys": []}, "columnResize": {}}
+      }
     }
   ]
 }

@@ -1,21 +1,22 @@
-use std::rc::Rc;
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use astryx_tokens::{Color, Component, Property, Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, HighlightStyle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Refineable as _, RenderOnce, Role, ScrollHandle,
-    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, StyledText, Window,
-    base as base_table,
+    AnyElement, App, ClickEvent, CursorStyle, DispatchPhase, ElementId, Entity, FocusHandle,
+    HighlightStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Orientation, ParentElement as _, Refineable as _,
+    RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _, StyleRefinement,
+    Styled, StyledText, Window, base as base_table,
     base::TestSupportExt as _,
     base::motion::{self, Transition},
-    div,
+    canvas, div,
     prelude::FluentBuilder as _,
-    px,
+    px, relative,
 };
 
 use super::{
     AstryxValue as _, Button, Checkbox, ControlSize, astryx_values,
-    focus::{ControlFocus, hover_group},
+    focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon, icon},
     snap_border_width,
     text::plain_text,
@@ -427,6 +428,7 @@ pub struct TableColumn {
     align: TableColumnAlign,
     sortable: bool,
     sort_key: Option<SharedString>,
+    resizable: bool,
 }
 
 impl TableColumn {
@@ -440,6 +442,7 @@ impl TableColumn {
             align: TableColumnAlign::Start,
             sortable: false,
             sort_key: None,
+            resizable: true,
         }
     }
 
@@ -459,6 +462,7 @@ impl TableColumn {
             align: TableColumnAlign::Start,
             sortable: false,
             sort_key: None,
+            resizable: true,
         }
     }
 
@@ -486,6 +490,14 @@ impl TableColumn {
     pub fn sort_key(mut self, sort_key: impl Into<SharedString>) -> Self {
         self.sortable = true;
         self.sort_key = Some(sort_key.into());
+        self
+    }
+
+    /// Whether the column takes part in column resizing (`resizable`): a
+    /// column that does not has no handle, and a drag leaves its width.
+    #[must_use]
+    pub fn resizable(mut self, resizable: bool) -> Self {
+        self.resizable = resizable;
         self
     }
 
@@ -942,6 +954,7 @@ type GroupToggleHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type GroupHeaderRenderer = Rc<dyn Fn(&SharedString, usize, bool) -> AnyElement>;
 type TreeExpandAllHandler = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
 type LoadMoreHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+type ColumnResizeHandler = Rc<dyn Fn(&[(SharedString, f32)], &mut Window, &mut App)>;
 
 /// Astryx data table: supports both data-driven (`columns` + `rows`) and
 /// children (`header` / `body` / `footer`) modes, with sorting, row selection,
@@ -998,6 +1011,11 @@ pub struct Table {
     on_load_more: Option<LoadMoreHandler>,
     has_more: bool,
     loading_more: bool,
+    // Column resize
+    column_widths: Vec<(SharedString, f32)>,
+    on_column_resize_end: Option<ColumnResizeHandler>,
+    resize_min_width: Option<f32>,
+    resize_max_width: Option<f32>,
     // Style
     style: StyleRefinement,
 }
@@ -1049,6 +1067,10 @@ impl Table {
             on_load_more: None,
             has_more: false,
             loading_more: false,
+            column_widths: Vec::new(),
+            on_column_resize_end: None,
+            resize_min_width: None,
+            resize_max_width: None,
             style: StyleRefinement::default(),
         }
     }
@@ -1407,6 +1429,46 @@ impl Table {
         self.loading_more = loading;
         self
     }
+
+    /// Pixel widths by column key that override the columns' own widths
+    /// (`useTableColumnResize`'s `columnWidths`).
+    #[must_use]
+    pub fn column_widths(
+        mut self,
+        widths: impl IntoIterator<Item = (impl Into<SharedString>, f32)>,
+    ) -> Self {
+        self.column_widths = widths.into_iter().map(|(k, w)| (k.into(), w)).collect();
+        self
+    }
+
+    /// Called when a column resize ends, on release or on each key, with
+    /// the width of every resizable column but the last, which fills the
+    /// rest; merge them into [`column_widths`](Self::column_widths).
+    /// Setting it puts a resize handle on each resizable column's trailing
+    /// edge, but the last proportional one's (`onColumnResizeEnd`).
+    #[must_use]
+    pub fn on_column_resize_end(
+        mut self,
+        handler: impl Fn(&[(SharedString, f32)], &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_column_resize_end = Some(Rc::new(handler));
+        self
+    }
+
+    /// The narrowest a resize takes any column (`minWidth`), instead of each
+    /// column's own minimum.
+    #[must_use]
+    pub fn resize_min_width(mut self, width: f32) -> Self {
+        self.resize_min_width = Some(width);
+        self
+    }
+
+    /// The widest a resize takes any column (`maxWidth`); unbounded by default.
+    #[must_use]
+    pub fn resize_max_width(mut self, width: f32) -> Self {
+        self.resize_max_width = Some(width);
+        self
+    }
 }
 
 impl Styled for Table {
@@ -1455,7 +1517,15 @@ fn plan_column_space(widths: &[ColumnWidth]) -> ColumnSpacePlan {
 #[derive(Clone, Copy, Debug)]
 enum TrackWidth {
     Pixel(f32),
-    Flex { weight: f32 },
+    Flex {
+        weight: f32,
+    },
+    /// Once a resize sets widths, Chrome's fixed table layout gives a set
+    /// width the room the columns leave, in proportion to its width...
+    Fixed(f32),
+    /// ...and has a percentage column (a proportional one's share of the
+    /// table) give way when they overflow.
+    Share(f32),
 }
 
 /// Shared styling parameters computed once per table render.
@@ -1527,11 +1597,40 @@ impl TablePaintCtx {
         }
         let mut px_sum = 0.0_f32;
         let mut flex_sum = 0.0_f32;
+        let mut fixed_sum = 0.0_f32;
+        let mut share_sum = 0.0_f32;
+        let mut set = false;
         for track in &self.tracks[col_start..end] {
             match *track {
                 TrackWidth::Pixel(w) => px_sum += w,
                 TrackWidth::Flex { weight } => flex_sum += weight,
+                TrackWidth::Fixed(w) => {
+                    fixed_sum += w;
+                    set = true;
+                }
+                TrackWidth::Share(f) => {
+                    share_sum += f;
+                    set = true;
+                }
             }
+        }
+        if set {
+            return if share_sum == 0.0 {
+                el.flex_grow(fixed_sum)
+                    .flex_shrink(0.0)
+                    .flex_basis(px(fixed_sum))
+                    .min_w(px(fixed_sum))
+            } else if fixed_sum == 0.0 {
+                el.flex_grow(0.0)
+                    .flex_shrink(1.0)
+                    .flex_basis(relative(share_sum))
+                    .min_w_0()
+            } else {
+                el.flex_grow(fixed_sum)
+                    .flex_shrink(1.0)
+                    .flex_basis(px(fixed_sum))
+                    .min_w_0()
+            };
         }
         if flex_sum == 0.0 {
             el.w(px(px_sum))
@@ -1811,6 +1910,499 @@ fn render_load_more(
         .into_any_element()
 }
 
+/// A resize handle's grab strip, on its column's trailing edge
+/// (`useTableColumnResize.tsx`: `handleStyles`).
+const RESIZE_HANDLE_WIDTH: f32 = 8.0;
+/// `KEYBOARD_STEP` and `KEYBOARD_LARGE_STEP` in `useTableColumnResize.tsx`.
+const RESIZE_KEY_STEP: f32 = 10.0;
+const RESIZE_KEY_LARGE_STEP: f32 = 50.0;
+
+/// One resizable column as a resize starts (`ColumnSnapshot`).
+#[derive(Clone, Debug, PartialEq)]
+struct ResizeSnapshot {
+    key: SharedString,
+    initial: f32,
+    min: f32,
+    max: f32,
+}
+
+/// The columns a resize moves (`DragState`).
+#[derive(Clone, Debug)]
+struct ResizeGesture {
+    snapshots: Vec<ResizeSnapshot>,
+    resize: usize,
+    /// The column a proportional column hands its resize to.
+    neighbor: Option<usize>,
+    table_width: f32,
+}
+
+impl ResizeGesture {
+    /// Every resizable column's width once the boundary moves by `delta`
+    /// (`computeColumnWidths`): a proportional column trades width with its
+    /// neighbor, any other takes it within its limits, and the last column
+    /// gets what remains of the table.
+    fn widths(&self, delta: f32) -> Vec<f32> {
+        let mut widths: Vec<f32> = self.snapshots.iter().map(|s| s.initial).collect();
+        let Some(this) = self.snapshots.get(self.resize) else {
+            return widths;
+        };
+        if let Some(n) = self.neighbor {
+            let neighbor = &self.snapshots[n];
+            let delta = delta
+                .min(neighbor.initial - neighbor.min)
+                .max(this.min - this.initial);
+            widths[n] = neighbor.initial - delta;
+            widths[self.resize] = this.initial + delta;
+        } else {
+            widths[self.resize] = (this.initial + delta).max(this.min).min(this.max);
+        }
+        if let Some(last) = self.snapshots.len().checked_sub(1)
+            && self.table_width > 0.0
+        {
+            let others: f32 = widths
+                .iter()
+                .enumerate()
+                .filter(|&(i, _)| i != last)
+                .map(|(_, w)| w)
+                .sum();
+            widths[last] = self.snapshots[last].min.max(self.table_width - others);
+        }
+        widths
+    }
+
+    /// What a resize reports: every column's width but the last's, which
+    /// fills the rest.
+    fn updates(&self, widths: &[f32]) -> Vec<(SharedString, f32)> {
+        let last = self.snapshots.len().saturating_sub(1);
+        self.snapshots
+            .iter()
+            .zip(widths)
+            .take(last)
+            .map(|(s, &w)| (s.key.clone(), w))
+            .collect()
+    }
+}
+
+/// A drag in flight.
+struct ResizeDrag {
+    key: SharedString,
+    /// The pointer's x when it pressed.
+    start: f32,
+    gesture: ResizeGesture,
+    /// The widths the drag last reached, which the columns take meanwhile.
+    widths: Vec<f32>,
+}
+
+/// The table's and its columns' widths as last laid out, which a resize
+/// starts from.
+#[derive(Default)]
+struct ResizeLayout {
+    table_width: f32,
+    widths: HashMap<SharedString, f32>,
+}
+
+#[derive(Default)]
+struct ColumnResizeState {
+    drag: Option<ResizeDrag>,
+    /// Whether the pointer is on the header row, which reveals every
+    /// boundary (`--resize-hint`).
+    header_hovered: bool,
+    /// The column whose handle strip the pointer is on.
+    hovered: Option<SharedString>,
+    layout: Rc<RefCell<ResizeLayout>>,
+}
+
+/// A resizable column (`resizable` not `false`).
+struct ResizeColumn {
+    key: SharedString,
+    min: f32,
+    proportional: bool,
+}
+
+/// What every handle of one table shares.
+struct ResizePlan {
+    table_id: ElementId,
+    columns: Vec<ResizeColumn>,
+    max: f32,
+    requested: Vec<(SharedString, f32)>,
+    layout: Rc<RefCell<ResizeLayout>>,
+    state: Entity<ColumnResizeState>,
+    on_end: ColumnResizeHandler,
+}
+
+impl ResizePlan {
+    fn requested(&self, key: &SharedString) -> Option<f32> {
+        self.requested
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|&(_, w)| w)
+    }
+
+    fn column(&self, key: &SharedString) -> Option<&ResizeColumn> {
+        self.columns.iter().find(|c| &c.key == key)
+    }
+
+    /// The width the column asked for, else the width it was laid out at.
+    fn current(&self, key: &SharedString) -> Option<f32> {
+        self.requested(key)
+            .or_else(|| self.layout.borrow().widths.get(key).copied())
+    }
+
+    /// A resize of `key`'s boundary from the widths shown now.
+    fn gesture(&self, key: &SharedString) -> Option<ResizeGesture> {
+        let resize = self.columns.iter().position(|c| &c.key == key)?;
+        let layout = self.layout.borrow();
+        let snapshots = self
+            .columns
+            .iter()
+            .map(|c| ResizeSnapshot {
+                key: c.key.clone(),
+                initial: self
+                    .requested(&c.key)
+                    .unwrap_or_else(|| layout.widths.get(&c.key).copied().unwrap_or(0.0).max(0.0)),
+                min: c.min,
+                max: self.max,
+            })
+            .collect();
+        let neighbor = (self.columns[resize].proportional && resize + 1 < self.columns.len())
+            .then_some(resize + 1);
+        Some(ResizeGesture {
+            snapshots,
+            resize,
+            neighbor,
+            table_width: layout.table_width,
+        })
+    }
+
+    fn commit(&self, gesture: &ResizeGesture, widths: &[f32], window: &mut Window, cx: &mut App) {
+        let updates = gesture.updates(widths);
+        if !updates.is_empty() {
+            (self.on_end)(&updates, window, cx);
+        }
+    }
+
+    fn focus(&self, key: &SharedString, window: &mut Window, cx: &mut App) -> FocusHandle {
+        window
+            .use_keyed_state(
+                (
+                    self.table_id.clone(),
+                    SharedString::from(format!("resize-focus-{key}")),
+                ),
+                cx,
+                |_, cx| cx.focus_handle(),
+            )
+            .read(cx)
+            .clone()
+    }
+}
+
+/// A column's resize separator, in its header cell: the keyboard's way to
+/// resize it, as a WAI-ARIA window splitter. The pointer's strip and the
+/// line it shows are in the table's resize overlay.
+fn render_resize_handle(
+    plan: &Rc<ResizePlan>,
+    key: SharedString,
+    label: SharedString,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let focus = plan.focus(&key, window, cx);
+    let Some(column) = plan.column(&key) else {
+        return div().into_any_element();
+    };
+    let min = column.min;
+    let max = plan.max;
+    // Announced as Astryx does: the rendered width, else the width asked
+    // for, else the minimum; an unbounded column announces the window's
+    // width as a stand-in maximum, and its width in words.
+    let rendered = plan
+        .layout
+        .borrow()
+        .widths
+        .get(&key)
+        .copied()
+        .filter(|w| *w > 0.0)
+        .map(f32::round);
+    let now = rendered.or(plan.requested(&key)).unwrap_or(min);
+    let unbounded = !max.is_finite();
+    let announced_max = if unbounded {
+        f32::from(window.viewport_size().width).max(now).max(min)
+    } else {
+        max.max(now)
+    };
+    let label = i18n::translate(
+        cx,
+        "@astryx.table.columnResize.resizeColumn",
+        &[("label", i18n::MessageArg::Text(label))],
+    );
+    let value_text = unbounded.then(|| {
+        i18n::translate(
+            cx,
+            "@astryx.table.columnResize.widthValue",
+            &[("width", i18n::MessageArg::Number(f64::from(now.round())))],
+        )
+    });
+    let keys = plan.clone();
+    div()
+        .id((
+            plan.table_id.clone(),
+            SharedString::from(format!("resize-{key}")),
+        ))
+        .test_support()
+        .track_focus(&focus.tab_stop(true))
+        .role(Role::Splitter)
+        .aria_label(label)
+        .aria_orientation(Orientation::Vertical)
+        .aria_numeric_value(f64::from(now))
+        .aria_min_numeric_value(f64::from(min.min(now)))
+        .aria_max_numeric_value(f64::from(announced_max))
+        .when_some(value_text, |this, text| this.aria_value(text))
+        .absolute()
+        .top_0()
+        .right_0()
+        .h_full()
+        .w(px(RESIZE_HANDLE_WIDTH))
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            let modifiers = &event.keystroke.modifiers;
+            if modifiers.control || modifiers.alt || modifiers.platform {
+                return;
+            }
+            let step = if modifiers.shift {
+                RESIZE_KEY_LARGE_STEP
+            } else {
+                RESIZE_KEY_STEP
+            };
+            let current = || keys.current(&key).unwrap_or(0.0);
+            let delta = match event.keystroke.key.as_str() {
+                "right" => step,
+                "left" => -step,
+                "home" => min - current(),
+                "end" if max.is_finite() => max - current(),
+                "end" => {
+                    cx.stop_propagation();
+                    return;
+                }
+                _ => return,
+            };
+            cx.stop_propagation();
+            if let Some(gesture) = keys.gesture(&key) {
+                let widths = gesture.widths(delta);
+                keys.commit(&gesture, &widths, window, cx);
+            }
+        })
+        .into_any_element()
+}
+
+/// The table's resize layer, over its rows (`z-index: 1`): a column box
+/// per track, with each resizable boundary's 8px strip and the line it
+/// shows. The line is the header row's hint while the pointer is on the
+/// header, and accent on its own strip, while its separator has keyboard
+/// focus and, 2px wide, while it is dragged. `tracks` are the resizable
+/// columns' tracks and keys, and whether each has a handle.
+fn render_resize_overlay(
+    plan: &Rc<ResizePlan>,
+    ctx: &TablePaintCtx,
+    tracks: &[(usize, SharedString, bool)],
+    t: &Tokens,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let total = ctx.tracks.len();
+    let state = plan.state.read(cx);
+    let dragged = state.drag.as_ref().map(|d| d.key.clone());
+    let header_hovered = state.header_hovered;
+    let hovered = state.hovered.clone();
+    let accent = t.color.accent.hsla();
+    let hint = t.color.border.hsla();
+    let mut columns = Vec::with_capacity(total);
+    for track in 0..total {
+        let resizable = tracks.iter().find(|(i, _, _)| *i == track);
+        let mut column = ctx.apply_track(div().relative().h_full(), track, 1);
+        if let Some((_, key, _)) = resizable {
+            let key = key.clone();
+            let layout = plan.layout.clone();
+            column = column.child(
+                canvas(
+                    move |bounds, _, _| {
+                        layout
+                            .borrow_mut()
+                            .widths
+                            .insert(key, f32::from(bounds.size.width));
+                    },
+                    |_, (), _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            );
+        }
+        if let Some((_, key, true)) = resizable {
+            let key = key.clone();
+            let focus = plan.focus(&key, window, cx);
+            let dragging = dragged.as_ref() == Some(&key);
+            // Without a drag, the pointer's strip; during one, only its own.
+            let pointed = dragged.is_none() && hovered.as_ref() == Some(&key);
+            let active = dragging || pointed || is_focus_visible(&focus, window);
+            let strip_id: ElementId = (
+                plan.table_id.clone(),
+                SharedString::from(format!("resize-strip-{key}")),
+            )
+                .into();
+            let on_hover = {
+                let state = plan.state.clone();
+                let key = key.clone();
+                move |hovered: &bool, _: &mut Window, cx: &mut App| {
+                    state.update(cx, |s, cx| {
+                        if *hovered {
+                            s.hovered = Some(key.clone());
+                        } else if s.hovered.as_ref() == Some(&key) {
+                            s.hovered = None;
+                        } else {
+                            return;
+                        }
+                        cx.notify();
+                    });
+                }
+            };
+            // With column dividers the boundary is the divider's middle.
+            let inset = if ctx.dividers.has_columns() && track + 1 < total {
+                ctx.border_width * 0.5
+            } else {
+                0.0
+            };
+            let press = {
+                let plan = plan.clone();
+                move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+                    cx.stop_propagation();
+                    window.prevent_default();
+                    let Some(gesture) = plan.gesture(&key) else {
+                        return;
+                    };
+                    let widths = gesture.widths(0.0);
+                    let start = f32::from(event.position.x);
+                    plan.state.update(cx, |s, cx| {
+                        if s.drag.is_none() {
+                            s.drag = Some(ResizeDrag {
+                                key: key.clone(),
+                                start,
+                                gesture,
+                                widths,
+                            });
+                            cx.notify();
+                        }
+                    });
+                }
+            };
+            let line = div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .right_0()
+                .w(px(if dragging { 2.0 } else { 1.0 }))
+                .map(|this| {
+                    if active {
+                        this.bg(accent)
+                    } else {
+                        this.when(header_hovered, |this| this.bg(hint))
+                    }
+                });
+            column = column.child(
+                div()
+                    .id(strip_id)
+                    .on_hover(on_hover)
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .right(px(inset))
+                    .w(px(RESIZE_HANDLE_WIDTH))
+                    .cursor(CursorStyle::ResizeColumn)
+                    .on_mouse_down(MouseButton::Left, press)
+                    .child(line),
+            );
+        }
+        columns.push(column.into_any_element());
+    }
+
+    let layout = plan.layout.clone();
+    let measure_table = canvas(
+        move |bounds, _, _| layout.borrow_mut().table_width = f32::from(bounds.size.width),
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .size_full();
+
+    // While a drag is in flight the window follows the pointer, and shows
+    // the resize cursor wherever it goes.
+    let follow = dragged.is_some().then(|| {
+        let plan = plan.clone();
+        canvas(
+            |_, _, _| {},
+            move |_, (), window, _| {
+                window.set_window_cursor_style(CursorStyle::ResizeColumn);
+                let moved = plan.clone();
+                window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                    if phase != DispatchPhase::Capture {
+                        return;
+                    }
+                    if event.pressed_button != Some(MouseButton::Left) {
+                        // Let go outside the window: the drag ends where it
+                        // got to.
+                        let ended = moved.state.update(cx, |s, cx| {
+                            let drag = s.drag.take()?;
+                            cx.notify();
+                            Some(drag)
+                        });
+                        if let Some(drag) = ended {
+                            moved.commit(&drag.gesture, &drag.widths, window, cx);
+                        }
+                        return;
+                    }
+                    moved.state.update(cx, |s, cx| {
+                        let Some(drag) = s.drag.as_mut() else {
+                            return;
+                        };
+                        let widths = drag
+                            .gesture
+                            .widths(f32::from(event.position.x) - drag.start);
+                        if widths != drag.widths {
+                            drag.widths = widths;
+                            cx.notify();
+                        }
+                    });
+                });
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                    if phase != DispatchPhase::Capture || event.button != MouseButton::Left {
+                        return;
+                    }
+                    let ended = plan.state.update(cx, |s, cx| {
+                        let drag = s.drag.take()?;
+                        cx.notify();
+                        let widths = drag
+                            .gesture
+                            .widths(f32::from(event.position.x) - drag.start);
+                        Some((drag.gesture, widths))
+                    });
+                    if let Some((gesture, widths)) = ended {
+                        plan.commit(&gesture, &widths, window, cx);
+                    }
+                });
+            },
+        )
+        .absolute()
+        .size_0()
+    });
+
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .flex()
+        .flex_row()
+        .child(measure_table)
+        .children(columns)
+        .children(follow)
+        .into_any_element()
+}
 /// Renders the compact default empty state (`<EmptyState title="No data" isCompact />`).
 fn render_default_empty_state(t: &Tokens, cx: &App) -> AnyElement {
     let root_style = t.component(Component::EmptyState, &[("variant", "compact")]);
@@ -1922,6 +2514,7 @@ fn render_header_cell(
     above_has_border: bool,
     below_has_row: bool,
     extra_style: Option<&StyleRefinement>,
+    resize_handle: Option<AnyElement>,
     ctx: &TablePaintCtx,
     t: &Tokens,
     window: &mut Window,
@@ -2129,6 +2722,7 @@ fn render_header_cell(
         .type_style(&ctx.header_type)
         .text_color(ctx.text_secondary.hsla())
         .child(padded)
+        .when_some(resize_handle, |this, handle| this.relative().child(handle))
         .when_some(extra_style, |mut this, style| {
             this.style().refine(style);
             this
@@ -3055,6 +3649,7 @@ fn render_row(
                 above_has_border,
                 below_has_row,
                 Some(&cell.style),
+                None,
                 ctx,
                 t,
                 window,
@@ -3227,6 +3822,110 @@ impl RenderOnce for Table {
         let has_expansion_col =
             !children_mode && (self.expandable || self.rows.iter().any(|r| r.detail.is_some()));
         let has_status_col = !children_mode && self.rows.iter().any(|r| r.status.is_some());
+        let utility_tracks = usize::from(has_selection_col)
+            + usize::from(has_expansion_col)
+            + usize::from(has_status_col);
+
+        // Column resize (`useTableColumnResize`). The last resizable column,
+        // when proportional, flexes: it has no handle and keeps its width.
+        let resizable: Vec<usize> = if children_mode {
+            Vec::new()
+        } else {
+            (0..self.columns.len())
+                .filter(|&i| self.columns[i].resizable)
+                .collect()
+        };
+        let last_proportional = resizable.last().copied().filter(|&i| {
+            matches!(
+                self.columns[i].effective_width(),
+                ColumnWidth::Proportional { .. }
+            )
+        });
+        let resize_plan = self
+            .on_column_resize_end
+            .clone()
+            .filter(|_| !resizable.is_empty())
+            .map(|on_end| {
+                let state = window.use_keyed_state(
+                    (self.id.clone(), SharedString::from("column-resize")),
+                    cx,
+                    |_, _| ColumnResizeState::default(),
+                );
+                let layout = state.read(cx).layout.clone();
+                let columns = resizable
+                    .iter()
+                    .map(|&i| {
+                        let column = &self.columns[i];
+                        let width = column.effective_width();
+                        let own_min = match width {
+                            ColumnWidth::Proportional { min_width, .. } => min_width,
+                            ColumnWidth::Pixel(w) => w,
+                        };
+                        ResizeColumn {
+                            key: column.key.clone(),
+                            min: self.resize_min_width.unwrap_or(own_min),
+                            proportional: matches!(width, ColumnWidth::Proportional { .. }),
+                        }
+                    })
+                    .collect();
+                Rc::new(ResizePlan {
+                    table_id: self.id.clone(),
+                    columns,
+                    max: self.resize_max_width.unwrap_or(f32::INFINITY),
+                    requested: self.column_widths.clone(),
+                    layout,
+                    state,
+                    on_end,
+                })
+            });
+        let resize_header_hover = resize_plan.as_ref().map(|plan| {
+            let state = plan.state.clone();
+            move |hovered: &bool, _: &mut Window, cx: &mut App| {
+                state.update(cx, |s, cx| {
+                    if s.header_hovered != *hovered {
+                        s.header_hovered = *hovered;
+                        cx.notify();
+                    }
+                });
+            }
+        });
+        // While a drag is in flight every resizable column takes the width
+        // it reached; otherwise a resizable column takes the width asked for.
+        let live: Vec<(SharedString, f32)> = resize_plan
+            .as_ref()
+            .and_then(|plan| {
+                let drag = plan.state.read(cx).drag.as_ref()?;
+                Some(
+                    drag.gesture
+                        .snapshots
+                        .iter()
+                        .map(|s| s.key.clone())
+                        .zip(drag.widths.iter().copied())
+                        .collect(),
+                )
+            })
+            .unwrap_or_default();
+        let set_widths: Vec<Option<f32>> = if children_mode {
+            Vec::new()
+        } else {
+            self.columns
+                .iter()
+                .enumerate()
+                .map(|(i, column)| {
+                    let find = |widths: &[(SharedString, f32)]| {
+                        widths
+                            .iter()
+                            .find(|(key, _)| key == &column.key)
+                            .map(|&(_, w)| w)
+                    };
+                    find(&live).or_else(|| {
+                        (column.resizable && last_proportional != Some(i))
+                            .then(|| find(&self.column_widths))
+                            .flatten()
+                    })
+                })
+                .collect()
+        };
 
         // Compute track widths & table minimum width.
         let (tracks, col_aligns, table_min_width) = if children_mode {
@@ -3280,16 +3979,49 @@ impl RenderOnce for Table {
                 aligns.push(col.align);
             }
             let plan = plan_column_space(&widths);
-            let tracks = widths
-                .into_iter()
+            let any_set = set_widths.iter().any(Option::is_some);
+            let total_proportion: f32 = widths
+                .iter()
                 .map(|w| match w {
-                    ColumnWidth::Pixel(px_val) => TrackWidth::Pixel(px_val.max(0.0)),
-                    ColumnWidth::Proportional { value, .. } => TrackWidth::Flex {
-                        weight: value.max(0.0),
-                    },
+                    ColumnWidth::Proportional { value, .. } => value.max(0.0),
+                    ColumnWidth::Pixel(_) => 0.0,
+                })
+                .sum();
+            let tracks: Vec<TrackWidth> = widths
+                .into_iter()
+                .enumerate()
+                .map(|(i, w)| {
+                    let set = i
+                        .checked_sub(utility_tracks)
+                        .and_then(|c| set_widths.get(c).copied().flatten());
+                    match (set, w) {
+                        (Some(px_val), _) => TrackWidth::Fixed(px_val.max(0.0)),
+                        (None, ColumnWidth::Pixel(px_val)) if any_set => {
+                            TrackWidth::Fixed(px_val.max(0.0))
+                        }
+                        (None, ColumnWidth::Pixel(px_val)) => TrackWidth::Pixel(px_val.max(0.0)),
+                        (None, ColumnWidth::Proportional { value, .. }) if any_set => {
+                            TrackWidth::Share(if total_proportion > 0.0 {
+                                value.max(0.0) / total_proportion
+                            } else {
+                                0.0
+                            })
+                        }
+                        (None, ColumnWidth::Proportional { value, .. }) => TrackWidth::Flex {
+                            weight: value.max(0.0),
+                        },
+                    }
                 })
                 .collect();
-            (tracks, aligns, plan.table_min_width)
+            // Set widths that overflow the table widen it.
+            let fixed: f32 = tracks
+                .iter()
+                .map(|t| match *t {
+                    TrackWidth::Fixed(w) => w,
+                    _ => 0.0,
+                })
+                .sum();
+            (tracks, aligns, plan.table_min_width.max(fixed))
         };
 
         let total_cols = tracks.len();
@@ -3344,6 +4076,7 @@ impl RenderOnce for Table {
             .unwrap_or_else(|| i18n::translate(cx, "@astryx.table.label", &[]));
 
         let mut table_sections: Vec<AnyElement> = Vec::new();
+        let mut has_resize_overlay = false;
         let mut total_aria_rows = 0_usize;
 
         if children_mode {
@@ -3522,6 +4255,7 @@ impl RenderOnce for Table {
                     EmptyStateMode::Custom(_) => true,
                 };
             let header_has_below = !self.rows.is_empty() || has_empty_row;
+            let mut resize_tracks: Vec<(usize, SharedString, bool)> = Vec::new();
             if has_header {
                 let header_row_id: ElementId =
                     (self.id.clone(), SharedString::from("header-row")).into();
@@ -3615,6 +4349,16 @@ impl RenderOnce for Table {
 
                 let is_multi_active = self.multi_sort && self.sort.len() > 1;
                 for (i, col) in self.columns.into_iter().enumerate() {
+                    let resize_handle = resize_plan
+                        .as_ref()
+                        .filter(|_| col.resizable && last_proportional != Some(i))
+                        .map(|plan| {
+                            let label = col.header_text.clone().unwrap_or_else(|| col.key.clone());
+                            render_resize_handle(plan, col.key.clone(), label, window, cx)
+                        });
+                    if col.resizable {
+                        resize_tracks.push((col_cursor, col.key.clone(), resize_handle.is_some()));
+                    }
                     let sort_info = col.resolved_sort_key().map(|sort_key| {
                         let active = self
                             .sort
@@ -3674,6 +4418,7 @@ impl RenderOnce for Table {
                         false,
                         header_has_below,
                         None,
+                        resize_handle,
                         &ctx,
                         t,
                         window,
@@ -3690,6 +4435,9 @@ impl RenderOnce for Table {
                         .w_full()
                         .child(
                             base_table::TableRow::new(header_row_id, 1)
+                                .when_some(resize_header_hover, |this, on_hover| {
+                                    this.on_hover(on_hover)
+                                })
                                 .flex()
                                 .flex_row()
                                 .w_full()
@@ -3799,6 +4547,19 @@ impl RenderOnce for Table {
                 }
                 total_aria_rows = if has_header { 1 } else { 0 };
             }
+            if let Some(plan) = &resize_plan
+                && !resize_tracks.is_empty()
+            {
+                table_sections.push(render_resize_overlay(
+                    plan,
+                    &ctx,
+                    &resize_tracks,
+                    t,
+                    window,
+                    cx,
+                ));
+                has_resize_overlay = true;
+            }
         }
 
         let scroll_handle = window
@@ -3817,6 +4578,7 @@ impl RenderOnce for Table {
             .accessibility_label(a11y_label)
             .when(aria_row_count > 0, |this| this.row_count(aria_row_count))
             .when(total_cols > 0, |this| this.column_count(total_cols))
+            .when(has_resize_overlay, |this| this.relative())
             .flex()
             .flex_col()
             .w_full()
@@ -3874,6 +4636,56 @@ impl RenderOnce for Table {
 mod tests {
     use super::*;
 
+    fn snapshot(key: &str, initial: f32, min: f32) -> ResizeSnapshot {
+        ResizeSnapshot {
+            key: key.to_owned().into(),
+            initial,
+            min,
+            max: f32::INFINITY,
+        }
+    }
+
+    #[test]
+    fn a_proportional_resize_trades_with_its_neighbor_within_both_floors() {
+        let gesture = ResizeGesture {
+            snapshots: vec![
+                snapshot("a", 100.0, 60.0),
+                snapshot("b", 100.0, 80.0),
+                snapshot("c", 100.0, 60.0),
+            ],
+            resize: 0,
+            neighbor: Some(1),
+            table_width: 300.0,
+        };
+        assert_eq!(gesture.widths(15.0), [115.0, 85.0, 100.0]);
+        assert_eq!(gesture.widths(50.0), [120.0, 80.0, 100.0]);
+        assert_eq!(gesture.widths(-70.0), [60.0, 140.0, 100.0]);
+        assert_eq!(
+            gesture.updates(&gesture.widths(15.0)),
+            [("a".into(), 115.0), ("b".into(), 85.0)]
+        );
+    }
+
+    #[test]
+    fn a_direct_resize_clamps_and_the_last_column_takes_the_rest() {
+        let mut gesture = ResizeGesture {
+            snapshots: vec![snapshot("a", 120.0, 120.0), snapshot("b", 180.0, 60.0)],
+            resize: 0,
+            neighbor: None,
+            table_width: 300.0,
+        };
+        gesture.snapshots[0].max = 200.0;
+        assert_eq!(gesture.widths(40.0), [160.0, 140.0]);
+        assert_eq!(gesture.widths(-40.0), [120.0, 180.0]);
+        // Past the maximum, and the last column keeps its own floor even
+        // when the others overflow the table.
+        assert_eq!(gesture.widths(500.0), [200.0, 100.0]);
+        gesture.snapshots[0].max = f32::INFINITY;
+        assert_eq!(gesture.widths(500.0), [620.0, 60.0]);
+        // Resizing the last column itself leaves it the remainder.
+        gesture.resize = 1;
+        assert_eq!(gesture.widths(40.0), [120.0, 180.0]);
+    }
     #[test]
     fn tree_rows_flatten_by_expansion_with_levels() {
         let mut table = Table::new("t")

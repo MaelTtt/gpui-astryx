@@ -102,6 +102,17 @@ function TableWithPlugins({rawProps, rawChildren}) {
     onChangeActiveColumnKeys: () => {},
   });
   if (spec.columnSettings) plugins.push(columnSettings);
+  if (spec.columnResize) {
+    plugins.push(
+      Core.useTableColumnResize({
+        columnWidths: spec.columnResize.columnWidths,
+        onColumnResizeEnd: () => {},
+        minWidth: spec.columnResize.minWidth,
+        maxWidth: spec.columnResize.maxWidth,
+        columns: rest.columns,
+      }),
+    );
+  }
   if (spec.sortable) {
     plugins.push(
       Core.useTableSortable({
