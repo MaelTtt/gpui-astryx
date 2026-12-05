@@ -2913,6 +2913,27 @@ struct TablePluginsProp {
     selection: Option<TableSelectionPluginProp>,
     row_expansion: Option<TableExpansionPluginProp>,
     row_status: Option<TableRowStatusPluginProp>,
+    column_settings: Option<TableColumnSettingsPluginProp>,
+    grouped_rows: Option<TableGroupedRowsPluginProp>,
+}
+
+/// `useTableColumnSettings`'s config, the columns shown in order.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableColumnSettingsPluginProp {
+    active_column_keys: Vec<String>,
+}
+
+/// `useTableGroupedRows`'s config: `groupBy` names the field a row's
+/// group is read from.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableGroupedRowsPluginProp {
+    group_by: String,
+    #[serde(default)]
+    collapsed_groups: Vec<String>,
+    #[serde(default)]
+    group_order: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -3119,6 +3140,14 @@ fn table(
             if pl.row_expansion.is_some() {
                 table = table.expandable(true);
             }
+            if let Some(ref c) = pl.column_settings {
+                table = table.active_columns(c.active_column_keys.clone());
+            }
+            if let Some(ref g) = pl.grouped_rows {
+                table = table
+                    .collapsed_groups(g.collapsed_groups.clone())
+                    .group_order(g.group_order.clone());
+            }
         }
         let cols_spec = p.columns.unwrap_or_default();
         let keys: Vec<String> = cols_spec.iter().map(|c| c.key.clone()).collect();
@@ -3165,6 +3194,10 @@ fn table(
             let has_expansion = plugins
                 .as_ref()
                 .is_some_and(|pl| pl.row_expansion.is_some());
+            let group_by = plugins
+                .as_ref()
+                .and_then(|pl| pl.grouped_rows.as_ref())
+                .map(|g| g.group_by.as_str());
 
             let rows: Vec<TableRow> = data
                 .into_iter()
@@ -3202,6 +3235,9 @@ fn table(
                         if let Some(s) = parsed {
                             row = row.status(s);
                         }
+                    }
+                    if let Some(field) = group_by {
+                        row = row.group(value_to_cell_text(item.get(field)));
                     }
                     for key in &keys {
                         row = row.cell(value_to_cell_text(item.get(key)));

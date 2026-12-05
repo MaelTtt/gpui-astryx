@@ -83,7 +83,7 @@ cargo run -- --theme matcha --mode dark
 | `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; optional, required, description and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
 | `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
 | `List`, `ListItem` | compact, balanced, spacious density; dividers; edge (flush rows); text or element header; disc, decimal and custom markers with a start number; rows with descriptions, start and end content, center, start and first-line alignment; links, clickable, selected and disabled rows; reorderable rows (`Reorderable`) with a handle that a mouse drags, showing an insertion line, or that Enter, Space or a click puts in reorder mode, where the arrow keys move the row and a hint offers the same moves; rows that stay put |
-| `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`, `TableHeaderCell` | data-driven (`columns` + `rows`) and children modes; compact, balanced, spacious density; rows, columns, grid, none dividers; zebra striping; row hover; pixel and proportional column widths with `min_width`; start, center, end alignment; middle, top, bottom vertical alignment; wrap and truncate overflow; default, custom and hidden empty states; sortable headers with single and Shift multi-sort; row selection checkboxes with select-all indeterminate; expandable detail panels; row status indicators; full bleed inside a `Card` |
+| `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`, `TableHeaderCell` | data-driven (`columns` + `rows`) and children modes; compact, balanced, spacious density; rows, columns, grid, none dividers; zebra striping; row hover; pixel and proportional column widths with `min_width`; start, center, end alignment; middle, top, bottom vertical alignment; wrap and truncate overflow; default, custom and hidden empty states; sortable headers with single and Shift multi-sort; row selection checkboxes with select-all indeterminate; expandable detail panels; row status indicators; grouped rows with collapsible group headings; column settings (show, hide and reorder columns through `TableColumnSettings`); full bleed inside a `Card` |
 
 Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
 from `gpui-base`, GPUI Kit's unstyled layer. Astryx's focus outline is drawn
@@ -368,12 +368,16 @@ the pinned packages.
   than a group. Astryx's keyboard hint is the toolbar's accessible
   description.
 - `Table` implements data-driven and children modes, sorting (single and
-  multi-sort), selection, row expansion and row status directly as builder
-  options rather than Astryx's React hook plugin registry. Windowed
-  virtualization (`useTableRowsVirtualization`,
-  `useTableColumnsVirtualization`), sticky columns, column resizing, column
-  settings, pagination, infinite scroll, filtering, grouped rows, tree data,
-  `TableSelectionToolbar` and cell `contextMenuActions` are not ported.
+  multi-sort), selection, row expansion, row status, grouped rows and column
+  settings directly as builder options rather than Astryx's React hook
+  plugin registry. Grouping reads each row's `TableRow::group` rather than
+  a `groupBy` function over raw data. Column settings is, as in Astryx, the
+  state only (`TableColumnSettings`); no column picker UI comes with it.
+  Reordering columns remaps cells by position, so it skips rows whose cells
+  span columns. Windowed virtualization (`useTableRowsVirtualization`,
+  `useTableColumnsVirtualization`), sticky columns, column resizing,
+  pagination, infinite scroll, filtering, tree data, `TableSelectionToolbar`
+  and cell `contextMenuActions` are not ported.
   Children-mode tables approximate CSS `table-layout: auto` by measuring
   shaped text widths. With column dividers, a row whose cells span
   columns draws its column edges up to about half a pixel off the other

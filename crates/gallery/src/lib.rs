@@ -52,6 +52,8 @@ pub struct Gallery {
     table_sort: Vec<TableSortEntry>,
     table_selected: Vec<SharedString>,
     table_expanded: Vec<SharedString>,
+    table_columns: Vec<SharedString>,
+    table_collapsed: Vec<SharedString>,
 }
 
 impl Default for Gallery {
@@ -107,6 +109,8 @@ impl Gallery {
             table_sort: vec![TableSortEntry::ascending("name")],
             table_selected: vec!["ada".into()],
             table_expanded: vec!["ada".into()],
+            table_columns: vec!["name".into(), "role".into(), "score".into()],
+            table_collapsed: vec!["Research".into()],
         }
     }
 
@@ -1730,6 +1734,74 @@ impl Render for Gallery {
             })
             .collect();
         let all_keys: Vec<SharedString> = people.iter().map(|p| SharedString::from(p.0)).collect();
+        let column_settings = TableColumnSettings::new(
+            [
+                TableColumnOption::new("name", "Name").always_visible(true),
+                TableColumnOption::new("role", "Role"),
+                TableColumnOption::new("score", "Score"),
+            ],
+            self.table_columns.clone(),
+        );
+        let column_toggles = column_settings
+            .options()
+            .iter()
+            .map(|option| {
+                let key = option.key.clone();
+                Checkbox::new(
+                    SharedString::from(format!("tbl-col-{key}")),
+                    option.label.clone(),
+                )
+                .size(ControlSize::Sm)
+                .checked(column_settings.is_active(&key))
+                .disabled(!column_settings.is_toggleable(&key))
+                .on_change({
+                    let next = column_settings.toggled(&key);
+                    cx.listener(move |this, _, _, cx| {
+                        this.table_columns = next.clone();
+                        cx.notify();
+                    })
+                })
+            })
+            .collect::<Vec<_>>();
+        let crew = [
+            ("ada", "Ada Lovelace", "Engineer", 98_u32, "Core"),
+            ("alan", "Alan Turing", "Researcher", 94, "Research"),
+            ("grace", "Grace Hopper", "Architect", 91, "Core"),
+            ("edsger", "Edsger Dijkstra", "Researcher", 90, "Research"),
+            ("barbara", "Barbara Liskov", "Engineer", 93, "Core"),
+        ];
+        let grouped_table = div()
+            .flex()
+            .flex_col()
+            .gap(px(t.space.s2))
+            .child(row().children(column_toggles))
+            .child(
+                Card::new().child(
+                    Table::new("gallery-table-grouped")
+                        .active_columns(column_settings.active_keys().to_vec())
+                        .collapsed_groups(self.table_collapsed.clone())
+                        .on_toggle_group(cx.listener(|this, group: &SharedString, _, cx| {
+                            if let Some(i) = this.table_collapsed.iter().position(|g| g == group) {
+                                this.table_collapsed.remove(i);
+                            } else {
+                                this.table_collapsed.push(group.clone());
+                            }
+                            cx.notify();
+                        }))
+                        .columns([
+                            TableColumn::new("name", "Name"),
+                            TableColumn::new("role", "Role"),
+                            TableColumn::new("score", "Score").align(TableColumnAlign::End),
+                        ])
+                        .rows(crew.iter().map(|(key, name, role, score, team)| {
+                            TableRow::new(*key).group(*team).cells([
+                                TableCell::text(*name),
+                                TableCell::text(*role),
+                                TableCell::text(format!("{score}")),
+                            ])
+                        })),
+                ),
+            );
         let tables = div()
             .flex()
             .flex_col()
@@ -1818,6 +1890,7 @@ impl Render for Gallery {
                         .rows(table_rows),
                 ),
             )
+            .child(grouped_table)
             .child(
                 Table::new("gallery-table-children")
                     .density(TableDensity::Compact)

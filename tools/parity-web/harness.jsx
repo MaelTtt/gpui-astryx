@@ -69,8 +69,25 @@ function props(value) {
 }
 
 function TableWithPlugins({rawProps, rawChildren}) {
-  const {plugins: spec, data = [], idKey = 'id', ...rest} = rawProps;
+  const {plugins: spec, data: rawData = [], idKey: rawIdKey = 'id', ...rest} = rawProps;
   const plugins = [];
+  // `groupBy` names the field a row's group is read from.
+  const grouped = Core.useTableGroupedRows({
+    data: rawData,
+    groupBy: r => String(r[spec.groupedRows?.groupBy ?? rawIdKey]),
+    collapsedGroups: new Set(spec.groupedRows?.collapsedGroups ?? []),
+    onToggleGroup: () => {},
+    getRowKey: r => String(r[rawIdKey]),
+    groupOrder: spec.groupedRows?.groupOrder,
+  });
+  const data = spec.groupedRows ? grouped.data : rawData;
+  const idKey = spec.groupedRows ? grouped.idKey : rawIdKey;
+  const columnSettings = Core.useTableColumnSettings({
+    columns: [],
+    activeColumnKeys: spec.columnSettings?.activeColumnKeys ?? [],
+    onChangeActiveColumnKeys: () => {},
+  });
+  if (spec.columnSettings) plugins.push(columnSettings);
   if (spec.sortable) {
     plugins.push(
       Core.useTableSortable({
@@ -83,7 +100,7 @@ function TableWithPlugins({rawProps, rawChildren}) {
   if (spec.selection) {
     const {selectionConfig} = Core.useTableSelectionState({
       data,
-      idKey,
+      idKey: rawIdKey,
       selectedKeys: new Set(spec.selection.selectedKeys ?? []),
       setSelectedKeys: () => {},
     });
@@ -95,7 +112,7 @@ function TableWithPlugins({rawProps, rawChildren}) {
       Core.useTableRowExpansion({
         expandedKeys: new Set(spec.rowExpansion.expandedKeys ?? []),
         onToggle: () => {},
-        getRowKey: r => String(r[idKey]),
+        getRowKey: r => String(r[rawIdKey]),
         renderExpanded: r => r[detailKey],
       }),
     );
@@ -124,6 +141,7 @@ function TableWithPlugins({rawProps, rawChildren}) {
       }),
     );
   }
+  if (spec.groupedRows) plugins.push(grouped.plugin);
   return h(Core.Table, {...props(rest), data, idKey, plugins}, children(rawChildren));
 }
 

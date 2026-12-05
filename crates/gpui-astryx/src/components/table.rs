@@ -2,9 +2,10 @@ use std::rc::Rc;
 
 use astryx_tokens::{Color, Component, Property, Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Refineable as _, RenderOnce, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, base as base_table,
+    AnyElement, App, ClickEvent, ElementId, HighlightStyle, InteractiveElement as _, IntoElement,
+    KeyDownEvent, ParentElement as _, Refineable as _, RenderOnce, Role, ScrollHandle,
+    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, StyledText, Window,
+    base as base_table,
     base::motion::{self, Transition},
     div,
     prelude::FluentBuilder as _,
@@ -47,6 +48,11 @@ const SORT_RANK_FONT_SIZE: f32 = 10.0;
 
 /// Unsorted sort-indicator resting opacity (`useTableSortable.tsx`).
 const SORT_UNSORTED_OPACITY: f32 = 0.35;
+
+/// A group heading's chevron: an `sm` Icon, turning in 150ms
+/// (`useTableGroupedRows.tsx`).
+const GROUP_CHEVRON_SIZE: f32 = 16.0;
+const GROUP_CHEVRON_TURN: std::time::Duration = std::time::Duration::from_millis(150);
 
 /// Row-status dot diameter (`useTableRowStatus.tsx`).
 const STATUS_DOT_SIZE: f32 = 8.0;
@@ -190,6 +196,143 @@ impl TableSortEntry {
 
     pub fn descending(sort_key: impl Into<SharedString>) -> Self {
         Self::new(sort_key, TableSortDirection::Descending)
+    }
+}
+
+/// One column a column picker lists (`ColumnSettingsOption` in
+/// `useTableColumnSettings.tsx`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TableColumnOption {
+    /// The [`TableColumn`]'s key.
+    pub key: SharedString,
+    /// What the picker calls the column.
+    pub label: SharedString,
+    /// A column that cannot be hidden, such as a name or an id.
+    pub always_visible: bool,
+    /// The heading the picker lists the column under.
+    pub group: Option<SharedString>,
+}
+
+impl TableColumnOption {
+    pub fn new(key: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
+        Self {
+            key: key.into(),
+            label: label.into(),
+            always_visible: false,
+            group: None,
+        }
+    }
+
+    /// Astryx's `isAlwaysVisible`.
+    #[must_use]
+    pub fn always_visible(mut self, always_visible: bool) -> Self {
+        self.always_visible = always_visible;
+        self
+    }
+
+    /// Astryx's `group`.
+    #[must_use]
+    pub fn group(mut self, group: impl Into<SharedString>) -> Self {
+        self.group = Some(group.into());
+        self
+    }
+}
+
+/// Which of a [`Table`]'s columns show, and in what order:
+/// `useTableColumnSettingsState`. The app keeps the active keys; each
+/// operation returns the next keys to store, and
+/// [`Table::active_columns`] shows them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TableColumnSettings {
+    options: Vec<TableColumnOption>,
+    active: Vec<SharedString>,
+    default_keys: Option<Vec<SharedString>>,
+}
+
+impl TableColumnSettings {
+    /// Every column a picker offers, and the keys shown now, in order.
+    pub fn new(
+        options: impl IntoIterator<Item = TableColumnOption>,
+        active: impl IntoIterator<Item = impl Into<SharedString>>,
+    ) -> Self {
+        Self {
+            options: options.into_iter().collect(),
+            active: active.into_iter().map(Into::into).collect(),
+            default_keys: None,
+        }
+    }
+
+    /// The keys [`reset`](Self::reset) returns (Astryx's
+    /// `defaultColumnKeys`); every column without it.
+    #[must_use]
+    pub fn default_keys(mut self, keys: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
+        self.default_keys = Some(keys.into_iter().map(Into::into).collect());
+        self
+    }
+
+    pub fn options(&self) -> &[TableColumnOption] {
+        &self.options
+    }
+
+    /// The keys shown, in display order.
+    pub fn active_keys(&self) -> &[SharedString] {
+        &self.active
+    }
+
+    pub fn is_active(&self, key: &str) -> bool {
+        self.active.iter().any(|k| k == key)
+    }
+
+    /// False for an [`always_visible`](TableColumnOption::always_visible) column.
+    pub fn is_toggleable(&self, key: &str) -> bool {
+        !self
+            .options
+            .iter()
+            .any(|o| o.key == key && o.always_visible)
+    }
+
+    /// Hides a shown column, or shows a hidden one after the others. An
+    /// always-visible column stays as it is.
+    pub fn toggled(&self, key: &str) -> Vec<SharedString> {
+        if !self.is_toggleable(key) {
+            return self.active.clone();
+        }
+        if self.is_active(key) {
+            self.active.iter().filter(|k| *k != key).cloned().collect()
+        } else {
+            let mut next = self.active.clone();
+            next.push(SharedString::from(key.to_owned()));
+            next
+        }
+    }
+
+    /// Every column, in the options' order.
+    pub fn all(&self) -> Vec<SharedString> {
+        self.options.iter().map(|o| o.key.clone()).collect()
+    }
+
+    /// The default keys, or every column.
+    pub fn reset(&self) -> Vec<SharedString> {
+        self.default_keys.clone().unwrap_or_else(|| self.all())
+    }
+
+    /// `keys`, from a picker, with every always-visible column kept.
+    pub fn with_keys(
+        &self,
+        keys: impl IntoIterator<Item = impl Into<SharedString>>,
+    ) -> Vec<SharedString> {
+        let mut next: Vec<SharedString> = Vec::new();
+        for key in keys.into_iter().map(Into::into) {
+            if !next.contains(&key) {
+                next.push(key);
+            }
+        }
+        for option in self.options.iter().filter(|o| o.always_visible) {
+            if !next.contains(&option.key) {
+                next.push(option.key.clone());
+            }
+        }
+        next
     }
 }
 
@@ -491,7 +634,16 @@ pub struct TableRow {
     expandable: bool,
     detail: Option<AnyElement>,
     status: Option<TableRowStatus>,
+    group: Option<SharedString>,
+    group_header: Option<GroupHeader>,
     style: StyleRefinement,
+}
+
+/// The heading row a grouped table puts above each group's rows.
+struct GroupHeader {
+    key: SharedString,
+    count: usize,
+    collapsed: bool,
 }
 
 impl TableRow {
@@ -509,6 +661,8 @@ impl TableRow {
             expandable: true,
             detail: None,
             status: None,
+            group: None,
+            group_header: None,
             style: StyleRefinement::default(),
         }
     }
@@ -587,6 +741,14 @@ impl TableRow {
     #[must_use]
     pub fn status(mut self, status: TableRowStatus) -> Self {
         self.status = Some(status);
+        self
+    }
+    /// The section this row belongs to: rows with the same group show under
+    /// one collapsible heading (`useTableGroupedRows`'s `groupBy`). See
+    /// [`Table::collapsed_groups`].
+    #[must_use]
+    pub fn group(mut self, group: impl Into<SharedString>) -> Self {
+        self.group = Some(group.into());
         self
     }
 }
@@ -703,6 +865,8 @@ enum EmptyStateMode {
 type SortHandler = Rc<dyn Fn(&[TableSortEntry], &mut Window, &mut App)>;
 type RowToggleHandler = Rc<dyn Fn(&(SharedString, bool), &mut Window, &mut App)>;
 type SelectAllHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+type GroupToggleHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
+type GroupHeaderRenderer = Rc<dyn Fn(&SharedString, usize, bool) -> AnyElement>;
 
 /// Astryx data table: supports both data-driven (`columns` + `rows`) and
 /// children (`header` / `body` / `footer`) modes, with sorting, row selection,
@@ -740,6 +904,13 @@ pub struct Table {
     // Row expansion
     expandable: bool,
     on_toggle_expand: Option<RowToggleHandler>,
+    // Column settings
+    active_columns: Option<Vec<SharedString>>,
+    // Grouped rows
+    collapsed_groups: Vec<SharedString>,
+    group_order: Vec<SharedString>,
+    on_toggle_group: Option<GroupToggleHandler>,
+    group_header: Option<GroupHeaderRenderer>,
     // Style
     style: StyleRefinement,
 }
@@ -776,6 +947,11 @@ impl Table {
             on_select_all: None,
             expandable: false,
             on_toggle_expand: None,
+            active_columns: None,
+            collapsed_groups: Vec::new(),
+            group_order: Vec::new(),
+            on_toggle_group: None,
+            group_header: None,
             style: StyleRefinement::default(),
         }
     }
@@ -988,6 +1164,64 @@ impl Table {
         self.on_toggle_expand = Some(Rc::new(handler));
         self
     }
+    /// The columns shown, by key, in display order
+    /// (`useTableColumnSettings`); the others are hidden. A data row's
+    /// cells follow their columns. See [`TableColumnSettings`].
+    #[must_use]
+    pub fn active_columns(
+        mut self,
+        keys: impl IntoIterator<Item = impl Into<SharedString>>,
+    ) -> Self {
+        self.active_columns = Some(keys.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// The groups whose rows are hidden under their heading, when rows have
+    /// a [`group`](TableRow::group) (`useTableGroupedRows`).
+    #[must_use]
+    pub fn collapsed_groups(
+        mut self,
+        groups: impl IntoIterator<Item = impl Into<SharedString>>,
+    ) -> Self {
+        self.collapsed_groups = groups.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Groups shown first, in this order; the rest follow in the order their
+    /// first row comes (Astryx's `groupOrder`).
+    #[must_use]
+    pub fn group_order(
+        mut self,
+        groups: impl IntoIterator<Item = impl Into<SharedString>>,
+    ) -> Self {
+        self.group_order = groups.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Called with a group's key when its heading is clicked or its chevron
+    /// activated (Astryx's `onToggleGroup`).
+    #[must_use]
+    pub fn on_toggle_group(
+        mut self,
+        handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_toggle_group = Some(Rc::new(handler));
+        self
+    }
+
+    /// What a group's heading shows beside its chevron, from the group's
+    /// key, its row count and whether it is collapsed (Astryx's
+    /// `renderGroupHeader`). The key and the count in parentheses without it.
+    #[must_use]
+    pub fn group_header<E: IntoElement>(
+        mut self,
+        render: impl Fn(&SharedString, usize, bool) -> E + 'static,
+    ) -> Self {
+        self.group_header = Some(Rc::new(move |key, count, collapsed| {
+            render(key, count, collapsed).into_any_element()
+        }));
+        self
+    }
 }
 
 impl Styled for Table {
@@ -1066,6 +1300,8 @@ struct TablePaintCtx {
     clip_bottom: f32,
     tracks: Vec<TrackWidth>,
     col_aligns: Vec<TableColumnAlign>,
+    on_toggle_group: Option<GroupToggleHandler>,
+    group_header: Option<GroupHeaderRenderer>,
 }
 
 impl TablePaintCtx {
@@ -1530,7 +1766,7 @@ fn render_header_cell(
             .id(btn_id)
             .relative()
             .group(group.clone())
-            .track_focus(&focus.handle)
+            .track_focus(&focus.handle.clone().tab_stop(true))
             .flex()
             .flex_row()
             .items_center()
@@ -1546,6 +1782,9 @@ fn render_header_cell(
             })
             .when_some(click_handler, |this, handler| {
                 this.on_click(move |event: &ClickEvent, window, cx| {
+                    if event.is_keyboard() {
+                        return;
+                    }
                     let shift = event.modifiers().shift;
                     let next = next_sort_state(
                         &sort_snapshot,
@@ -1788,10 +2027,248 @@ fn render_utility_cell(
     }
 }
 
+/// The heading row of a group (`useTableGroupedRows.tsx`): one cell across
+/// the table, on the muted background with a divider under it, holding the
+/// chevron that collapses the group and the group's label.
+#[allow(clippy::too_many_arguments)]
+fn render_group_header(
+    row_id: ElementId,
+    aria_row_index: usize,
+    header: GroupHeader,
+    above_has_border: bool,
+    trim_top: bool,
+    trim_bottom: bool,
+    row_corners: [f32; 4],
+    ctx: &TablePaintCtx,
+    t: &Tokens,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let GroupHeader {
+        key,
+        count,
+        collapsed,
+    } = header;
+    let half = ctx.border_width * 0.5;
+    let pad_t = (t.space.s2 + if above_has_border { half } else { 0.0 }
+        - if trim_top { ctx.clip_top } else { 0.0 })
+    .max(0.0);
+    let pad_b = (t.space.s2 - half - if trim_bottom { ctx.clip_bottom } else { 0.0 }).max(0.0);
+
+    let toggle_id: ElementId = (row_id.clone(), SharedString::from("group-toggle")).into();
+    let focus = ControlFocus::new(&toggle_id, false, window, cx);
+    let degrees = motion::transition(
+        (row_id.clone(), SharedString::from("group-chevron")),
+        if collapsed { 0.0 } else { 90.0 },
+        Transition::new(GROUP_CHEVRON_TURN).ease(css_ease),
+        window,
+        cx,
+    );
+    let label = if collapsed {
+        i18n::translate(
+            cx,
+            "@astryx.tableGroupedRows.expandGroup",
+            &[("groupKey", key.clone().into())],
+        )
+    } else {
+        i18n::translate(
+            cx,
+            "@astryx.tableGroupedRows.collapseGroup",
+            &[("groupKey", key.clone().into())],
+        )
+    };
+    let toggle = ctx.on_toggle_group.clone();
+    let on_click = {
+        let (toggle, key) = (toggle.clone(), key.clone());
+        move |window: &mut Window, cx: &mut App| {
+            if let Some(toggle) = &toggle {
+                toggle(&key, window, cx);
+            }
+        }
+    };
+    let on_click = Rc::new(on_click);
+    let icons = &cx.theme().astryx().icons;
+    let chevron = div()
+        .id(toggle_id)
+        .relative()
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .track_focus(&focus.handle.clone().tab_stop(true))
+        .role(Role::Button)
+        .aria_label(label)
+        .aria_expanded(!collapsed)
+        .cursor_pointer()
+        .text_color(t.color.icon_secondary.hsla())
+        .hover(|s| s.text_color(t.color.icon_primary.hsla()))
+        .on_click({
+            let on_click = on_click.clone();
+            move |event: &ClickEvent, window, cx| {
+                cx.stop_propagation();
+                if !event.is_keyboard() {
+                    on_click(window, cx);
+                }
+            }
+        })
+        .on_key_down({
+            let on_click = on_click.clone();
+            move |event: &KeyDownEvent, window, cx| {
+                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                    cx.stop_propagation();
+                    on_click(window, cx);
+                }
+            }
+        })
+        .child(current_color_icon(
+            Glyph::ChevronRight.of(icons),
+            GROUP_CHEVRON_SIZE,
+            degrees,
+        ))
+        .children(focus.ring(t, t.focus.outline_color, 0.0, 0.0));
+
+    let content = match &ctx.group_header {
+        Some(render) => render(&key, count, collapsed),
+        None => {
+            let name = format!("{key} ");
+            let text = format!("{name}({count})");
+            StyledText::new(text)
+                .with_highlights([(
+                    0..name.len(),
+                    HighlightStyle {
+                        font_weight: Some(gpui::FontWeight(t.font.weight.semibold)),
+                        color: Some(t.color.text_primary.hsla()),
+                        ..HighlightStyle::default()
+                    },
+                )])
+                .into_any_element()
+        }
+    };
+    let custom = ctx.group_header.is_some();
+
+    let cell_id: ElementId = (row_id.clone(), SharedString::from("group-cell")).into();
+    let cell = base_table::TableCell::new(cell_id, 1)
+        .w_full()
+        .min_w_0()
+        .pt(px(pad_t))
+        .pb(px(pad_b))
+        .pr(px(t.space.s3))
+        .type_style(&ctx.body_type)
+        .font_weight(gpui::FontWeight(t.font.weight.normal))
+        .text_color(ctx.text_secondary.hsla())
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(t.space.s1))
+                .pl(px(t.space.s1))
+                .when(custom, |this| this.w_full())
+                .child(chevron)
+                .child(content),
+        );
+
+    let [c_tl, c_tr, c_br, c_bl] = row_corners;
+    base_table::TableRow::new(row_id, aria_row_index)
+        .flex()
+        .flex_row()
+        .w_full()
+        .when(c_tl > 0.0, |this| this.rounded_tl(px(c_tl)))
+        .when(c_tr > 0.0, |this| this.rounded_tr(px(c_tr)))
+        .when(c_br > 0.0, |this| this.rounded_br(px(c_br)))
+        .when(c_bl > 0.0, |this| this.rounded_bl(px(c_bl)))
+        .bg(t.color.background_muted.hsla())
+        .border_b(px(ctx.border_width))
+        .border_color(ctx.border_color.hsla())
+        .cursor_pointer()
+        .on_click(move |_, window, cx| on_click(window, cx))
+        .child(cell)
+        .into_any_element()
+}
+
+/// CSS's `ease` curve, `cubic-bezier(0.25, 0.1, 0.25, 1)`, which a
+/// transition without a timing function takes.
+fn css_ease(progress: f32) -> f32 {
+    // Solve x(s) = progress for the curve's parameter, then read y(s).
+    let (x1, y1, x2, y2) = (0.25_f32, 0.1_f32, 0.25_f32, 1.0_f32);
+    let bezier = |a: f32, b: f32, s: f32| {
+        3.0 * a * s * (1.0 - s).powi(2) + 3.0 * b * s.powi(2) * (1.0 - s) + s.powi(3)
+    };
+    let (mut lo, mut hi) = (0.0_f32, 1.0_f32);
+    for _ in 0..24 {
+        let mid = (lo + hi) / 2.0;
+        if bezier(x1, x2, mid) < progress {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    bezier(y1, y2, (lo + hi) / 2.0)
+}
+
+impl Table {
+    /// Applies the column settings and the grouping to a data-driven
+    /// table's columns and rows.
+    fn arrange(&mut self) {
+        if let Some(active) = self.active_columns.take() {
+            let count = self.columns.len();
+            let picks: Vec<usize> = active
+                .iter()
+                .filter_map(|key| self.columns.iter().position(|c| &c.key == key))
+                .collect();
+            let mut columns: Vec<Option<TableColumn>> = std::mem::take(&mut self.columns)
+                .into_iter()
+                .map(Some)
+                .collect();
+            self.columns = picks.iter().filter_map(|&i| columns[i].take()).collect();
+            for row in &mut self.rows {
+                // A row whose cells span columns keeps its own layout.
+                if row.cells.len() == count && row.cells.iter().all(|c| c.col_span <= 1) {
+                    let mut cells: Vec<Option<TableCell>> = std::mem::take(&mut row.cells)
+                        .into_iter()
+                        .map(Some)
+                        .collect();
+                    row.cells = picks.iter().filter_map(|&i| cells[i].take()).collect();
+                }
+            }
+        }
+        if self.rows.iter().any(|r| r.group.is_some()) {
+            let mut groups: Vec<(SharedString, Vec<TableRow>)> = Vec::new();
+            for row in std::mem::take(&mut self.rows) {
+                let key = row.group.clone().unwrap_or_default();
+                match groups.iter_mut().find(|(k, _)| *k == key) {
+                    Some((_, rows)) => rows.push(row),
+                    None => groups.push((key, vec![row])),
+                }
+            }
+            let mut ordered = Vec::with_capacity(groups.len());
+            for key in &self.group_order {
+                if let Some(i) = groups.iter().position(|(k, _)| k == key) {
+                    ordered.push(groups.remove(i));
+                }
+            }
+            ordered.extend(groups);
+            for (key, rows) in ordered {
+                let collapsed = self.collapsed_groups.contains(&key);
+                let mut header = TableRow::new(format!("__group_{key}"))
+                    .selectable(false)
+                    .expandable(false);
+                header.group_header = Some(GroupHeader {
+                    key,
+                    count: rows.len(),
+                    collapsed,
+                });
+                self.rows.push(header);
+                if !collapsed {
+                    self.rows.extend(rows);
+                }
+            }
+        }
+    }
+}
 /// Renders one row (header, body, or footer) plus its optional expanded detail panel.
 #[allow(clippy::too_many_arguments)]
 fn render_row(
-    row: TableRow,
+    mut row: TableRow,
     display_index: usize,
     aria_row_index: usize,
     above_has_border: bool,
@@ -1836,6 +2313,21 @@ fn render_row(
         SharedString::from(format!("row-{aria_row_index}-{}", row.key)),
     )
         .into();
+    if let Some(header) = row.group_header.take() {
+        return vec![render_group_header(
+            row_id,
+            aria_row_index,
+            header,
+            above_has_border,
+            is_top_row && ctx.clip_top > 0.0,
+            is_bottom_row && ctx.clip_bottom > 0.0,
+            row_corners,
+            ctx,
+            t,
+            window,
+            cx,
+        )];
+    }
 
     // When row expansion is enabled, Astryx's `useTableRowExpansion` attaches
     // `contextMenuActions` to body cells, so `TableCell.tsx` moves density
@@ -1970,7 +2462,7 @@ fn render_row(
             let btn = div()
                 .id(exp_id)
                 .relative()
-                .track_focus(&focus.handle)
+                .track_focus(&focus.handle.clone().tab_stop(true))
                 .aria_label(a11y_label)
                 .size(px(btn_size))
                 .when(baseline_overhang > 0.0, |this| {
@@ -1987,8 +2479,10 @@ fn render_row(
                         .text_color(t.color.icon_primary.hsla())
                 })
                 .when_some(click_h, |this, handler| {
-                    this.on_click(move |_, window, cx| {
-                        handler(&(row_key.clone(), next_expanded), window, cx)
+                    this.on_click(move |event, window, cx| {
+                        if !event.is_keyboard() {
+                            handler(&(row_key.clone(), next_expanded), window, cx)
+                        }
                     })
                 })
                 .when_some(key_h, |this, handler| {
@@ -2176,9 +2670,12 @@ fn render_row(
 }
 
 impl RenderOnce for Table {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         read_table_theme_targets(t, self.density, self.striped);
+        if self.header.is_none() && self.body.is_none() && self.footer.is_none() {
+            self.arrange();
+        }
 
         let container_ctx = container::current(cx);
         let pad_block = self.density.padding_block(t);
@@ -2309,6 +2806,8 @@ impl RenderOnce for Table {
             clip_bottom,
             tracks,
             col_aligns,
+            on_toggle_group: self.on_toggle_group.clone(),
+            group_header: self.group_header.clone(),
         };
 
         let a11y_label = self
@@ -2650,6 +3149,7 @@ impl RenderOnce for Table {
                 for (i, row) in self.rows.into_iter().enumerate() {
                     let is_last = i + 1 == count;
                     let row_will_have_border = row.is_header_row
+                        || row.group_header.is_some()
                         || (ctx.dividers.has_rows()
                             && (!is_last || (row.expanded && row.detail.is_some())));
                     let is_top = !has_header && i == 0;
@@ -2801,6 +3301,74 @@ impl RenderOnce for Table {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn column_settings_toggle_reset_and_keep_always_visible_columns() {
+        let settings = TableColumnSettings::new(
+            [
+                TableColumnOption::new("name", "Name").always_visible(true),
+                TableColumnOption::new("email", "Email"),
+                TableColumnOption::new("role", "Role").group("Work"),
+            ],
+            ["name", "email"],
+        )
+        .default_keys(["name"]);
+        assert!(settings.is_active("email"));
+        assert!(!settings.is_toggleable("name"));
+        assert_eq!(settings.toggled("email"), ["name"]);
+        assert_eq!(settings.toggled("role"), ["name", "email", "role"]);
+        assert_eq!(settings.toggled("name"), ["name", "email"]);
+        assert_eq!(settings.all(), ["name", "email", "role"]);
+        assert_eq!(settings.reset(), ["name"]);
+        assert_eq!(settings.with_keys(["role", "role"]), ["role", "name"]);
+    }
+
+    #[test]
+    fn active_columns_filter_and_reorder_columns_and_cells() {
+        let mut table = Table::new("t")
+            .columns([
+                TableColumn::new("a", "A"),
+                TableColumn::new("b", "B"),
+                TableColumn::new("c", "C"),
+            ])
+            .row(TableRow::new("r").cells(["1", "2", "3"]))
+            .active_columns(["c", "a", "missing"]);
+        table.arrange();
+        let keys: Vec<&str> = table.columns.iter().map(|c| c.key.as_ref()).collect();
+        assert_eq!(keys, ["c", "a"]);
+        let cells: Vec<String> = table.rows[0]
+            .cells
+            .iter()
+            .map(|c| match &c.content {
+                CellContent::Text(text) => text.to_string(),
+                CellContent::Element(_) => String::new(),
+            })
+            .collect();
+        assert_eq!(cells, ["3", "1"]);
+    }
+
+    #[test]
+    fn grouped_rows_get_headings_in_order_and_collapse() {
+        let row = |key: &str, group: &str| TableRow::new(key.to_owned()).group(group.to_owned());
+        let mut table = Table::new("t")
+            .column(TableColumn::new("a", "A"))
+            .rows([row("1", "x"), row("2", "y"), row("3", "x"), row("4", "z")])
+            .group_order(["z", "missing"])
+            .collapsed_groups(["y"]);
+        table.arrange();
+        let shown: Vec<String> = table
+            .rows
+            .iter()
+            .map(|r| match &r.group_header {
+                Some(h) => format!("[{} {} {}]", h.key, h.count, h.collapsed),
+                None => r.key.to_string(),
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            ["[z 1 false]", "4", "[x 2 false]", "1", "3", "[y 1 true]"]
+        );
+    }
 
     #[test]
     fn column_space_plan_matches_astryx() {

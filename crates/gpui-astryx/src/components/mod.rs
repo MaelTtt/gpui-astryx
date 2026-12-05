@@ -72,9 +72,10 @@ pub use slider::{Slider, SliderMark, SliderValue, SliderValueDisplay};
 pub use spinner::{Spinner, SpinnerShade, SpinnerSize};
 pub use switch::Switch;
 pub use table::{
-    ColumnWidth, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity,
-    TableDividers, TableFooter, TableHeader, TableHeaderCell, TableRow, TableRowStatus,
-    TableSortDirection, TableSortEntry, TableTextOverflow, TableVerticalAlign,
+    ColumnWidth, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableColumnOption,
+    TableColumnSettings, TableDensity, TableDividers, TableFooter, TableHeader, TableHeaderCell,
+    TableRow, TableRowStatus, TableSortDirection, TableSortEntry, TableTextOverflow,
+    TableVerticalAlign,
 };
 pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption};
 pub use text::{Heading, Text, TextColor, TextRole};

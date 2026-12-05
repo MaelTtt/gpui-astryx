@@ -4162,6 +4162,12 @@ fn table_sort_header_cycles_and_supports_shift_multi_sort(cx: &mut TestAppContex
         sort.borrow().is_empty(),
         "third click clears sort when allow_unsorted"
     );
+
+    // Headers are tab stops: the click focused "name", so Tab reaches
+    // "role", and Enter steps its cycle once.
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(*sort.borrow(), vec![TableSortEntry::ascending("role")]);
 }
 
 #[gpui::test]
@@ -4269,6 +4275,65 @@ fn table_expansion_toggle_reports_expand_and_shows_detail(cx: &mut TestAppContex
     assert!(detail_painted.get(), "detail panel renders once expanded");
 }
 
+#[gpui::test]
+fn table_group_headings_collapse_by_click_and_keyboard(cx: &mut TestAppContext) {
+    let collapsed = Rc::new(RefCell::new(Vec::<SharedString>::new()));
+    let painted = Rc::new(Cell::new(0_usize));
+    let cx = mount_in_root(cx, {
+        let collapsed = collapsed.clone();
+        let painted = painted.clone();
+        move || {
+            painted.set(0);
+            let toggle = collapsed.clone();
+            let row = |key: &'static str, team: &'static str| {
+                let painted = painted.clone();
+                TableRow::new(key).group(team).cell(TableCell::new(
+                    div()
+                        .on_children_prepainted(move |_, _, _| painted.set(painted.get() + 1))
+                        .child(key),
+                ))
+            };
+            div()
+                .w(px(300.0))
+                .child(
+                    Table::new("grouped-tbl")
+                        .columns([TableColumn::new("name", "Name")])
+                        .rows([
+                            row("ada", "Core"),
+                            row("alan", "Research"),
+                            row("grace", "Core"),
+                        ])
+                        .collapsed_groups(collapsed.borrow().clone())
+                        .on_toggle_group(move |group, window, _| {
+                            let mut groups = toggle.borrow_mut();
+                            match groups.iter().position(|g| g == group) {
+                                Some(i) => {
+                                    groups.remove(i);
+                                }
+                                None => groups.push(group.clone()),
+                            }
+                            window.refresh();
+                        }),
+                )
+                .into_any_element()
+        }
+    });
+    assert_eq!(painted.get(), 3);
+
+    // The first heading ("Core") sits under the column header; a click
+    // anywhere on it collapses the group.
+    click(cx, 200.0, 55.0);
+    assert_eq!(*collapsed.borrow(), ["Core"]);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(painted.get(), 1, "only the Research row shows");
+
+    // Its chevron is the first stop; Enter opens the group again.
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(collapsed.borrow().is_empty());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(painted.get(), 3);
+}
 #[gpui::test]
 fn table_inside_card_clips_bottom_row_to_card_inner_radii(cx: &mut TestAppContext) {
     let expanded = Rc::new(Cell::new(false));

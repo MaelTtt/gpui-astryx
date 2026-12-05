@@ -465,6 +465,172 @@
           ]
         }
       ]
+    },
+    {
+      "name": "column-settings",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "plugins": {"columnSettings": {"activeColumnKeys": ["team", "name"]}}
+      }
+    },
+    {
+      "name": "grouped",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "plugins": {"groupedRows": {"groupBy": "team"}}
+      }
+    },
+    {
+      "name": "grouped-collapsed",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "plugins": {"groupedRows": {"groupBy": "team", "collapsedGroups": ["Foundations"]}}
+      }
+    },
+    {
+      "name": "grouped-collapsed-first",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "dividers": "none",
+        "plugins": {"groupedRows": {"groupBy": "team", "collapsedGroups": ["Core"]}}
+      }
+    },
+    {
+      "name": "grouped-order",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "isStriped": true,
+        "plugins": {"groupedRows": {"groupBy": "team", "groupOrder": ["Foundations"]}}
+      }
+    },
+    {
+      "name": "grouped-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [12,58],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "hasHover": true,
+        "plugins": {"groupedRows": {"groupBy": "team"}}
+      }
+    },
+    {
+      "name": "grouped-selection",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "plugins": {"selection": {"selectedKeys": ["ada"]}, "groupedRows": {"groupBy": "team"}}
+      }
     }
   ]
 }
