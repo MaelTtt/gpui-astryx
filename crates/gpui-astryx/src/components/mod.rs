@@ -23,6 +23,7 @@ mod list_reorder;
 mod popover;
 mod progress_bar;
 mod radio;
+mod resizable;
 mod segmented;
 mod selector;
 mod side_nav;
@@ -60,6 +61,7 @@ pub use list_reorder::{ReorderMove, Reorderable};
 pub use popover::{Popover, PopoverAlignment, PopoverPlacement};
 pub use progress_bar::{ProgressBar, ProgressBarVariant};
 pub use radio::{RadioList, RadioListItem};
+pub use resizable::{PillPlacement, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition};
 pub use segmented::{SegmentedControl, SegmentedControlItem, SegmentedControlLayout};
 pub use selector::{
     Selector, SelectorDivider, SelectorEntry, SelectorIndicatorPosition, SelectorOption,

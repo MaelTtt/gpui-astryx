@@ -15446,6 +15446,8 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ),
     ("@astryx.list.reorderRefused", "Can't move past {label}"),
     ("@astryx.popover.close", "Close popover"),
+    ("@astryx.resizable.collapsed", "Collapsed"),
+    ("@astryx.resizable.handle.label", "Resize handle"),
     ("@astryx.scrollRegion.label", "Content"),
     ("@astryx.selector.clearLabel", "Clear {label}"),
     ("@astryx.selector.empty", "No options"),
@@ -15578,6 +15580,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.keyboardHint.toNavigate", "om te navigeer"),
             ("@astryx.popover.close", "Maak opspring toe"),
+            ("@astryx.resizable.collapsed", "Ingevou"),
+            ("@astryx.resizable.handle.label", "Verstelhandvatsel"),
             ("@astryx.selector.clearLabel", "Vee {label} uit"),
             ("@astryx.selector.empty", "Geen opsies"),
             (
@@ -15678,6 +15682,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "تفاصيل التحذير"),
             ("@astryx.keyboardHint.toNavigate", "للتنقل"),
             ("@astryx.popover.close", "إغلاق النافذة المنبثقة"),
+            ("@astryx.resizable.collapsed", "مطوي"),
+            ("@astryx.resizable.handle.label", "مقبض تغيير الحجم"),
             ("@astryx.selector.clearLabel", "مسح {label}"),
             ("@astryx.selector.empty", "لا توجد خيارات"),
             (
@@ -15779,6 +15785,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.keyboardHint.toNavigate", "per navegar"),
             ("@astryx.popover.close", "Tanca el popover"),
+            ("@astryx.resizable.collapsed", "Reduït"),
+            (
+                "@astryx.resizable.handle.label",
+                "Nansa de redimensionament",
+            ),
             ("@astryx.selector.clearLabel", "Esborra {label}"),
             ("@astryx.selector.empty", "Cap opció"),
             (
@@ -15897,6 +15908,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Podrobnosti varování"),
             ("@astryx.keyboardHint.toNavigate", "pro navigaci"),
             ("@astryx.popover.close", "Zavřít vyskakovací okno"),
+            ("@astryx.resizable.collapsed", "Sbaleno"),
+            (
+                "@astryx.resizable.handle.label",
+                "Úchyt pro změnu velikosti",
+            ),
             ("@astryx.selector.clearLabel", "Vymazat {label}"),
             ("@astryx.selector.empty", "Žádné možnosti"),
             (
@@ -16005,6 +16021,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Advarselsdetaljer"),
             ("@astryx.keyboardHint.toNavigate", "for at navigere"),
             ("@astryx.popover.close", "Luk pop op"),
+            ("@astryx.resizable.collapsed", "Skjult"),
+            ("@astryx.resizable.handle.label", "Håndtag til tilpasning"),
             ("@astryx.selector.clearLabel", "Ryd {label}"),
             ("@astryx.selector.empty", "Ingen muligheder"),
             (
@@ -16101,6 +16119,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Warndetails"),
             ("@astryx.keyboardHint.toNavigate", "zum Navigieren"),
             ("@astryx.popover.close", "Popover schließen"),
+            ("@astryx.resizable.collapsed", "Eingeklappt"),
+            ("@astryx.resizable.handle.label", "Ziehpunkt zum Anpassen"),
             ("@astryx.selector.clearLabel", "{label} löschen"),
             ("@astryx.selector.empty", "Keine Optionen"),
             (
@@ -16215,6 +16235,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.keyboardHint.toNavigate", "για πλοήγηση"),
             ("@astryx.popover.close", "Κλείσιμο αναδυόμενου παραθύρου"),
+            ("@astryx.resizable.collapsed", "Συμπτυγμένο"),
+            ("@astryx.resizable.handle.label", "Λαβή αλλαγής μεγέθους"),
             ("@astryx.selector.clearLabel", "Απαλοιφή {label}"),
             ("@astryx.selector.empty", "Καμία επιλογή"),
             (
@@ -16332,6 +16354,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.keyboardHint.toNavigate", "para navegar"),
             ("@astryx.popover.close", "Cerrar el elemento emergente"),
+            ("@astryx.resizable.collapsed", "Contraído"),
+            ("@astryx.resizable.handle.label", "Controlador de tamaño"),
             ("@astryx.selector.clearLabel", "Borrar {label}"),
             ("@astryx.selector.empty", "Sin opciones"),
             (
@@ -16449,6 +16473,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Varoituksen tiedot"),
             ("@astryx.keyboardHint.toNavigate", "navigoidaksesi"),
             ("@astryx.popover.close", "Sulje ponnahdusikkuna"),
+            ("@astryx.resizable.collapsed", "Tiivistetty"),
+            ("@astryx.resizable.handle.label", "Koonmuutoskahva"),
             ("@astryx.selector.clearLabel", "Tyhjennä {label}"),
             ("@astryx.selector.empty", "Ei vaihtoehtoja"),
             (
@@ -16561,6 +16587,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.keyboardHint.toNavigate", "pour naviguer"),
             ("@astryx.popover.close", "Fermer le popover"),
+            ("@astryx.resizable.collapsed", "Réduit"),
+            (
+                "@astryx.resizable.handle.label",
+                "Poignée de redimensionnement",
+            ),
             ("@astryx.selector.clearLabel", "Effacer {label}"),
             ("@astryx.selector.empty", "Aucune option"),
             (
@@ -16681,6 +16712,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "פרטי האזהרה"),
             ("@astryx.keyboardHint.toNavigate", "לניווט"),
             ("@astryx.popover.close", "סגור את החלונית"),
+            ("@astryx.resizable.collapsed", "מכווץ"),
+            ("@astryx.resizable.handle.label", "ידית שינוי גודל"),
             ("@astryx.selector.clearLabel", "ניקוי {label}"),
             ("@astryx.selector.empty", "אין אפשרויות"),
             ("@astryx.selector.emptySearchResults", "לא נמצאו תוצאות"),
@@ -16784,6 +16817,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.keyboardHint.toNavigate", "a navigációhoz"),
             ("@astryx.popover.close", "Előugró ablak bezárása"),
+            ("@astryx.resizable.collapsed", "Összecsukva"),
+            ("@astryx.resizable.handle.label", "Átméretező fogantyú"),
             ("@astryx.selector.clearLabel", "{label} törlése"),
             ("@astryx.selector.empty", "Nincs választható lehetőség"),
             ("@astryx.selector.emptySearchResults", "Nincs találat"),
@@ -16891,6 +16926,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Dettagli dell’avviso"),
             ("@astryx.keyboardHint.toNavigate", "per navigare"),
             ("@astryx.popover.close", "Chiudi il popover"),
+            ("@astryx.resizable.collapsed", "Compresso"),
+            (
+                "@astryx.resizable.handle.label",
+                "Maniglia di ridimensionamento",
+            ),
             ("@astryx.selector.clearLabel", "Cancella {label}"),
             ("@astryx.selector.empty", "Nessuna opzione"),
             (
@@ -17013,6 +17053,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "警告の詳細"),
             ("@astryx.keyboardHint.toNavigate", "移動"),
             ("@astryx.popover.close", "ポップオーバーを閉じる"),
+            ("@astryx.resizable.collapsed", "折りたたみ済み"),
+            ("@astryx.resizable.handle.label", "サイズ変更ハンドル"),
             ("@astryx.selector.clearLabel", "{label} をクリア"),
             ("@astryx.selector.empty", "オプションがありません"),
             (
@@ -17125,6 +17167,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "경고 세부 정보"),
             ("@astryx.keyboardHint.toNavigate", "탐색"),
             ("@astryx.popover.close", "팝오버 닫기"),
+            ("@astryx.resizable.collapsed", "접힘"),
+            ("@astryx.resizable.handle.label", "크기 조절 핸들"),
             ("@astryx.selector.clearLabel", "{label} 지우기"),
             ("@astryx.selector.empty", "옵션 없음"),
             ("@astryx.selector.emptySearchResults", "결과를 찾을 수 없음"),
@@ -17217,6 +17261,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Waarschuwingsdetails"),
             ("@astryx.keyboardHint.toNavigate", "om te navigeren"),
             ("@astryx.popover.close", "Pop-over sluiten"),
+            ("@astryx.resizable.collapsed", "Ingeklapt"),
+            ("@astryx.resizable.handle.label", "Formaatgreep"),
             ("@astryx.selector.clearLabel", "{label} wissen"),
             ("@astryx.selector.empty", "Geen opties"),
             (
@@ -17319,6 +17365,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Advarseldetaljer"),
             ("@astryx.keyboardHint.toNavigate", "for å navigere"),
             ("@astryx.popover.close", "Lukk popover"),
+            ("@astryx.resizable.collapsed", "Skjult"),
+            (
+                "@astryx.resizable.handle.label",
+                "Håndtak for størrelsesendring",
+            ),
             ("@astryx.selector.clearLabel", "Fjern {label}"),
             ("@astryx.selector.empty", "Ingen alternativer"),
             (
@@ -17421,6 +17472,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.keyboardHint.toNavigate", "aby nawigować"),
             ("@astryx.popover.close", "Zamknij okno"),
+            ("@astryx.resizable.collapsed", "Zwinięto"),
+            ("@astryx.resizable.handle.label", "Uchwyt zmiany rozmiaru"),
             ("@astryx.selector.clearLabel", "Wyczyść {label}"),
             ("@astryx.selector.empty", "Brak opcji"),
             (
@@ -17600,6 +17653,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.list.reorderRefused", "⟦Çàñ'ţ ɱóṽé þàšţ {label}⟧"),
             ("@astryx.popover.close", "⟦Çłóšé þóþóṽéř⟧"),
+            ("@astryx.resizable.collapsed", "⟦Çółłàþšéð⟧"),
+            ("@astryx.resizable.handle.label", "⟦Řéšížé ĥàñðłé⟧"),
             ("@astryx.scrollRegion.label", "⟦Çóñţéñţ⟧"),
             ("@astryx.selector.clearLabel", "⟦Çłéàř {label}⟧"),
             ("@astryx.selector.empty", "⟦Ñó óþţíóñš⟧"),
@@ -17730,6 +17785,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Detalhes do aviso"),
             ("@astryx.keyboardHint.toNavigate", "para navegar"),
             ("@astryx.popover.close", "Fechar o popover"),
+            ("@astryx.resizable.collapsed", "Recolhido"),
+            (
+                "@astryx.resizable.handle.label",
+                "Alça de redimensionamento",
+            ),
             ("@astryx.selector.clearLabel", "Limpar {label}"),
             ("@astryx.selector.empty", "Nenhuma opção"),
             (
@@ -17846,6 +17906,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Detalhes do aviso"),
             ("@astryx.keyboardHint.toNavigate", "para navegar"),
             ("@astryx.popover.close", "Fechar o popover"),
+            ("@astryx.resizable.collapsed", "Recolhido"),
+            (
+                "@astryx.resizable.handle.label",
+                "Manípulo de redimensionamento",
+            ),
             ("@astryx.selector.clearLabel", "Limpar {label}"),
             ("@astryx.selector.empty", "Sem opções"),
             (
@@ -17960,6 +18025,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Detalii avertisment"),
             ("@astryx.keyboardHint.toNavigate", "pentru a naviga"),
             ("@astryx.popover.close", "Închide fereastra"),
+            ("@astryx.resizable.collapsed", "Restrâns"),
+            ("@astryx.resizable.handle.label", "Mâner de redimensionare"),
             ("@astryx.selector.clearLabel", "Șterge {label}"),
             ("@astryx.selector.empty", "Nicio opțiune"),
             (
@@ -18086,6 +18153,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.keyboardHint.toNavigate", "для навигации"),
             ("@astryx.popover.close", "Закрыть всплывающее окно"),
+            ("@astryx.resizable.collapsed", "Свёрнуто"),
+            ("@astryx.resizable.handle.label", "Маркер изменения размера"),
             ("@astryx.selector.clearLabel", "Очистить {label}"),
             ("@astryx.selector.empty", "Нет вариантов"),
             ("@astryx.selector.emptySearchResults", "Ничего не найдено"),
@@ -18197,6 +18266,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Детаљи упозорења"),
             ("@astryx.keyboardHint.toNavigate", "за навигацију"),
             ("@astryx.popover.close", "Затвори прозор"),
+            ("@astryx.resizable.collapsed", "Скупљено"),
+            (
+                "@astryx.resizable.handle.label",
+                "Ручица за промену величине",
+            ),
             ("@astryx.selector.clearLabel", "Обриши {label}"),
             ("@astryx.selector.empty", "Нема опција"),
             (
@@ -18305,6 +18379,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Varningsdetaljer"),
             ("@astryx.keyboardHint.toNavigate", "för att navigera"),
             ("@astryx.popover.close", "Stäng popover"),
+            ("@astryx.resizable.collapsed", "Komprimerad"),
+            (
+                "@astryx.resizable.handle.label",
+                "Handtag för storleksändring",
+            ),
             ("@astryx.selector.clearLabel", "Rensa {label}"),
             ("@astryx.selector.empty", "Inga alternativ"),
             (
@@ -18408,6 +18487,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Uyarı ayrıntıları"),
             ("@astryx.keyboardHint.toNavigate", "gezinmek için"),
             ("@astryx.popover.close", "Açılır pencereyi kapat"),
+            ("@astryx.resizable.collapsed", "Daraltıldı"),
+            (
+                "@astryx.resizable.handle.label",
+                "Yeniden boyutlandırma tutamacı",
+            ),
             ("@astryx.selector.clearLabel", "{label} temizle"),
             ("@astryx.selector.empty", "Seçenek yok"),
             ("@astryx.selector.emptySearchResults", "Sonuç bulunamadı"),
@@ -18507,6 +18591,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Деталі попередження"),
             ("@astryx.keyboardHint.toNavigate", "для навігації"),
             ("@astryx.popover.close", "Закрити спливаюче вікно"),
+            ("@astryx.resizable.collapsed", "Згорнуто"),
+            ("@astryx.resizable.handle.label", "Маркер зміни розміру"),
             ("@astryx.selector.clearLabel", "Очистити {label}"),
             ("@astryx.selector.empty", "Немає параметрів"),
             (
@@ -18617,6 +18703,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "Chi tiết cảnh báo"),
             ("@astryx.keyboardHint.toNavigate", "để điều hướng"),
             ("@astryx.popover.close", "Đóng cửa sổ bật lên"),
+            ("@astryx.resizable.collapsed", "Đã thu gọn"),
+            ("@astryx.resizable.handle.label", "Tay cầm đổi kích thước"),
             ("@astryx.selector.clearLabel", "Xóa {label}"),
             ("@astryx.selector.empty", "Không có tùy chọn"),
             (
@@ -18714,6 +18802,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "警告详情"),
             ("@astryx.keyboardHint.toNavigate", "进行导航"),
             ("@astryx.popover.close", "关闭弹出框"),
+            ("@astryx.resizable.collapsed", "已折叠"),
+            ("@astryx.resizable.handle.label", "尺寸调整手柄"),
             ("@astryx.selector.clearLabel", "清除 {label}"),
             ("@astryx.selector.empty", "无选项"),
             ("@astryx.selector.emptySearchResults", "未找到结果"),
@@ -18805,6 +18895,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.warning", "警告詳細資料"),
             ("@astryx.keyboardHint.toNavigate", "進行導覽"),
             ("@astryx.popover.close", "關閉彈出視窗"),
+            ("@astryx.resizable.collapsed", "已收合"),
+            ("@astryx.resizable.handle.label", "大小調整控點"),
             ("@astryx.selector.clearLabel", "清除 {label}"),
             ("@astryx.selector.empty", "無選項"),
             ("@astryx.selector.emptySearchResults", "找不到結果"),

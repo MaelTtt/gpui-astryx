@@ -53,7 +53,7 @@ pub(crate) fn run(check: bool) -> util::Result<()> {
     let json = read_json(&root.join("crates/astryx-tokens/data/tokens.json"))?;
     let components = ported_components(&root)?;
     let mut source = generate(&json, &ported_targets(&root, &components)?)?;
-    render_messages(&json, &components, &mut source)?;
+    render_messages(&json, &message_sources(&root, &components)?, &mut source)?;
     let source = rustfmt(&source)?;
     let output = root.join("crates/astryx-tokens/src/generated.rs");
     let current = std::fs::read_to_string(&output).unwrap_or_default();
@@ -107,6 +107,21 @@ fn ported_targets(root: &Path, components: &[String]) -> util::Result<Vec<String
         }
     }
     Ok(targets.into_iter().collect())
+}
+
+/// The ported `components` and the Astryx folders their contracts come
+/// from, where their messages are listed: ResizeHandle's are Resizable's.
+fn message_sources(root: &Path, components: &[String]) -> util::Result<Vec<String>> {
+    let contracts = read_json(&root.join("parity/contracts.json"))?;
+    let mut sources = components.to_vec();
+    for component in components {
+        if let Some(source) = contracts["components"][component]["source"].as_str() {
+            sources.push(source.to_owned());
+        }
+    }
+    sources.sort();
+    sources.dedup();
+    Ok(sources)
 }
 
 /// Astryx's English for the message keys the ported `components` name,

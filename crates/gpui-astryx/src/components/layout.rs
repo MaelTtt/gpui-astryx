@@ -12,7 +12,7 @@ use gpui::{
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
-use super::DialogHeader;
+use super::{DialogHeader, Resizable, resizable};
 use crate::{
     components::astryx_values,
     container::{self, Container, LayoutArea, LayoutSlot, LayoutVars},
@@ -868,6 +868,8 @@ pub struct LayoutPanel {
     has_divider: bool,
     padding: Option<f32>,
     scrollable: bool,
+    /// The region it takes its width from, and whether it is collapsed.
+    resizable: Option<(ElementId, bool)>,
     children: Vec<AnyElement>,
 }
 
@@ -883,6 +885,7 @@ impl LayoutPanel {
             has_divider: false,
             padding: None,
             scrollable: true,
+            resizable: None,
             children: Vec::new(),
         }
     }
@@ -920,6 +923,17 @@ impl LayoutPanel {
     #[must_use]
     pub fn scrollable(mut self, scrollable: bool) -> Self {
         self.scrollable = scrollable;
+        self
+    }
+
+    /// Take the width from `region`, over [`width`](Self::width), with its
+    /// [`ResizeHandle`](super::ResizeHandle) beside the panel. While the
+    /// region is collapsed the panel shows nothing, and focus inside it moves
+    /// to the handle as it collapses.
+    #[must_use]
+    pub fn resizable(mut self, region: &Resizable) -> Self {
+        self.width = Some(px(region.size()));
+        self.resizable = Some((region.id().clone(), region.is_collapsed()));
         self
     }
 }
@@ -972,8 +986,36 @@ impl RenderOnce for LayoutPanel {
         // side they share, so the two keep one gap.
         let collapse = !self.has_divider && self.padding.is_none() && !zero_width;
         let border = t.color.border.hsla();
-        let children = publish_children(self.children, padding, corners, vars);
+        let collapsed = self
+            .resizable
+            .as_ref()
+            .is_some_and(|(_, collapsed)| *collapsed);
+        let focus = self.resizable.as_ref().map(|(region, collapsed)| {
+            let focus = window
+                .use_keyed_state(
+                    ElementId::NamedChild(Arc::new(region.clone()), "panel-focus".into()),
+                    cx,
+                    |_, cx| cx.focus_handle(),
+                )
+                .read(cx)
+                .clone();
+            // Focus inside a collapsing panel goes to its handle before the
+            // panel stops drawing what holds it.
+            if *collapsed
+                && focus.contains_focused(window, cx)
+                && let Some(handle) = resizable::handle_focus(region, window)
+            {
+                window.defer(cx, move |window, cx| window.focus(&handle, cx));
+            }
+            focus
+        });
+        let children = if collapsed {
+            Vec::new()
+        } else {
+            publish_children(self.children, padding, corners, vars)
+        };
         let panel = div()
+            .when_some(focus, |this, focus| this.track_focus(&focus))
             .flex_none()
             .when_some(self.width, |this, width| this.w(width))
             .pt(px(pt))

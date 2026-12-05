@@ -1,0 +1,361 @@
+{
+  "component": "ResizeHandle",
+  "cases": [
+    {
+      "name": "default",
+      "props": {
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "divider",
+      "props": {
+        "hasDivider": true,
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "pill-start",
+      "props": {
+        "hasDivider": true,
+        "pillPlacement": "start",
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "pill-end",
+      "props": {
+        "hasDivider": true,
+        "pillPlacement": "end",
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "pill-center",
+      "props": {
+        "hasDivider": true,
+        "pillPlacement": "center",
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "pill-hidden",
+      "props": {
+        "hasDivider": true,
+        "isAlwaysVisible": false,
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "pill-hidden-hover",
+      "state": "hover",
+      "pointer": [100, 30],
+      "props": {
+        "hasDivider": true,
+        "isAlwaysVisible": false,
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "pill-hidden-focus",
+      "state": "focus",
+      "props": {
+        "isAlwaysVisible": false,
+        "pillPlacement": "end",
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "hover",
+      "state": "hover",
+      "pointer": [100, 30],
+      "props": {
+        "hasDivider": true,
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "pressed",
+      "state": "pressed",
+      "pointer": [100, 30],
+      "props": {
+        "hasDivider": true,
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "pressed-pill",
+      "state": "pressed",
+      "pointer": [91, 60],
+      "props": {
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "focus",
+      "state": "focus",
+      "props": {
+        "hasDivider": true,
+        "label": "Sidebar",
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "focus-no-divider",
+      "state": "focus",
+      "props": {
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "disabled",
+      "state": "hover",
+      "pointer": [100, 30],
+      "props": {
+        "hasDivider": true,
+        "isDisabled": true,
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "reversed",
+      "props": {
+        "hasDivider": true,
+        "isReversed": true,
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "collapsed",
+      "props": {
+        "hasDivider": true,
+        "resizable": {
+          "defaultSize": 96,
+          "collapsible": true,
+          "defaultIsCollapsed": true
+        }
+      }
+    },
+    {
+      "name": "collapsed-reversed",
+      "props": {
+        "hasDivider": true,
+        "isReversed": true,
+        "resizable": {
+          "defaultSize": 96,
+          "collapsible": true,
+          "defaultIsCollapsed": true
+        }
+      }
+    },
+    {
+      "name": "clamped",
+      "props": {
+        "hasDivider": true,
+        "resizable": {
+          "defaultSize": 20,
+          "minSize": 64,
+          "maxSize": 200
+        }
+      }
+    },
+    {
+      "name": "vertical",
+      "props": {
+        "direction": "vertical",
+        "hasDivider": true,
+        "resizable": {
+          "defaultSize": 48
+        }
+      }
+    },
+    {
+      "name": "vertical-end",
+      "props": {
+        "direction": "vertical",
+        "hasDivider": true,
+        "pillPlacement": "end",
+        "resizable": {
+          "defaultSize": 48
+        }
+      }
+    },
+    {
+      "name": "vertical-center",
+      "props": {
+        "direction": "vertical",
+        "hasDivider": true,
+        "pillPlacement": "center",
+        "resizable": {
+          "defaultSize": 48
+        }
+      }
+    },
+    {
+      "name": "vertical-focus",
+      "state": "focus",
+      "props": {
+        "direction": "vertical",
+        "hasDivider": true,
+        "resizable": {
+          "defaultSize": 48
+        }
+      }
+    },
+    {
+      "name": "overlay",
+      "props": {
+        "position": "overlay",
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "overlay-center",
+      "props": {
+        "position": "overlay",
+        "pillPlacement": "center",
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "overlay-short",
+      "props": {
+        "position": "overlay",
+        "pillPlacement": "center",
+        "resizable": {
+          "defaultSize": 20,
+          "minSize": 0
+        }
+      }
+    },
+    {
+      "name": "overlay-vertical",
+      "props": {
+        "position": "overlay",
+        "direction": "vertical",
+        "resizable": {
+          "defaultSize": 48
+        }
+      }
+    },
+    {
+      "name": "keys-grow",
+      "state": "focus",
+      "keys": ["ArrowRight", "ArrowRight"],
+      "props": {
+        "hasDivider": true,
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "keys-home",
+      "state": "focus",
+      "keys": ["Home"],
+      "props": {
+        "hasDivider": true,
+        "resizable": {
+          "defaultSize": 96,
+          "minSize": 64
+        }
+      }
+    },
+    {
+      "name": "keys-end",
+      "state": "focus",
+      "keys": ["End"],
+      "props": {
+        "hasDivider": true,
+        "resizable": {
+          "defaultSize": 96,
+          "maxSize": 160
+        }
+      }
+    },
+    {
+      "name": "keys-collapse",
+      "state": "focus",
+      "keys": ["Enter"],
+      "props": {
+        "hasDivider": true,
+        "resizable": {
+          "defaultSize": 96,
+          "collapsible": true
+        }
+      }
+    },
+    {
+      "name": "keys-expand",
+      "state": "focus",
+      "keys": ["ArrowRight"],
+      "props": {
+        "hasDivider": true,
+        "resizable": {
+          "defaultSize": 96,
+          "collapsible": true,
+          "defaultIsCollapsed": true,
+          "collapsedSize": 24
+        }
+      }
+    },
+    {
+      "name": "keys-reversed",
+      "state": "focus",
+      "keys": ["ArrowLeft"],
+      "props": {
+        "hasDivider": true,
+        "isReversed": true,
+        "resizable": {
+          "defaultSize": 96
+        }
+      }
+    },
+    {
+      "name": "snaps",
+      "state": "focus",
+      "keys": ["ArrowRight"],
+      "props": {
+        "hasDivider": true,
+        "resizable": {
+          "defaultSize": 100,
+          "snaps": [64, 128, 192]
+        }
+      }
+    }
+  ]
+}

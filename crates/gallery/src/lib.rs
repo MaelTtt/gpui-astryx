@@ -45,6 +45,9 @@ pub struct Gallery {
     slider_volume: f32,
     slider_range: (f32, f32),
     slider_gain: f32,
+    resize_sidebar: ResizableState,
+    resize_inspector: ResizableState,
+    resize_console: ResizableState,
     table_density: TableDensity,
     table_sort: Vec<TableSortEntry>,
     table_selected: Vec<SharedString>,
@@ -97,6 +100,9 @@ impl Gallery {
             slider_volume: 60.0,
             slider_range: (25.0, 75.0),
             slider_gain: 40.0,
+            resize_sidebar: ResizableState::new(180.0),
+            resize_inspector: ResizableState::new(160.0),
+            resize_console: ResizableState::new(64.0),
             table_density: TableDensity::Balanced,
             table_sort: vec![TableSortEntry::ascending("name")],
             table_selected: vec!["ada".into()],
@@ -1496,6 +1502,85 @@ impl Render for Gallery {
                             .width(px(180.0)),
                     ),
             );
+        let resizables = {
+            let pane = |region: &Resizable| {
+                LayoutPanel::new().resizable(region).child(
+                    Text::new(if region.is_collapsed() {
+                        String::new()
+                    } else {
+                        format!("{:.0}px", region.size())
+                    })
+                    .color(TextColor::Secondary),
+                )
+            };
+            let sidebar = Resizable::new("gallery-resize-sidebar", self.resize_sidebar)
+                .min_size(120.0)
+                .max_size(320.0)
+                .collapsible(true)
+                .on_change(cx.listener(|this, next: &ResizableState, _, cx| {
+                    this.resize_sidebar = *next;
+                    cx.notify();
+                }));
+            let inspector = Resizable::new("gallery-resize-inspector", self.resize_inspector)
+                .min_size(80.0)
+                .max_size(240.0)
+                .snaps([80.0, 160.0, 240.0])
+                .on_change(cx.listener(|this, next: &ResizableState, _, cx| {
+                    this.resize_inspector = *next;
+                    cx.notify();
+                }));
+            let console = Resizable::new("gallery-resize-console", self.resize_console)
+                .min_size(40.0)
+                .max_size(120.0)
+                .on_change(cx.listener(|this, next: &ResizableState, _, cx| {
+                    this.resize_console = *next;
+                    cx.notify();
+                }));
+            div()
+                .h(px(260.0))
+                .rounded(px(t.radius.container))
+                .border(px(t.size.border_width))
+                .border_color(t.color.border.hsla())
+                .bg(t.color.background_surface.hsla())
+                .overflow_hidden()
+                .flex()
+                .child(pane(&sidebar))
+                .child(ResizeHandle::new(&sidebar).has_divider(true))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div().flex_1().min_h_0().child(
+                                LayoutContent::new()
+                                    .child("Drag a handle, or Tab to one and use the arrows."),
+                            ),
+                        )
+                        .child(
+                            ResizeHandle::new(&console)
+                                .direction(Axis::Vertical)
+                                .reversed(true)
+                                .has_divider(true)
+                                .pill_placement(PillPlacement::Center),
+                        )
+                        .child(
+                            div()
+                                .flex_none()
+                                .h(px(console.size()))
+                                .p(px(t.space.s3))
+                                .child(Text::new("Console").color(TextColor::Secondary)),
+                        ),
+                )
+                .child(
+                    ResizeHandle::new(&inspector)
+                        .reversed(true)
+                        .has_divider(true)
+                        .always_visible(false),
+                )
+                .child(pane(&inspector))
+        };
         let nav_selected = self.nav_selected.clone();
         let nav_collapsed = self.nav_collapsed;
         let pick_nav = |key: &'static str| {
@@ -1899,6 +1984,11 @@ impl Render for Gallery {
                                         "Spinner",
                                         "Sizes, shades and a label; slower under reduced motion.",
                                         spinners,
+                                    ))
+                                    .child(section(
+                                        "Resizable",
+                                        "Panels sized by a handle: drag, arrows, Home/End, Enter or double-click to collapse, snap points.",
+                                        resizables,
                                     ))
                                     .child(section("Card", "Variants and elevation.", cards))
                                     .child(section(

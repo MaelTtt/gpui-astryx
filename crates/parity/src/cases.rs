@@ -12,19 +12,20 @@ use serde::{
 use serde_json::{Map, Value};
 
 use gpui_astryx::{
-    AnyElement, AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow, AvatarShape,
-    AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner,
-    BannerContainer, BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ColumnWidth,
-    ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider,
-    DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
-    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
-    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementId,
-    ElementSize, Elevation, EnterKeyHint, FieldStatusVariant, Heading, IconButton, InputStatus,
-    InputStatusType, IntoElement as _, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutHeight, LayoutPanel, List, ListDensity, ListEdge, ListItem, ListStyle,
-    ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, Reorderable, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    AnyElement, App, AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow,
+    AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis, Badge, BadgeVariant,
+    Banner, BannerContainer, BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox,
+    ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant,
+    Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
+    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
+    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DropdownMenuSubMenuPresentation, ElementId, ElementSize, Elevation, EnterKeyHint,
+    FieldStatusVariant, Heading, IconButton, InputStatus, InputStatusType, IntoElement, ItemAlign,
+    Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, List,
+    ListDensity, ListEdge, ListItem, ListStyle, ParentElement as _, PillPlacement, Popover,
+    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
+    RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
     SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
     SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
     Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
@@ -32,7 +33,7 @@ use gpui_astryx::{
     Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers,
     TableFooter, TableHeader, TableHeaderCell, TableRow, TableRowStatus, TableSortEntry,
     TableTextOverflow, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
-    TooltipFocusTrigger,
+    TooltipFocusTrigger, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -94,6 +95,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<SideNavItemProps>("SideNavItem", true, side_nav_item),
     mapping::<SideNavCollapseButtonProps>("SideNavCollapseButton", true, side_nav_collapse_button),
     mapping::<SliderProps>("Slider", false, slider),
+    mapping::<ResizeHandleProps>("ResizeHandle", false, resize_handle),
     mapping::<TableProps>("Table", true, table),
 ];
 
@@ -2694,6 +2696,147 @@ fn slider(
         .into_any_element())
 }
 
+/// The frame a ResizeHandle case lays its pane, handle and the rest out
+/// in, as `ResizeHandleCase` in tools/parity-web/harness.jsx does.
+const RESIZE_FRAME: [f32; 2] = [240.0, 120.0];
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ResizeHandleProps {
+    direction: Option<Astryx<Axis>>,
+    position: Option<Astryx<ResizeHandlePosition>>,
+    #[serde(default)]
+    is_reversed: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    has_divider: bool,
+    is_always_visible: Option<bool>,
+    pill_placement: Option<Astryx<PillPlacement>>,
+    label: Option<String>,
+    resizable: ResizableProp,
+}
+
+/// `useResizable`'s options, which the harness passes to the hook.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ResizableProp {
+    default_size: Option<f32>,
+    min_size: Option<f32>,
+    max_size: Option<f32>,
+    #[serde(default)]
+    collapsible: bool,
+    collapsed_size: Option<f32>,
+    snaps: Option<Vec<f32>>,
+    #[serde(default)]
+    default_is_collapsed: bool,
+}
+
+fn resize_handle(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let props: ResizeHandleProps = parse(props)?;
+    Ok(ResizeHandleCase { id, props }.into_any_element())
+}
+
+/// A pane, its handle and the rest of the frame, keeping the region's state
+/// as `useResizable` does, so keys and drags move the handle.
+struct ResizeHandleCase {
+    id: ElementId,
+    props: ResizeHandleProps,
+}
+
+impl IntoElement for ResizeHandleCase {
+    type Element = ViewElement<Self>;
+
+    fn into_element(self) -> Self::Element {
+        ViewElement::new(self)
+    }
+}
+
+impl RenderOnce for ResizeHandleCase {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let p = self.props;
+        let r = &p.resizable;
+        let initial =
+            ResizableState::new(r.default_size.unwrap_or(250.0)).collapsed(r.default_is_collapsed);
+        let state = window.use_keyed_state(self.id.clone(), cx, |_, _| initial);
+        let kept = state.clone();
+        let mut region = Resizable::new(self.id, *state.read(cx))
+            .collapsible(r.collapsible)
+            .snaps(r.snaps.clone().unwrap_or_default())
+            .on_change(move |next, _, cx| {
+                kept.update(cx, |s, cx| {
+                    *s = *next;
+                    cx.notify();
+                });
+            });
+        if let Some(min) = r.min_size {
+            region = region.min_size(min);
+        }
+        if let Some(max) = r.max_size {
+            region = region.max_size(max);
+        }
+        if let Some(collapsed) = r.collapsed_size {
+            region = region.collapsed_size(collapsed);
+        }
+        let direction = p.direction.map_or(Axis::Horizontal, |d| d.0);
+        let horizontal = direction == Axis::Horizontal;
+        let overlay = p
+            .position
+            .is_some_and(|position| position.0 == ResizeHandlePosition::Overlay);
+        let handle = ResizeHandle::new(&region)
+            .direction(direction)
+            .when_some(p.position, |h, position| h.position(position.0))
+            .reversed(p.is_reversed)
+            .disabled(p.is_disabled)
+            .has_divider(p.has_divider)
+            .when_some(p.is_always_visible, ResizeHandle::always_visible)
+            .when_some(p.pill_placement, |h, side| h.pill_placement(side.0))
+            .when_some(p.label, ResizeHandle::label);
+        let size = px(region.size());
+        let handle = Some(handle.into_any_element());
+        let (inside, beside) = if overlay {
+            (handle, None)
+        } else {
+            (None, handle)
+        };
+        let pane = div()
+            .relative()
+            .flex_none()
+            .map(|pane| {
+                if horizontal {
+                    pane.w(size).h_full()
+                } else {
+                    pane.h(size).w_full()
+                }
+            })
+            .children(inside)
+            .into_any_element();
+        let rest = div().flex_1().min_w_0().min_h_0().into_any_element();
+        let parts: Vec<AnyElement> = if p.is_reversed {
+            [Some(rest), beside, Some(pane)]
+                .into_iter()
+                .flatten()
+                .collect()
+        } else {
+            [Some(pane), beside, Some(rest)]
+                .into_iter()
+                .flatten()
+                .collect()
+        };
+        let [width, height] = RESIZE_FRAME;
+        div()
+            .flex()
+            .when(!horizontal, |frame| frame.flex_col())
+            .w(px(width))
+            .h(px(height))
+            .children(parts)
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 enum TableColumnWidthProp {
@@ -3178,7 +3321,7 @@ mod tests {
         BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant, ControlSize,
         DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
         DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, FieldStatusVariant,
-        InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle,
+        InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, PillPlacement,
         PopoverAlignment, PopoverPlacement, ProgressBarVariant, SegmentedControlLayout,
         SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SliderValueDisplay,
         SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow, TableDensity, TableDividers,
@@ -3345,6 +3488,8 @@ mod tests {
             ("Selector", "placement", names::<PopoverPlacement>()),
             ("SelectorOption", "layout", names::<SelectorOptionLayout>()),
             ("Slider", "orientation", names::<Axis>()),
+            ("ResizeHandle", "direction", names::<Axis>()),
+            ("ResizeHandle", "pillPlacement", names::<PillPlacement>()),
             ("Slider", "valueDisplay", names::<SliderValueDisplay>()),
             ("Table", "density", names::<TableDensity>()),
             ("Table", "dividers", names::<TableDividers>()),

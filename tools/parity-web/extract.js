@@ -719,6 +719,11 @@ export function extractCase(root) {
         what: `${what} ${layer.x}px ${layer.y}px ${layer.blur}px ${layer.spread}px`,
       });
     }
+    paintOutline(cs, r, opacity, clip, what, own);
+  }
+  // A box's outline; `own` is the box paintBox pushed for it, if any.
+  function paintOutline(cs, r, opacity, clip, what, own = null) {
+    const rad = radii(cs, r.width, r.height);
     const ow = px(cs.outlineWidth);
     const oc = color(cs.outlineColor, opacity);
     if (cs.outlineStyle !== 'none' && ow > 0 && oc) {
@@ -816,6 +821,9 @@ export function extractCase(root) {
     // A pseudo-element with text becomes a child the walk reads like any
     // other until the element is done.
     let before = null;
+    // Chrome outlines a box without area too (a ResizeHandle without its
+    // divider line), though it paints nothing else for it.
+    if (visible && !boxed && (r.width > 0 || r.height > 0)) paintOutline(cs, r, opacity, clip, what);
     if (boxed) {
       // A mask fades what the element paints; the screenshots compare it.
       if (cs.maskImage && cs.maskImage !== 'none') {

@@ -20,13 +20,14 @@ use gpui_astryx::{
     IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent,
     LayoutFooter, LayoutHeader, LayoutPanel, List, ListItem, ListStyle, Modifiers, MouseButton,
     ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
-    Reorderable, ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
-    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark,
-    SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
-    StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList, TabListOverflow, TabMenu,
-    TabMenuOption, Table, TableCell, TableColumn, TableRow, TableRowStatus, TableSortEntry,
-    TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
+    Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
+    SideNavSection, Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade,
+    SpinnerSize, StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList,
+    TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableRow,
+    TableRowStatus, TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme,
+    Tooltip, VisualTestContext, Window,
     base::Root,
     div, point,
     prelude::FluentBuilder as _,
@@ -4415,4 +4416,162 @@ fn an_overflowing_layout_content_settles(cx: &mut TestAppContext) {
         "{} > {settled} + 1",
         renders.get()
     );
+}
+
+/// A resizable start panel holding a button, its handle (with a divider)
+/// and the rest of a 300px window. The panel starts 100px wide.
+fn mount_resizable<'a>(
+    cx: &'a mut TestAppContext,
+    state: &Rc<Cell<ResizableState>>,
+    collapsible: bool,
+) -> &'a mut VisualTestContext {
+    let state = state.clone();
+    mount_in_root(cx, move || {
+        let kept = state.clone();
+        let region = Resizable::new("side", state.get())
+            .min_size(60.0)
+            .max_size(200.0)
+            .collapsible(collapsible)
+            .on_change(move |next, window, _| {
+                kept.set(*next);
+                window.refresh();
+            });
+        div()
+            .flex()
+            .size_full()
+            .child(
+                LayoutPanel::new()
+                    .resizable(&region)
+                    .child(Button::new("inside", "Inside")),
+            )
+            .child(ResizeHandle::new(&region).has_divider(true))
+            .child(div().flex_1())
+            .into_any_element()
+    })
+}
+
+#[gpui::test]
+fn resize_handle_steps_with_keyboard_and_collapses(cx: &mut TestAppContext) {
+    let state = Rc::new(Cell::new(ResizableState::new(100.0)));
+    let cx = mount_resizable(cx, &state, true);
+    let size = |state: &Rc<Cell<ResizableState>>| state.get().size;
+
+    // The button inside the panel, then the handle.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "right");
+    assert_eq!(size(&state), 110.0);
+    press(cx, "shift-right");
+    assert_eq!(size(&state), 160.0);
+    press(cx, "left");
+    assert_eq!(size(&state), 150.0);
+    press(cx, "end");
+    assert_eq!(size(&state), 200.0);
+    press(cx, "home");
+    assert_eq!(size(&state), 60.0);
+
+    // Enter collapses and keeps the size; Enter again opens it.
+    press(cx, "enter");
+    assert_eq!(state.get(), ResizableState::new(60.0).collapsed(true));
+    press(cx, "enter");
+    assert_eq!(state.get(), ResizableState::new(60.0));
+
+    // Below the collapsed size, a step down collapses; the growing arrow
+    // opens it one step past the minimum.
+    press(cx, "shift-left");
+    assert!(state.get().collapsed);
+    press(cx, "left");
+    assert!(state.get().collapsed);
+    press(cx, "right");
+    assert_eq!(state.get(), ResizableState::new(70.0));
+}
+
+#[gpui::test]
+fn resize_handle_ignores_keys_it_does_not_own(cx: &mut TestAppContext) {
+    let state = Rc::new(Cell::new(ResizableState::new(100.0)));
+    let cx = mount_resizable(cx, &state, false);
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "ctrl-right");
+    press(cx, "enter");
+    press(cx, "shift-left");
+    press(cx, "shift-left");
+    // Not collapsible: Enter does nothing and the pane stops at its minimum.
+    assert_eq!(state.get(), ResizableState::new(60.0));
+}
+
+#[gpui::test]
+fn resize_handle_drags_and_collapses_on_release(cx: &mut TestAppContext) {
+    let state = Rc::new(Cell::new(ResizableState::new(100.0)));
+    let cx = mount_resizable(cx, &state, true);
+    let left = Some(MouseButton::Left);
+    let draw = |cx: &mut VisualTestContext| cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    // Grabbed a few pixels off the line, inside the grab zone.
+    cx.simulate_mouse_down(
+        point(px(104.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    draw(cx);
+    cx.simulate_mouse_move(point(px(144.0), px(50.0)), left, Modifiers::default());
+    draw(cx);
+    assert_eq!(state.get(), ResizableState::new(140.0));
+    // Mid-drag, an open pane stops at its minimum instead of collapsing.
+    cx.simulate_mouse_move(point(px(24.0), px(50.0)), left, Modifiers::default());
+    draw(cx);
+    assert_eq!(state.get(), ResizableState::new(60.0));
+    // Released short of the collapsed size, it collapses and keeps the size
+    // it had when the drag began.
+    cx.simulate_mouse_up(
+        point(px(24.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    draw(cx);
+    assert_eq!(state.get(), ResizableState::new(100.0).collapsed(true));
+
+    // Moving after the release changes nothing.
+    cx.simulate_mouse_move(point(px(150.0), px(50.0)), None, Modifiers::default());
+    draw(cx);
+    assert!(state.get().collapsed);
+}
+
+#[gpui::test]
+fn resize_handle_toggles_on_double_click(cx: &mut TestAppContext) {
+    let state = Rc::new(Cell::new(ResizableState::new(100.0)));
+    let cx = mount_resizable(cx, &state, true);
+    cx.simulate_click(point(px(100.0), px(50.0)), Modifiers::default());
+    cx.simulate_event(gpui_astryx::MouseDownEvent {
+        button: MouseButton::Left,
+        position: point(px(100.0), px(50.0)),
+        modifiers: Modifiers::default(),
+        click_count: 2,
+        first_mouse: false,
+    });
+    cx.simulate_mouse_up(
+        point(px(100.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(state.get(), ResizableState::new(100.0).collapsed(true));
+}
+
+#[gpui::test]
+fn a_collapsing_panel_hands_focus_to_its_handle(cx: &mut TestAppContext) {
+    let state = Rc::new(Cell::new(ResizableState::new(100.0)));
+    let cx = mount_resizable(cx, &state, true);
+    // Focus on the button inside the panel, then the app collapses it.
+    press(cx, "tab");
+    state.set(ResizableState::new(100.0).collapsed(true));
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // The handle has focus: Enter opens the panel again.
+    press(cx, "enter");
+    assert_eq!(state.get(), ResizableState::new(100.0));
 }

@@ -165,6 +165,37 @@ function listProps(raw) {
   return {...props(rest), reorderable: reorderables.get(spec)};
 }
 
+// A ResizeHandle needs a live region: `resizable` is written as
+// useResizable's options, and the case lays the region's pane, its handle
+// and the rest out in a frame (`ResizeHandleCase` in
+// crates/parity/src/cases.rs). An overlay handle sits inside its pane.
+function ResizeHandleCase({rawProps}) {
+  const {resizable: spec = {}, ...rest} = rawProps;
+  const horizontal = rest.direction !== 'vertical';
+  const region = Core.useResizable({...spec, direction: horizontal ? 'horizontal' : 'vertical'});
+  const overlay = rest.position === 'overlay';
+  const handle = h(Core.ResizeHandle, {...props(rest), resizable: region, key: 'handle'});
+  const pane = h(
+    'div',
+    {
+      key: 'pane',
+      style: {
+        position: 'relative',
+        flex: 'none',
+        ...(horizontal ? {width: region.size, height: '100%'} : {height: region.size, width: '100%'}),
+      },
+    },
+    overlay ? handle : null,
+  );
+  const fill = h('div', {key: 'rest', style: {flex: '1 1 0%', minWidth: 0, minHeight: 0}});
+  const beside = overlay ? [] : [handle];
+  const parts = rest.isReversed ? [fill, ...beside, pane] : [pane, ...beside, fill];
+  return h(
+    'div',
+    {style: {display: 'flex', flexDirection: horizontal ? 'row' : 'column', width: 240, height: 120}},
+    parts,
+  );
+}
 function caseProps(component, raw) {
   if (component === 'Selector') return selectorProps(raw);
   if (component === 'List') return listProps(raw);
@@ -176,7 +207,9 @@ function caseElement(component, c, i) {
   const el =
     component === 'Table' && c.props?.plugins && !Array.isArray(c.props.plugins)
       ? h(TableWithPlugins, {rawProps: c.props, rawChildren: c.children})
-      : h(Component, caseProps(component, c.props ?? {}), children(c.children));
+      : component === 'ResizeHandle'
+        ? h(ResizeHandleCase, {rawProps: c.props ?? {}})
+        : h(Component, caseProps(component, c.props ?? {}), children(c.children));
   // The slot's height is rounded up to a whole pixel once laid out, so every
   // case starts on whole pixels: Chrome snaps paint to the device pixel grid
   // by page position, and GPUI's capture does the same.
