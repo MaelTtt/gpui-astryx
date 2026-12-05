@@ -14,7 +14,7 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, Checkbox, ControlSize, astryx_values,
+    AstryxValue as _, Button, Checkbox, ControlSize, astryx_values,
     focus::{ControlFocus, hover_group},
     icon::{Glyph, current_color_icon, icon},
     snap_border_width,
@@ -941,6 +941,7 @@ type SelectAllHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 type GroupToggleHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type GroupHeaderRenderer = Rc<dyn Fn(&SharedString, usize, bool) -> AnyElement>;
 type TreeExpandAllHandler = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
+type LoadMoreHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// Astryx data table: supports both data-driven (`columns` + `rows`) and
 /// children (`header` / `body` / `footer`) modes, with sorting, row selection,
@@ -993,6 +994,10 @@ pub struct Table {
     on_expand_all_tree_rows: Option<TreeExpandAllHandler>,
     tree_row_click: bool,
     tree: Option<TreeState>,
+    // Loading
+    on_load_more: Option<LoadMoreHandler>,
+    has_more: bool,
+    loading_more: bool,
     // Style
     style: StyleRefinement,
 }
@@ -1041,6 +1046,9 @@ impl Table {
             on_expand_all_tree_rows: None,
             tree_row_click: false,
             tree: None,
+            on_load_more: None,
+            has_more: false,
+            loading_more: false,
             style: StyleRefinement::default(),
         }
     }
@@ -1368,6 +1376,35 @@ impl Table {
     #[must_use]
     pub fn tree_row_click(mut self, enabled: bool) -> Self {
         self.tree_row_click = enabled;
+        self
+    }
+
+    /// Called from the "Load more" button under the rows, which shows while
+    /// [`has_more`](Self::has_more) is set (`useTableInfiniteScroll`'s
+    /// command). The caller appends the batch to its rows. A table loads
+    /// only flat rows: not with tree rows, grouped rows, row expansion or
+    /// children mode.
+    #[must_use]
+    pub fn on_load_more(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_load_more = Some(Rc::new(handler));
+        self
+    }
+
+    /// Whether another batch can be loaded (`hasMore`).
+    #[must_use]
+    pub fn has_more(mut self, has_more: bool) -> Self {
+        self.has_more = has_more;
+        self
+    }
+
+    /// Whether a batch is loading (`isLoading`): the button shows a spinner
+    /// and does not activate, and an empty table hides its default "No data".
+    #[must_use]
+    pub fn loading_more(mut self, loading: bool) -> Self {
+        self.loading_more = loading;
         self
     }
 }
@@ -1748,6 +1785,30 @@ fn render_cell_content(
             .child(el)
             .into_any_element(),
     }
+}
+
+/// The loading surface after the rows (`useTableInfiniteScroll.tsx`): a
+/// column with Astryx's 1px scroll sentinel above the "Load more" button.
+fn render_load_more(
+    id: ElementId,
+    loading: bool,
+    on_load_more: LoadMoreHandler,
+    t: &Tokens,
+    cx: &App,
+) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .py(px(t.space.s2))
+        .gap(px(t.space.s2))
+        .child(div().flex_none().w_full().h(px(1.0)))
+        .child(
+            Button::new(id, i18n::translate(cx, "@astryx.table.loadMore", &[]))
+                .loading(loading)
+                .on_click(move |event, window, cx| on_load_more(event, window, cx)),
+        )
+        .into_any_element()
 }
 
 /// Renders the compact default empty state (`<EmptyState title="No data" isCompact />`).
@@ -3114,6 +3175,20 @@ impl RenderOnce for Table {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         read_table_theme_targets(t, self.density, self.striped);
+        let children_mode = self.columns.is_empty()
+            && (self.header.is_some() || self.body.is_some() || self.footer.is_some());
+        // Astryx admits loading only for flat rows (`rowModel: 'flat'`).
+        let flat = !children_mode
+            && !self.expandable
+            && !self.rows.iter().any(|r| {
+                r.group.is_some()
+                    || r.detail.is_some()
+                    || r.has_sub_rows.is_some()
+                    || !r.sub_rows.is_empty()
+            });
+        let load_more = self.on_load_more.take().filter(|_| flat && self.has_more);
+        // The default "No data" would be wrong while the first rows load.
+        let loading_rows = load_more.is_some() && self.loading_more;
         if self.header.is_none() && self.body.is_none() && self.footer.is_none() {
             self.arrange();
         }
@@ -3147,9 +3222,6 @@ impl RenderOnce for Table {
             leading: t.text.label.leading,
         };
         let body_type = t.text.body;
-
-        let children_mode = self.columns.is_empty()
-            && (self.header.is_some() || self.body.is_some() || self.footer.is_some());
 
         let has_selection_col = !children_mode && self.selectable;
         let has_expansion_col =
@@ -3444,7 +3516,11 @@ impl RenderOnce for Table {
             let has_header = !self.columns.is_empty();
             let has_empty_row = self.rows.is_empty()
                 && self.has_data_rows
-                && !matches!(self.empty_state, EmptyStateMode::Hidden);
+                && match self.empty_state {
+                    EmptyStateMode::Hidden => false,
+                    EmptyStateMode::Default => !loading_rows,
+                    EmptyStateMode::Custom(_) => true,
+                };
             let header_has_below = !self.rows.is_empty() || has_empty_row;
             if has_header {
                 let header_row_id: ElementId =
@@ -3677,6 +3753,7 @@ impl RenderOnce for Table {
                 );
             } else if self.has_data_rows {
                 let empty_el = match self.empty_state {
+                    EmptyStateMode::Default if loading_rows => None,
                     EmptyStateMode::Default => Some(render_default_empty_state(t, cx)),
                     EmptyStateMode::Custom(el) => Some(el),
                     EmptyStateMode::Hidden => None,
@@ -3765,6 +3842,7 @@ impl RenderOnce for Table {
         // Omit w_full() on the negative-margin scroll wrapper so Taffy's
         // flex-col stretch widens it across both inline bleed margins (matching
         // CSS `width: calc(100% + bleed_left + bleed_right)`).
+        let load_more_id = self.id.clone();
         let scroll_wrapper = div()
             .id(self.id)
             .overflow_x_scroll()
@@ -3777,7 +3855,16 @@ impl RenderOnce for Table {
             .when(inner_tr > 0.0, |this| this.rounded_tr(px(inner_tr)))
             .when(inner_br > 0.0, |this| this.rounded_br(px(inner_br)))
             .when(inner_bl > 0.0, |this| this.rounded_bl(px(inner_bl)))
-            .child(table);
+            .child(table)
+            .when_some(load_more, |this, handler| {
+                this.flex().flex_col().child(render_load_more(
+                    (load_more_id, SharedString::from("load-more")).into(),
+                    self.loading_more,
+                    handler,
+                    t,
+                    cx,
+                ))
+            });
 
         div().w_full().flex().flex_col().child(scroll_wrapper)
     }

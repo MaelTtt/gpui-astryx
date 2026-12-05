@@ -4403,6 +4403,87 @@ fn table_tree_rows_expand_by_expander_keyboard_row_click_and_expand_all(cx: &mut
     press(cx, "enter");
     assert!(expanded.borrow().is_empty());
 }
+/// A table of `rows` offering "Load more" while fewer than four show; each
+/// press appends two rows and counts in `loads`.
+fn load_more_table(
+    rows: &Rc<RefCell<Vec<String>>>,
+    loads: &Rc<Cell<usize>>,
+    loading: bool,
+    grouped: bool,
+) -> AnyElement {
+    let (rows_out, loads) = (rows.clone(), loads.clone());
+    let shown = rows.borrow().clone();
+    div()
+        .w(px(300.0))
+        .child(
+            Table::new("load-tbl")
+                .columns([TableColumn::new("name", "Name")])
+                .rows(shown.iter().map(|key| {
+                    let row = TableRow::new(key.clone()).cell(key.clone());
+                    if grouped { row.group("all") } else { row }
+                }))
+                .has_more(shown.len() < 4)
+                .loading_more(loading)
+                .on_load_more(move |_, window, _| {
+                    loads.set(loads.get() + 1);
+                    let mut rows = rows_out.borrow_mut();
+                    let next = rows.len();
+                    rows.extend([format!("row {next}"), format!("row {}", next + 1)]);
+                    window.refresh();
+                }),
+        )
+        .into_any_element()
+}
+
+#[gpui::test]
+fn table_load_more_appends_a_batch_until_exhausted(cx: &mut TestAppContext) {
+    let rows = Rc::new(RefCell::new(vec!["row 0".to_owned(), "row 1".to_owned()]));
+    let loads = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let (rows, loads) = (rows.clone(), loads.clone());
+        move || load_more_table(&rows, &loads, false, false)
+    });
+    // The button is the table's only tab stop.
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(loads.get(), 1);
+    assert_eq!(rows.borrow().len(), 4);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // Four rows: no more to load, so the button is gone.
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(loads.get(), 1);
+}
+
+#[gpui::test]
+fn table_load_more_waits_while_loading(cx: &mut TestAppContext) {
+    let rows = Rc::new(RefCell::new(vec!["row 0".to_owned()]));
+    let loads = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let loads = loads.clone();
+        move || load_more_table(&rows, &loads, true, false)
+    });
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(loads.get(), 0);
+}
+
+#[gpui::test]
+fn table_load_more_is_not_offered_for_grouped_rows(cx: &mut TestAppContext) {
+    let rows = Rc::new(RefCell::new(vec!["row 0".to_owned()]));
+    let loads = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let loads = loads.clone();
+        move || load_more_table(&rows, &loads, false, true)
+    });
+    // The group header's chevron is the first tab stop; the next would be
+    // the button, were it offered.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(loads.get(), 0);
+}
+
 #[gpui::test]
 fn table_inside_card_clips_bottom_row_to_card_inner_radii(cx: &mut TestAppContext) {
     let expanded = Rc::new(Cell::new(false));

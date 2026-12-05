@@ -157,6 +157,17 @@ function TableWithPlugins({rawProps, rawChildren}) {
   }
   if (spec.groupedRows) plugins.push(grouped.plugin);
   if (spec.tree) plugins.push(treePlugin);
+  if (spec.infiniteScroll) {
+    plugins.push(
+      Core.useTableInfiniteScroll({
+        hasMore: spec.infiniteScroll.hasMore ?? false,
+        isLoading: spec.infiniteScroll.isLoading ?? false,
+        // Not a Promise: the sentinel's automatic request pauses at once,
+        // so a capture shows the command at rest.
+        onLoadMore: () => undefined,
+      }),
+    );
+  }
   return h(Core.Table, {...props(rest), data, idKey, plugins}, children(rawChildren));
 }
 

@@ -1139,6 +1139,158 @@
         "hasHover": true,
         "plugins": {"tree": {"expandedIds": ["src"], "hasRowClickExpansion": true}}
       }
+    },
+    {
+      "name": "load-more",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"infiniteScroll": {"hasMore": true}}
+      }
+    },
+    {
+      "name": "load-more-loading",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"infiniteScroll": {"hasMore": true, "isLoading": true}}
+      }
+    },
+    {
+      "name": "load-more-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [240, 80],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [],
+        "emptyState": false,
+        "plugins": {"infiniteScroll": {"hasMore": true}}
+      }
+    },
+    {
+      "name": "load-more-pressed",
+      "width": 480,
+      "state": "pressed",
+      "reducedMotion": true,
+      "pointer": [240, 80],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [],
+        "emptyState": false,
+        "plugins": {"infiniteScroll": {"hasMore": true}}
+      }
+    },
+    {
+      "name": "load-more-focus",
+      "width": 480,
+      "state": "focus",
+      "fuzzy": {"pixels": 120, "maxDelta": 64, "rect": [186, 157, 108, 46], "reason": "Chrome antialiases the curved ends of the focus ring and the button's border softer than GPUI; the button centers under the rows, so in Chrome it sits at a fractional pixel (its label's width is fractional) and in stone-dark the ring's ends outgrow the undeclared budget"},
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"infiniteScroll": {"hasMore": true}}
+      }
+    },
+    {
+      "name": "load-more-empty-loading",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [],
+        "plugins": {"infiniteScroll": {"hasMore": true, "isLoading": true}}
+      }
+    },
+    {
+      "name": "load-more-exhausted",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"infiniteScroll": {"hasMore": false}}
+      }
+    },
+    {
+      "name": "load-more-compact-striped",
+      "width": 480,
+      "props": {
+        "density": "compact",
+        "isStriped": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"infiniteScroll": {"hasMore": true}}
+      }
+    },
+    {
+      "name": "load-more-grouped",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"}
+        ],
+        "plugins": {"groupedRows": {"groupBy": "team"}, "infiniteScroll": {"hasMore": true}}
+      }
     }
   ]
 }

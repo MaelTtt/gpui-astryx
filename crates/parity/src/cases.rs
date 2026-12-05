@@ -2916,6 +2916,16 @@ struct TablePluginsProp {
     column_settings: Option<TableColumnSettingsPluginProp>,
     grouped_rows: Option<TableGroupedRowsPluginProp>,
     tree: Option<TableTreePluginProp>,
+    infinite_scroll: Option<TableInfiniteScrollPluginProp>,
+}
+
+/// `useTableInfiniteScroll`'s controlled state; `onLoadMore` is implied.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableInfiniteScrollPluginProp {
+    has_more: bool,
+    #[serde(default)]
+    is_loading: bool,
 }
 
 /// `useTableTreeState` and `useTableTreeData`'s config: rows carry their
@@ -3205,6 +3215,12 @@ fn table(
                     .when(tr.has_expand_all_control, |this| {
                         this.on_expand_all_tree_rows(|_, _, _| {})
                     });
+            }
+            if let Some(ref s) = pl.infinite_scroll {
+                table = table
+                    .has_more(s.has_more)
+                    .loading_more(s.is_loading)
+                    .on_load_more(|_, _, _| {});
             }
         }
         let cols_spec = p.columns.unwrap_or_default();

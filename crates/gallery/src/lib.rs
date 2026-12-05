@@ -55,6 +55,8 @@ pub struct Gallery {
     table_columns: Vec<SharedString>,
     table_collapsed: Vec<SharedString>,
     tree_expanded: Vec<SharedString>,
+    load_shown: usize,
+    load_busy: bool,
 }
 
 impl Default for Gallery {
@@ -113,6 +115,8 @@ impl Gallery {
             table_columns: vec!["name".into(), "role".into(), "score".into()],
             table_collapsed: vec!["Research".into()],
             tree_expanded: vec!["src".into()],
+            load_shown: 3,
+            load_busy: false,
         }
     }
 
@@ -1814,6 +1818,53 @@ impl Render for Gallery {
                     file("cargo", "Cargo.toml", "TOML", "1 KB"),
                 ]),
         );
+        let events = [
+            ("Deploy", "web", "2 min ago"),
+            ("Build", "api", "8 min ago"),
+            ("Review", "docs", "21 min ago"),
+            ("Deploy", "api", "1 h ago"),
+            ("Rollback", "web", "2 h ago"),
+            ("Build", "web", "3 h ago"),
+            ("Review", "api", "5 h ago"),
+            ("Deploy", "docs", "1 day ago"),
+            ("Build", "docs", "2 days ago"),
+        ];
+        let load_more_table = Card::new().child(
+            Table::new("gallery-table-load-more")
+                .density(TableDensity::Compact)
+                .columns([
+                    TableColumn::new("event", "Event"),
+                    TableColumn::new("service", "Service"),
+                    TableColumn::new("when", "When").align(TableColumnAlign::End),
+                ])
+                .rows(events.iter().take(self.load_shown).enumerate().map(
+                    |(i, (event, service, when))| {
+                        TableRow::new(SharedString::from(format!("event-{i}"))).cells([
+                            TableCell::text(*event),
+                            TableCell::text(*service),
+                            TableCell::text(*when),
+                        ])
+                    },
+                ))
+                .has_more(self.load_shown < events.len())
+                .loading_more(self.load_busy)
+                .on_load_more(cx.listener(|this, _, window, cx| {
+                    // A stand-in for a request: the next batch arrives later.
+                    this.load_busy = true;
+                    cx.notify();
+                    cx.spawn_in(window, async move |this, cx| {
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(700))
+                            .await;
+                        let _ = this.update(cx, |this, cx| {
+                            this.load_shown += 3;
+                            this.load_busy = false;
+                            cx.notify();
+                        });
+                    })
+                    .detach();
+                })),
+        );
         let crew = [
             ("ada", "Ada Lovelace", "Engineer", 98_u32, "Core"),
             ("alan", "Alan Turing", "Researcher", 94, "Research"),
@@ -1943,6 +1994,7 @@ impl Render for Gallery {
             )
             .child(grouped_table)
             .child(tree_table)
+            .child(load_more_table)
             .child(
                 Table::new("gallery-table-children")
                     .density(TableDensity::Compact)
