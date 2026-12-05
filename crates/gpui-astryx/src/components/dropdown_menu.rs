@@ -15,27 +15,30 @@ use std::{
     time::{Duration, Instant},
 };
 
-use astryx_tokens::Component;
+use astryx_tokens::{Component, Property, Tokens};
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, FocusHandle, FontWeight, InteractiveElement as _,
-    IntoElement, KeyBinding, KeyDownEvent, ParentElement as _, Pixels, RenderOnce, Role,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    AnyElement, App, Bounds, ClickEvent, Div, ElementId, FocusHandle, FontWeight,
+    InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent,
+    NoAction, ParentElement as _, Pixels, Point, RenderOnce, Role, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled as _, Task, Window,
     base::{
-        CheckboxState,
-        actions::{Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectUp},
+        CheckboxState, DeferredPopover, FocusTrapElement as _, GlobalState, LayoutDirection, Popup,
+        actions::{
+            Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectLeft, SelectRight, SelectUp,
+        },
     },
-    div,
+    canvas, div,
     prelude::FluentBuilder as _,
     px,
 };
 
 use super::{
-    Button, ControlSize, Divider, ElementSize, PopoverAlignment, PopoverPlacement, checkbox,
-    drop_shadows,
+    Button, ControlSize, Divider, ElementSize, PopoverAlignment, PopoverPlacement, Spinner,
+    SpinnerSize, checkbox, drop_shadows,
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon},
     padding_box,
-    popover::{anchor, place, toward},
+    popover::{Placed, anchor, place, toward},
     radio,
     tooltip::entrance,
 };
@@ -49,27 +52,49 @@ use crate::{
 };
 
 /// The menu's height cap without [`DropdownMenu::menu_max_height`]
-/// (`maxBlockSize: min(300px, …)` in `DropdownMenu.tsx`).
+/// (`maxBlockSize: min(300px, …)` in `DropdownMenu.tsx`); a flyout's cap.
 const MAX_HEIGHT: f32 = 300.0;
+
+/// A flyout's least width (`min(160px, …)` in `DropdownMenuSubMenu.tsx`).
+const FLYOUT_MIN_WIDTH: f32 = 160.0;
+
+/// How soon after a hovering pointer opens a flyout a click on its row
+/// keeps it open rather than closing it (`useMenuHover.ts`).
+const CLICK_GUARD: Duration = Duration::from_millis(500);
+
+/// How long after a flyout closes a pointer entering its row is ignored
+/// (`useMenuHover.ts`).
+const REOPEN_SUPPRESS: Duration = Duration::from_millis(300);
 
 /// The menu's key context, under `gpui-base`'s `PopoverContent`.
 const CONTEXT: &str = "DropdownMenu";
 
+/// The menu's key context with a header or footer, where Tab walks them.
+const REGIONS_CONTEXT: &str = "DropdownMenu regions";
+
+/// A flyout's key context.
+const FLYOUT_CONTEXT: &str = "DropdownMenuFlyout";
+
 /// Binds the menu's keys to `gpui-base`'s actions, so an app's keymap can
-/// rebind them: the arrows, Home and End move between rows, and Tab or
-/// Shift-Tab cancel the menu, as on the web, instead of moving focus out of
-/// the open menu.
+/// rebind them: the arrows, Home and End move between rows, Right opens a
+/// sub-menu and Left closes it. Tab and Shift-Tab are taken from the
+/// window's focus cycle, so the menu closes on them as on the web instead
+/// of letting focus out of the open menu; with a header or footer the
+/// window's cycle walks the menu's regions.
 pub(crate) fn init(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("up", SelectUp, Some(CONTEXT)),
         KeyBinding::new("down", SelectDown, Some(CONTEXT)),
         KeyBinding::new("home", SelectFirst, Some(CONTEXT)),
         KeyBinding::new("end", SelectLast, Some(CONTEXT)),
-        KeyBinding::new("tab", Cancel, Some(CONTEXT)),
-        KeyBinding::new("shift-tab", Cancel, Some(CONTEXT)),
+        KeyBinding::new("left", SelectLeft, Some(CONTEXT)),
+        KeyBinding::new("right", SelectRight, Some(CONTEXT)),
+        KeyBinding::new("tab", NoAction, Some("DropdownMenu && !regions")),
+        KeyBinding::new("shift-tab", NoAction, Some("DropdownMenu && !regions")),
+        KeyBinding::new("tab", NoAction, Some(FLYOUT_CONTEXT)),
+        KeyBinding::new("shift-tab", NoAction, Some(FLYOUT_CONTEXT)),
     ]);
 }
-
 /// How long typed characters build one typeahead search.
 const TYPEAHEAD_RESET: Duration = Duration::from_millis(500);
 
@@ -86,6 +111,8 @@ astryx_values!(DropdownMenuItemVariant { Default => "default", Destructive => "d
 
 type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+type HoverHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+type Notify = Rc<dyn Fn(&mut Window, &mut App)>;
 type SelectHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
 /// A row that runs an action.
@@ -397,12 +424,174 @@ impl DropdownMenuDivider {
     }
 }
 
+/// How a [`DropdownMenuSubMenu`] shows its rows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum DropdownMenuSubMenuPresentation {
+    /// Beside its row, in a menu of their own.
+    Flyout,
+    /// In place of the menu's rows, after a Back row.
+    DrillIn,
+    /// Astryx drills in when a finger opened the menu and flies out
+    /// otherwise. GPUI reports no coarse pointer, so this flies out.
+    #[default]
+    Adaptive,
+}
+
+astryx_values!(DropdownMenuSubMenuPresentation {
+    Flyout => "flyout",
+    DrillIn => "drill-in",
+    Adaptive => "adaptive",
+});
+
+/// A row that opens a nested menu of its own rows: beside it (a flyout), or
+/// in place of the menu's rows after a Back row (drill-in).
+///
+/// A hovering pointer opens the flyout after [`delay`](Self::delay), and it
+/// closes [`hide_delay`](Self::hide_delay) after the pointer leaves both;
+/// a click, Enter, Space or Right opens it with focus on its first row, and
+/// Left or Escape close it, giving focus back to the row. Choosing a row in
+/// it closes the whole menu.
+pub struct DropdownMenuSubMenu {
+    label: SharedString,
+    description: Option<SharedString>,
+    icon: Option<AnyElement>,
+    disabled: bool,
+    has_spinner: bool,
+    menu_width: Option<Pixels>,
+    on_open_change: Option<OpenChange>,
+    presentation: DropdownMenuSubMenuPresentation,
+    delay: Duration,
+    hide_delay: Duration,
+    header: Option<AnyElement>,
+    footer: Option<AnyElement>,
+    entries: Vec<DropdownMenuEntry>,
+}
+
+impl DropdownMenuSubMenu {
+    pub fn new(label: impl Into<SharedString>) -> Self {
+        Self {
+            label: label.into(),
+            description: None,
+            icon: None,
+            disabled: false,
+            has_spinner: false,
+            menu_width: None,
+            on_open_change: None,
+            presentation: DropdownMenuSubMenuPresentation::default(),
+            delay: Duration::from_millis(150),
+            hide_delay: Duration::from_millis(200),
+            header: None,
+            footer: None,
+            entries: Vec::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn description(mut self, description: impl Into<SharedString>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    #[must_use]
+    pub fn icon(mut self, icon: impl IntoElement) -> Self {
+        self.icon = Some(icon.into_any_element());
+        self
+    }
+
+    /// A disabled row shows but never opens.
+    #[must_use]
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// A spinner in place of the chevron, while the rows load.
+    #[must_use]
+    pub fn has_spinner(mut self, has_spinner: bool) -> Self {
+        self.has_spinner = has_spinner;
+        self
+    }
+
+    /// The flyout's least width (160px by default); it grows to fit its
+    /// rows and stays inside the window.
+    #[must_use]
+    pub fn menu_width(mut self, width: impl Into<Pixels>) -> Self {
+        self.menu_width = Some(width.into());
+        self
+    }
+
+    /// Called as the nested menu opens and closes.
+    #[must_use]
+    pub fn on_open_change(
+        mut self,
+        handler: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_open_change = Some(Rc::new(handler));
+        self
+    }
+
+    #[must_use]
+    pub fn presentation(mut self, presentation: DropdownMenuSubMenuPresentation) -> Self {
+        self.presentation = presentation;
+        self
+    }
+
+    /// How long a hovering pointer waits before the flyout opens (150ms by
+    /// default). Keys never wait.
+    #[must_use]
+    pub fn delay(mut self, delay: Duration) -> Self {
+        self.delay = delay;
+        self
+    }
+
+    /// How long the flyout stays open after the pointer leaves (200ms by
+    /// default).
+    #[must_use]
+    pub fn hide_delay(mut self, delay: Duration) -> Self {
+        self.hide_delay = delay;
+        self
+    }
+
+    /// Content above the nested rows, beside them rather than among them.
+    /// With a header or footer, Tab and Shift-Tab walk the header's
+    /// controls, the rows as one stop and the footer's controls, wrapping,
+    /// and a pointer leaving the flyout does not close it while focus is in
+    /// it.
+    #[must_use]
+    pub fn header(mut self, header: impl IntoElement) -> Self {
+        self.header = Some(header.into_any_element());
+        self
+    }
+
+    /// Content below the nested rows. See [`header`](Self::header).
+    #[must_use]
+    pub fn footer(mut self, footer: impl IntoElement) -> Self {
+        self.footer = Some(footer.into_any_element());
+        self
+    }
+
+    #[must_use]
+    pub fn child(mut self, entry: impl Into<DropdownMenuEntry>) -> Self {
+        self.entries.push(entry.into());
+        self
+    }
+
+    #[must_use]
+    pub fn children<E: Into<DropdownMenuEntry>>(
+        mut self,
+        entries: impl IntoIterator<Item = E>,
+    ) -> Self {
+        self.entries.extend(entries.into_iter().map(Into::into));
+        self
+    }
+}
 // Rows are data a menu reads, not elements; they chain as elements do.
 impl gpui::prelude::FluentBuilder for DropdownMenuItem {}
 impl gpui::prelude::FluentBuilder for DropdownMenuCheckboxItem {}
 impl gpui::prelude::FluentBuilder for DropdownMenuRadioItem {}
 impl gpui::prelude::FluentBuilder for DropdownMenuRadioGroup {}
 impl gpui::prelude::FluentBuilder for DropdownMenuGroup {}
+impl gpui::prelude::FluentBuilder for DropdownMenuSubMenu {}
 
 /// Anything a [`DropdownMenu`] or a [`DropdownMenuGroup`] holds.
 pub enum DropdownMenuEntry {
@@ -410,7 +599,14 @@ pub enum DropdownMenuEntry {
     Checkbox(DropdownMenuCheckboxItem),
     Radio(DropdownMenuRadioGroup),
     Group(DropdownMenuGroup),
+    SubMenu(DropdownMenuSubMenu),
     Divider,
+}
+
+impl From<DropdownMenuSubMenu> for DropdownMenuEntry {
+    fn from(sub: DropdownMenuSubMenu) -> Self {
+        Self::SubMenu(sub)
+    }
 }
 
 impl From<DropdownMenuItem> for DropdownMenuEntry {
@@ -476,9 +672,11 @@ pub struct DropdownMenu {
     menu_max_height: Option<Pixels>,
     placement: PopoverPlacement,
     alignment: PopoverAlignment,
+    header: Option<AnyElement>,
+    footer: Option<AnyElement>,
+    on_click: Option<Notify>,
     entries: Vec<DropdownMenuEntry>,
 }
-
 impl DropdownMenu {
     pub fn new(id: impl Into<ElementId>) -> Self {
         Self {
@@ -492,6 +690,9 @@ impl DropdownMenu {
             menu_max_height: None,
             placement: PopoverPlacement::default(),
             alignment: PopoverAlignment::default(),
+            header: None,
+            footer: None,
+            on_click: None,
             entries: Vec::new(),
         }
     }
@@ -569,6 +770,30 @@ impl DropdownMenu {
         self
     }
 
+    /// Content above the rows, beside the menu rather than in it: a field
+    /// that filters them, say. With a header or footer, Tab and Shift-Tab
+    /// walk the header's controls, the rows as one stop and the footer's
+    /// controls, wrapping, instead of closing the menu.
+    #[must_use]
+    pub fn header(mut self, header: impl IntoElement) -> Self {
+        self.header = Some(header.into_any_element());
+        self
+    }
+
+    /// Content below the rows. See [`header`](Self::header).
+    #[must_use]
+    pub fn footer(mut self, footer: impl IntoElement) -> Self {
+        self.footer = Some(footer.into_any_element());
+        self
+    }
+
+    /// Called on each press of the trigger (or Enter or Space on it),
+    /// whether it opens or closes the menu.
+    #[must_use]
+    pub fn on_click(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_click = Some(Rc::new(handler));
+        self
+    }
     #[must_use]
     pub fn child(mut self, entry: impl Into<DropdownMenuEntry>) -> Self {
         self.entries.push(entry.into());
@@ -592,6 +817,14 @@ enum Edge {
     Last,
 }
 
+/// Where focus lands as a drilled-in view shows: on its first row after
+/// Back for a keyboard open, on the menu itself for a pointer's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ViewFocus {
+    First,
+    Menu,
+}
+
 #[derive(Default)]
 struct MenuState {
     /// Whether the menu showed in the last frame, to catch it opening.
@@ -607,6 +840,87 @@ struct MenuState {
     opener: RefCell<Option<FocusHandle>>,
     /// Whether focus was in the menu in its last frame.
     inside: Cell<bool>,
+    /// Set by a press, Enter or Space on the trigger, for
+    /// [`DropdownMenu::on_click`].
+    clicked: Cell<bool>,
+    /// The open sub-menus.
+    subs: RefCell<SubMenus>,
+    /// A flyout level whose first row takes focus once it renders.
+    focus_first: Cell<Option<usize>>,
+    /// Where focus lands once a drilled-in view shows.
+    view_focus: Cell<Option<ViewFocus>>,
+    /// A row that takes focus back once it renders again (a popped view's).
+    focus_row: RefCell<Option<ElementId>>,
+    /// Each shown surface's bounds as last painted: the menu's, then each
+    /// open flyout's.
+    surfaces: RefCell<Vec<Bounds<Pixels>>>,
+}
+
+impl MenuState {
+    /// Whether `point` is over a shown surface, from the `from`th on.
+    fn over_surfaces(&self, from: usize, point: Point<Pixels>) -> bool {
+        let shown = self.subs.borrow().flyouts.len();
+        self.surfaces
+            .borrow()
+            .iter()
+            .enumerate()
+            .any(|(i, bounds)| i >= from && i <= shown && bounds.contains(&point))
+    }
+}
+
+/// The sub-menus open in a menu.
+#[derive(Default)]
+struct SubMenus {
+    /// Drilled-in views, outermost first.
+    views: Vec<Drill>,
+    /// Open flyouts, the one opened from the shown rows first.
+    flyouts: Vec<Flyout>,
+    /// Hover-intent timers, by the level whose flyout they open or close.
+    timers: Vec<Option<Task<()>>>,
+    /// The flyout last closed (its level and place there) and when.
+    closed: Option<(usize, usize, Instant)>,
+}
+
+impl SubMenus {
+    /// Which sub-menu of level `depth` has its flyout open.
+    fn open_at(&self, depth: usize) -> Option<usize> {
+        self.flyouts.get(depth).map(|flyout| flyout.ordinal)
+    }
+
+    fn cancel(&mut self, depth: usize) {
+        if let Some(timer) = self.timers.get_mut(depth) {
+            *timer = None;
+        }
+    }
+
+    fn cancel_through(&mut self, depth: usize) {
+        for timer in self.timers.iter_mut().take(depth + 1) {
+            *timer = None;
+        }
+    }
+}
+
+/// A drilled-in view: which sub-menu of the level shown before it.
+struct Drill {
+    ordinal: usize,
+    /// Its row, which takes focus back as the view closes.
+    row: ElementId,
+    on_open_change: Option<OpenChange>,
+}
+
+struct Flyout {
+    /// Which sub-menu of its level.
+    ordinal: usize,
+    /// When a hovering pointer opened it, until a click confirms it.
+    hovered_at: Option<Instant>,
+    row: FocusHandle,
+    /// Its frame with a header or footer, which keeps it open while it
+    /// holds focus.
+    frame: Option<FocusHandle>,
+    on_open_change: Option<OpenChange>,
+    /// Registers the flyout as a popup opened from inside the menu's
+    /// popover, so a press in it is not a press outside the menu.
+    _layer: DeferredPopover,
 }
 
 /// A focusable row, for keyboard navigation.
@@ -636,6 +950,7 @@ impl RenderOnce for DropdownMenu {
             if let Some(opener) = opener.filter(|_| inside) {
                 window.defer(cx, move |window, cx| window.focus(&opener, cx));
             }
+            close_all(&state, window, cx);
         }
         let user = self.on_open_change;
         let request: OpenChange = Rc::new(move |next: &bool, window, cx| {
@@ -715,15 +1030,22 @@ impl RenderOnce for DropdownMenu {
         // runs before key listeners; this sees it first, on the way down.
         let confirm = {
             let state = state.clone();
-            move |_: &Confirm, _: &mut Window, _: &mut App| state.pending.set(Some(Edge::First))
+            move |_: &Confirm, _: &mut Window, _: &mut App| {
+                state.pending.set(Some(Edge::First));
+                state.clicked.set(true);
+            }
         };
         let pointer = {
             let state = state.clone();
-            move |_: &gpui::MouseDownEvent, _: &mut Window, _: &mut App| state.pending.set(None)
+            move |event: &MouseDownEvent, _: &mut Window, _: &mut App| {
+                state.pending.set(None);
+                state.clicked.set(event.button == MouseButton::Left);
+            }
         };
         let shown = state.clone();
         let (menu_width, max_height) = (self.menu_width, self.menu_max_height);
-        let entries = self.entries;
+        let (entries, header, footer) = (self.entries, self.header, self.footer);
+        let on_click = self.on_click;
         let menu_id = id.clone();
 
         gpui::base::Popover::new(id.clone())
@@ -732,8 +1054,17 @@ impl RenderOnce for DropdownMenu {
             .when_some(placed.boundary, gpui::base::Popover::boundary)
             .open(open)
             .on_open_change({
-                let request = request.clone();
-                move |next, window, cx| request(next, window, cx)
+                let (request, state) = (request.clone(), state.clone());
+                move |next, window, cx| {
+                    // Astryx's `onClick` hears each press of the trigger,
+                    // opening or closing, but not a dismissal elsewhere.
+                    if state.clicked.take()
+                        && let Some(on_click) = &on_click
+                    {
+                        on_click(window, cx);
+                    }
+                    request(next, window, cx)
+                }
             })
             .trigger_with(move |open, _, _| {
                 if !open {
@@ -753,36 +1084,81 @@ impl RenderOnce for DropdownMenu {
                 let opening = !state.shown.replace(true);
                 let named =
                     |name: &str| ElementId::NamedChild(Arc::new(menu_id.clone()), name.into());
-                let menu_focus = window
-                    .use_keyed_state(named("menu"), cx, |_, cx| cx.focus_handle().tab_stop(false))
-                    .read(cx)
-                    .clone();
-                let mut build = Build {
-                    menu: menu_id.clone(),
-                    size,
-                    request: request.clone(),
-                    stops: Vec::new(),
-                    rows: 0,
-                    groups: 0,
-                };
-                let body: Vec<AnyElement> = entries
-                    .into_iter()
-                    .map(|entry| build.entry(entry, window, cx))
+                let menu_focus = keyed_focus(named("menu"), window, cx);
+                let surface_focus = keyed_focus(named("surface"), window, cx);
+                let frame_focus = keyed_focus(named("frame"), window, cx);
+                let ordinals: Vec<usize> = state
+                    .subs
+                    .borrow()
+                    .views
+                    .iter()
+                    .map(|view| view.ordinal)
                     .collect();
-                let stops = Rc::new(build.stops);
-                state.inside.set(menu_focus.contains_focused(window, cx));
-                if opening {
-                    let target = match state.pending.take() {
-                        Some(Edge::First) => stops.first().map(|stop| stop.focus.clone()),
-                        Some(Edge::Last) => stops.last().map(|stop| stop.focus.clone()),
-                        None => None,
+                let (entries, mut view) = drilled(entries, &ordinals, label.clone(), cx);
+                // A view with a header or footer of its own shows them in
+                // place of the menu's.
+                let (header, footer) = match view.as_mut() {
+                    Some(view) if view.header.is_some() || view.footer.is_some() => {
+                        (view.header.take(), view.footer.take())
                     }
-                    .unwrap_or_else(|| menu_focus.clone());
+                    _ => (header, footer),
+                };
+                let regions = header.is_some() || footer.is_some();
+                let menu_focus = menu_focus.tab_stop(regions);
+                let level = if view.is_some() {
+                    named(&format!("view-{}", ordinals.len()))
+                } else {
+                    menu_id.clone()
+                };
+                let level_label = view
+                    .as_ref()
+                    .map_or_else(|| label.clone(), |view| view.label.clone());
+                let mut build = Build::new(state.clone(), level, size, request.clone(), 0, regions);
+                let mut body = Vec::new();
+                if let Some(view) = &view {
+                    let state = state.clone();
+                    let back = DropdownMenuItem::new(view.back.clone())
+                        .icon(indicator(Glyph::ChevronLeft, false, window, cx))
+                        .close_on_select(false)
+                        .on_click(move |_, window, cx| pop_view(&state, window, cx));
+                    body.push(build.entry(back.into(), window, cx));
+                }
+                body.extend(
+                    entries
+                        .into_iter()
+                        .map(|entry| build.entry(entry, window, cx)),
+                );
+                let stops = Rc::new(build.stops);
+                state.inside.set(surface_focus.contains_focused(window, cx));
+                let target = if opening {
+                    Some(
+                        match state.pending.take() {
+                            Some(Edge::First) => stops.first().map(|stop| stop.focus.clone()),
+                            Some(Edge::Last) => stops.last().map(|stop| stop.focus.clone()),
+                            None => None,
+                        }
+                        .unwrap_or_else(|| menu_focus.clone()),
+                    )
+                } else {
+                    state.view_focus.take().map(|focus| match focus {
+                        ViewFocus::First => stops
+                            .get(1)
+                            .or(stops.first())
+                            .map_or_else(|| menu_focus.clone(), |stop| stop.focus.clone()),
+                        ViewFocus::Menu => menu_focus.clone(),
+                    })
+                };
+                if let Some(target) = target {
                     window.defer(cx, move |window, cx| window.focus(&target, cx));
                 }
                 let keys = {
-                    let (stops, state) = (stops.clone(), state.clone());
+                    let (stops, state, request) = (stops.clone(), state.clone(), request.clone());
                     move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
+                        if is_tab(event) {
+                            request(&false, window, cx);
+                            cx.stop_propagation();
+                            return;
+                        }
                         search(&stops, &state, event, window, cx);
                     }
                 };
@@ -796,6 +1172,13 @@ impl RenderOnce for DropdownMenu {
                     step(Motion::First),
                     step(Motion::Last),
                 );
+                // In a drilled-in view, Escape and Left go back a level.
+                let back = {
+                    let state = state.clone();
+                    move |window: &mut Window, cx: &mut App| pop_view(&state, window, cx)
+                };
+                let back_left = back.clone();
+                let drilled_in = view.is_some();
 
                 let entering = entrance(menu_id.clone(), true, gap, window, cx);
                 let t = cx.tokens();
@@ -809,25 +1192,37 @@ impl RenderOnce for DropdownMenu {
                 let (inset, outset): (Vec<_>, Vec<_>) = shadows(t.shadow.low)
                     .into_iter()
                     .partition(|shadow| shadow.inset);
-                let menu = div()
+                let rows = div()
                     .id(named("rows"))
                     .track_focus(&menu_focus)
                     .role(Role::Menu)
-                    .aria_label(label.clone())
-                    .key_context(CONTEXT)
+                    .aria_label(level_label)
+                    .key_context(if regions { REGIONS_CONTEXT } else { CONTEXT })
                     .on_action(move |_: &SelectDown, window, cx| next(window, cx))
                     .on_action(move |_: &SelectUp, window, cx| previous(window, cx))
                     .on_action(move |_: &SelectFirst, window, cx| first(window, cx))
                     .on_action(move |_: &SelectLast, window, cx| last(window, cx))
+                    .when(drilled_in, |this| {
+                        this.on_action(move |_: &Cancel, window, cx| back(window, cx))
+                            .on_action(move |_: &SelectLeft, window, cx| back_left(window, cx))
+                    })
                     .on_key_down(keys)
                     .flex()
                     .flex_col()
                     .gap(px(t.space.s0_5))
                     .p(px(t.space.s1))
-                    .max_h(max_height)
-                    .overflow_y_scroll()
                     .children(body);
+                let body = frame(
+                    rows,
+                    header,
+                    footer,
+                    max_height,
+                    (named("frame"), frame_focus),
+                    t,
+                );
                 let surface = div()
+                    .id(named("surface"))
+                    .track_focus(&surface_focus)
                     .relative()
                     .left(px(toward.0 * entering.step))
                     .top(px(toward.1 * entering.step))
@@ -847,8 +1242,9 @@ impl RenderOnce for DropdownMenu {
                     .when(!inset.is_empty(), |this| {
                         this.child(padding_box(0.0, [radius; 4]).shadow(inset))
                     })
-                    .child(fade::publish_backdrop(t.color.background_popover, menu, cx))
-                    .child(measure_layer.measure_layer());
+                    .child(fade::publish_backdrop(t.color.background_popover, body, cx))
+                    .child(measure_layer.measure_layer())
+                    .child(note_surface(state.clone(), 0));
                 // Themes recolor text in the menu (`astryx-dropdown-menu`).
                 let props = [("presentation", "popover")];
                 scope(
@@ -858,7 +1254,6 @@ impl RenderOnce for DropdownMenu {
             })
     }
 }
-
 /// Where an arrow, Home or End moves focus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Motion {
@@ -885,32 +1280,44 @@ fn step(stops: &[RowStop], motion: Motion, window: &mut Window, cx: &mut App) {
     window.focus(&stops[target].focus, cx);
 }
 
-/// Moves focus to a row by a printable character typed in the menu.
+/// Moves focus to a row by a printable character typed in the menu, and
+/// says whether the key typed one.
 fn search(
     stops: &[RowStop],
     state: &MenuState,
     event: &KeyDownEvent,
     window: &mut Window,
     cx: &mut App,
-) {
+) -> bool {
     let keystroke = &event.keystroke;
     let modifiers = &keystroke.modifiers;
     if modifiers.control || modifiers.alt || modifiers.platform || modifiers.function {
-        return;
+        return false;
     }
     let current = stops.iter().position(|stop| stop.focus.is_focused(window));
     // What the key types, or a printable key's own name where the platform
     // reports no text for it.
-    let target = keystroke
+    let Some(typed) = keystroke
         .key_char
         .as_deref()
         .or(Some(keystroke.key.as_str()))
         .filter(|typed| typed.chars().count() == 1 && !typed.trim().is_empty())
-        .and_then(|typed| typeahead(stops, current, state, typed));
-    if let Some(target) = target {
+    else {
+        return false;
+    };
+    if let Some(target) = typeahead(stops, current, state, typed) {
         window.focus(&stops[target].focus, cx);
         cx.stop_propagation();
     }
+    true
+}
+
+/// Tab or Shift-Tab, with no other modifier.
+fn is_tab(event: &KeyDownEvent) -> bool {
+    let keystroke = &event.keystroke;
+    let modifiers = &keystroke.modifiers;
+    keystroke.key == "tab"
+        && !(modifiers.control || modifiers.alt || modifiers.platform || modifiers.function)
 }
 
 /// The next row whose label starts with what was typed lately, searching
@@ -948,23 +1355,88 @@ fn typeahead(
         })
 }
 
-/// Builds the rows, numbering them and collecting their focus handles.
+/// Builds one level's rows, numbering them and collecting their focus
+/// handles.
 struct Build {
+    state: Rc<MenuState>,
     menu: ElementId,
     size: ElementSize,
     request: OpenChange,
+    /// 0 for the menu's own rows (or the drilled-in view in their place),
+    /// n for the nth flyout out.
+    depth: usize,
+    /// Whether the menu shows a header or footer.
+    regions: bool,
     stops: Vec<RowStop>,
     rows: usize,
     groups: usize,
+    submenus: usize,
 }
 
 impl Build {
+    fn new(
+        state: Rc<MenuState>,
+        menu: ElementId,
+        size: ElementSize,
+        request: OpenChange,
+        depth: usize,
+        regions: bool,
+    ) -> Self {
+        Self {
+            state,
+            menu,
+            size,
+            request,
+            depth,
+            regions,
+            stops: Vec::new(),
+            rows: 0,
+            groups: 0,
+            submenus: 0,
+        }
+    }
+
     fn group_id(&mut self) -> ElementId {
         self.groups += 1;
         ElementId::NamedChild(
             Arc::new(self.menu.clone()),
             format!("group-{}", self.groups).into(),
         )
+    }
+
+    fn row_id(&mut self) -> ElementId {
+        let id = ElementId::NamedChild(
+            Arc::new(self.menu.clone()),
+            format!("row-{}", self.rows).into(),
+        );
+        self.rows += 1;
+        id
+    }
+
+    /// The row's focus, a stop for the arrow keys unless it is disabled. A
+    /// row that had focus before its level was replaced gets it back.
+    fn focus(
+        &mut self,
+        id: &ElementId,
+        label: &SharedString,
+        disabled: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> ControlFocus {
+        let focus = ControlFocus::new(id, disabled, window, cx);
+        if !disabled {
+            self.stops.push(RowStop {
+                focus: focus.handle.clone(),
+                label: label.to_lowercase(),
+            });
+        }
+        let returning = self.state.focus_row.borrow().as_ref() == Some(id);
+        if returning {
+            self.state.focus_row.take();
+            let handle = focus.handle.clone();
+            window.defer(cx, move |window, cx| window.focus(&handle, cx));
+        }
+        focus
     }
 
     fn entry(&mut self, entry: DropdownMenuEntry, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -1075,6 +1547,7 @@ impl Build {
                     .children(rows)
                     .into_any_element()
             }
+            DropdownMenuEntry::SubMenu(sub) => self.submenu(sub, window, cx),
             DropdownMenuEntry::Divider => MenuDivider.into_any_element(),
         }
     }
@@ -1087,18 +1560,8 @@ impl Build {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
-        let id = ElementId::NamedChild(
-            Arc::new(self.menu.clone()),
-            format!("row-{}", self.rows).into(),
-        );
-        self.rows += 1;
-        let focus = ControlFocus::new(&id, content.disabled, window, cx);
-        if !content.disabled {
-            self.stops.push(RowStop {
-                focus: focus.handle.clone(),
-                label: content.label.to_lowercase(),
-            });
-        }
+        let id = self.row_id();
+        let focus = self.focus(&id, &content.label, content.disabled, window, cx);
         let request = self.request.clone();
         MenuRow {
             id,
@@ -1111,16 +1574,869 @@ impl Build {
                     request(&false, window, cx);
                 }
             }),
+            on_hover: None,
+            on_open: None,
         }
+        .into_any_element()
+    }
+
+    /// A sub-menu's row, with its flyout beside it while open.
+    fn submenu(
+        &mut self,
+        sub: DropdownMenuSubMenu,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let DropdownMenuSubMenu {
+            label,
+            description,
+            icon,
+            disabled,
+            has_spinner,
+            menu_width,
+            on_open_change,
+            presentation,
+            delay,
+            hide_delay,
+            header,
+            footer,
+            entries,
+        } = sub;
+        let ordinal = self.submenus;
+        self.submenus += 1;
+        let id = self.row_id();
+        let focus = self.focus(&id, &label, disabled, window, cx);
+        let depth = self.depth;
+        // A drilled-in view takes the place of the menu's own rows; rows in a
+        // flyout always fly out.
+        let drill = depth == 0 && presentation == DropdownMenuSubMenuPresentation::DrillIn;
+        let state = self.state.clone();
+        let open = !drill && state.subs.borrow().open_at(depth) == Some(ordinal);
+        let target = Rc::new(Target {
+            depth,
+            ordinal,
+            row: focus.handle.clone(),
+            row_id: id.clone(),
+            on_open_change,
+        });
+        let on_click: ClickHandler = {
+            let (state, target) = (state.clone(), target.clone());
+            Rc::new(move |event: &ClickEvent, window, cx| {
+                if drill {
+                    push_view(&state, &target, event.is_keyboard(), window, cx);
+                    return;
+                }
+                let hovered_at = state
+                    .subs
+                    .borrow()
+                    .flyouts
+                    .get(depth)
+                    .filter(|flyout| flyout.ordinal == ordinal)
+                    .map(|flyout| flyout.hovered_at);
+                match hovered_at {
+                    // The click that follows a hover-open keeps the flyout
+                    // open; a key always lands in it.
+                    Some(Some(at)) if at.elapsed() < CLICK_GUARD => {
+                        focus_flyout(&state, depth, window)
+                    }
+                    Some(_) if event.is_keyboard() => focus_flyout(&state, depth, window),
+                    Some(_) => {
+                        close_flyouts(&state, depth, window, cx);
+                        window.focus(&target.row, cx);
+                    }
+                    None => open_flyout(&state, &target, false, true, window, cx),
+                }
+            })
+        };
+        let on_open: Notify = {
+            let (state, target) = (state.clone(), target.clone());
+            Rc::new(move |window, cx| {
+                if disabled {
+                } else if drill {
+                    push_view(&state, &target, true, window, cx);
+                } else {
+                    open_flyout(&state, &target, false, true, window, cx);
+                }
+            })
+        };
+        let on_hover: HoverHandler = {
+            let (state, target) = (state.clone(), target.clone());
+            Rc::new(move |hovered: &bool, window, cx| {
+                if disabled || drill {
+                    return;
+                }
+                if *hovered {
+                    hover_row(&state, &target, delay, window, cx);
+                } else {
+                    // A real leave lifts the reopen guard early.
+                    state.subs.borrow_mut().closed = None;
+                    leave(&state, depth, hide_delay, window, cx);
+                }
+            })
+        };
+        let end = if has_spinner {
+            Spinner::new(ElementId::NamedChild(
+                Arc::new(id.clone()),
+                "spinner".into(),
+            ))
+            .size(SpinnerSize::Sm)
+            .decorative()
+            .into_any_element()
+        } else {
+            indicator(Glyph::ChevronRight, true, window, cx)
+        };
+        let row = MenuRow {
+            id: id.clone(),
+            focus,
+            size: self.size,
+            content: RowContent {
+                kind: RowKind::SubMenu(open),
+                label: label.clone(),
+                description,
+                icon,
+                end: Some(end),
+                disabled,
+                destructive: false,
+            },
+            on_click,
+            on_hover: Some(on_hover),
+            on_open: Some(on_open),
+        };
+        if drill {
+            return row.into_any_element();
+        }
+
+        let gap = cx.tokens().space.s1;
+        let flyout_id = ElementId::NamedChild(Arc::new(id.clone()), "flyout".into());
+        let placed = place(
+            &flyout_id,
+            PopoverPlacement::End,
+            PopoverAlignment::Start,
+            gap,
+            window,
+            cx,
+        );
+        let content = if open {
+            Some(flyout(
+                FlyoutParts {
+                    state,
+                    target,
+                    id: flyout_id.clone(),
+                    level: id,
+                    size: self.size,
+                    request: self.request.clone(),
+                    regions: self.regions,
+                    label,
+                    entries,
+                    header,
+                    footer,
+                    menu_width,
+                    hide_delay,
+                    placed: placed.clone(),
+                    gap,
+                },
+                window,
+                cx,
+            ))
+        } else {
+            entrance(flyout_id.clone(), false, gap, window, cx);
+            None
+        };
+        Popup::new(
+            flyout_id,
+            div()
+                .relative()
+                .w_full()
+                .child(row)
+                .child(placed.measure_trigger(open)),
+        )
+        .anchor(anchor(PopoverPlacement::End, PopoverAlignment::Start))
+        .offset(px(gap))
+        .w_full()
+        .when_some(placed.boundary, Popup::boundary)
+        .when_some(content, Popup::content)
         .into_any_element()
     }
 }
 
+/// A sub-menu's place in the menu, for opening and closing it.
+struct Target {
+    /// The level its row is in.
+    depth: usize,
+    /// Which sub-menu of that level.
+    ordinal: usize,
+    row: FocusHandle,
+    row_id: ElementId,
+    on_open_change: Option<OpenChange>,
+}
+
+/// Opens the flyout of `target`, closing any other open from its level, or
+/// lands focus in it when it is already open.
+fn open_flyout(
+    state: &MenuState,
+    target: &Target,
+    by_hover: bool,
+    focus_first: bool,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    {
+        let subs = state.subs.borrow();
+        // Its own level closed while a hover waited.
+        if subs.flyouts.len() < target.depth {
+            return;
+        }
+        if subs.open_at(target.depth) == Some(target.ordinal) {
+            drop(subs);
+            if focus_first {
+                focus_flyout(state, target.depth, window);
+            }
+            return;
+        }
+    }
+    close_flyouts(state, target.depth, window, cx);
+    state.subs.borrow_mut().flyouts.push(Flyout {
+        ordinal: target.ordinal,
+        hovered_at: by_hover.then(Instant::now),
+        row: target.row.clone(),
+        frame: None,
+        on_open_change: target.on_open_change.clone(),
+        _layer: GlobalState::register_deferred_popover(cx),
+    });
+    if focus_first {
+        state.focus_first.set(Some(target.depth + 1));
+    }
+    if let Some(on_open_change) = &target.on_open_change {
+        on_open_change(&true, window, cx);
+    }
+    window.refresh();
+}
+
+/// Lands focus on the first row of the open flyout of level `depth`, which
+/// confirms a hover-open.
+fn focus_flyout(state: &MenuState, depth: usize, window: &mut Window) {
+    if let Some(flyout) = state.subs.borrow_mut().flyouts.get_mut(depth) {
+        flyout.hovered_at = None;
+    }
+    state.focus_first.set(Some(depth + 1));
+    window.refresh();
+}
+
+/// Closes the flyout open from level `depth` and every one beyond it.
+fn close_flyouts(state: &MenuState, depth: usize, window: &mut Window, cx: &mut App) {
+    let closed: Vec<Flyout> = {
+        let mut subs = state.subs.borrow_mut();
+        if subs.flyouts.len() <= depth {
+            return;
+        }
+        let closed: Vec<Flyout> = subs.flyouts.drain(depth..).collect();
+        subs.closed = Some((depth, closed[0].ordinal, Instant::now()));
+        closed
+    };
+    for flyout in closed.iter().rev() {
+        if let Some(on_open_change) = &flyout.on_open_change {
+            on_open_change(&false, window, cx);
+        }
+    }
+    window.refresh();
+}
+
+/// Forgets every open sub-menu as the menu closes, telling each it closed.
+fn close_all(state: &MenuState, window: &mut Window, cx: &mut App) {
+    let subs = state.subs.take();
+    state.focus_first.set(None);
+    state.view_focus.set(None);
+    state.focus_row.take();
+    let closed: Vec<OpenChange> = subs
+        .flyouts
+        .iter()
+        .rev()
+        .filter_map(|flyout| flyout.on_open_change.clone())
+        .chain(
+            subs.views
+                .iter()
+                .rev()
+                .filter_map(|view| view.on_open_change.clone()),
+        )
+        .collect();
+    if !closed.is_empty() {
+        window.defer(cx, move |window, cx| {
+            for on_open_change in &closed {
+                on_open_change(&false, window, cx);
+            }
+        });
+    }
+}
+
+/// Shows the drilled-in view of `target` in place of the menu's rows.
+fn push_view(
+    state: &MenuState,
+    target: &Target,
+    keyboard: bool,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    close_flyouts(state, 0, window, cx);
+    state.subs.borrow_mut().views.push(Drill {
+        ordinal: target.ordinal,
+        row: target.row_id.clone(),
+        on_open_change: target.on_open_change.clone(),
+    });
+    state.view_focus.set(Some(if keyboard {
+        ViewFocus::First
+    } else {
+        ViewFocus::Menu
+    }));
+    if let Some(on_open_change) = &target.on_open_change {
+        on_open_change(&true, window, cx);
+    }
+    window.refresh();
+}
+
+/// Goes back from the shown drilled-in view, focusing the row it came from.
+fn pop_view(state: &MenuState, window: &mut Window, cx: &mut App) {
+    close_flyouts(state, 0, window, cx);
+    let Some(view) = state.subs.borrow_mut().views.pop() else {
+        return;
+    };
+    *state.focus_row.borrow_mut() = Some(view.row);
+    if let Some(on_open_change) = &view.on_open_change {
+        on_open_change(&false, window, cx);
+    }
+    window.refresh();
+}
+
+/// Runs `run` after `delay`, replacing the timer of level `depth`.
+fn schedule(
+    state: &MenuState,
+    depth: usize,
+    delay: Duration,
+    window: &mut Window,
+    cx: &mut App,
+    run: impl FnOnce(&mut Window, &mut App) + 'static,
+) {
+    let timer = window.spawn(cx, async move |cx| {
+        cx.background_executor().timer(delay).await;
+        let _ = cx.update(|window, cx| {
+            run(window, cx);
+            window.refresh();
+        });
+    });
+    let mut subs = state.subs.borrow_mut();
+    if subs.timers.len() <= depth {
+        subs.timers.resize_with(depth + 1, || None);
+    }
+    subs.timers[depth] = Some(timer);
+}
+
+/// A pointer entering a sub-menu's row opens its flyout after `delay`.
+fn hover_row(
+    state: &Rc<MenuState>,
+    target: &Rc<Target>,
+    delay: Duration,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let (open, suppressed) = {
+        let subs = state.subs.borrow();
+        (
+            subs.open_at(target.depth) == Some(target.ordinal),
+            subs.closed.is_some_and(|(depth, ordinal, at)| {
+                depth == target.depth && ordinal == target.ordinal && at.elapsed() < REOPEN_SUPPRESS
+            }),
+        )
+    };
+    if open {
+        state.subs.borrow_mut().cancel(target.depth);
+        return;
+    }
+    if suppressed {
+        return;
+    }
+    let depth = target.depth;
+    let (pending, target) = (state.clone(), target.clone());
+    let open = move |window: &mut Window, cx: &mut App| {
+        open_flyout(&pending, &target, true, false, window, cx)
+    };
+    if delay.is_zero() {
+        state.subs.borrow_mut().cancel(depth);
+        open(window, cx);
+    } else {
+        schedule(state, depth, delay, window, cx, open);
+    }
+}
+
+/// Closes the hover-opened flyout of level `depth` once a pointer has been
+/// away from it and its row for `delay`, unless the pointer is still on its
+/// way into it (`useMenuHover.ts`'s safe triangle, from where it left).
+fn leave(state: &Rc<MenuState>, depth: usize, delay: Duration, window: &mut Window, cx: &mut App) {
+    let apex = window.mouse_position();
+    leave_from(state, depth, delay, apex, window, cx);
+}
+
+fn leave_from(
+    state: &Rc<MenuState>,
+    depth: usize,
+    delay: Duration,
+    apex: Point<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let pending = state.clone();
+    schedule(state, depth, delay, window, cx, move |window, cx| {
+        let keep = {
+            let subs = pending.subs.borrow();
+            let Some(flyout) = subs.flyouts.get(depth) else {
+                return;
+            };
+            // A flyout a click or a key opened, or a click confirmed, stays;
+            // so does one with focus in its header or footer, keeping what
+            // was typed there.
+            flyout.hovered_at.is_none()
+                || flyout
+                    .frame
+                    .as_ref()
+                    .is_some_and(|frame| frame.contains_focused(window, cx))
+        };
+        let pointer = window.mouse_position();
+        // So does one a pointer went on into, or into a flyout beyond it.
+        if keep || pending.over_surfaces(depth + 1, pointer) {
+            return;
+        }
+        let surface = pending.surfaces.borrow().get(depth + 1).copied();
+        if surface.is_some_and(|surface| heading_for(pointer, apex, surface)) {
+            leave_from(&pending, depth, delay, apex, window, cx);
+            return;
+        }
+        close_flyouts(&pending, depth, window, cx);
+    });
+}
+
+/// Slack on the flyout's near edge, so a pointer skimming its corners still
+/// counts as heading for it (`SAFE_TRIANGLE_PADDING_PX`).
+const SAFE_TRIANGLE_PADDING: f32 = 8.0;
+
+/// Whether `point` lies in the triangle from `apex` to the edge of `flyout`
+/// facing it: a pointer there is still heading for the flyout.
+fn heading_for(point: Point<Pixels>, apex: Point<Pixels>, flyout: Bounds<Pixels>) -> bool {
+    let f = |p: Point<Pixels>| (f32::from(p.x), f32::from(p.y));
+    let (p, a) = (f(point), f(apex));
+    let (left, top) = f(flyout.origin);
+    let (right, bottom) = f(flyout.bottom_right());
+    let pad = SAFE_TRIANGLE_PADDING;
+    let (b, c) = if a.0 <= left {
+        ((left, top - pad), (left, bottom + pad))
+    } else if a.0 >= right {
+        ((right, top - pad), (right, bottom + pad))
+    } else if a.1 <= top {
+        ((left - pad, top), (right + pad, top))
+    } else if a.1 >= bottom {
+        ((left - pad, bottom), (right + pad, bottom))
+    } else {
+        return false;
+    };
+    let sign = |p1: (f32, f32), p2: (f32, f32), p3: (f32, f32)| {
+        (p1.0 - p3.0) * (p2.1 - p3.1) - (p2.0 - p3.0) * (p1.1 - p3.1)
+    };
+    let d = [sign(p, a, b), sign(p, b, c), sign(p, c, a)];
+    !(d.iter().any(|&d| d < 0.0) && d.iter().any(|&d| d > 0.0))
+}
+/// What a flyout is built from.
+struct FlyoutParts {
+    state: Rc<MenuState>,
+    target: Rc<Target>,
+    id: ElementId,
+    /// Its rows' parent id: the sub-menu's row.
+    level: ElementId,
+    size: ElementSize,
+    request: OpenChange,
+    /// Whether the menu shows a header or footer.
+    regions: bool,
+    label: SharedString,
+    entries: Vec<DropdownMenuEntry>,
+    header: Option<AnyElement>,
+    footer: Option<AnyElement>,
+    menu_width: Option<Pixels>,
+    hide_delay: Duration,
+    placed: Placed,
+    gap: f32,
+}
+
+/// A sub-menu's flyout (`DropdownMenuSubMenu.tsx` `flyoutStyles`): a menu
+/// surface of its own beside the row, with the menu's keys.
+fn flyout(parts: FlyoutParts, window: &mut Window, cx: &mut App) -> AnyElement {
+    let FlyoutParts {
+        state,
+        target,
+        id,
+        level,
+        size,
+        request,
+        regions: menu_regions,
+        label,
+        entries,
+        header,
+        footer,
+        menu_width,
+        hide_delay,
+        placed,
+        gap,
+    } = parts;
+    let depth = target.depth;
+    let regions = header.is_some() || footer.is_some();
+    let named = |name: &str| ElementId::NamedChild(Arc::new(id.clone()), name.into());
+    let menu_focus = keyed_focus(named("menu"), window, cx).tab_stop(regions);
+    let frame_focus = keyed_focus(named("frame"), window, cx);
+    let mut build = Build::new(
+        state.clone(),
+        level,
+        size,
+        request.clone(),
+        depth + 1,
+        menu_regions,
+    );
+    let rows: Vec<AnyElement> = entries
+        .into_iter()
+        .map(|entry| build.entry(entry, window, cx))
+        .collect();
+    let stops = Rc::new(build.stops);
+    if let Some(flyout) = state.subs.borrow_mut().flyouts.get_mut(depth) {
+        flyout.frame = regions.then(|| frame_focus.clone());
+    }
+    if state.focus_first.get() == Some(depth + 1) {
+        state.focus_first.set(None);
+        let first = stops
+            .first()
+            .map_or_else(|| menu_focus.clone(), |stop| stop.focus.clone());
+        window.defer(cx, move |window, cx| window.focus(&first, cx));
+    }
+    let keys = {
+        let (stops, state) = (stops.clone(), state.clone());
+        move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
+            if is_tab(event) {
+                // With its own header or footer, the frame walks them.
+                if regions {
+                    return;
+                }
+                if menu_regions {
+                    // The menu's regions go on from the row this stack
+                    // opened from.
+                    let row = state.subs.borrow().flyouts.first().map(|f| f.row.clone());
+                    close_flyouts(&state, 0, window, cx);
+                    if let Some(row) = row {
+                        window.focus(&row, cx);
+                    }
+                } else {
+                    request(&false, window, cx);
+                }
+                cx.stop_propagation();
+                return;
+            }
+            // A flyout owns what is typed in it: the menu behind it does not
+            // search as well.
+            if search(&stops, &state, event, window, cx) {
+                cx.stop_propagation();
+            }
+        }
+    };
+    let step = |motion: Motion| {
+        let stops = stops.clone();
+        move |window: &mut Window, cx: &mut App| step(&stops, motion, window, cx)
+    };
+    let (next, previous, first, last) = (
+        step(Motion::Next),
+        step(Motion::Previous),
+        step(Motion::First),
+        step(Motion::Last),
+    );
+    let close = {
+        let state = state.clone();
+        move |window: &mut Window, cx: &mut App| {
+            close_flyouts(&state, target.depth, window, cx);
+            window.focus(&target.row, cx);
+        }
+    };
+    let close_left = close.clone();
+    let hover = {
+        let state = state.clone();
+        move |hovered: &bool, window: &mut Window, cx: &mut App| {
+            if *hovered {
+                state.subs.borrow_mut().cancel_through(depth);
+            } else {
+                leave(&state, depth, hide_delay, window, cx);
+            }
+        }
+    };
+    // A press outside every surface closes the flyouts, so the menu's
+    // popover, which waits for popups opened inside it, closes too.
+    let press_out = {
+        let state = state.clone();
+        move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+            if !state.over_surfaces(0, event.position) {
+                close_flyouts(&state, 0, window, cx);
+            }
+        }
+    };
+
+    let entering = entrance(id.clone(), true, gap, window, cx);
+    let toward = toward(placed.side, cx);
+    let t = cx.tokens();
+    let radius = t.radius.container;
+    let viewport = window.viewport_size();
+    let room = viewport.width - px(2.0 * t.space.s4);
+    let max_height = px(MAX_HEIGHT).min(viewport.height - px(2.0 * t.space.s4));
+    let (inset, outset): (Vec<_>, Vec<_>) = shadows(t.shadow.low)
+        .into_iter()
+        .partition(|shadow| shadow.inset);
+    let rows = div()
+        .id(named("rows"))
+        .track_focus(&menu_focus)
+        .role(Role::Menu)
+        .aria_label(label)
+        .key_context(FLYOUT_CONTEXT)
+        .on_action(move |_: &SelectDown, window, cx| next(window, cx))
+        .on_action(move |_: &SelectUp, window, cx| previous(window, cx))
+        .on_action(move |_: &SelectFirst, window, cx| first(window, cx))
+        .on_action(move |_: &SelectLast, window, cx| last(window, cx))
+        .on_action(move |_: &SelectLeft, window, cx| close_left(window, cx))
+        .on_key_down(keys)
+        .flex()
+        .flex_col()
+        .gap(px(t.space.s0_5))
+        .p(px(t.space.s1))
+        .children(rows);
+    let body = frame(
+        rows,
+        header,
+        footer,
+        max_height,
+        (named("frame"), frame_focus),
+        t,
+    );
+    let surface = div()
+        .id(named("surface"))
+        .relative()
+        .left(px(toward.0 * entering.step))
+        .top(px(toward.1 * entering.step))
+        .when(entering.opacity < 1.0, |this| {
+            this.opacity(entering.opacity)
+        })
+        .flex()
+        .flex_col()
+        .rounded(px(radius))
+        .bg(t.color.background_popover.hsla())
+        .max_w(room)
+        .min_w(menu_width.unwrap_or(px(FLYOUT_MIN_WIDTH)).min(room))
+        .on_action(move |_: &Cancel, window, cx| close(window, cx))
+        .on_hover(hover)
+        .when(depth == 0, |this| this.on_mouse_down_out(press_out))
+        .when(!outset.is_empty(), |this| {
+            this.child(drop_shadows(outset, [radius; 4], 0.0))
+        })
+        .when(!inset.is_empty(), |this| {
+            this.child(padding_box(0.0, [radius; 4]).shadow(inset))
+        })
+        .child(fade::publish_backdrop(t.color.background_popover, body, cx))
+        .child(placed.measure_layer())
+        .child(note_surface(state, depth + 1));
+    let props = [("presentation", "popover")];
+    scope(
+        scoped_tokens(t, Component::DropdownMenu, &props, cx),
+        surface,
+    )
+}
+
+/// The rows alone, capped at `max_height` and scrolling; or, with a header
+/// or footer, one column under the cap where the regions keep their height
+/// and the rows scroll between them, and Tab walks the column's stops.
+fn frame(
+    rows: Stateful<Div>,
+    header: Option<AnyElement>,
+    footer: Option<AnyElement>,
+    max_height: Pixels,
+    trap: (ElementId, FocusHandle),
+    t: &Tokens,
+) -> AnyElement {
+    if header.is_none() && footer.is_none() {
+        return rows
+            .max_h(max_height)
+            .overflow_y_scroll()
+            .into_any_element();
+    }
+    // A block in Astryx, where a control (inline-flex) keeps its own width.
+    let region = |content: AnyElement| {
+        div()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .items_start()
+            .p(px(t.space.s1))
+            .child(content)
+    };
+    div()
+        .flex()
+        .flex_col()
+        .max_h(max_height)
+        .on_key_down(walk_regions)
+        .when_some(header, |this, header| this.child(region(header)))
+        .child(
+            rows.flex_grow(1.0)
+                .flex_shrink(1.0)
+                .min_h_0()
+                .overflow_y_scroll(),
+        )
+        .when_some(footer, |this, footer| this.child(region(footer)))
+        .focus_trap(trap.0, &trap.1)
+        .into_any_element()
+}
+
+/// Tab and Shift-Tab in a frame the menu's own binding keeps them from:
+/// moves focus as the window's root does, inside the frame's focus trap.
+fn walk_regions(event: &KeyDownEvent, window: &mut Window, cx: &mut App) {
+    if !is_tab(event) {
+        return;
+    }
+    let name = if event.keystroke.modifiers.shift {
+        "root::TabPrev"
+    } else {
+        "root::Tab"
+    };
+    if let Ok(action) = cx.build_action(name, None) {
+        window.dispatch_action(action, cx);
+        cx.stop_propagation();
+    }
+}
+
+/// Notes a surface's bounds as `index` of the shown surfaces.
+fn note_surface(state: Rc<MenuState>, index: usize) -> impl IntoElement {
+    canvas(
+        move |bounds, _, _| {
+            let mut surfaces = state.surfaces.borrow_mut();
+            if surfaces.len() <= index {
+                surfaces.resize(index + 1, Bounds::default());
+            }
+            surfaces[index] = bounds;
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+}
+
+fn keyed_focus(id: ElementId, window: &mut Window, cx: &mut App) -> FocusHandle {
+    window
+        .use_keyed_state(id, cx, |_, cx| cx.focus_handle().tab_stop(false))
+        .read(cx)
+        .clone()
+}
+
+/// A chevron in a 1rem box, mirrored right to left: a sub-menu's
+/// (`themed`, as `dropdown-menu-indicator-icon`) or the Back row's.
+fn indicator(glyph: Glyph, themed: bool, window: &Window, cx: &App) -> AnyElement {
+    let t = cx.tokens();
+    let color = if themed {
+        t.component(Component::DropdownMenuIndicatorIcon, &[])
+            .color(Property::Color, t.color.icon_secondary)
+            .unwrap_or(t.color.icon_secondary)
+    } else {
+        t.color.icon_secondary
+    };
+    let rem = f32::from(window.rem_size());
+    let degrees = if LayoutDirection::global(cx).is_rtl() {
+        180.0
+    } else {
+        0.0
+    };
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(rem))
+        .text_color(color.hsla())
+        .child(current_color_icon(
+            glyph.of(&cx.theme().astryx().icons),
+            rem,
+            degrees,
+        ))
+        .into_any_element()
+}
+
+/// What a drilled-in view shows besides its rows.
+struct Drilled {
+    label: SharedString,
+    back: SharedString,
+    header: Option<AnyElement>,
+    footer: Option<AnyElement>,
+}
+
+/// The rows the menu shows: its own, or the drilled-in view's at the end of
+/// `ordinals` (each a sub-menu of the level before), with what names it.
+fn drilled(
+    mut entries: Vec<DropdownMenuEntry>,
+    ordinals: &[usize],
+    mut parent: SharedString,
+    cx: &App,
+) -> (Vec<DropdownMenuEntry>, Option<Drilled>) {
+    let mut view = None;
+    for &ordinal in ordinals {
+        let Some(sub) = take_submenu(entries, ordinal) else {
+            return (Vec::new(), view);
+        };
+        let back = translate(
+            cx,
+            "@astryx.dropdownMenu.backTo",
+            &[("parent", parent.clone().into())],
+        );
+        parent = sub.label.clone();
+        view = Some(Drilled {
+            label: sub.label,
+            back,
+            header: sub.header,
+            footer: sub.footer,
+        });
+        entries = sub.entries;
+    }
+    (entries, view)
+}
+
+/// The `ordinal`th sub-menu among `entries`, counted as [`Build`] numbers
+/// them: in order, through groups.
+fn take_submenu(entries: Vec<DropdownMenuEntry>, ordinal: usize) -> Option<DropdownMenuSubMenu> {
+    fn walk(
+        entries: Vec<DropdownMenuEntry>,
+        ordinal: usize,
+        seen: &mut usize,
+    ) -> Option<DropdownMenuSubMenu> {
+        for entry in entries {
+            match entry {
+                DropdownMenuEntry::SubMenu(sub) => {
+                    if *seen == ordinal {
+                        return Some(sub);
+                    }
+                    *seen += 1;
+                }
+                DropdownMenuEntry::Group(group) => {
+                    if let Some(sub) = walk(group.entries, ordinal, seen) {
+                        return Some(sub);
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+    walk(entries, ordinal, &mut 0)
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RowKind {
     Item,
     Checkbox(bool),
     Radio(bool),
+    /// A sub-menu's row, and whether its flyout is open.
+    SubMenu(bool),
 }
 
 struct RowContent {
@@ -1141,6 +2457,10 @@ struct MenuRow {
     size: ElementSize,
     content: RowContent,
     on_click: ClickHandler,
+    /// A sub-menu row's hover intent.
+    on_hover: Option<HoverHandler>,
+    /// What Right does on a sub-menu row.
+    on_open: Option<Notify>,
 }
 
 impl RenderOnce for MenuRow {
@@ -1151,6 +2471,8 @@ impl RenderOnce for MenuRow {
             size,
             content,
             on_click,
+            on_hover,
+            on_open,
         } = self;
         let RowContent {
             kind,
@@ -1173,8 +2495,8 @@ impl RenderOnce for MenuRow {
         // `DropdownMenuItem`'s block padding by size; checkbox and radio rows
         // keep `Item`'s balanced `--spacing-2` at every size.
         let block = match (kind, size) {
-            (RowKind::Item, ElementSize::Sm) => t.space.s1,
-            (RowKind::Item, ElementSize::Md) => t.space.s1_5,
+            (RowKind::Item | RowKind::SubMenu(_), ElementSize::Sm) => t.space.s1,
+            (RowKind::Item | RowKind::SubMenu(_), ElementSize::Md) => t.space.s1_5,
             _ => t.space.s2,
         };
         let (primary, secondary) = if destructive {
@@ -1202,7 +2524,7 @@ impl RenderOnce for MenuRow {
             ControlSize::Md
         };
         let marker = match kind {
-            RowKind::Item => None,
+            RowKind::Item | RowKind::SubMenu(_) => None,
             RowKind::Checkbox(checked) => {
                 let state = if checked {
                     CheckboxState::Checked
@@ -1246,7 +2568,7 @@ impl RenderOnce for MenuRow {
             }
         };
         let role = match kind {
-            RowKind::Item => Role::MenuItem,
+            RowKind::Item | RowKind::SubMenu(_) => Role::MenuItem,
             RowKind::Checkbox(_) => Role::MenuItemCheckBox,
             RowKind::Radio(_) => Role::MenuItemRadio,
         };
@@ -1259,6 +2581,8 @@ impl RenderOnce for MenuRow {
             gpui::base::Button::new(id)
                 .role(role)
                 .track_focus(&handle)
+                // Rows are reached with the arrow keys, never Tab.
+                .tab_stop(false)
                 .disabled(disabled)
                 .accessibility_label(label.clone())
                 .relative()
@@ -1273,7 +2597,16 @@ impl RenderOnce for MenuRow {
                 .font_stack(cx.theme().body_font())
                 .font_weight(FontWeight(t.font.weight.normal))
                 .text_color(primary.hsla())
-                .when(focused, |this| this.bg(c.overlay_hover.hsla()))
+                // An open sub-menu's row stays lit while focus is in its flyout.
+                .when(focused || kind == RowKind::SubMenu(true), |this| {
+                    this.bg(c.overlay_hover.hsla())
+                })
+                .when_some(on_hover, |this, on_hover| {
+                    this.on_hover(move |hovered, window, cx| on_hover(hovered, window, cx))
+                })
+                .when_some(on_open, |this, on_open| {
+                    this.on_action(move |_: &SelectRight, window, cx| on_open(window, cx))
+                })
                 .when(!disabled, |this| {
                     this.active(move |style| style.bg(pressed))
                         .on_mouse_move(move |_, window, cx| {
@@ -1414,6 +2747,76 @@ mod tests {
         assert!(radios.close_on_select, "a choice closes the menu");
         assert_eq!(radios.value.as_deref(), Some("grid"));
         assert!(DropdownMenuGroup::new().title("").title.is_none());
+    }
+
+    #[test]
+    fn submenu_builder_keeps_astryx_defaults() {
+        let sub = DropdownMenuSubMenu::new("Share");
+        assert_eq!(sub.presentation, DropdownMenuSubMenuPresentation::Adaptive);
+        assert_eq!(sub.delay, Duration::from_millis(150));
+        assert_eq!(sub.hide_delay, Duration::from_millis(200));
+        let sub = sub
+            .description("With others")
+            .disabled(true)
+            .has_spinner(true)
+            .menu_width(px(240.0))
+            .presentation(DropdownMenuSubMenuPresentation::DrillIn)
+            .delay(Duration::ZERO)
+            .on_open_change(|_, _, _| {})
+            .child(DropdownMenuItem::new("Email"))
+            .child(DropdownMenuSubMenu::new("More"));
+        assert!(sub.disabled && sub.has_spinner && sub.on_open_change.is_some());
+        assert_eq!(sub.menu_width, Some(px(240.0)));
+        assert_eq!(sub.delay, Duration::ZERO);
+        assert!(matches!(sub.entries[1], DropdownMenuEntry::SubMenu(_)));
+        let menu = DropdownMenu::new("m").child(sub).on_click(|_, _| {});
+        assert!(menu.on_click.is_some());
+    }
+
+    #[test]
+    fn a_pointer_heading_for_the_flyout_is_in_its_safe_triangle() {
+        let flyout = Bounds::new(
+            gpui::point(px(200.0), px(100.0)),
+            gpui::size(px(160.0), px(100.0)),
+        );
+        let apex = gpui::point(px(180.0), px(116.0));
+        let at = |x: f32, y: f32| gpui::point(px(x), px(y));
+        // On the way to the near edge, down to its padded corners.
+        assert!(heading_for(at(195.0, 150.0), apex, flyout));
+        assert!(heading_for(at(199.0, 202.0), apex, flyout));
+        assert!(!heading_for(at(199.0, 206.0), apex, flyout));
+        // Straight down the menu, or away from it.
+        assert!(!heading_for(at(180.0, 160.0), apex, flyout));
+        assert!(!heading_for(at(170.0, 116.0), apex, flyout));
+        // A pointer over the flyout itself has nothing to travel toward.
+        assert!(!heading_for(at(250.0, 150.0), at(250.0, 150.0), flyout));
+    }
+
+    #[test]
+    fn drilled_finds_the_view_by_ordinals() {
+        let cx = gpui::TestAppContext::single();
+        let entries = || {
+            vec![
+                DropdownMenuItem::new("Edit").into(),
+                DropdownMenuGroup::new()
+                    .child(DropdownMenuSubMenu::new("Share").child(DropdownMenuItem::new("Email")))
+                    .into(),
+                DropdownMenuSubMenu::new("Move")
+                    .child(DropdownMenuSubMenu::new("Project").child(DropdownMenuItem::new("Core")))
+                    .into(),
+            ]
+        };
+        cx.update(|cx| {
+            crate::init(cx);
+            let (rows, view) = drilled(entries(), &[], "Actions".into(), cx);
+            assert_eq!(rows.len(), 3);
+            assert!(view.is_none());
+            let (rows, view) = drilled(entries(), &[1, 0], "Actions".into(), cx);
+            assert_eq!(rows.len(), 1);
+            assert_eq!(view.map(|view| view.label), Some("Project".into()));
+            let (rows, _) = drilled(entries(), &[0], "Actions".into(), cx);
+            assert!(matches!(&rows[0], DropdownMenuEntry::Item(item) if item.label == "Email"));
+        });
     }
 
     fn stops(labels: &[&str]) -> Vec<RowStop> {

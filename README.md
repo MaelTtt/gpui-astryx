@@ -78,7 +78,7 @@ cargo run -- --theme matcha --mode dark
 | `Popover` | controlled or uncontrolled; above, below, start, end; start, center, end alignment; flips, slides and stays inside the window, scrolling content taller than it; at least the trigger's width, or a fixed width; padding; light dismiss; Escape closes; focus moves in and back |
 | `Tooltip` | controlled or uncontrolled; above, below, start, end; start, center, end alignment; flips and stays inside the window; show and hide delays; opens on hover and keyboard focus (or hover only), hides on press and Escape; disabled; text triggers with a dashed underline |
 | `Dialog`, `DialogHeader` | controlled; standard, fullscreen; required, form, info purposes (what may dismiss it); width, max height; padding; position from the window's edges; inline preview; header with subtitle, start and end content, close button, divider; composes with `Layout` (header, scrolling content, footer); slides in from the control that opened it; focus moves in, is trapped and comes back |
-| `DropdownMenu` | controlled or uncontrolled; a `Button` or any trigger, with or without a chevron; items with icons, descriptions, end content, links, destructive and disabled; checkbox items; radio groups; titled groups; dividers; sm, md, lg from the trigger; menu width, max height; above, below, start, end; start, center, end alignment; flips and stays inside the window; arrow keys, Home, End and typeahead move between rows, hover follows the pointer; Enter, Space or a click activates; Escape and Tab close and focus goes back to the trigger |
+| `DropdownMenu` | controlled or uncontrolled; a `Button` or any trigger, with or without a chevron; items with icons, descriptions, end content, links, destructive and disabled; checkbox items; radio groups; titled groups; dividers; submenus that fly out (with hover intent and a safe triangle toward the flyout) or drill in with a Back row; a header and footer around the rows; a trigger click callback; sm, md, lg from the trigger; menu width, max height; above, below, start, end; start, center, end alignment; flips and stays inside the window; arrow keys, Home, End and typeahead move between rows, hover follows the pointer; Enter, Space or a click activates; Escape and Tab close and focus goes back to the trigger |
 | `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; optional, required, description and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
 | `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
 | `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`, `TableHeaderCell` | data-driven (`columns` + `rows`) and children modes; compact, balanced, spacious density; rows, columns, grid, none dividers; zebra striping; row hover; pixel and proportional column widths with `min_width`; start, center, end alignment; middle, top, bottom vertical alignment; wrap and truncate overflow; default, custom and hidden empty states; sortable headers with single and Shift multi-sort; row selection checkboxes with select-all indeterminate; expandable detail panels; row status indicators; full bleed inside a `Card` |
@@ -252,11 +252,12 @@ the pinned packages.
   modal marker (`isModal`). Escape always
   closes it (`hasEscapeDismiss`), opening always moves focus into it
   (`hasAutoFocus`), and `isEnabled` is not ported.
-- `DropdownMenu` fades and slides in as `Popover` does. There are no
-  submenus yet, no bottom-sheet presentation (`presentation`), no `items`
-  data array (rows are passed as children), no menu header or footer, and
-  no trigger click callback (`onClick`). Disabled rows stay reachable by
-  arrow keys and typeahead, as Astryx's do.
+- `DropdownMenu` fades and slides in as `Popover` does. There is no
+  bottom-sheet presentation (`presentation`) and no `items` data array
+  (rows are passed as children). A sub-menu's `Adaptive` presentation
+  flies out, as Astryx's does on a pointer device; GPUI has no touch-only
+  mode to drill in from. Disabled rows stay reachable by arrow keys and
+  typeahead, as Astryx's do.
 - `Selector`'s popup defaults to below the trigger rather than overlaying
   the selected option over it, and has no bottom-sheet presentation
   (`presentation`). `changeAction`, `renderOption`,
@@ -371,7 +372,7 @@ the pinned packages.
 ### Coverage
 
 <!-- coverage: generated by the readme_coverage_is_current test in crates/parity; refresh with UPDATE_README=1 cargo test -p astryx-parity readme_coverage -->
-57 of 205 Astryx components are ported. For each, the Astryx props its
+58 of 205 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see above) or ported without a parity mapping yet:
 
@@ -403,7 +404,7 @@ ported (see above) or ported without a parity mapping yet:
 | `Tooltip` | `children`, `content`, `placement`, `alignment`, `focusTrigger`, `hasHoverIndication`, `isOpen` | `anchorRef`, `delay`, `hideDelay`, `touchTrigger`, `isEnabled`, `onOpenChange`, `isDefaultOpen` |
 | `Dialog` | `isOpen`, `onOpenChange`, `children`, `width`, `maxHeight`, `position`, `variant`, `purpose`, `padding`, `isInline` | none |
 | `DialogHeader` | `title`, `subtitle`, `onOpenChange`, `hasDivider` | `startContent`, `endContent`, `endContentEdgeCompensation` |
-| `DropdownMenu` | `button`, `isMenuOpen`, `menuWidth`, `menuMaxHeight`, `placement`, `alignment`, `hasChevron`, `children` | `renderTrigger`, `items`, `presentation`, `onOpenChange`, `header`, `footer`, `onClick` |
+| `DropdownMenu` | `button`, `isMenuOpen`, `menuWidth`, `menuMaxHeight`, `header`, `footer`, `placement`, `alignment`, `onClick`, `hasChevron`, `children` | `renderTrigger`, `items`, `presentation`, `onOpenChange` |
 | `Selector` | `label`, `options`, `value`, `onChange`, `hasClear`, `hasSearch`, `searchPlaceholder`, `emptyText`, `emptySearchText`, `placeholder`, `size`, `variant`, `isDisabled`, `isReadOnly`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `status`, `statusVariant`, `indicatorPosition`, `placement`, `isDefaultOpen`, `width`, `isLoading` | `changeAction`, `htmlName`, `disabledMessage`, `labelTooltip`, `renderOption`, `renderValue`, `presentation`, `startIcon`, `onClick`, `onFocus`, `onKeyDown`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `Layout` | `content`, `header`, `footer`, `start`, `end`, `height`, `contentWidth`, `padding`, `children`, `defaultHasDividers` | `ref` |
 | `LayoutHeader` | `children`, `hasDivider`, `height`, `label`, `padding`, `paddingBlockEnd`, `role` | `ref` |
@@ -428,6 +429,7 @@ ported (see above) or ported without a parity mapping yet:
 | `DropdownMenuRadioItem` | `value`, `label`, `description`, `isDisabled`, `endContent` | `icon`, `ref` |
 | `DropdownMenuGroup` | `title`, `children` | `xstyle`, `className`, `style`, `ref` |
 | `DropdownMenuDivider` | none | `xstyle` |
+| `DropdownMenuSubMenu` | `label`, `description`, `children`, `isDisabled`, `hasSpinner`, `menuWidth`, `onOpenChange`, `presentation`, `delay`, `hideDelay`, `header`, `footer` | `icon`, `menuDataTestId`, `xstyle`, `ref` |
 | `TableHeader` | `children` | `xstyle` |
 | `TableBody` | `children` | `xstyle` |
 | `TableFooter` | `children` | `xstyle` |

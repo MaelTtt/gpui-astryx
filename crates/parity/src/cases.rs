@@ -18,20 +18,20 @@ use gpui_astryx::{
     ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider,
     DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
     DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
-    DropdownMenuRadioItem, ElementId, ElementSize, Elevation, EnterKeyHint, FieldStatusVariant,
-    Heading, IconButton, InputStatus, InputStatusType, IntoElement as _, ItemAlign, Kbd, Layout,
-    LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, List, ListDensity,
-    ListEdge, ListItem, ListStyle, ParentElement as _, Popover, PopoverAlignment, PopoverPlacement,
-    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
-    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
-    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
-    Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, Table, TableBody, TableCell,
-    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFooter, TableHeader,
-    TableHeaderCell, TableRow, TableRowStatus, TableSortEntry, TableTextOverflow,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
-    TooltipFocusTrigger,
+    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementId,
+    ElementSize, Elevation, EnterKeyHint, FieldStatusVariant, Heading, IconButton, InputStatus,
+    InputStatusType, IntoElement as _, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutHeight, LayoutPanel, List, ListDensity, ListEdge, ListItem, ListStyle,
+    ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
+    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
+    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList,
+    TabListLayout, TabListOverflow, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
+    TableDensity, TableDividers, TableFooter, TableHeader, TableHeaderCell, TableRow,
+    TableRowStatus, TableSortEntry, TableTextOverflow, TableVerticalAlign, Text, TextArea,
+    TextColor, TextInput, TextRole, Tooltip, TooltipFocusTrigger,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -151,6 +151,9 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     group.push("children");
     supported.push(("DropdownMenuGroup", group));
     supported.push(("DropdownMenuDivider", Vec::new()));
+    let mut submenu = fields::<DropdownMenuSubMenuProps>().to_vec();
+    submenu.push("children");
+    supported.push(("DropdownMenuSubMenu", submenu));
     supported.push(("TableHeader", vec!["children"]));
     supported.push(("TableBody", vec!["children"]));
     supported.push(("TableFooter", vec!["children"]));
@@ -1708,6 +1711,10 @@ struct DropdownMenuProps {
     placement: Astryx<PopoverPlacement>,
     #[serde(default)]
     alignment: Astryx<PopoverAlignment>,
+    header: Option<ElementProp>,
+    footer: Option<ElementProp>,
+    /// A handler, which the harness passes as a no-op for `true`.
+    on_click: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -1768,6 +1775,28 @@ struct DropdownMenuGroupProps {
 #[serde(deny_unknown_fields)]
 struct DropdownMenuDividerProps {}
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuSubMenuProps {
+    label: String,
+    description: Option<String>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    has_spinner: bool,
+    menu_width: Option<f32>,
+    /// A handler, which the harness passes as a no-op for `true`.
+    on_open_change: Option<bool>,
+    #[serde(default)]
+    presentation: Astryx<DropdownMenuSubMenuPresentation>,
+    /// In milliseconds.
+    delay: Option<u64>,
+    /// In milliseconds.
+    hide_delay: Option<u64>,
+    header: Option<ElementProp>,
+    footer: Option<ElementProp>,
+}
+
 fn dropdown_menu(
     props: &Map<String, Value>,
     children: &mut Children<'_>,
@@ -1780,6 +1809,8 @@ fn dropdown_menu(
         .map(|button| typed_button(&button, button_id).map_err(|e| format!("button: {e}")))
         .transpose()?;
     let entries = menu_entries(children.components()?, &id)?;
+    let header = p.header.map(|e| e.build(&id, "header")).transpose()?;
+    let footer = p.footer.map(|e| e.build(&id, "footer")).transpose()?;
     Ok(DropdownMenu::new(id)
         .when_some(button, DropdownMenu::button)
         .when_some(p.is_menu_open, DropdownMenu::open)
@@ -1790,6 +1821,9 @@ fn dropdown_menu(
         })
         .placement(p.placement.0)
         .alignment(p.alignment.0)
+        .when_some(header, DropdownMenu::header)
+        .when_some(footer, DropdownMenu::footer)
+        .when(p.on_click == Some(true), |menu| menu.on_click(|_, _| {}))
         .children(entries)
         .into_any_element())
 }
@@ -1885,6 +1919,32 @@ fn menu_entries(
                     .components()?;
                     DropdownMenuGroup::new()
                         .when_some(p.title, DropdownMenuGroup::title)
+                        .children(menu_entries(rows, &id)?)
+                        .into()
+                }
+                "DropdownMenuSubMenu" => {
+                    let p: DropdownMenuSubMenuProps = parse(child.props).map_err(at)?;
+                    let rows = Children {
+                        value: child.children,
+                        used: false,
+                    }
+                    .components()?;
+                    let header = p.header.map(|e| e.build(&id, "header")).transpose()?;
+                    let footer = p.footer.map(|e| e.build(&id, "footer")).transpose()?;
+                    let ms = std::time::Duration::from_millis;
+                    DropdownMenuSubMenu::new(p.label)
+                        .disabled(p.is_disabled)
+                        .has_spinner(p.has_spinner)
+                        .presentation(p.presentation.0)
+                        .when_some(p.description, DropdownMenuSubMenu::description)
+                        .when_some(p.menu_width, |sub, width| sub.menu_width(px(width)))
+                        .when(p.on_open_change == Some(true), |sub| {
+                            sub.on_open_change(|_, _, _| {})
+                        })
+                        .when_some(p.delay, |sub, delay| sub.delay(ms(delay)))
+                        .when_some(p.hide_delay, |sub, delay| sub.hide_delay(ms(delay)))
+                        .when_some(header, DropdownMenuSubMenu::header)
+                        .when_some(footer, DropdownMenuSubMenu::footer)
                         .children(menu_entries(rows, &id)?)
                         .into()
                 }
@@ -3063,13 +3123,13 @@ mod tests {
     use gpui_astryx::{
         AstryxValue, AutoCapitalize, AvatarShape, AvatarSize, AvatarStatusDotVariant, Axis,
         BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant, ControlSize,
-        DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant, ElementSize,
-        Elevation, EnterKeyHint, FieldStatusVariant, InputStatusType, ItemAlign, LayoutHeight,
-        ListDensity, ListEdge, ListStyle, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
-        SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
-        SliderValueDisplay, SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow,
-        TableDensity, TableDividers, TableTextOverflow, TableVerticalAlign, TextColor, TextRole,
-        TooltipFocusTrigger,
+        DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
+        DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, FieldStatusVariant,
+        InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle,
+        PopoverAlignment, PopoverPlacement, ProgressBarVariant, SegmentedControlLayout,
+        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SliderValueDisplay,
+        SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow, TableDensity, TableDividers,
+        TableTextOverflow, TableVerticalAlign, TextColor, TextRole, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -3215,6 +3275,11 @@ mod tests {
                 "DropdownMenuItem",
                 "variant",
                 names::<DropdownMenuItemVariant>(),
+            ),
+            (
+                "DropdownMenuSubMenu",
+                "presentation",
+                names::<DropdownMenuSubMenuPresentation>(),
             ),
             ("Selector", "size", names::<ElementSize>()),
             ("Selector", "variant", names::<SelectorVariant>()),

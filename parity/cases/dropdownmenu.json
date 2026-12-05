@@ -207,6 +207,118 @@
           {"component": "DropdownMenuRadioItem", "props": {"value": "list", "label": "List", "description": "Rows"}}
         ]}
       ]
+    },
+    {
+      "name": "submenu-rows",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "Actions"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Edit"}},
+        {"component": "DropdownMenuSubMenu", "props": {"label": "Share", "description": "With your team"}, "children": [
+          {"component": "DropdownMenuItem", "props": {"label": "Email"}}
+        ]},
+        {"component": "DropdownMenuSubMenu", "props": {"label": "Move", "isDisabled": true}, "children": [
+          {"component": "DropdownMenuItem", "props": {"label": "Inbox"}}
+        ]},
+        {"component": "DropdownMenuSubMenu", "props": {"label": "Load", "hasSpinner": true}, "children": [
+          {"component": "DropdownMenuItem", "props": {"label": "Later"}}
+        ]}
+      ]
+    },
+    {
+      "name": "submenu-flyout",
+      "overlay": true,
+      "state": "focus",
+      "keys": ["ArrowDown", "ArrowDown", "ArrowRight"],
+      "props": {"button": {"label": "Actions"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Edit"}},
+        {"component": "DropdownMenuSubMenu", "props": {"label": "Share", "presentation": "flyout", "menuWidth": 200, "onOpenChange": true, "delay": 0, "hideDelay": 0}, "children": [
+          {"component": "DropdownMenuItem", "props": {"label": "Email"}},
+          {"component": "DropdownMenuItem", "props": {"label": "Link"}},
+          {"component": "DropdownMenuItem", "props": {"label": "Copy link"}}
+        ]},
+        {"component": "DropdownMenuItem", "props": {"label": "Delete"}}
+      ]
+    },
+    {
+      "name": "submenu-nested",
+      "overlay": true,
+      "state": "focus",
+      "keys": ["ArrowDown", "ArrowDown", "ArrowRight", "ArrowDown", "ArrowDown", "ArrowRight"],
+      "props": {"menuWidth": 160, "button": {"label": "Actions"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Edit"}},
+        {"component": "DropdownMenuSubMenu", "props": {"label": "Share"}, "children": [
+          {"component": "DropdownMenuItem", "props": {"label": "Email"}},
+          {"component": "DropdownMenuItem", "props": {"label": "Link"}},
+          {"component": "DropdownMenuSubMenu", "props": {"label": "More"}, "children": [
+            {"component": "DropdownMenuItem", "props": {"label": "Slack"}},
+            {"component": "DropdownMenuItem", "props": {"label": "Teams"}}
+          ]}
+        ]}
+      ]
+    },
+    {
+      "name": "submenu-flips",
+      "overlay": true,
+      "at": [820, 620],
+      "state": "focus",
+      "keys": ["ArrowDown", "ArrowRight"],
+      "props": {"button": {"label": "Actions"}},
+      "children": [
+        {"component": "DropdownMenuSubMenu", "props": {"label": "Share"}, "children": [
+          {"component": "DropdownMenuItem", "props": {"label": "Email"}},
+          {"component": "DropdownMenuItem", "props": {"label": "Link"}},
+          {"component": "DropdownMenuItem", "props": {"label": "Copy link"}},
+          {"component": "DropdownMenuItem", "props": {"label": "Embed"}}
+        ]},
+        {"component": "DropdownMenuItem", "props": {"label": "Delete"}}
+      ]
+    },
+    {
+      "name": "submenu-regions",
+      "overlay": true,
+      "state": "focus",
+      "keys": ["ArrowDown", "ArrowRight"],
+      "props": {"button": {"label": "Actions"}},
+      "children": [
+        {"component": "DropdownMenuSubMenu", "props": {"label": "Move to", "header": {"component": "Text", "props": {"color": "secondary"}, "children": "Recent"}, "footer": {"component": "Button", "props": {"label": "Manage", "variant": "ghost", "size": "sm"}}}, "children": [
+          {"component": "DropdownMenuItem", "props": {"label": "Inbox"}},
+          {"component": "DropdownMenuItem", "props": {"label": "Archive"}}
+        ]},
+        {"component": "DropdownMenuItem", "props": {"label": "Delete"}}
+      ]
+    },
+    {
+      "name": "drill-in",
+      "overlay": true,
+      "state": "focus",
+      "keys": ["ArrowDown", "ArrowDown", "ArrowRight"],
+      "props": {"button": {"label": "More"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Edit"}},
+        {"component": "DropdownMenuSubMenu", "props": {"label": "Share", "presentation": "drill-in"}, "children": [
+          {"component": "DropdownMenuItem", "props": {"label": "Email"}},
+          {"component": "DropdownMenuItem", "props": {"label": "Link"}}
+        ]},
+        {"component": "DropdownMenuItem", "props": {"label": "Delete"}}
+      ]
+    },
+    {
+      "name": "regions",
+      "overlay": true,
+      "props": {
+        "isMenuOpen": true,
+        "onClick": true,
+        "button": {"label": "Labels"},
+        "header": {"component": "Text", "props": {"color": "secondary"}, "children": "Pick labels"},
+        "footer": {"component": "Button", "props": {"label": "Create label", "variant": "ghost", "size": "sm"}}
+      },
+      "children": [
+        {"component": "DropdownMenuCheckboxItem", "props": {"label": "Bug", "value": true}},
+        {"component": "DropdownMenuCheckboxItem", "props": {"label": "Feature", "value": false}}
+      ]
     }
   ]
 }

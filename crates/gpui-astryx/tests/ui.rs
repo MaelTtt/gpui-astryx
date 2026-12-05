@@ -15,17 +15,18 @@ use gpui_astryx::{
     ColorExt as _, ColumnWidth, Context, ControlSize, Dialog, DialogHeader, DialogPosition,
     DialogPurpose, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
     DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
-    DropdownMenuRadioItem, ElementSize, Elevation, EnterKeyHint, Heading, IconButton, InputStatus,
-    InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
-    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, List, ListItem, ListStyle,
-    Modifiers, MouseButton, ParentElement as _, Popover, ProgressBar, ProgressBarVariant,
-    RadioList, RadioListItem, Render, ScrollDelta, ScrollEvent, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry, SelectorOption,
-    SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
-    StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList, TabListOverflow, Table,
-    TableCell, TableColumn, TableRow, TableRowStatus, TableSortEntry, TestAppContext, Text,
-    TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
+    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize,
+    Elevation, EnterKeyHint, Heading, IconButton, InputStatus, InteractiveElement as _,
+    IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent,
+    LayoutFooter, LayoutHeader, LayoutPanel, List, ListItem, ListStyle, Modifiers, MouseButton,
+    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
+    ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    Selector, SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
+    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, StatefulInteractiveElement as _,
+    Styled as _, Switch, Tab, TabList, TabListOverflow, Table, TableCell, TableColumn, TableRow,
+    TableRowStatus, TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme,
+    Tooltip, VisualTestContext, Window,
     base::Root,
     div, point,
     prelude::FluentBuilder as _,
@@ -2229,6 +2230,225 @@ fn dropdown_menu_rows_follow_the_pointer(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(*chosen.borrow(), ["Edit"]);
     assert_eq!(*opened.borrow(), [true, false], "choosing a row closes it");
+}
+
+/// A menu of Edit, Share (a sub-menu of Email and Link) and Delete, logging
+/// chosen rows into `log`, the menu's open requests into `opened` and the
+/// sub-menu's into `sub`.
+fn submenu_dropdown(
+    log: &Rc<RefCell<Vec<String>>>,
+    opened: &Rc<RefCell<Vec<bool>>>,
+    sub: &Rc<RefCell<Vec<bool>>>,
+    presentation: DropdownMenuSubMenuPresentation,
+) -> impl Fn() -> AnyElement + 'static {
+    let (log, opened, sub) = (log.clone(), opened.clone(), sub.clone());
+    move || {
+        let item = |label: &'static str| {
+            let log = log.clone();
+            DropdownMenuItem::new(label)
+                .on_click(move |_, _, _| log.borrow_mut().push(label.into()))
+        };
+        let (opened, sub) = (opened.clone(), sub.clone());
+        DropdownMenu::new("actions")
+            .button(Button::new("actions-button", "Actions"))
+            .on_open_change(move |open, _, _| opened.borrow_mut().push(*open))
+            .child(item("Edit"))
+            .child(
+                DropdownMenuSubMenu::new("Share")
+                    .presentation(presentation)
+                    .delay(std::time::Duration::ZERO)
+                    .on_open_change(move |open, _, _| sub.borrow_mut().push(*open))
+                    .child(item("Email"))
+                    .child(item("Link")),
+            )
+            .child(item("Delete"))
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn a_submenu_flies_out_by_keyboard(cx: &mut TestAppContext) {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let sub = Rc::new(RefCell::new(Vec::new()));
+    let flyout = DropdownMenuSubMenuPresentation::Flyout;
+    let cx = mount_in_root(cx, submenu_dropdown(&log, &opened, &sub, flyout));
+    activate(cx);
+    press(cx, "tab");
+    // Right on the sub-menu's row opens it on its first row; choosing a row
+    // in it closes the whole menu.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "right");
+    assert_eq!(*sub.borrow(), [true]);
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["Email"]);
+    assert_eq!(*opened.borrow(), [true, false]);
+    assert_eq!(*sub.borrow(), [true, false]);
+    // Enter opens it too; Left closes it alone, back on its row.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    press_settled(cx, "down");
+    press_settled(cx, "left");
+    assert_eq!(*sub.borrow(), [true, false, true, false]);
+    assert_eq!(opened.borrow().last(), Some(&true));
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["Email"], "Enter on the row opened it again");
+    // Escape closes the flyout alone; typing picks a row in the flyout.
+    press_settled(cx, "escape");
+    assert_eq!(opened.borrow().last(), Some(&true));
+    press_settled(cx, "right");
+    press_settled(cx, "l");
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["Email", "Link"]);
+    assert_eq!(opened.borrow().last(), Some(&false));
+    // Tab in a flyout closes every level.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "right");
+    press_settled(cx, "tab");
+    assert_eq!(opened.borrow().last(), Some(&false));
+    assert_eq!(sub.borrow().last(), Some(&false));
+}
+
+#[gpui::test]
+fn a_drill_in_submenu_replaces_the_rows(cx: &mut TestAppContext) {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let sub = Rc::new(RefCell::new(Vec::new()));
+    let drill = DropdownMenuSubMenuPresentation::DrillIn;
+    let cx = mount_in_root(cx, submenu_dropdown(&log, &opened, &sub, drill));
+    activate(cx);
+    press(cx, "tab");
+    // The view lands on its first row after Back.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "right");
+    assert_eq!(*sub.borrow(), [true]);
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["Link"]);
+    assert_eq!(*opened.borrow(), [true, false]);
+    assert_eq!(*sub.borrow(), [true, false]);
+    // Left goes back to the row it came from.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    press_settled(cx, "left");
+    assert_eq!(*sub.borrow(), [true, false, true, false]);
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["Link", "Delete"]);
+    // The Back row and Escape go back too.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "right");
+    press_settled(cx, "up");
+    press_settled(cx, "enter");
+    assert_eq!(sub.borrow().last(), Some(&false));
+    assert_eq!(opened.borrow().last(), Some(&true));
+    press_settled(cx, "enter");
+    press_settled(cx, "escape");
+    assert_eq!(opened.borrow().last(), Some(&true), "Escape left the view");
+    press_settled(cx, "escape");
+    assert_eq!(opened.borrow().last(), Some(&false));
+}
+
+#[gpui::test]
+fn a_submenu_opens_on_hover_and_closes_when_the_pointer_leaves(cx: &mut TestAppContext) {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let sub = Rc::new(RefCell::new(Vec::new()));
+    let flyout = DropdownMenuSubMenuPresentation::Flyout;
+    let cx = mount(cx, submenu_dropdown(&log, &opened, &sub, flyout));
+    click(cx, 10.0, 10.0);
+    settle(cx);
+    wait(cx, 500);
+    settle(cx);
+    let (first, second) = cx.update(|_, cx| {
+        let t = cx.tokens();
+        let top = t.size.element_md + t.space.s1 + t.space.s1;
+        let row = t.space.s1_5 * 2.0 + t.text.body.size * t.text.body.leading;
+        (top + row / 2.0, top + row + t.space.s0_5 + row / 2.0)
+    });
+    hover(cx, 30.0, second);
+    settle(cx);
+    assert_eq!(*sub.borrow(), [true], "hovering its row opens it");
+    // A pointer that stops where it left the row may still be heading for
+    // the flyout; its next move, away from it, lets the delay run out.
+    hover(cx, 30.0, first);
+    wait(cx, 300);
+    settle(cx);
+    assert_eq!(*sub.borrow(), [true], "still on its way to the flyout");
+    hover(cx, 20.0, first);
+    wait(cx, 300);
+    settle(cx);
+    assert_eq!(
+        *sub.borrow(),
+        [true, false],
+        "leaving for another row closes it"
+    );
+    // Right after a close the row ignores the pointer, until it leaves.
+    hover(cx, 30.0, second);
+    settle(cx);
+    assert_eq!(*sub.borrow(), [true, false], "the reopen guard holds");
+    hover(cx, 30.0, first);
+    hover(cx, 30.0, second);
+    settle(cx);
+    assert_eq!(*sub.borrow(), [true, false, true]);
+    // The click that follows a hover-open pins the flyout.
+    click(cx, 30.0, second);
+    settle(cx);
+    hover(cx, 30.0, first);
+    hover(cx, 20.0, first);
+    wait(cx, 300);
+    settle(cx);
+    assert_eq!(*sub.borrow(), [true, false, true], "a click pins it");
+    assert!(log.borrow().is_empty());
+    assert_eq!(*opened.borrow(), [true]);
+}
+
+#[gpui::test]
+fn a_dropdown_menu_reports_trigger_clicks_and_tabs_through_its_regions(cx: &mut TestAppContext) {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let (log, clicks) = (log.clone(), clicks.clone());
+        move || {
+            let button = |label: &'static str| {
+                let log = log.clone();
+                Button::new(label, label).on_click(move |_, _, _| log.borrow_mut().push(label))
+            };
+            let clicks = clicks.clone();
+            DropdownMenu::new("actions")
+                .button(Button::new("actions-button", "Actions"))
+                .on_click(move |_, _| clicks.set(clicks.get() + 1))
+                .header(button("header"))
+                .footer(button("footer"))
+                .child(DropdownMenuItem::new("Edit"))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    press(cx, "tab");
+    press_settled(cx, "enter");
+    assert_eq!(clicks.get(), 1, "Enter on the trigger");
+    // Tab walks the header, the menu and the footer, wrapping around.
+    press_settled(cx, "tab");
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["footer"]);
+    press_settled(cx, "tab");
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["footer", "header"]);
+    press_settled(cx, "escape");
+    assert_eq!(clicks.get(), 1, "a dismissal is no trigger click");
+    click(cx, 10.0, 10.0);
+    settle(cx);
+    assert_eq!(clicks.get(), 2, "a press that opens it");
+    click(cx, 10.0, 10.0);
+    settle(cx);
+    assert_eq!(clicks.get(), 3, "and one that closes it");
 }
 
 #[gpui::test]

@@ -1197,6 +1197,28 @@ impl Render for Gallery {
                                     .on_click(act("Duplicate")),
                             )
                             .child(DropdownMenuItem::new("Share").disabled(true))
+                            .child(
+                                DropdownMenuSubMenu::new("Move to")
+                                    .child(
+                                        DropdownMenuItem::new("Inbox")
+                                            .on_click(act("Move to Inbox")),
+                                    )
+                                    .child(
+                                        DropdownMenuItem::new("Archive")
+                                            .on_click(act("Move to Archive")),
+                                    )
+                                    .child(
+                                        DropdownMenuSubMenu::new("Project")
+                                            .child(
+                                                DropdownMenuItem::new("Design")
+                                                    .on_click(act("Move to Design")),
+                                            )
+                                            .child(
+                                                DropdownMenuItem::new("Core")
+                                                    .on_click(act("Move to Core")),
+                                            ),
+                                    ),
+                            )
                             .child(DropdownMenuDivider::new())
                             .child(
                                 DropdownMenuItem::new("Delete")
@@ -1261,7 +1283,18 @@ impl Render for Gallery {
                             )
                             .alignment(PopoverAlignment::End)
                             .menu_width(px(200.0))
+                            .footer(Text::new("Version 0.7").color(TextColor::Secondary))
                             .child(DropdownMenuItem::new("Docs").href("https://astryx.design"))
+                            .child(
+                                DropdownMenuSubMenu::new("Language")
+                                    .presentation(DropdownMenuSubMenuPresentation::DrillIn)
+                                    .child(
+                                        DropdownMenuItem::new("English").on_click(act("English")),
+                                    )
+                                    .child(
+                                        DropdownMenuItem::new("Français").on_click(act("Français")),
+                                    ),
+                            )
                             .child(
                                 DropdownMenuItem::new("Report an issue").on_click(act("Report")),
                             ),

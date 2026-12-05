@@ -207,7 +207,12 @@ async function applyState(page, i, state, keys = [], pointer = null) {
   } else if (state) {
     throw new Error(`unknown state ${state}`);
   }
-  for (const key of keys) await page.keyboard.press(key);
+  // Each key in a frame of its own, as typed: a key that opens a layer
+  // moves focus into it once the layer has rendered.
+  for (const key of keys) {
+    await page.keyboard.press(key);
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  }
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 

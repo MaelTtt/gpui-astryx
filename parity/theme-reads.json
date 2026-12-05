@@ -152,7 +152,9 @@
       "reads": []
     },
     "dropdown-menu-indicator-icon": {
-      "reads": []
+      "reads": [
+        "color"
+      ]
     },
     "dropdown-menu-item": {
       "reads": [

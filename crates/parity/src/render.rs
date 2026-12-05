@@ -398,6 +398,15 @@ fn capture(
         page.frame(cx)?;
         fonts = text_system.recorded_fonts();
     }
+    if case.overlay {
+        // Chrome's spinners rest at 0°, which moving past an entrance
+        // turned; and a layer placed beside one that just moved follows it
+        // a frame later: a sub-menu's flyout, and the flyout beside that.
+        cx.update(gpui_astryx::Spinner::reset_clock);
+        for _ in 0..3 {
+            page.frame(cx)?;
+        }
+    }
     let case_bounds = laid_out(&page.bounds, k)?;
     let mut paint = cx
         .update_window(handle, |_, window, _| {
