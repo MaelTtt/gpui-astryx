@@ -27,7 +27,8 @@ const VIEWPORT = {width: 1000, height: 800};
 const OPEN_LAYER = ':popover-open, dialog[open]';
 
 // An overlay case's screenshot, from the case's top-left corner: the case
-// and every box and ink it paints, out to whole pixels, grown by MARGIN.
+// and every box and ink it paints, out to whole pixels, grown by MARGIN,
+// within the viewport.
 // `overlay_shot` in crates/parity/src/format.rs is the same function.
 function captureRect(paint, origin) {
   let [left, top, right, bottom] = [0, 0, paint.size[0], paint.size[1]];
@@ -42,7 +43,10 @@ function captureRect(paint, origin) {
     Math.max(Math.floor(left) - MARGIN, -Math.floor(origin.x)),
     Math.max(Math.floor(top) - MARGIN, -Math.floor(origin.y)),
   ];
-  [right, bottom] = [Math.ceil(right) + MARGIN, Math.ceil(bottom) + MARGIN];
+  [right, bottom] = [
+    Math.min(Math.ceil(right) + MARGIN, VIEWPORT.width - Math.ceil(origin.x)),
+    Math.min(Math.ceil(bottom) + MARGIN, VIEWPORT.height - Math.ceil(origin.y)),
+  ];
   return {x: left, y: top, width: right - left, height: bottom - top};
 }
 
@@ -298,10 +302,9 @@ async function capture(browser, url, spec, out, combos) {
           x >= rect.x - 0.01 && y >= rect.y - 0.01 && x + w <= right + 0.01 && y + h <= bottom + 0.01);
       }
       const shot = `web-${i}.png`;
-      await page.screenshot({
-        path: path.join(dir, shot),
-        clip: {x: box.x + rect.x, y: box.y + rect.y, width: rect.width, height: rect.height},
-        captureBeyondViewport: true,
+      const clip = {x: box.x + rect.x, y: box.y + rect.y, width: rect.width, height: rect.height};
+      await page.screenshot({path: path.join(dir, shot), clip, captureBeyondViewport: true}).catch(e => {
+        throw new Error(`case ${c.name}: screenshot of ${JSON.stringify(clip)} failed: ${e.message}`);
       });
       const fonts = await platformFonts(client, i);
       const fontsByRun = await runFonts(client, page);

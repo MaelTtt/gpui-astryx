@@ -23,6 +23,7 @@
     {"name": "marks-disabled", "width": 240, "props": {"label": "Canceled", "value": 60, "isDisabled": true, "marks": [{"value": 40, "label": "Before"}, {"value": 80, "label": "After"}]}},
     {"name": "marks-edges", "width": 240, "props": {"label": "Range", "value": 3, "max": 5, "marks": [{"value": -1, "label": "Start"}, {"value": 0, "label": "Zero"}, {"value": 2.5, "label": "Middle"}, {"value": 9, "label": "End"}]}},
     {"name": "marks-empty", "width": 240, "props": {"label": "Not started", "value": 0, "marks": [{"value": 0, "label": "Start"}, {"value": 50, "label": "Half"}]}},
-    {"name": "marks-focus", "width": 240, "state": "focus", "keys": ["Escape"], "props": {"label": "Fundraiser", "value": 70, "marks": [{"value": 50, "label": "Halfway"}]}}
+    {"name": "marks-focus", "width": 240, "state": "focus", "keys": ["Escape"], "props": {"label": "Fundraiser", "value": 70, "marks": [{"value": 50, "label": "Halfway"}]}},
+    {"name": "indeterminate", "width": 240, "reducedMotion": true, "props": {"label": "Loading", "isIndeterminate": true}}
   ]
 }

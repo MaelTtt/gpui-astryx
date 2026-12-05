@@ -1975,9 +1975,11 @@ impl RenderOnce for OptionRow {
                 }),
         };
 
+        // Astryx's option is an `Item` the row does not stretch, so end
+        // content follows the text and the mark takes the row's end.
         let content = div()
             .flex()
-            .flex_1()
+            .flex_initial()
             .min_w_0()
             .items_center()
             .gap(px(t.space.s2))
@@ -1995,7 +1997,7 @@ impl RenderOnce for OptionRow {
             })
             .child(text_block)
             .when_some(self.option.end_content, |this, end| {
-                this.child(div().flex().flex_none().items_center().ml_auto().child(end))
+                this.child(div().flex().flex_none().items_center().child(end))
             });
 
         let ring = self.keyboard_highlighted.then(|| {
@@ -2013,7 +2015,6 @@ impl RenderOnce for OptionRow {
             .relative()
             .flex()
             .items_center()
-            .justify_between()
             .gap(px(t.space.s2))
             .w_full()
             .py(px(block))
@@ -2032,7 +2033,9 @@ impl RenderOnce for OptionRow {
             })
             .map(|this| match self.indicator_position {
                 SelectorIndicatorPosition::Start => this.children(mark).child(content),
-                SelectorIndicatorPosition::End => this.child(content).children(mark),
+                SelectorIndicatorPosition::End => this
+                    .child(content)
+                    .children(mark.map(|mark| mark.ml_auto())),
             })
             .children(ring)
     }

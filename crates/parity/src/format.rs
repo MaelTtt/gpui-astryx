@@ -154,9 +154,8 @@ pub(crate) const VIEWPORT: [f32; 2] = [1000.0, 800.0];
 
 /// An overlay case's screenshot, `[x, y, width, height]` in CSS pixels from
 /// the case's top-left corner: the case and every box and ink it paints,
-/// out to whole pixels, grown by `margin`, and kept right of and below the
-/// page's origin, as a screenshot cannot start off the page (a dialog at
-/// the window's edge). `origin` is the case's place on the page. Shadows
+/// out to whole pixels, grown by `margin`, and kept within the viewport, as
+/// nothing past it shows (a dialog at the window's edge). `origin` is the case's place on the page. Shadows
 /// spread into the margin as they do around any case. `captureRect` in
 /// tools/parity-web/run.mjs is the same function.
 pub(crate) fn overlay_shot(paint: &CasePaint, margin: f32, origin: [f32; 2]) -> [f32; 4] {
@@ -175,7 +174,10 @@ pub(crate) fn overlay_shot(paint: &CasePaint, margin: f32, origin: [f32; 2]) -> 
     }
     let left = (left.floor() - margin).max(-origin[0].floor());
     let top = (top.floor() - margin).max(-origin[1].floor());
-    let (right, bottom) = (right.ceil() + margin, bottom.ceil() + margin);
+    let (right, bottom) = (
+        (right.ceil() + margin).min(VIEWPORT[0] - origin[0].ceil()),
+        (bottom.ceil() + margin).min(VIEWPORT[1] - origin[1].ceil()),
+    );
     [left, top, right - left, bottom - top]
 }
 
@@ -420,6 +422,16 @@ mod tests {
             overlay_shot(&at_the_edge, 12.0, [24.0, 24.0]),
             [-24.0, -12.0, 412.0, 132.0],
             "a dialog at the page's edge keeps the shot on the page"
+        );
+        let fullscreen = CasePaint {
+            size: [80.0, 32.0],
+            boxes: vec![paint_box([-24.0, -24.0, 1000.0, 800.0])],
+            ..CasePaint::default()
+        };
+        assert_eq!(
+            overlay_shot(&fullscreen, 12.0, [24.0, 24.0]),
+            [-24.0, -24.0, 1000.0, 800.0],
+            "a surface filling the window keeps the shot in the window"
         );
     }
 

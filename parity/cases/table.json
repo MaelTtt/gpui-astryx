@@ -410,6 +410,61 @@
           "rowStatus": {}
         }
       }
+    },
+    {
+      "name": "row-index",
+      "width": 400,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer"},
+          {"name": "Alan Turing", "role": "Researcher"}
+        ],
+        "rowIndexStart": 10,
+        "rowCount": 200
+      }
+    },
+    {
+      "name": "children-col-span",
+      "width": 400,
+      "children": [
+        {
+          "component": "TableHeader",
+          "children": [
+            {
+              "component": "TableRow",
+              "props": {"isHeaderRow": true},
+              "children": [
+                {"component": "TableHeaderCell", "props": {"colSpan": 2}, "children": "Quarter"},
+                {"component": "TableHeaderCell", "children": "Total"}
+              ]
+            }
+          ]
+        },
+        {
+          "component": "TableBody",
+          "children": [
+            {
+              "component": "TableRow",
+              "children": [
+                {"component": "TableCell", "children": "$120k"},
+                {"component": "TableCell", "children": "$145k"},
+                {"component": "TableCell", "children": "$265k"}
+              ]
+            },
+            {
+              "component": "TableRow",
+              "children": [
+                {"component": "TableCell", "props": {"colSpan": 2}, "children": "Spread over two quarters"},
+                {"component": "TableCell", "children": "$90k"}
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

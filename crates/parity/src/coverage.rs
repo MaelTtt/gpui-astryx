@@ -209,55 +209,6 @@ fn exercised(repo: &std::path::Path) -> std::collections::BTreeSet<(String, Stri
     out
 }
 
-/// Props mapped before `every_mapped_prop_has_a_case` existed that no case
-/// sets yet. Add a case and remove the entry; the list only shrinks.
-const NO_CASE_YET: &[(&str, &str)] = &[
-    ("IconButton", "isInterruptible"),
-    ("ProgressBar", "isIndeterminate"),
-    ("TextInput", "enterKeyHint"),
-    ("TextInput", "autoCapitalize"),
-    ("TextInput", "hasAutoCorrect"),
-    ("TextInput", "hasAutoFocus"),
-    ("TextArea", "enterKeyHint"),
-    ("TextArea", "autoCapitalize"),
-    ("TextArea", "hasAutoCorrect"),
-    ("TextArea", "hasAutoFocus"),
-    ("Popover", "hasCloseButton"),
-    ("Popover", "closeButtonLabel"),
-    ("Dialog", "variant"),
-    ("DropdownMenu", "menuMaxHeight"),
-    ("Selector", "onChange"),
-    ("Selector", "searchPlaceholder"),
-    ("Selector", "emptyText"),
-    ("Selector", "emptySearchText"),
-    ("Selector", "statusVariant"),
-    ("SideNavItem", "selectedIcon"),
-    ("SideNavItem", "onClick"),
-    ("SideNavCollapseButton", "label"),
-    ("SideNavCollapseButton", "collapsible"),
-    ("SideNavCollapseButton", "children"),
-    ("Slider", "min"),
-    ("Slider", "max"),
-    ("Slider", "step"),
-    ("Slider", "minStepsBetweenThumbs"),
-    ("Slider", "disabledMessage"),
-    ("Table", "rowIndexStart"),
-    ("Table", "rowCount"),
-    ("DropdownMenuItem", "endContent"),
-    ("DropdownMenuItem", "href"),
-    ("DropdownMenuItem", "hasCloseOnSelect"),
-    ("DropdownMenuCheckboxItem", "endContent"),
-    ("DropdownMenuCheckboxItem", "isDisabled"),
-    ("DropdownMenuCheckboxItem", "hasCloseOnSelect"),
-    ("DropdownMenuRadioGroup", "hasCloseOnSelect"),
-    ("DropdownMenuRadioItem", "description"),
-    ("DropdownMenuRadioItem", "endContent"),
-    ("TableCell", "colSpan"),
-    ("TableHeaderCell", "colSpan"),
-    ("SelectorOption", "layout"),
-    ("SelectorOption", "endContent"),
-];
-
 #[test]
 fn every_mapped_prop_has_a_case() {
     let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -266,7 +217,7 @@ fn every_mapped_prop_has_a_case() {
     let mut missing = Vec::new();
     for (component, props) in cases::supported_props() {
         for prop in props {
-            if !set(component, prop) && !NO_CASE_YET.contains(&(component, prop)) {
+            if !set(component, prop) {
                 missing.push(format!("{component} `{prop}`"));
             }
         }
@@ -275,15 +226,5 @@ fn every_mapped_prop_has_a_case() {
         missing.is_empty(),
         "mapped props no parity case sets; add a case for each: {}",
         missing.join(", ")
-    );
-    let covered: Vec<String> = NO_CASE_YET
-        .iter()
-        .filter(|(component, prop)| set(component, prop))
-        .map(|(component, prop)| format!("{component} `{prop}`"))
-        .collect();
-    assert!(
-        covered.is_empty(),
-        "remove these from NO_CASE_YET, a case sets them now: {}",
-        covered.join(", ")
     );
 }

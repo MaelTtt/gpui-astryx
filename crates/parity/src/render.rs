@@ -909,10 +909,18 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
         ]
     };
     // A primitive belongs to the case when it lies within the case and its
-    // screenshot margin; the page background does not.
+    // screenshot margin. Alone on its page, an overlay case owns all the page
+    // paints but the page itself: its background, the first quad filling the
+    // window, and a translucent scrim filling it (a modal's backdrop, which
+    // the web capture does not report either). A fullscreen surface counts.
+    let page_background = scene.quads.iter().position(|q| q.bounds == page);
+    let page_fill = |n: usize, quad: &gpui_astryx::Quad| {
+        quad.bounds == page
+            && (Some(n) == page_background || quad.background.as_solid().is_some_and(|c| c.a < 1.0))
+    };
     let within = |b: &Bounds<ScaledPixels>| {
         if overlay {
-            return *b != page;
+            return true;
         }
         let [x, y, w, h] = rect(b);
         x >= -MARGIN - 0.01
@@ -965,7 +973,10 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
         }))
         .collect();
     for (n, quad) in &logical_quads(&scene.quads, &sprites) {
-        if !within(&quad.bounds) || !shown(&quad.bounds, &quad.content_mask) {
+        if !within(&quad.bounds)
+            || (overlay && page_fill(*n, quad))
+            || !shown(&quad.bounds, &quad.content_mask)
+        {
             continue;
         }
         let (background, gradient) = match quad.background.as_solid() {

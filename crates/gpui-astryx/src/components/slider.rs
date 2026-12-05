@@ -4,7 +4,7 @@ use gpui::{
     App, AppContext as _, Axis, Context, Div, ElementId, Entity, InteractiveElement as _,
     IntoElement, KeyDownEvent, Length, MouseButton, MouseDownEvent, Orientation,
     ParentElement as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Window,
+    StyleRefinement, Styled as _, Subscription, Window,
     base::{
         AxisExt as _, LayoutDirection, SliderIndicator, SliderThumb, SliderTrack,
         TestSupportExt as _,
@@ -1017,8 +1017,16 @@ impl RenderOnce for Slider {
         {
             let focus_open = focused_thumb.is_some() && focus_tip_dismissed != focused_thumb;
             let host_for_disabled_tip = host.clone();
+            // The tip's box takes the track's place, so it stretches as the
+            // track does.
+            let sizing = StyleRefinement::default().flex_1();
             Tooltip::new((self.id.clone(), "disabled-tip"), track_container)
                 .content(msg)
+                .trigger_style(if is_horizontal {
+                    sizing.w_full()
+                } else {
+                    sizing
+                })
                 .placement(PopoverPlacement::Above)
                 .when(focus_open, |tip| tip.open(true))
                 .on_open_change(move |open, _, cx| {

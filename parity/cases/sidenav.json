@@ -298,6 +298,45 @@
         {"component": "SideNavItem", "props": {"label": "Projects"}},
         {"component": "SideNavItem", "props": {"label": "Settings"}}
       ]
+    },
+    {
+      "name": "selected-icon-click",
+      "props": {
+        "style": {"height": 240}
+      },
+      "children": [
+        {
+          "component": "SideNavSection",
+          "props": {"title": "Main"},
+          "children": [
+            {"component": "SideNavItem", "props": {"label": "Search", "icon": "search", "selectedIcon": "info", "isSelected": true}},
+            {"component": "SideNavItem", "props": {"label": "Refresh", "icon": "info", "onClick": true}}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "collapse-button-custom",
+      "props": {
+        "style": {"height": 240},
+        "collapsible": {"hasButton": false},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "heading": "Custom",
+            "headerEndContent": {"component": "SideNavCollapseButton", "props": {"label": "Fold the sidebar", "collapsible": {"isCollapsed": false}}, "children": {"component": "Text", "children": "«"}}
+          }
+        }
+      },
+      "children": [
+        {
+          "component": "SideNavSection",
+          "props": {"title": "Main"},
+          "children": [
+            {"component": "SideNavItem", "props": {"label": "Overview", "isSelected": true}}
+          ]
+        }
+      ]
     }
   ]
 }

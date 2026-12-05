@@ -1259,11 +1259,17 @@ fn measure_auto_columns(
                 if span == 1 && col < n_cols {
                     col_widths[col] = col_widths[col].max(cell_w);
                 } else if end > col {
+                    // As Chrome's auto layout, a spanning cell's extra width
+                    // goes to its columns in proportion to their own widths.
                     let current_sum: f32 = col_widths[col..end].iter().sum();
                     if cell_w > current_sum {
-                        let extra = (cell_w - current_sum) / (end - col) as f32;
+                        let count = (end - col) as f32;
                         for w in &mut col_widths[col..end] {
-                            *w += extra;
+                            *w = if current_sum > 0.0 {
+                                *w * cell_w / current_sum
+                            } else {
+                                cell_w / count
+                            };
                         }
                     }
                 }

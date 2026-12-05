@@ -163,6 +163,50 @@
       "at": [24, 700],
       "props": {"isMenuOpen": true, "button": {"label": "Actions"}},
       "children": [{"component": "DropdownMenuItem", "props": {"label": "Edit"}}, {"component": "DropdownMenuItem", "props": {"label": "Duplicate"}}, {"component": "DropdownMenuItem", "props": {"label": "Archive"}}]
+    },
+    {
+      "name": "max-height",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "menuMaxHeight": 144, "button": {"label": "Jump to"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "January"}},
+        {"component": "DropdownMenuItem", "props": {"label": "February"}},
+        {"component": "DropdownMenuItem", "props": {"label": "March"}},
+        {"component": "DropdownMenuItem", "props": {"label": "April"}},
+        {"component": "DropdownMenuItem", "props": {"label": "May"}},
+        {"component": "DropdownMenuItem", "props": {"label": "June"}}
+      ]
+    },
+    {
+      "name": "item-extras",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "Edit"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Cut", "endContent": {"component": "Text", "props": {"color": "secondary"}, "children": "Ctrl X"}}},
+        {"component": "DropdownMenuItem", "props": {"label": "Help", "href": "https://example.com"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Pin", "hasCloseOnSelect": false}}
+      ]
+    },
+    {
+      "name": "checkbox-extras",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "Columns"}},
+      "children": [
+        {"component": "DropdownMenuCheckboxItem", "props": {"label": "Name", "value": true, "endContent": {"component": "Text", "props": {"color": "secondary"}, "children": "Ctrl N"}}},
+        {"component": "DropdownMenuCheckboxItem", "props": {"label": "Owner", "value": false, "isDisabled": true}},
+        {"component": "DropdownMenuCheckboxItem", "props": {"label": "Size", "value": true, "hasCloseOnSelect": true}}
+      ]
+    },
+    {
+      "name": "radio-extras",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "View"}},
+      "children": [
+        {"component": "DropdownMenuRadioGroup", "props": {"label": "View", "value": "list", "onChange": true, "hasCloseOnSelect": false}, "children": [
+          {"component": "DropdownMenuRadioItem", "props": {"value": "grid", "label": "Grid", "endContent": {"component": "Text", "props": {"color": "secondary"}, "children": "Ctrl G"}}},
+          {"component": "DropdownMenuRadioItem", "props": {"value": "list", "label": "List", "description": "Rows"}}
+        ]}
+      ]
     }
   ]
 }

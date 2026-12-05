@@ -146,6 +146,15 @@
       "name": "inline-narrow",
       "props": {"isOpen": true, "onOpenChange": true, "isInline": true, "width": 240, "padding": 2},
       "children": {"component": "Text", "children": "Narrow preview."}
+    },
+    {
+      "name": "fullscreen",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "variant": "fullscreen"},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Editor", "onOpenChange": true}},
+        {"component": "Text", "children": "Fills the whole window."}
+      ]
     }
   ]
 }

@@ -127,12 +127,36 @@ function TableWithPlugins({rawProps, rawChildren}) {
   return h(Core.Table, {...props(rest), data, idKey, plugins}, children(rawChildren));
 }
 
+// Astryx's option data has no layout or end content: a caller shows them
+// with `renderOption` and a `SelectorOption`, as a case does by setting
+// `layout` or `endContent` on an option.
+function selectorProps(raw) {
+  const flat = (raw.options ?? []).flatMap(o => (o?.type === 'section' ? o.options : [o]));
+  const custom = flat.some(o => o && typeof o === 'object' && ('layout' in o || 'endContent' in o));
+  if (!custom || raw.renderOption) return props(raw);
+  return {
+    ...props(raw),
+    renderOption: option =>
+      h(Core.SelectorOption, {
+        icon: option.icon,
+        label: option.label ?? option.value,
+        description: option.description,
+        layout: option.layout,
+        endContent: option.endContent && children(option.endContent),
+      }),
+  };
+}
+
 function caseElement(component, c, i) {
   const Component = coreComponent(component);
   const el =
     component === 'Table' && c.props?.plugins && !Array.isArray(c.props.plugins)
       ? h(TableWithPlugins, {rawProps: c.props, rawChildren: c.children})
-      : h(Component, props(c.props), children(c.children));
+      : h(
+          Component,
+          component === 'Selector' ? selectorProps(c.props ?? {}) : props(c.props),
+          children(c.children),
+        );
   // The slot's height is rounded up to a whole pixel once laid out, so every
   // case starts on whole pixels: Chrome snaps paint to the device pixel grid
   // by page position, and GPUI's capture does the same.

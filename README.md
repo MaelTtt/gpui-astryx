@@ -349,7 +349,10 @@ the pinned packages.
   settings, pagination, infinite scroll, filtering, grouped rows, tree data,
   `TableSelectionToolbar` and cell `contextMenuActions` are not ported.
   Children-mode tables approximate CSS `table-layout: auto` by measuring
-  shaped text widths.
+  shaped text widths. With column dividers, a row whose cells span
+  columns draws its column edges up to about half a pixel off the other
+  rows', as each cell's divider takes room the collapsed CSS border
+  shares.
 
 ### Coverage
 

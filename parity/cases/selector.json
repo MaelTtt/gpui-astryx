@@ -273,6 +273,58 @@
       "overlay": true,
       "at": [24, 680],
       "props": {"label": "Fruit", "options": ["Apple", "Banana", "Orange"], "value": "Banana", "placement": "below", "isDefaultOpen": true, "width": 220}
+    },
+    {
+      "name": "open-search-texts",
+      "overlay": true,
+      "props": {
+        "label": "Fruit",
+        "options": ["Apple", "Banana", "Orange"],
+        "onChange": true,
+        "hasSearch": true,
+        "searchPlaceholder": "Find a fruit",
+        "emptySearchText": "No fruit matches",
+        "placement": "below",
+        "isDefaultOpen": true,
+        "width": 320
+      }
+    },
+    {
+      "name": "open-empty-text",
+      "overlay": true,
+      "props": {
+        "label": "Fruit",
+        "options": [],
+        "emptyText": "No fruit yet",
+        "placement": "below",
+        "isDefaultOpen": true,
+        "width": 220
+      }
+    },
+    {
+      "name": "error-tooltip-status",
+      "props": {
+        "label": "Workspace",
+        "options": ["Design", "Core"],
+        "status": {"type": "error", "message": "Pick a workspace."},
+        "statusVariant": "tooltip",
+        "width": 220
+      }
+    },
+    {
+      "name": "open-option-layout",
+      "overlay": true,
+      "props": {
+        "label": "Plan",
+        "options": [
+          {"value": "free", "label": "Free", "description": "For one", "layout": "inline"},
+          {"value": "team", "label": "Team", "description": "Up to ten", "endContent": {"component": "Text", "props": {"color": "secondary"}, "children": "$8"}}
+        ],
+        "value": "free",
+        "placement": "below",
+        "isDefaultOpen": true,
+        "width": 260
+      }
     }
   ]
 }

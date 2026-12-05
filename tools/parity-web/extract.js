@@ -674,6 +674,22 @@ export function extractCase(root) {
       const boxRadii = layer.inset
         ? [rad[0] - Math.max(bt, bl), rad[1] - Math.max(bt, br), rad[2] - Math.max(bb, br), rad[3] - Math.max(bb, bl)].map(v => Math.max(0, v))
         : rad;
+      // A drop shadow paints only outside its box: a fixed box's whose
+      // outside lies past the viewport (a fullscreen dialog's) shows nothing.
+      if (!layer.inset && cs.position === 'fixed') {
+        const shown = intersect(
+          {
+            left: box.left + layer.x - grow - layer.blur,
+            top: box.top + layer.y - grow - layer.blur,
+            right: box.left + box.width + layer.x + grow + layer.blur,
+            bottom: box.top + box.height + layer.y + grow + layer.blur,
+          },
+          {left: 0, top: 0, right: innerWidth, bottom: innerHeight},
+        );
+        const covered =
+          shown.left >= r.left && shown.top >= r.top && shown.right <= r.right && shown.bottom <= r.bottom;
+        if (covered || shown.right <= shown.left || shown.bottom <= shown.top) continue;
+      }
       out.shadows.push({
         cast: [
           round(box.left - origin.x + layer.x - grow),

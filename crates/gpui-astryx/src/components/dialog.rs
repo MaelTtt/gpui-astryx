@@ -38,7 +38,8 @@ pub enum DialogVariant {
     /// A raised surface centered over the page.
     #[default]
     Standard,
-    /// The whole window, without corners or a shadow.
+    /// The whole window, without corners or a border. Its shadow falls
+    /// outside the window.
     Fullscreen,
 }
 
@@ -391,13 +392,9 @@ impl RenderOnce for Dialog {
                 child,
             )
         });
-        let (inset, outset): (Vec<_>, Vec<_>) = if fullscreen {
-            (Vec::new(), Vec::new())
-        } else {
-            shadows(t.shadow.high)
-                .into_iter()
-                .partition(|shadow| shadow.inset)
-        };
+        let (inset, outset): (Vec<_>, Vec<_>) = shadows(t.shadow.high)
+            .into_iter()
+            .partition(|shadow| shadow.inset);
         // The fullscreen dialog only fades in.
         let from = if fullscreen || inline {
             point(px(0.0), px(0.0))

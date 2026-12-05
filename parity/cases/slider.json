@@ -207,6 +207,39 @@
         "valueDisplay": "tooltip"
       },
       "state": "focus"
+    },
+    {
+      "name": "custom-range",
+      "props": {
+        "label": "Temperature",
+        "value": 30,
+        "min": 10,
+        "max": 50,
+        "step": 5,
+        "width": 240,
+        "valueDisplay": "text"
+      }
+    },
+    {
+      "name": "range-min-steps",
+      "props": {
+        "label": "Hours",
+        "value": [20, 30],
+        "step": 5,
+        "minStepsBetweenThumbs": 2,
+        "width": 240,
+        "valueDisplay": "text"
+      }
+    },
+    {
+      "name": "disabled-message",
+      "props": {
+        "label": "Volume",
+        "value": 40,
+        "isDisabled": true,
+        "disabledMessage": "Muted by the system",
+        "width": 240
+      }
     }
   ]
 }
