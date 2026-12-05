@@ -358,15 +358,29 @@ function counterValue(el, name) {
   return null;
 }
 
-// Puts a span in for `el`'s pseudo-element when it draws text; returns the
-// undo, or null when there is nothing to stand in for.
+// Whether an empty-content pseudo-element paints a box of its own.
+function pseudoPaints(ps) {
+  return (
+    (ps.backgroundColor && ps.backgroundColor !== 'rgba(0, 0, 0, 0)' && ps.backgroundColor !== 'transparent') ||
+    (ps.backgroundImage && ps.backgroundImage !== 'none') ||
+    (ps.boxShadow && ps.boxShadow !== 'none') ||
+    ([ps.borderTopWidth, ps.borderRightWidth, ps.borderBottomWidth, ps.borderLeftWidth].some(w => parseFloat(w) > 0) &&
+      ps.borderTopStyle !== 'none')
+  );
+}
+
+// Puts a span in for `el`'s pseudo-element when it draws text, or when it
+// paints a box in flow (a reorder handle's lines), whose place only layout
+// knows; returns the undo, or null when there is nothing to stand in for.
 function materializePseudo(el, pseudo) {
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLImageElement) return null;
   const ps = getComputedStyle(el, pseudo);
   const content = ps.content;
   if (content === 'none' || content === 'normal' || ps.display === 'none') return null;
-  if (content === '""' || content === "''") return null;
-  const text = pseudoText(el, content);
+  const empty = content === '""' || content === "''";
+  const inFlow = ps.position !== 'absolute' && ps.position !== 'fixed';
+  if (empty && !(inFlow && pseudoPaints(ps))) return null;
+  const text = empty ? '' : pseudoText(el, content);
   if (text == null) return null;
   if (!materializedStyle) {
     materializedStyle = document.createElement('style');
@@ -739,10 +753,15 @@ export function extractCase(root) {
     if (!flat(cs.transform) || !flat(ps.transform)) return null;
     const sides = [ps.left, ps.top, ps.width, ps.height];
     if (sides.some(v => !v.endsWith('px'))) return null;
+    // The `translate` property moves the box as a transform would (a
+    // reorderable List's insertion line).
+    const moved = !ps.translate || ps.translate === 'none' ? [] : ps.translate.split(/\s+/);
+    if (moved.some(v => !v.endsWith('px'))) return null;
+    const [dx, dy] = [px(moved[0] ?? '0px'), px(moved[1] ?? '0px')];
     const content = ps.boxSizing === 'border-box';
     const extra = (a, b) => (content ? 0 : px(ps[`padding${a}`]) + px(ps[`padding${b}`]) + px(ps[`border${a}Width`]) + px(ps[`border${b}Width`]));
-    const left = r.left + px(cs.borderLeftWidth) + px(ps.left);
-    const top = r.top + px(cs.borderTopWidth) + px(ps.top);
+    const left = r.left + px(cs.borderLeftWidth) + px(ps.left) + dx;
+    const top = r.top + px(cs.borderTopWidth) + px(ps.top) + dy;
     const width = px(ps.width) + extra('Left', 'Right');
     const height = px(ps.height) + extra('Top', 'Bottom');
     return {left, top, width, height, right: left + width, bottom: top + height};

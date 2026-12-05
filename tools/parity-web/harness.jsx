@@ -147,16 +147,36 @@ function selectorProps(raw) {
   };
 }
 
+// A List's `reorderable` is written `{"fixedKeys": [...]}`: the object
+// `createReorderable` makes, which reports nothing, and keeps the rows with
+// those keys in place. One object per spec, so a render keeps the session.
+const reorderables = new Map();
+function listProps(raw) {
+  const {reorderable, ...rest} = raw;
+  if (reorderable == null) return props(raw);
+  const spec = JSON.stringify(reorderable);
+  if (!reorderables.has(spec)) {
+    const fixed = reorderable.fixedKeys ?? [];
+    reorderables.set(
+      spec,
+      Core.createReorderable({onReorder: () => {}, isReorderable: key => !fixed.includes(key)}),
+    );
+  }
+  return {...props(rest), reorderable: reorderables.get(spec)};
+}
+
+function caseProps(component, raw) {
+  if (component === 'Selector') return selectorProps(raw);
+  if (component === 'List') return listProps(raw);
+  return props(raw);
+}
+
 function caseElement(component, c, i) {
   const Component = coreComponent(component);
   const el =
     component === 'Table' && c.props?.plugins && !Array.isArray(c.props.plugins)
       ? h(TableWithPlugins, {rawProps: c.props, rawChildren: c.children})
-      : h(
-          Component,
-          component === 'Selector' ? selectorProps(c.props ?? {}) : props(c.props),
-          children(c.children),
-        );
+      : h(Component, caseProps(component, c.props ?? {}), children(c.children));
   // The slot's height is rounded up to a whole pixel once laid out, so every
   // case starts on whole pixels: Chrome snaps paint to the device pixel grid
   // by page position, and GPUI's capture does the same.

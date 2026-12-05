@@ -81,6 +81,7 @@ cargo run -- --theme matcha --mode dark
 | `DropdownMenu` | controlled or uncontrolled; a `Button` or any trigger, with or without a chevron; items with icons, descriptions, end content, links, destructive and disabled; checkbox items; radio groups; titled groups; dividers; submenus that fly out (with hover intent and a safe triangle toward the flyout) or drill in with a Back row; a header and footer around the rows; a trigger click callback; sm, md, lg from the trigger; menu width, max height; above, below, start, end; start, center, end alignment; flips and stays inside the window; arrow keys, Home, End and typeahead move between rows, hover follows the pointer; Enter, Space or a click activates; Escape and Tab close and focus goes back to the trigger |
 | `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; optional, required, description and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
 | `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
+| `List`, `ListItem` | compact, balanced, spacious density; dividers; edge (flush rows); text or element header; disc, decimal and custom markers with a start number; rows with descriptions, start and end content, center, start and first-line alignment; links, clickable, selected and disabled rows; reorderable rows (`Reorderable`) with a handle that a mouse drags, showing an insertion line, or that Enter, Space or a click puts in reorder mode, where the arrow keys move the row and a hint offers the same moves; rows that stay put |
 | `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`, `TableHeaderCell` | data-driven (`columns` + `rows`) and children modes; compact, balanced, spacious density; rows, columns, grid, none dividers; zebra striping; row hover; pixel and proportional column widths with `min_width`; start, center, end alignment; middle, top, bottom vertical alignment; wrap and truncate overflow; default, custom and hidden empty states; sortable headers with single and Shift multi-sort; row selection checkboxes with select-all indeterminate; expandable detail panels; row status indicators; full bleed inside a `Card` |
 
 Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
@@ -296,10 +297,12 @@ the pinned packages.
   (`touchTrigger`) or separate anchor (`anchorRef`).
   A text trigger's dashed underline follows Chrome's dash pattern and
   antialiasing on Linux.
-- `List` has no reordering (`reorderable`), layout animation
-  (`animatedLayout`), swipe actions (`swipe`), nested-control ownership
-  (`interactiveRef`) or item keys, and link rows open with the platform, so
-  `target` and `rel` are not ported. A disabled button or link row leaves the
+- `List` has no layout animation (`animatedLayout`), swipe actions
+  (`swipe`) or nested-control ownership (`interactiveRef`), and link rows
+  open with the platform, so `target` and `rel` are not ported. Reordering
+  has no touch press-and-hold, no spring glide of the rows into place, no
+  scrolling while a drag nears the window's edge and no screen reader
+  announcement of each move. A disabled button or link row leaves the
   tab order, where Astryx web keeps it reachable with `aria-disabled`:
   GPUI Kit's button takes a disabled button out of the tab order itself. A text
   header names the list for screen readers; GPUI has no relations, so it is
@@ -396,7 +399,7 @@ ported (see above) or ported without a parity mapping yet:
 | `Spinner` | `size`, `shade`, `label`, `aria-label` | `xstyle` |
 | `SegmentedControl` | `value`, `label`, `size`, `layout`, `isDisabled`, `disabledMessage`, `children` | `onChange`, `xstyle` |
 | `TabList` | `value`, `size`, `layout`, `hasDivider`, `isFullBleed`, `overflow`, `children` | `onChange`, `role`, `xstyle` |
-| `List` | `children`, `density`, `hasDividers`, `edge`, `header`, `listStyle`, `start` | `animatedLayout`, `reorderable`, `edgeCompensation`, `xstyle` |
+| `List` | `children`, `density`, `hasDividers`, `reorderable`, `edge`, `header`, `listStyle`, `start` | `animatedLayout`, `edgeCompensation`, `xstyle` |
 | `TextInput` | `type`, `label`, `value`, `size`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLoading`, `placeholder`, `startIcon`, `status`, `statusVariant`, `hasClear`, `hasAutoFocus`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `onChange`, `changeAction`, `onEnter`, `onKeyDown`, `labelTooltip`, `htmlName`, `autoComplete`, `inputMode`, `hasSpellCheck`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `TextArea` | `label`, `value`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLoading`, `placeholder`, `rows`, `maxLength`, `status`, `statusVariant`, `startIcon`, `hasAutoFocus`, `size`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `ref`, `onChange`, `changeAction`, `htmlMaxLength`, `labelTooltip`, `hasSpellCheck`, `onPaste`, `htmlName`, `onFocus`, `onBlur`, `autoComplete`, `inputMode`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `Popover` | `children`, `content`, `placement`, `alignment`, `isOpen`, `width`, `hasCloseButton`, `closeButtonLabel` | `anchorRef`, `onOpenChange`, `isEnabled`, `padding`, `label`, `role`, `isModal`, `hasAutoFocus`, `hasLightDismiss`, `hasEscapeDismiss`, `presentation`, `xstyle` |
@@ -422,7 +425,7 @@ ported (see above) or ported without a parity mapping yet:
 | `SegmentedControlItem` | `value`, `label`, `isLabelHidden`, `isDisabled` | `icon` |
 | `Tab` | `value`, `label` | `isLabelHidden`, `href`, `panelId`, `as`, `icon`, `selectedIcon`, `endContent`, `xstyle` |
 | `TabMenu` | `label`, `options` | none |
-| `ListItem` | `label`, `description`, `startContent`, `endContent`, `href`, `align`, `isDisabled`, `isSelected` | `onClick`, `interactiveRef`, `target`, `rel`, `itemKey`, `swipe`, `swipeActions`, `swipeBehavior` |
+| `ListItem` | `label`, `description`, `startContent`, `endContent`, `href`, `align`, `isDisabled`, `isSelected`, `itemKey` | `onClick`, `interactiveRef`, `target`, `rel`, `swipe`, `swipeActions`, `swipeBehavior` |
 | `DropdownMenuItem` | `label`, `description`, `href`, `isDisabled`, `endContent`, `hasCloseOnSelect`, `variant` | `icon`, `onClick`, `target`, `rel`, `xstyle`, `ref` |
 | `DropdownMenuCheckboxItem` | `label`, `description`, `value`, `isDisabled`, `hasCloseOnSelect`, `endContent` | `icon`, `onChange`, `ref` |
 | `DropdownMenuRadioGroup` | `value`, `onChange`, `label`, `hasCloseOnSelect`, `children` | `ref` |

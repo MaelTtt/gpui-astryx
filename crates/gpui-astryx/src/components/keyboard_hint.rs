@@ -4,9 +4,10 @@
 
 use std::{sync::Arc, time::Duration};
 
+use astryx_tokens::Tokens;
 use gpui::{
-    AnyElement, App, ElementId, Entity, IntoElement, KeyDownEvent, ParentElement as _, Styled as _,
-    Window, anchored,
+    AnyElement, App, ElementId, Entity, InteractiveElement as _, IntoElement, KeyDownEvent,
+    ParentElement as _, Styled as _, Window, anchored,
     base::motion::{self, Transition},
     deferred, div, point,
     prelude::FluentBuilder as _,
@@ -25,7 +26,7 @@ use crate::{
 };
 
 /// The hint's fade, hard-coded in Astryx's `hooks/anchoredHint.tsx`.
-const FADE: Duration = Duration::from_millis(150);
+pub(crate) const FADE: Duration = Duration::from_millis(150);
 
 /// Paints over the page and popovers, below tooltips.
 const HINT_PRIORITY: usize = 150;
@@ -137,65 +138,92 @@ impl KeyboardHint {
         if !self.shown && self.opacity <= 0.0 {
             return None;
         }
-        let geometry = *self.placed.geometry.read(cx);
-        let trigger = geometry.trigger?;
         let t = cx.tokens();
-        // Until the hint has been measured, it sits as asked; it is then
-        // nearly transparent, at the start of its fade.
-        let origin = self.placed.boundary.map_or_else(
-            || point(trigger.left(), trigger.bottom() + px(t.space.s2)),
-            |bounds| bounds.origin,
-        );
         let keys = ["left", "right"];
         let label = translate(cx, "@astryx.keyboardHint.toNavigate", &[]);
-        // Astryx's keys and label are inline, on one baseline. A key cap
-        // centers a line of the same type in its height less its bottom
-        // border, so its baseline sits that much off the label's: the
-        // higher of the two starts the row.
-        let line = t.text.supporting.line_height();
-        let cap = t.space.s5.max(line);
-        let keys_below = (line + KEY_BORDER_BOTTOM - cap) / 2.0;
-        let surface = div()
-            .relative()
-            .flex()
-            .items_start()
-            .py(px(t.space.s1))
-            .px(px(t.space.s2))
-            .rounded(px(t.radius.element))
-            .bg(t.color.background_popover.hsla())
-            .shadow(shadows(t.shadow.low))
-            .type_style(&t.text.supporting)
-            .text_color(t.color.text_secondary.hsla())
-            .whitespace_nowrap()
-            .when(self.opacity < 1.0, |this| this.opacity(self.opacity))
-            .child(
+        let below = keys_below(t);
+        anchored_hint(
+            &self.placed,
+            self.opacity,
+            false,
+            [
                 div()
                     .flex()
                     .items_center()
                     .gap(px(t.space.s1))
-                    .mt(px(keys_below.max(0.0)))
-                    .children(keys.map(Kbd::new)),
-            )
-            .child(
+                    .mt(px(below.max(0.0)))
+                    .children(keys.map(Kbd::new))
+                    .into_any_element(),
                 div()
                     .ml(px(t.space.s1))
-                    .mt(px((-keys_below).max(0.0)))
-                    .child(label),
-            )
-            .child(self.placed.measure_layer());
-        // GPUI rounds an anchored element's move from where it is laid out,
-        // so it is laid out at the group's corner rather than wherever flex
-        // would put it, which can be a fractional pixel.
-        Some(
-            div()
-                .absolute()
-                .top_0()
-                .left_0()
-                .child(
-                    deferred(anchored().position(origin).child(surface))
-                        .with_priority(HINT_PRIORITY),
-                )
-                .into_any_element(),
+                    .mt(px((-below).max(0.0)))
+                    .child(label)
+                    .into_any_element(),
+            ],
+            cx,
         )
     }
+}
+
+/// How far a hint's row of key caps sits below the top of its line, where
+/// they share a baseline with its text; negative when the text sits lower.
+/// Astryx's keys and label are inline, on one baseline. A key cap centers a
+/// line of the same type in its height less its bottom border, so its
+/// baseline sits that much off the label's: the higher of the two starts
+/// the row.
+pub(crate) fn keys_below(t: &Tokens) -> f32 {
+    let line = t.text.supporting.line_height();
+    let cap = t.space.s5.max(line);
+    (line + KEY_BORDER_BOTTOM - cap) / 2.0
+}
+
+/// Astryx's anchored hint (`renderAnchoredHint`): a small surface holding
+/// `content`, below the start of the element `placed` measures, at
+/// `opacity`. An `interactive` hint, whose glyphs are buttons, takes the
+/// pointer; a passive one lets it through. Add it to a positioned root.
+pub(crate) fn anchored_hint(
+    placed: &Placed,
+    opacity: f32,
+    interactive: bool,
+    content: impl IntoIterator<Item = AnyElement>,
+    cx: &App,
+) -> Option<AnyElement> {
+    let geometry = *placed.geometry.read(cx);
+    let trigger = geometry.trigger?;
+    let t = cx.tokens();
+    // Until the hint has been measured, it sits as asked; it is then
+    // nearly transparent, at the start of its fade.
+    let origin = placed.boundary.map_or_else(
+        || point(trigger.left(), trigger.bottom() + px(t.space.s2)),
+        |bounds| bounds.origin,
+    );
+    let surface = div()
+        .relative()
+        .flex()
+        .items_start()
+        .py(px(t.space.s1))
+        .px(px(t.space.s2))
+        .rounded(px(t.radius.element))
+        .bg(t.color.background_popover.hsla())
+        .shadow(shadows(t.shadow.low))
+        .type_style(&t.text.supporting)
+        .text_color(t.color.text_secondary.hsla())
+        .whitespace_nowrap()
+        .when(opacity < 1.0, |this| this.opacity(opacity))
+        .when(interactive, |this| this.occlude())
+        .children(content)
+        .child(placed.measure_layer());
+    // GPUI rounds an anchored element's move from where it is laid out,
+    // so it is laid out at the group's corner rather than wherever flex
+    // would put it, which can be a fractional pixel.
+    Some(
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .child(
+                deferred(anchored().position(origin).child(surface)).with_priority(HINT_PRIORITY),
+            )
+            .into_any_element(),
+    )
 }

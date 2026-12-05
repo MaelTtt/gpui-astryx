@@ -20,13 +20,13 @@ use gpui_astryx::{
     IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent,
     LayoutFooter, LayoutHeader, LayoutPanel, List, ListItem, ListStyle, Modifiers, MouseButton,
     ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
-    ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    Selector, SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
-    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, StatefulInteractiveElement as _,
-    Styled as _, Switch, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell,
-    TableColumn, TableRow, TableRowStatus, TableSortEntry, TestAppContext, Text, TextArea,
-    TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
+    Reorderable, ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
+    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark,
+    SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
+    StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList, TabListOverflow, TabMenu,
+    TabMenuOption, Table, TableCell, TableColumn, TableRow, TableRowStatus, TableSortEntry,
+    TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
     base::Root,
     div, point,
     prelude::FluentBuilder as _,
@@ -3145,6 +3145,125 @@ fn list_rows_click_by_pointer_and_keyboard(cx: &mut TestAppContext) {
     press(cx, "enter");
     press(cx, "space");
     assert_eq!(*picks.borrow(), ["a", "a", "a"]);
+}
+
+/// A reorderable list of `order`'s rows, 240 wide, which applies each move
+/// it reports.
+fn mount_groceries<'a>(
+    cx: &'a mut TestAppContext,
+    order: &Rc<RefCell<Vec<&'static str>>>,
+) -> &'a mut VisualTestContext {
+    let order = order.clone();
+    mount_in_root(cx, move || {
+        let moves = order.clone();
+        let reorderable = Reorderable::new(move |step, window, _| {
+            let mut rows = moves.borrow_mut();
+            let at = rows.iter().position(|r| *r == step.key.as_ref()).unwrap();
+            let row = rows.remove(at);
+            rows.insert(step.to, row);
+            window.refresh();
+        });
+        div()
+            .w(px(240.0))
+            .child(
+                List::new("groceries").reorderable(reorderable).items(
+                    order
+                        .borrow()
+                        .iter()
+                        .map(|&key| ListItem::new(key, key).item_key(key)),
+                ),
+            )
+            .into_any_element()
+    })
+}
+
+/// Rows are 36 tall; each handle's center sits 14 in from the end.
+const HANDLE_X: f32 = 226.0;
+fn row_center(index: usize) -> f32 {
+    18.0 + 36.0 * index as f32
+}
+
+#[gpui::test]
+fn list_rows_move_in_reorder_mode(cx: &mut TestAppContext) {
+    let order = Rc::new(RefCell::new(vec!["milk", "eggs", "bread"]));
+    let cx = mount_groceries(cx, &order);
+    activate(cx);
+
+    // Tab reaches the first row's handle; arrows do nothing until Enter
+    // turns reorder mode on.
+    cx.update(|window, cx| window.focus_next(cx));
+    press(cx, "down");
+    assert_eq!(*order.borrow(), ["milk", "eggs", "bread"]);
+    press(cx, "enter");
+    press(cx, "down");
+    assert_eq!(*order.borrow(), ["eggs", "milk", "bread"]);
+    press(cx, "down");
+    assert_eq!(*order.borrow(), ["eggs", "bread", "milk"]);
+    // Past the end there is nowhere to go.
+    press(cx, "down");
+    assert_eq!(*order.borrow(), ["eggs", "bread", "milk"]);
+    press(cx, "up");
+    assert_eq!(*order.borrow(), ["eggs", "milk", "bread"]);
+
+    // Escape ends the mode; the arrows stop moving the row.
+    press(cx, "escape");
+    press(cx, "up");
+    assert_eq!(*order.borrow(), ["eggs", "milk", "bread"]);
+
+    // A click on a handle turns the mode on too.
+    click(cx, HANDLE_X, row_center(2));
+    press(cx, "up");
+    assert_eq!(*order.borrow(), ["eggs", "bread", "milk"]);
+}
+
+#[gpui::test]
+fn list_rows_drag_by_their_handle(cx: &mut TestAppContext) {
+    let order = Rc::new(RefCell::new(vec!["milk", "eggs", "bread"]));
+    let cx = mount_groceries(cx, &order);
+    let drag = |cx: &mut VisualTestContext, from: f32, to: f32| {
+        let left = Some(MouseButton::Left);
+        cx.simulate_mouse_down(
+            point(px(HANDLE_X), px(from)),
+            MouseButton::Left,
+            Modifiers::default(),
+        );
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        for y in [from + 2.0, from + (to - from) / 2.0, to] {
+            cx.simulate_mouse_move(point(px(HANDLE_X), px(y)), left, Modifiers::default());
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        }
+    };
+    let drop = |cx: &mut VisualTestContext, at: f32| {
+        cx.simulate_mouse_up(
+            point(px(HANDLE_X), px(at)),
+            MouseButton::Left,
+            Modifiers::default(),
+        );
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    };
+
+    // The first row, dragged past the last row's center, lands last.
+    drag(cx, row_center(0), row_center(2) + 6.0);
+    assert_eq!(
+        *order.borrow(),
+        ["milk", "eggs", "bread"],
+        "nothing moves before the drop"
+    );
+    drop(cx, row_center(2) + 6.0);
+    assert_eq!(*order.borrow(), ["eggs", "bread", "milk"]);
+
+    // Escape cancels a drag: the drop then moves nothing.
+    drag(cx, row_center(2), row_center(0));
+    press(cx, "escape");
+    drop(cx, row_center(0));
+    assert_eq!(*order.borrow(), ["eggs", "bread", "milk"]);
+
+    // A drag does not turn reorder mode on.
+    drag(cx, row_center(1), row_center(0) - 6.0);
+    drop(cx, row_center(0) - 6.0);
+    assert_eq!(*order.borrow(), ["bread", "eggs", "milk"]);
+    press(cx, "down");
+    assert_eq!(*order.borrow(), ["bread", "eggs", "milk"]);
 }
 
 #[gpui::test]

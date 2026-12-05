@@ -14,8 +14,13 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, astryx_values, focus::ControlFocus, paint_outside, text::plain_text,
-    themed_padding_inline, truncate::truncated_line,
+    AstryxValue as _, astryx_values,
+    focus::ControlFocus,
+    list_reorder::{MOVING_OPACITY, Reorderable, RowReorder, Session},
+    paint_outside,
+    text::plain_text,
+    themed_padding_inline,
+    truncate::truncated_line,
 };
 use crate::{
     AstryxStyled as _, container,
@@ -109,6 +114,7 @@ pub struct List {
     header_text: Option<SharedString>,
     list_style: ListStyle,
     start: i64,
+    reorderable: Option<Reorderable>,
     style: StyleRefinement,
 }
 
@@ -124,6 +130,7 @@ impl List {
             header_text: None,
             list_style: ListStyle::default(),
             start: 1,
+            reorderable: None,
             style: StyleRefinement::default(),
         }
     }
@@ -183,6 +190,15 @@ impl List {
         self.start = start;
         self
     }
+
+    /// Makes the rows reorderable: each row with an
+    /// [`item_key`](ListItem::item_key) that `reorderable` lets move ends
+    /// with a reorder handle.
+    #[must_use]
+    pub fn reorderable(mut self, reorderable: Reorderable) -> Self {
+        self.reorderable = Some(reorderable);
+        self
+    }
 }
 
 impl Styled for List {
@@ -225,6 +241,10 @@ impl RenderOnce for List {
         };
 
         let count = self.items.len();
+        let session = self.reorderable.map(|reorderable| {
+            let keys = self.items.iter().map(|item| item.item_key.clone());
+            Session::new(&self.id, reorderable, keys, window, cx)
+        });
         let numbers: Vec<Option<Number>> = self
             .items
             .iter()
@@ -282,11 +302,22 @@ impl RenderOnce for List {
                             if i + 1 == count { corners[3] } else { 0.0 },
                         ],
                         reach: [reach_start, reach_end],
+                        reorder: session.as_ref().and_then(|s| s.row(i)),
                     };
-                    item
+                    item.into_any_element()
                 });
+        let rows: Vec<AnyElement> = match &session {
+            Some(session) => session.arrange(rows.collect(), window, cx),
+            None => rows.collect(),
+        };
 
         let list = div()
+            .when_some(session, |this, session| {
+                this.relative()
+                    .on_children_prepainted(move |children, _, cx| {
+                        session.measure_rows(&children, count, cx);
+                    })
+            })
             .id(self.id)
             .role(Role::List)
             .when_some(self.header_text, |this, name| this.aria_label(name))
@@ -331,6 +362,7 @@ pub struct ListItem {
     align: ItemAlign,
     disabled: bool,
     selected: bool,
+    item_key: Option<SharedString>,
     row: RowContext,
 }
 
@@ -349,6 +381,7 @@ impl ListItem {
             align: ItemAlign::default(),
             disabled: false,
             selected: false,
+            item_key: None,
             row: RowContext::default(),
         }
     }
@@ -409,6 +442,14 @@ impl ListItem {
         self
     }
 
+    /// The row's key in a [`List::reorderable`] list: the key a move
+    /// reports. A row without one has no reorder handle and keeps its place.
+    #[must_use]
+    pub fn item_key(mut self, key: impl Into<SharedString>) -> Self {
+        self.item_key = Some(key.into());
+        self
+    }
+
     /// The props Astryx's `Item` passes its theme.
     fn theme_props(&self, density: ListDensity) -> Vec<(&'static str, &'static str)> {
         let mut props = vec![
@@ -439,6 +480,8 @@ struct RowContext {
     corners: [f32; 4],
     /// How far the list reaches into its container's padding: start, end.
     reach: [f32; 2],
+    /// The row's part in a reorderable list's reorder, when it has a handle.
+    reorder: Option<RowReorder>,
 }
 
 #[derive(Clone)]
@@ -463,7 +506,8 @@ impl RenderOnce for ListItem {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
         let props = self.theme_props(self.row.density);
-        let row = self.row;
+        let mut row = self.row;
+        let reorder = row.reorder.take();
         let themed = base.component(Component::Item, &props);
         // A theme's item rules (a selected row's secondary text) reach the
         // row's content.
@@ -536,6 +580,14 @@ impl RenderOnce for ListItem {
                         .child(truncated_line(description)),
                 )
             });
+        // A reorder handle joins the end slot, or without end content ends
+        // the row as the end slot would.
+        let in_row = self.end_content.is_none().then_some(self.align);
+        let mut handle = reorder
+            .as_ref()
+            .map(|r| r.handle(&self.label, disabled, in_row, inset_end, t, window, cx));
+        let dragged = reorder.as_ref().is_some_and(|r| r.is_dragged(cx));
+        let handle_pressed = reorder.as_ref().is_some_and(|r| r.is_pressed(cx));
         let mut children: Vec<AnyElement> = Vec::new();
         let baseline =
             first_line.then(|| body_baseline(cx.theme().body_font(), &t.text.body, t, window));
@@ -546,8 +598,17 @@ impl RenderOnce for ListItem {
             slot(e)
                 .ml_auto()
                 .when(disabled, |this| this.opacity(0.5))
+                .children(handle.take())
                 .into_any_element()
         }));
+        children.extend(handle);
+        // The dragged row has a background, as Astryx's preview takes the
+        // background painted behind the list: a card's inside one.
+        let behind = if container::current(cx).is_some() {
+            c.background_card
+        } else {
+            c.background_body
+        };
 
         let layout = RowLayout {
             align: self.align,
@@ -557,12 +618,16 @@ impl RenderOnce for ListItem {
             margin,
             corners,
             divider: divider.map(|w| (w, c.border)),
-            fill: self.selected.then_some(c.accent_muted),
+            fill: self
+                .selected
+                .then_some(c.accent_muted)
+                .or(dragged.then_some(behind)),
         };
 
         if self.on_click.is_none() && self.href.is_none() {
             return layout
                 .apply(div().id(self.id), t, cx)
+                .when(dragged, |this| this.opacity(MOVING_OPACITY))
                 .role(Role::ListItem)
                 .children(children)
                 .into_any_element();
@@ -604,10 +669,15 @@ impl RenderOnce for ListItem {
             .disabled(disabled)
             .when(is_link, |this| this.role(Role::Link))
             .accessibility_label(self.label)
-            .when(!disabled, |this| {
+            .when(dragged, |this| this.opacity(MOVING_OPACITY))
+            .when(!disabled && !dragged, |this| {
+                // A press on the row's handle presses the row too, as CSS
+                // `:active` reaches the handle's ancestors.
+                let hover = if handle_pressed { pressed } else { hover };
                 this.cursor_pointer()
                     .hover(move |s| s.bg(hover))
                     .active(move |s| s.bg(pressed))
+                    .when(handle_pressed, |this| this.bg(pressed))
             })
             .on_click(move |event, window, cx| {
                 if let Some(href) = &href {

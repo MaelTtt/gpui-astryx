@@ -23,15 +23,15 @@ use gpui_astryx::{
     InputStatusType, IntoElement as _, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutHeight, LayoutPanel, List, ListDensity, ListEdge, ListItem, ListStyle,
     ParentElement as _, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
-    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
-    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList,
-    TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
-    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFooter, TableHeader,
-    TableHeaderCell, TableRow, TableRowStatus, TableSortEntry, TableTextOverflow,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
+    ProgressBarVariant, RadioList, RadioListItem, Reorderable, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
+    Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption,
+    Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers,
+    TableFooter, TableHeader, TableHeaderCell, TableRow, TableRowStatus, TableSortEntry,
+    TableTextOverflow, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
     TooltipFocusTrigger,
     prelude::FluentBuilder as _,
     px,
@@ -1188,7 +1188,17 @@ struct ListProps {
     #[serde(default)]
     list_style: Astryx<ListStyle>,
     start: Option<i64>,
+    reorderable: Option<ReorderableProp>,
     style: Option<WidthStyle>,
+}
+
+/// Astryx's `createReorderable` object, written as the keys of the rows it
+/// keeps in place (`isReorderable`); it reports nothing.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ReorderableProp {
+    #[serde(default)]
+    fixed_keys: Vec<String>,
 }
 
 /// A component that fills its parent (a List, a Banner), which a case
@@ -1213,6 +1223,7 @@ struct ListItemProps {
     is_disabled: bool,
     #[serde(default)]
     is_selected: bool,
+    item_key: Option<String>,
 }
 
 fn list(
@@ -1229,6 +1240,13 @@ fn list(
         .list_style(p.list_style.0)
         .when_some(p.start, List::start)
         .when_some(header, List::header)
+        .when_some(p.reorderable, |list, reorderable| {
+            let fixed = reorderable.fixed_keys;
+            list.reorderable(
+                Reorderable::new(|_, _, _| {})
+                    .is_reorderable(move |key| !fixed.iter().any(|f| f == key)),
+            )
+        })
         .when_some(p.style, |list, style| list.w(px(style.width)));
     for (i, child) in children.components()?.into_iter().enumerate() {
         if child.component != "ListItem" {
@@ -1257,6 +1275,7 @@ fn list(
                 .selected(item.is_selected)
                 .when_some(item.description, ListItem::description)
                 .when_some(item.href, ListItem::href)
+                .when_some(item.item_key, ListItem::item_key)
                 .when_some(start, ListItem::start_content)
                 .when_some(end, ListItem::end_content),
         );

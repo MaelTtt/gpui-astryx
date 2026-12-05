@@ -30,6 +30,7 @@ pub struct Gallery {
     welcome_dismissed: bool,
     details: bool,
     list_selected: SharedString,
+    groceries: Vec<&'static str>,
     delete_dialog: bool,
     rename_dialog: bool,
     last_action: SharedString,
@@ -81,6 +82,7 @@ impl Gallery {
             welcome_dismissed: false,
             details: false,
             list_selected: "inbox".into(),
+            groceries: vec!["Milk", "Eggs", "Bread", "Coffee"],
             delete_dialog: false,
             rename_dialog: false,
             last_action: "none".into(),
@@ -887,6 +889,34 @@ impl Render for Gallery {
                         ListItem::new("step-init", "Call gpui_astryx::init"),
                         ListItem::new("step-root", "Wrap the window in a Root"),
                     ]),
+            )
+            .child(
+                List::new("list-groceries")
+                    .dividers(true)
+                    .reorderable(
+                        Reorderable::new(cx.listener(|this, step: &ReorderMove, _, cx| {
+                            let rows = &mut this.groceries;
+                            if let Some(at) = rows.iter().position(|r| *r == step.key.as_ref()) {
+                                let row = rows.remove(at);
+                                // `to` counts the header row, which stays first.
+                                rows.insert(step.to.saturating_sub(1).min(rows.len()), row);
+                                cx.notify();
+                            }
+                        }))
+                        .is_reorderable(|key| key != "header"),
+                    )
+                    .item(
+                        ListItem::new("groceries-header", "Groceries")
+                            .description(
+                                "Drag a handle, or press Enter on it and use the arrow keys",
+                            )
+                            .item_key("header"),
+                    )
+                    .items(
+                        self.groceries
+                            .iter()
+                            .map(|&key| ListItem::new(key, key).item_key(key)),
+                    ),
             );
 
         let cards = row().items_start().children(
