@@ -6,6 +6,7 @@ use gpui::{
     KeyDownEvent, ParentElement as _, Refineable as _, RenderOnce, Role, ScrollHandle,
     SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, StyledText, Window,
     base as base_table,
+    base::TestSupportExt as _,
     base::motion::{self, Transition},
     div,
     prelude::FluentBuilder as _,
@@ -57,6 +58,10 @@ const GROUP_CHEVRON_TURN: std::time::Duration = std::time::Duration::from_millis
 /// Row-status dot diameter (`useTableRowStatus.tsx`).
 const STATUS_DOT_SIZE: f32 = 8.0;
 
+/// A tree row's expander button and a leaf's spacer, turning its chevron in
+/// 150ms (`useTableTreeData.tsx`).
+const TREE_EXPANDER_SIZE: f32 = 24.0;
+const TREE_CHEVRON_TURN: std::time::Duration = std::time::Duration::from_millis(150);
 /// EmptyState text-group max width (`EmptyState/EmptyState.tsx`).
 const EMPTY_STATE_MAX_TEXT_WIDTH: f32 = 360.0;
 
@@ -117,6 +122,32 @@ impl TableDividers {
 
     const fn has_columns(self) -> bool {
         matches!(self, Self::Columns | Self::Grid)
+    }
+}
+
+/// The indent a tree table steps each level by (`useTableTreeData`'s
+/// `indent`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TableTreeIndent {
+    Sm,
+    #[default]
+    Md,
+    Lg,
+}
+
+astryx_values!(TableTreeIndent {
+    Sm => "sm",
+    Md => "md",
+    Lg => "lg",
+});
+
+impl TableTreeIndent {
+    const fn step(self, t: &Tokens) -> f32 {
+        match self {
+            Self::Sm => t.space.s3,
+            Self::Md => t.space.s4,
+            Self::Lg => t.space.s6,
+        }
     }
 }
 
@@ -636,6 +667,9 @@ pub struct TableRow {
     status: Option<TableRowStatus>,
     group: Option<SharedString>,
     group_header: Option<GroupHeader>,
+    sub_rows: Vec<TableRow>,
+    has_sub_rows: Option<bool>,
+    tree: Option<TreeMeta>,
     style: StyleRefinement,
 }
 
@@ -646,6 +680,20 @@ struct GroupHeader {
     collapsed: bool,
 }
 
+/// Where a visible row sits in a tree table.
+#[derive(Clone, Copy)]
+struct TreeMeta {
+    level: usize,
+    has_children: bool,
+    expanded: bool,
+}
+
+/// What a tree table's expand-all control reads: every expandable row and
+/// whether all of them are expanded.
+struct TreeState {
+    expandable: Vec<SharedString>,
+    all_expanded: bool,
+}
 impl TableRow {
     /// Creates a row with a stable identity key.
     pub fn new(key: impl Into<SharedString>) -> Self {
@@ -663,6 +711,9 @@ impl TableRow {
             status: None,
             group: None,
             group_header: None,
+            sub_rows: Vec::new(),
+            has_sub_rows: None,
+            tree: None,
             style: StyleRefinement::default(),
         }
     }
@@ -750,6 +801,28 @@ impl TableRow {
     pub fn group(mut self, group: impl Into<SharedString>) -> Self {
         self.group = Some(group.into());
         self
+    }
+
+    /// This row's child rows, which a tree table shows indented under it
+    /// while it is expanded (`useTableTreeState`'s `childrenKey`). See
+    /// [`Table::expanded_tree_rows`].
+    #[must_use]
+    pub fn sub_rows(mut self, rows: impl IntoIterator<Item = TableRow>) -> Self {
+        self.sub_rows.extend(rows);
+        self
+    }
+
+    /// Whether this row shows a tree expander, instead of whether it has
+    /// [`sub_rows`](Self::sub_rows): a row whose children load later
+    /// (`isItemExpandable`).
+    #[must_use]
+    pub fn has_sub_rows(mut self, has_sub_rows: bool) -> Self {
+        self.has_sub_rows = Some(has_sub_rows);
+        self
+    }
+
+    fn is_tree_expandable(&self) -> bool {
+        self.has_sub_rows.unwrap_or(!self.sub_rows.is_empty())
     }
 }
 
@@ -867,6 +940,7 @@ type RowToggleHandler = Rc<dyn Fn(&(SharedString, bool), &mut Window, &mut App)>
 type SelectAllHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 type GroupToggleHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type GroupHeaderRenderer = Rc<dyn Fn(&SharedString, usize, bool) -> AnyElement>;
+type TreeExpandAllHandler = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
 
 /// Astryx data table: supports both data-driven (`columns` + `rows`) and
 /// children (`header` / `body` / `footer`) modes, with sorting, row selection,
@@ -911,6 +985,14 @@ pub struct Table {
     group_order: Vec<SharedString>,
     on_toggle_group: Option<GroupToggleHandler>,
     group_header: Option<GroupHeaderRenderer>,
+    // Tree data
+    expanded_tree_rows: Vec<SharedString>,
+    on_toggle_tree_row: Option<RowToggleHandler>,
+    tree_indent: TableTreeIndent,
+    tree_column: Option<SharedString>,
+    on_expand_all_tree_rows: Option<TreeExpandAllHandler>,
+    tree_row_click: bool,
+    tree: Option<TreeState>,
     // Style
     style: StyleRefinement,
 }
@@ -952,6 +1034,13 @@ impl Table {
             group_order: Vec::new(),
             on_toggle_group: None,
             group_header: None,
+            expanded_tree_rows: Vec::new(),
+            on_toggle_tree_row: None,
+            tree_indent: TableTreeIndent::default(),
+            tree_column: None,
+            on_expand_all_tree_rows: None,
+            tree_row_click: false,
+            tree: None,
             style: StyleRefinement::default(),
         }
     }
@@ -1222,6 +1311,65 @@ impl Table {
         }));
         self
     }
+
+    /// The tree rows shown open, by key, when rows have
+    /// [`sub_rows`](TableRow::sub_rows) (`useTableTreeState`'s
+    /// `expandedIds`).
+    #[must_use]
+    pub fn expanded_tree_rows(
+        mut self,
+        keys: impl IntoIterator<Item = impl Into<SharedString>>,
+    ) -> Self {
+        self.expanded_tree_rows = keys.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Called with `&(row_key, next_expanded)` when a tree row's expander
+    /// is activated, or the row is clicked with
+    /// [`tree_row_click`](Self::tree_row_click).
+    #[must_use]
+    pub fn on_toggle_tree_row(
+        mut self,
+        handler: impl Fn(&(SharedString, bool), &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_toggle_tree_row = Some(Rc::new(handler));
+        self
+    }
+
+    /// The indent each tree level steps by (`Md` by default).
+    #[must_use]
+    pub fn tree_indent(mut self, indent: TableTreeIndent) -> Self {
+        self.tree_indent = indent;
+        self
+    }
+
+    /// The column that carries the tree's indent and expanders, by key
+    /// (`treeColumnKey`); the first column when unset or hidden.
+    #[must_use]
+    pub fn tree_column(mut self, key: impl Into<SharedString>) -> Self {
+        self.tree_column = Some(key.into());
+        self
+    }
+
+    /// Called with the next open tree rows from the tree column header's
+    /// expand-all toggle: every expandable row, or none while all are open
+    /// (`hasExpandAllControl`). Setting it shows the toggle.
+    #[must_use]
+    pub fn on_expand_all_tree_rows(
+        mut self,
+        handler: impl Fn(&[SharedString], &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_expand_all_tree_rows = Some(Rc::new(handler));
+        self
+    }
+
+    /// Whether a click anywhere on an expandable tree row toggles it, besides
+    /// its expander (`hasRowClickExpansion`).
+    #[must_use]
+    pub fn tree_row_click(mut self, enabled: bool) -> Self {
+        self.tree_row_click = enabled;
+        self
+    }
 }
 
 impl Styled for Table {
@@ -1302,6 +1450,12 @@ struct TablePaintCtx {
     col_aligns: Vec<TableColumnAlign>,
     on_toggle_group: Option<GroupToggleHandler>,
     group_header: Option<GroupHeaderRenderer>,
+    compact: bool,
+    /// The track that carries a tree's indent and expanders.
+    tree_col: Option<usize>,
+    tree_indent_step: f32,
+    on_toggle_tree_row: Option<RowToggleHandler>,
+    tree_row_click: bool,
 }
 
 impl TablePaintCtx {
@@ -1698,6 +1852,7 @@ fn render_header_cell(
     total_cols: usize,
     content: CellContent,
     align: TableColumnAlign,
+    lead: Option<AnyElement>,
     sort_info: Option<(SharedString, Option<(TableSortDirection, Option<usize>)>)>,
     on_sort_change: Option<&SortHandler>,
     current_sort: &[TableSortEntry],
@@ -1838,8 +1993,51 @@ fn render_header_cell(
             })
             .children(focus.ring(t, t.focus.outline_color, t.radius.inner, 0.0))
             .into_any_element()
+    } else if lead.is_some() {
+        // As in a tree cell, the label is a flex item the ellipsis skips.
+        match content {
+            CellContent::Text(text) if ctx.text_overflow == TableTextOverflow::Truncate => div()
+                .flex_none()
+                .whitespace_nowrap()
+                .child(text)
+                .into_any_element(),
+            CellContent::Text(text) => div().min_w_0().child(text).into_any_element(),
+            CellContent::Element(el) => div().min_w_0().child(el).into_any_element(),
+        }
     } else {
         render_cell_content(content, true, align, ctx.text_overflow, ctx.auto_layout)
+    };
+    // The tree's expand-all toggle sits before the label in an inline-flex
+    // box on the header's line. That box's baseline is the toggle's: the
+    // bottom of its 12px icon. Where the label's line reaches further above
+    // or below that baseline, the line box outgrows the toggle.
+    let lead_overhang = lead.is_some().then(|| {
+        let (baseline, below) = strut_metrics(&ctx.header_type, window);
+        let icon_below = (TREE_EXPANDER_SIZE - ICON_XSM_SIZE) * 0.5;
+        (
+            (baseline - (TREE_EXPANDER_SIZE - icon_below)).max(0.0),
+            (below - icon_below).max(0.0),
+        )
+    });
+    let (over_top, over_bottom) = lead_overhang.unwrap_or_default();
+    let inner = match lead {
+        Some(lead) => div()
+            .w_full()
+            .min_w_0()
+            .pt(px(over_top))
+            .pb(px(over_bottom))
+            .flex()
+            .items_center()
+            .gap(px(t.space.s1))
+            .map(|this| match align {
+                TableColumnAlign::Start => this.justify_start(),
+                TableColumnAlign::Center => this.justify_center(),
+                TableColumnAlign::End => this.justify_end(),
+            })
+            .child(lead)
+            .child(inner)
+            .into_any_element(),
+        None => inner,
     };
 
     // Match CSS `border-collapse: collapse` (`BaseTable.tsx`), where a shared
@@ -2205,10 +2403,226 @@ fn css_ease(progress: f32) -> f32 {
     bezier(y1, y2, (lo + hi) / 2.0)
 }
 
+/// Every row under `rows`, at any depth, that shows a tree expander.
+fn expandable_tree_keys(rows: &[TableRow], out: &mut Vec<SharedString>) {
+    for row in rows {
+        if row.is_tree_expandable() {
+            out.push(row.key.clone());
+        }
+        expandable_tree_keys(&row.sub_rows, out);
+    }
+}
+
+/// The rows a tree table shows, depth first, with each one's place in the
+/// tree: a row's children follow it while it is expanded
+/// (`useTableTreeState`).
+fn flatten_tree(
+    rows: Vec<TableRow>,
+    level: usize,
+    expanded: &[SharedString],
+    out: &mut Vec<TableRow>,
+) {
+    for mut row in rows {
+        let has_children = row.is_tree_expandable();
+        let is_expanded = has_children && expanded.contains(&row.key);
+        let children = std::mem::take(&mut row.sub_rows);
+        row.tree = Some(TreeMeta {
+            level,
+            has_children,
+            expanded: is_expanded,
+        });
+        out.push(row);
+        if is_expanded {
+            flatten_tree(children, level + 1, expanded, out);
+        }
+    }
+}
+
+/// Where text of `style` puts its baseline in its line box, and how far the
+/// line box reaches below it, with Chrome's rounding of the font's ascent
+/// and descent.
+fn strut_metrics(style: &TypeStyle, window: &mut Window) -> (f32, f32) {
+    let mut text_style = window.text_style();
+    text_style.font_size = px(style.size).into();
+    text_style.font_weight = gpui::FontWeight(style.weight);
+    let font_id = window.text_system().resolve_font(&text_style.font());
+    let ascent = f32::from(window.text_system().ascent(font_id, px(style.size)));
+    let descent = f32::from(window.text_system().descent(font_id, px(style.size))).abs();
+    let (mut ra, mut rd) = (ascent.round(), descent.round());
+    if rd < descent && ra >= 1.0 {
+        ra -= 1.0;
+        rd += 1.0;
+    }
+    let lh = (style.line_height() * 64.0 + 1e-3).floor() / 64.0;
+    let baseline = ((lh - ra - rd) / 2.0).floor() + ra;
+    (baseline, (style.line_height() - baseline).round())
+}
+
+/// A tree row's expander, or the header's expand-all toggle: a 24px ghost
+/// button whose chevron turns down while open (`useTableTreeData.tsx`).
+#[allow(clippy::too_many_arguments)]
+fn render_tree_toggle(
+    id: ElementId,
+    expanded: bool,
+    label: SharedString,
+    on_click: impl Fn(&mut Window, &mut App) + 'static,
+    compact: bool,
+    t: &Tokens,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let focus = ControlFocus::new(&id, false, window, cx);
+    let degrees = motion::transition(
+        (id.clone(), SharedString::from("turn")),
+        if expanded { 90.0 } else { 0.0 },
+        Transition::new(TREE_CHEVRON_TURN).ease(css_ease),
+        window,
+        cx,
+    );
+    let icons = &cx.theme().astryx().icons;
+    // A compact row is shorter than the ring around the toggle, so there the
+    // ring sits inside it.
+    let ring = if compact {
+        focus.inset_ring(t, t.focus.outline_color, t.radius.inner)
+    } else {
+        focus.ring(t, t.focus.outline_color, t.radius.inner, 0.0)
+    };
+    div()
+        .id(id)
+        .relative()
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(px(TREE_EXPANDER_SIZE))
+        .rounded(px(t.radius.inner))
+        .test_support()
+        .track_focus(&focus.handle.tab_stop(true))
+        .role(Role::Button)
+        .aria_label(label)
+        .aria_expanded(expanded)
+        .cursor_pointer()
+        .text_color(t.color.icon_secondary.hsla())
+        .hover(|s| {
+            s.bg(t.color.overlay_hover.hsla())
+                .text_color(t.color.icon_primary.hsla())
+        })
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            on_click(window, cx);
+        })
+        .child(current_color_icon(
+            Glyph::ChevronRight.of(icons),
+            ICON_XSM_SIZE,
+            degrees,
+        ))
+        .children(ring)
+        .into_any_element()
+}
+
+/// A tree column cell's content: indented by its level, after its row's
+/// expander or a leaf's spacer of the same width.
+#[allow(clippy::too_many_arguments)]
+fn render_tree_cell(
+    row_id: &ElementId,
+    key: &SharedString,
+    label: Option<&SharedString>,
+    meta: TreeMeta,
+    content: CellContent,
+    ctx: &TablePaintCtx,
+    t: &Tokens,
+    window: &mut Window,
+    cx: &mut App,
+) -> CellContent {
+    let lead = if meta.has_children {
+        let (named, plain) = if meta.expanded {
+            (
+                "@astryx.tableTree.collapseRowNamed",
+                "@astryx.tableTree.collapseRow",
+            )
+        } else {
+            (
+                "@astryx.tableTree.expandRowNamed",
+                "@astryx.tableTree.expandRow",
+            )
+        };
+        let label = match label.filter(|l| !l.trim().is_empty()) {
+            Some(l) => i18n::translate(cx, named, &[("label", l.trim().to_owned().into())]),
+            None => i18n::translate(cx, plain, &[]),
+        };
+        let toggle = ctx.on_toggle_tree_row.clone();
+        let next = (key.clone(), !meta.expanded);
+        render_tree_toggle(
+            (row_id.clone(), SharedString::from("tree-toggle")).into(),
+            meta.expanded,
+            label,
+            move |window, cx| {
+                if let Some(toggle) = &toggle {
+                    toggle(&next, window, cx);
+                }
+            },
+            ctx.compact,
+            t,
+            window,
+            cx,
+        )
+    } else {
+        div()
+            .flex_none()
+            .size(px(TREE_EXPANDER_SIZE))
+            .into_any_element()
+    };
+    // The content is a flex item, so the cell's `text-overflow: ellipsis`
+    // never reaches it: truncating text keeps to one line, clipped by the cell.
+    let body = match content {
+        CellContent::Text(text) if ctx.text_overflow == TableTextOverflow::Truncate => {
+            div().flex_none().whitespace_nowrap().child(text)
+        }
+        CellContent::Text(text) => div().min_w_0().child(text),
+        CellContent::Element(el) => div().min_w_0().child(el),
+    };
+    CellContent::Element(
+        div()
+            .w_full()
+            .min_w_0()
+            .flex()
+            .items_center()
+            .gap(px(t.space.s1))
+            .when(meta.level > 0, |this| {
+                this.pl(px(meta.level as f32 * ctx.tree_indent_step))
+            })
+            .child(lead)
+            .child(body)
+            .into_any_element(),
+    )
+}
+
 impl Table {
-    /// Applies the column settings and the grouping to a data-driven
-    /// table's columns and rows.
+    /// Applies the tree, the column settings and the grouping to a
+    /// data-driven table's columns and rows.
     fn arrange(&mut self) {
+        if self
+            .rows
+            .iter()
+            .any(|r| r.has_sub_rows.is_some() || !r.sub_rows.is_empty())
+        {
+            let mut expandable = Vec::new();
+            expandable_tree_keys(&self.rows, &mut expandable);
+            let rows = std::mem::take(&mut self.rows);
+            if expandable.is_empty() {
+                // Flat data renders as it would without the tree.
+                self.rows = rows;
+            } else {
+                flatten_tree(rows, 0, &self.expanded_tree_rows, &mut self.rows);
+                let all_expanded = expandable
+                    .iter()
+                    .all(|key| self.expanded_tree_rows.contains(key));
+                self.tree = Some(TreeState {
+                    expandable,
+                    all_expanded,
+                });
+            }
+        }
         if let Some(active) = self.active_columns.take() {
             let count = self.columns.len();
             let picks: Vec<usize> = active
@@ -2372,7 +2786,21 @@ fn render_row(
                     handler(&(row_key.clone(), *next), window, cx)
                 });
             }
-            Some(cb.into_any_element())
+            // A click on the checkbox selects the row and does not also
+            // toggle a row that expands on click.
+            let row_clicks = row
+                .tree
+                .is_some_and(|meta| ctx.tree_row_click && meta.has_children);
+            Some(if row_clicks {
+                div()
+                    .id((row_id.clone(), SharedString::from("select-guard")))
+                    .flex()
+                    .on_click(|_, _, cx| cx.stop_propagation())
+                    .child(cb)
+                    .into_any_element()
+            } else {
+                cb.into_any_element()
+            })
         } else {
             None
         };
@@ -2437,25 +2865,7 @@ fn render_row(
             // inside the body line box. When the body font's descent + half-
             // leading extends further below the baseline than `(btn_size - 12)/2`,
             // the line box extends below the button by that overhang.
-            let mut body_style = window.text_style();
-            body_style.font_size = px(ctx.body_type.size).into();
-            body_style.font_weight = gpui::FontWeight(ctx.body_type.weight);
-            let font_id = window.text_system().resolve_font(&body_style.font());
-            let ascent = f32::from(window.text_system().ascent(font_id, px(ctx.body_type.size)));
-            let descent = f32::from(
-                window
-                    .text_system()
-                    .descent(font_id, px(ctx.body_type.size)),
-            )
-            .abs();
-            let (mut ra, mut rd) = (ascent.round(), descent.round());
-            if rd < descent && ra >= 1.0 {
-                ra -= 1.0;
-                rd += 1.0;
-            }
-            let lh = (ctx.body_type.line_height() * 64.0 + 1e-3).floor() / 64.0;
-            let baseline = ((lh - ra - rd) / 2.0).floor() + ra;
-            let strut_below = (ctx.body_type.line_height() - baseline).round();
+            let (_, strut_below) = strut_metrics(&ctx.body_type, window);
             let btn_below = (btn_size - ICON_XSM_SIZE) * 0.5;
             let baseline_overhang = (strut_below - btn_below).max(0.0);
 
@@ -2480,6 +2890,7 @@ fn render_row(
                 })
                 .when_some(click_h, |this, handler| {
                     this.on_click(move |event, window, cx| {
+                        cx.stop_propagation();
                         if !event.is_keyboard() {
                             handler(&(row_key.clone(), next_expanded), window, cx)
                         }
@@ -2550,14 +2961,31 @@ fn render_row(
             .or_else(|| ctx.col_aligns.get(col_cursor).copied())
             .unwrap_or(TableColumnAlign::Start);
         let cell_id: ElementId = (row_id.clone(), SharedString::from(format!("c-{i}"))).into();
+        let content = match row.tree {
+            Some(meta) if ctx.tree_col == Some(col_cursor) && !cell.is_header && !is_header => {
+                render_tree_cell(
+                    &row_id,
+                    &row.key,
+                    row.selection_label.as_ref(),
+                    meta,
+                    cell.content,
+                    ctx,
+                    t,
+                    window,
+                    cx,
+                )
+            }
+            _ => cell.content,
+        };
         let el = if cell.is_header || is_header {
             render_header_cell(
                 cell_id,
                 col_cursor,
                 span,
                 total_cols,
-                cell.content,
+                content,
                 align,
+                None,
                 None,
                 None,
                 &[],
@@ -2577,7 +3005,7 @@ fn render_row(
                 col_cursor,
                 span,
                 total_cols,
-                cell.content,
+                content,
                 align,
                 above_has_border,
                 row_bottom_border,
@@ -2594,6 +3022,16 @@ fn render_row(
 
     let hover_bg = ctx.hover_bg;
     let apply_hover = ctx.hover && !is_header;
+    let row_click = row
+        .tree
+        .filter(|meta| ctx.tree_row_click && meta.has_children && !is_header)
+        .and_then(|meta| {
+            let toggle = ctx.on_toggle_tree_row.clone()?;
+            let next = (row.key.clone(), !meta.expanded);
+            Some(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                toggle(&next, window, cx);
+            })
+        });
     let row_style = row.style;
     let [c_tl, c_tr, c_br, c_bl] = row_corners;
     // When an expanded row has a detail panel below it, the bottom container
@@ -2610,6 +3048,9 @@ fn render_row(
         .when_some(row_bg, |this, bg| this.bg(bg.hsla()))
         .when(apply_hover, |this| {
             this.hover(move |s| s.bg(hover_bg.hsla()))
+        })
+        .when_some(row_click, |this, on_click| {
+            this.cursor_pointer().on_click(on_click)
         })
         .children(rendered_cells)
         .map(|mut this| {
@@ -2780,6 +3221,17 @@ impl RenderOnce for Table {
         };
 
         let total_cols = tracks.len();
+        let tree_col = self.tree.as_ref().map(|_| {
+            let utility = usize::from(has_selection_col)
+                + usize::from(has_expansion_col)
+                + usize::from(has_status_col);
+            let column = self
+                .tree_column
+                .as_ref()
+                .and_then(|key| self.columns.iter().position(|c| &c.key == key))
+                .unwrap_or(0);
+            utility + column
+        });
         let ctx = TablePaintCtx {
             table_id: self.id.clone(),
             dividers: self.dividers,
@@ -2808,6 +3260,11 @@ impl RenderOnce for Table {
             col_aligns,
             on_toggle_group: self.on_toggle_group.clone(),
             group_header: self.group_header.clone(),
+            compact: self.density == TableDensity::Compact,
+            tree_col,
+            tree_indent_step: self.tree_indent.step(t),
+            on_toggle_tree_row: self.on_toggle_tree_row.clone(),
+            tree_row_click: self.tree_row_click,
         };
 
         let a11y_label = self
@@ -3098,6 +3555,33 @@ impl RenderOnce for Table {
                     };
                     let cell_id: ElementId =
                         (header_row_id.clone(), SharedString::from(format!("h-{i}"))).into();
+                    let lead = match (&self.tree, &self.on_expand_all_tree_rows) {
+                        (Some(tree), Some(handler)) if ctx.tree_col == Some(col_cursor) => {
+                            let all = tree.all_expanded;
+                            let next = if all {
+                                Vec::new()
+                            } else {
+                                tree.expandable.clone()
+                            };
+                            let handler = handler.clone();
+                            let label = if all {
+                                i18n::translate(cx, "@astryx.tableTree.collapseAllRows", &[])
+                            } else {
+                                i18n::translate(cx, "@astryx.tableTree.expandAllRows", &[])
+                            };
+                            Some(render_tree_toggle(
+                                (cell_id.clone(), SharedString::from("expand-all")).into(),
+                                all,
+                                label,
+                                move |window, cx| handler(&next, window, cx),
+                                ctx.compact,
+                                t,
+                                window,
+                                cx,
+                            ))
+                        }
+                        _ => None,
+                    };
                     header_cells.push(render_header_cell(
                         cell_id,
                         col_cursor,
@@ -3105,6 +3589,7 @@ impl RenderOnce for Table {
                         total_cols,
                         content,
                         col.align,
+                        lead,
                         sort_info,
                         self.on_sort_change.as_ref(),
                         &self.sort,
@@ -3301,6 +3786,53 @@ impl RenderOnce for Table {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tree_rows_flatten_by_expansion_with_levels() {
+        let mut table = Table::new("t")
+            .column(TableColumn::new("a", "A"))
+            .rows([
+                TableRow::new("src").sub_rows([
+                    TableRow::new("lib").sub_rows([TableRow::new("mod")]),
+                    TableRow::new("main"),
+                ]),
+                TableRow::new("lazy").has_sub_rows(true),
+                TableRow::new("readme"),
+            ])
+            .expanded_tree_rows(["src", "readme"]);
+        table.arrange();
+        let shown: Vec<String> = table
+            .rows
+            .iter()
+            .map(|r| {
+                let m = r.tree.expect("tree meta");
+                format!(
+                    "{}:{}{}{}",
+                    r.key,
+                    m.level,
+                    if m.has_children { "+" } else { "" },
+                    if m.expanded { "o" } else { "" }
+                )
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            ["src:0+o", "lib:1+", "main:1", "lazy:0+", "readme:0"]
+        );
+        let tree = table.tree.expect("tree state");
+        assert_eq!(tree.expandable, ["src", "lib", "lazy"]);
+        assert!(!tree.all_expanded);
+    }
+
+    #[test]
+    fn flat_rows_with_no_expandable_row_stay_plain() {
+        let mut table = Table::new("t")
+            .column(TableColumn::new("a", "A"))
+            .rows([TableRow::new("a").has_sub_rows(false), TableRow::new("b")]);
+        table.arrange();
+        assert!(table.tree.is_none());
+        assert!(table.rows.iter().all(|r| r.tree.is_none()));
+    }
 
     #[test]
     fn column_settings_toggle_reset_and_keep_always_visible_columns() {

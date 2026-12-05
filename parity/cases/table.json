@@ -631,6 +631,514 @@
         ],
         "plugins": {"selection": {"selectedKeys": ["ada"]}, "groupedRows": {"groupBy": "team"}}
       }
+    },
+    {
+      "name": "tree",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src"]}}
+      }
+    },
+    {
+      "name": "tree-nested",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src", "components"]}}
+      }
+    },
+    {
+      "name": "tree-indent-lg",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src", "components"], "indent": "lg"}}
+      }
+    },
+    {
+      "name": "tree-indent-sm-compact",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "density": "compact",
+        "plugins": {"tree": {"expandedIds": ["src", "components"], "indent": "sm"}}
+      }
+    },
+    {
+      "name": "tree-expand-all",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src"], "hasExpandAllControl": true}}
+      }
+    },
+    {
+      "name": "tree-all-expanded",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "isStriped": true,
+        "plugins": {"tree": {"expandedIds": ["src", "components", "docs"], "hasExpandAllControl": true}}
+      }
+    },
+    {
+      "name": "tree-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [24,53],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src"]}}
+      }
+    },
+    {
+      "name": "tree-pressed",
+      "width": 480,
+      "state": "pressed",
+      "pointer": [24,53],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src"]}}
+      }
+    },
+    {
+      "name": "tree-focus",
+      "width": 480,
+      "state": "focus",
+      "fuzzy": {"pixels": 4, "maxDelta": 48, "rect": [34, 46, 34, 28], "reason": "In themes with a narrow gap the expander's focus ring touches the label's first glyph, so ring pixels read as the label's ink and move with GPUI's accepted baseline shift"},
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src"]}}
+      }
+    },
+    {
+      "name": "tree-focus-compact",
+      "width": 480,
+      "state": "focus",
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "density": "compact",
+        "plugins": {"tree": {"expandedIds": ["src"]}}
+      }
+    },
+    {
+      "name": "tree-column",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {
+          "tree": {"expandedIds": ["docs"], "treeColumnKey": "kind"},
+          "selection": {"selectedKeys": ["readme"]}
+        }
+      }
+    },
+    {
+      "name": "tree-row-click",
+      "width": 480,
+      "state": "hover",
+      "pointer": [300,53],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "hasHover": true,
+        "plugins": {"tree": {"expandedIds": ["src"], "hasRowClickExpansion": true}}
+      }
     }
   ]
 }

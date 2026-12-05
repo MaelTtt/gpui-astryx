@@ -80,7 +80,21 @@ function TableWithPlugins({rawProps, rawChildren}) {
     getRowKey: r => String(r[rawIdKey]),
     groupOrder: spec.groupedRows?.groupOrder,
   });
-  const data = spec.groupedRows ? grouped.data : rawData;
+  const tree = Core.useTableTreeState({
+    data: rawData,
+    idKey: rawIdKey,
+    childrenKey: spec.tree?.childrenKey,
+    expandedIds: new Set(spec.tree?.expandedIds ?? []),
+    onExpandedIdsChange: () => {},
+    indent: spec.tree?.indent,
+    treeColumnKey: spec.tree?.treeColumnKey,
+  });
+  const treePlugin = Core.useTableTreeData({
+    ...tree.treeConfig,
+    hasExpandAllControl: spec.tree?.hasExpandAllControl,
+    hasRowClickExpansion: spec.tree?.hasRowClickExpansion,
+  });
+  const data = spec.groupedRows ? grouped.data : spec.tree ? tree.visibleData : rawData;
   const idKey = spec.groupedRows ? grouped.idKey : rawIdKey;
   const columnSettings = Core.useTableColumnSettings({
     columns: [],
@@ -142,6 +156,7 @@ function TableWithPlugins({rawProps, rawChildren}) {
     );
   }
   if (spec.groupedRows) plugins.push(grouped.plugin);
+  if (spec.tree) plugins.push(treePlugin);
   return h(Core.Table, {...props(rest), data, idKey, plugins}, children(rawChildren));
 }
 

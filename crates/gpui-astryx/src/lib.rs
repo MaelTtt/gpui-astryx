@@ -74,8 +74,8 @@ pub use components::{
     Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody,
     TableCell, TableColumn, TableColumnAlign, TableColumnOption, TableColumnSettings, TableDensity,
     TableDividers, TableFooter, TableHeader, TableHeaderCell, TableRow, TableRowStatus,
-    TableSortDirection, TableSortEntry, TableTextOverflow, TableVerticalAlign, Text, TextArea,
-    TextColor, TextInput, TextRole, Tooltip, TooltipFocusTrigger,
+    TableSortDirection, TableSortEntry, TableTextOverflow, TableTreeIndent, TableVerticalAlign,
+    Text, TextArea, TextColor, TextInput, TextRole, Tooltip, TooltipFocusTrigger,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

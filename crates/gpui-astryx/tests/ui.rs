@@ -4335,6 +4335,75 @@ fn table_group_headings_collapse_by_click_and_keyboard(cx: &mut TestAppContext) 
     assert_eq!(painted.get(), 3);
 }
 #[gpui::test]
+fn table_tree_rows_expand_by_expander_keyboard_row_click_and_expand_all(cx: &mut TestAppContext) {
+    let expanded = Rc::new(RefCell::new(Vec::<SharedString>::new()));
+    let painted = Rc::new(RefCell::new(Vec::<&'static str>::new()));
+    let cx = mount_in_root(cx, {
+        let expanded = expanded.clone();
+        let painted = painted.clone();
+        move || {
+            painted.borrow_mut().clear();
+            let row = |key: &'static str| {
+                let painted = painted.clone();
+                TableRow::new(key).cell(TableCell::new(
+                    div()
+                        .on_children_prepainted(move |_, _, _| painted.borrow_mut().push(key))
+                        .child(key),
+                ))
+            };
+            let (toggle, all) = (expanded.clone(), expanded.clone());
+            div()
+                .w(px(300.0))
+                .child(
+                    Table::new("tree-tbl")
+                        .columns([TableColumn::new("name", "Name")])
+                        .rows([
+                            row("src").sub_rows([row("lib"), row("main")]),
+                            row("docs").sub_rows([row("guide")]),
+                        ])
+                        .expanded_tree_rows(expanded.borrow().clone())
+                        .tree_row_click(true)
+                        .on_toggle_tree_row(move |(key, open), window, _| {
+                            let mut keys = toggle.borrow_mut();
+                            keys.retain(|k| k != key);
+                            if *open {
+                                keys.push(key.clone());
+                            }
+                            window.refresh();
+                        })
+                        .on_expand_all_tree_rows(move |next, window, _| {
+                            *all.borrow_mut() = next.to_vec();
+                            window.refresh();
+                        }),
+                )
+                .into_any_element()
+        }
+    });
+    let shown = |painted: &Rc<RefCell<Vec<&'static str>>>| painted.borrow().clone();
+    assert_eq!(shown(&painted), ["src", "docs"]);
+
+    // The first row's expander sits at the cell's start (y ~ 61).
+    click(cx, 24.0, 61.0);
+    assert_eq!(*expanded.borrow(), ["src"]);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(shown(&painted), ["src", "lib", "main", "docs"]);
+
+    // A click anywhere else on an expandable row toggles it too.
+    click(cx, 250.0, 61.0);
+    assert!(expanded.borrow().is_empty());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    // The click focused the first expander; the header's expand-all toggle
+    // is the stop before it, and Enter there opens every expandable row.
+    press(cx, "shift-tab");
+    press(cx, "enter");
+    assert_eq!(*expanded.borrow(), ["src", "docs"]);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(shown(&painted), ["src", "lib", "main", "docs", "guide"]);
+    press(cx, "enter");
+    assert!(expanded.borrow().is_empty());
+}
+#[gpui::test]
 fn table_inside_card_clips_bottom_row_to_card_inner_radii(cx: &mut TestAppContext) {
     let expanded = Rc::new(Cell::new(false));
     let cx = mount_in_root(cx, {

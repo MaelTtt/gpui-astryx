@@ -54,6 +54,7 @@ pub struct Gallery {
     table_expanded: Vec<SharedString>,
     table_columns: Vec<SharedString>,
     table_collapsed: Vec<SharedString>,
+    tree_expanded: Vec<SharedString>,
 }
 
 impl Default for Gallery {
@@ -111,6 +112,7 @@ impl Gallery {
             table_expanded: vec!["ada".into()],
             table_columns: vec!["name".into(), "role".into(), "score".into()],
             table_collapsed: vec!["Research".into()],
+            tree_expanded: vec!["src".into()],
         }
     }
 
@@ -1763,6 +1765,55 @@ impl Render for Gallery {
                 })
             })
             .collect::<Vec<_>>();
+        let file =
+            |key: &'static str, name: &'static str, kind: &'static str, size: &'static str| {
+                TableRow::new(key).label(name).cells([
+                    TableCell::text(name),
+                    TableCell::text(kind),
+                    TableCell::text(size),
+                ])
+            };
+        let tree_table = Card::new().child(
+            Table::new("gallery-table-tree")
+                .density(TableDensity::Compact)
+                .hover(true)
+                .tree_row_click(true)
+                .expanded_tree_rows(self.tree_expanded.clone())
+                .on_toggle_tree_row(cx.listener(
+                    |this, (key, open): &(SharedString, bool), _, cx| {
+                        this.tree_expanded.retain(|k| k != key);
+                        if *open {
+                            this.tree_expanded.push(key.clone());
+                        }
+                        cx.notify();
+                    },
+                ))
+                .on_expand_all_tree_rows(cx.listener(|this, next: &[SharedString], _, cx| {
+                    this.tree_expanded = next.to_vec();
+                    cx.notify();
+                }))
+                .columns([
+                    TableColumn::new("name", "Name"),
+                    TableColumn::new("kind", "Kind"),
+                    TableColumn::new("size", "Size").align(TableColumnAlign::End),
+                ])
+                .rows([
+                    file("src", "src", "Folder", "3 items").sub_rows([
+                        file("components", "components", "Folder", "2 items").sub_rows([
+                            file("button", "Button.rs", "Rust", "3 KB"),
+                            file("table", "Table.rs", "Rust", "96 KB"),
+                        ]),
+                        file("lib", "lib.rs", "Rust", "2 KB"),
+                    ]),
+                    file("docs", "docs", "Folder", "1 item").sub_rows([file(
+                        "readme",
+                        "README.md",
+                        "Markdown",
+                        "4 KB",
+                    )]),
+                    file("cargo", "Cargo.toml", "TOML", "1 KB"),
+                ]),
+        );
         let crew = [
             ("ada", "Ada Lovelace", "Engineer", 98_u32, "Core"),
             ("alan", "Alan Turing", "Researcher", 94, "Research"),
@@ -1891,6 +1942,7 @@ impl Render for Gallery {
                 ),
             )
             .child(grouped_table)
+            .child(tree_table)
             .child(
                 Table::new("gallery-table-children")
                     .density(TableDensity::Compact)

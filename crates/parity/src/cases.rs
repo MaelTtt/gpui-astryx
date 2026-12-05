@@ -32,8 +32,8 @@ use gpui_astryx::{
     Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption,
     Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers,
     TableFooter, TableHeader, TableHeaderCell, TableRow, TableRowStatus, TableSortEntry,
-    TableTextOverflow, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
-    TooltipFocusTrigger, ViewElement, Window, div,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
+    TextRole, Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -2915,6 +2915,24 @@ struct TablePluginsProp {
     row_status: Option<TableRowStatusPluginProp>,
     column_settings: Option<TableColumnSettingsPluginProp>,
     grouped_rows: Option<TableGroupedRowsPluginProp>,
+    tree: Option<TableTreePluginProp>,
+}
+
+/// `useTableTreeState` and `useTableTreeData`'s config: rows carry their
+/// children under `childrenKey`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableTreePluginProp {
+    #[serde(default)]
+    expanded_ids: Vec<String>,
+    children_key: Option<String>,
+    #[serde(default)]
+    indent: Astryx<TableTreeIndent>,
+    tree_column_key: Option<String>,
+    #[serde(default)]
+    has_expand_all_control: bool,
+    #[serde(default)]
+    has_row_click_expansion: bool,
 }
 
 /// `useTableColumnSettings`'s config, the columns shown in order.
@@ -3075,6 +3093,35 @@ fn build_table_rows(children: Option<&Value>, parent: &ElementId) -> Result<Vec<
     Ok(out)
 }
 
+/// Data rows, each with the rows under its `children_key` as sub-rows.
+fn table_tree_rows(
+    items: &[Map<String, Value>],
+    build: &dyn Fn(usize, &Map<String, Value>) -> TableRow,
+    children_key: Option<&str>,
+) -> Vec<TableRow> {
+    items
+        .iter()
+        .enumerate()
+        .map(|(i, item)| {
+            let row = build(i, item);
+            let kids: Vec<Map<String, Value>> = children_key
+                .and_then(|key| item.get(key))
+                .and_then(Value::as_array)
+                .map(|kids| {
+                    kids.iter()
+                        .filter_map(|kid| kid.as_object().cloned())
+                        .collect()
+                })
+                .unwrap_or_default();
+            if kids.is_empty() {
+                row
+            } else {
+                row.sub_rows(table_tree_rows(&kids, build, children_key))
+            }
+        })
+        .collect()
+}
+
 fn table(
     props: &Map<String, Value>,
     children: &mut Children<'_>,
@@ -3148,6 +3195,17 @@ fn table(
                     .collapsed_groups(g.collapsed_groups.clone())
                     .group_order(g.group_order.clone());
             }
+            if let Some(ref tr) = pl.tree {
+                table = table
+                    .expanded_tree_rows(tr.expanded_ids.clone())
+                    .tree_indent(tr.indent.0)
+                    .tree_row_click(tr.has_row_click_expansion)
+                    .on_toggle_tree_row(|_, _, _| {})
+                    .when_some(tr.tree_column_key.clone(), Table::tree_column)
+                    .when(tr.has_expand_all_control, |this| {
+                        this.on_expand_all_tree_rows(|_, _, _| {})
+                    });
+            }
         }
         let cols_spec = p.columns.unwrap_or_default();
         let keys: Vec<String> = cols_spec.iter().map(|c| c.key.clone()).collect();
@@ -3199,53 +3257,53 @@ fn table(
                 .and_then(|pl| pl.grouped_rows.as_ref())
                 .map(|g| g.group_by.as_str());
 
-            let rows: Vec<TableRow> = data
-                .into_iter()
-                .enumerate()
-                .map(|(i, item)| {
-                    let row_key = item
-                        .get(id_key)
-                        .map(|v| value_to_cell_text(Some(v)))
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or_else(|| format!("{i}"));
-                    let mut row = TableRow::new(row_key.clone());
-                    if selected_keys.iter().any(|k| k == &row_key) {
-                        row = row.selected(true);
+            let children_key = plugins
+                .as_ref()
+                .and_then(|pl| pl.tree.as_ref())
+                .map(|tr| tr.children_key.as_deref().unwrap_or("children"));
+            let build = |i: usize, item: &Map<String, Value>| {
+                let row_key = item
+                    .get(id_key)
+                    .map(|v| value_to_cell_text(Some(v)))
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| format!("{i}"));
+                let mut row = TableRow::new(row_key.clone());
+                if selected_keys.iter().any(|k| k == &row_key) {
+                    row = row.selected(true);
+                }
+                if has_expansion {
+                    if expanded_keys.iter().any(|k| k == &row_key) {
+                        row = row.expanded(true);
                     }
-                    if has_expansion {
-                        if expanded_keys.iter().any(|k| k == &row_key) {
-                            row = row.expanded(true);
-                        }
-                        if let Some(detail) = item.get(detail_key).and_then(Value::as_str) {
-                            row = row.detail(detail.to_owned());
-                        }
+                    if let Some(detail) = item.get(detail_key).and_then(Value::as_str) {
+                        row = row.detail(detail.to_owned());
                     }
-                    if let Some(sk) = status_key
-                        && let Some(st) = item.get(sk).and_then(Value::as_str)
-                    {
-                        let parsed = match st {
-                            "success" => Some(TableRowStatus::Success),
-                            "warning" => Some(TableRowStatus::Warning),
-                            "error" => Some(TableRowStatus::Error),
-                            "info" => Some(TableRowStatus::Info),
-                            "accent" => Some(TableRowStatus::Accent),
-                            "neutral" => Some(TableRowStatus::Neutral),
-                            _ => None,
-                        };
-                        if let Some(s) = parsed {
-                            row = row.status(s);
-                        }
+                }
+                if let Some(sk) = status_key
+                    && let Some(st) = item.get(sk).and_then(Value::as_str)
+                {
+                    let parsed = match st {
+                        "success" => Some(TableRowStatus::Success),
+                        "warning" => Some(TableRowStatus::Warning),
+                        "error" => Some(TableRowStatus::Error),
+                        "info" => Some(TableRowStatus::Info),
+                        "accent" => Some(TableRowStatus::Accent),
+                        "neutral" => Some(TableRowStatus::Neutral),
+                        _ => None,
+                    };
+                    if let Some(s) = parsed {
+                        row = row.status(s);
                     }
-                    if let Some(field) = group_by {
-                        row = row.group(value_to_cell_text(item.get(field)));
-                    }
-                    for key in &keys {
-                        row = row.cell(value_to_cell_text(item.get(key)));
-                    }
-                    row
-                })
-                .collect();
-            table = table.rows(rows);
+                }
+                if let Some(field) = group_by {
+                    row = row.group(value_to_cell_text(item.get(field)));
+                }
+                for key in &keys {
+                    row = row.cell(value_to_cell_text(item.get(key)));
+                }
+                row
+            };
+            table = table.rows(table_tree_rows(&data, &build, children_key));
         }
     }
 

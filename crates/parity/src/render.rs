@@ -211,6 +211,10 @@ type Fonts = (
     std::collections::BTreeMap<String, [f32; 2]>,
 );
 
+/// The most flat cases one window draws, and the tallest window.
+const PAGE_CASES: usize = 16;
+const MAX_PAGE_HEIGHT: f32 = 8000.0;
+
 /// Renders the cases at the `selected` indices of `file`. Overlay cases are
 /// drawn alone, each in turn, in a window of the web side's viewport; the
 /// others together in one window, as the web side draws them.
@@ -254,8 +258,17 @@ pub(crate) fn render(
         .copied()
         .partition(|&i| file.cases[i].overlay);
     let page_cases = |list: &[usize]| list.iter().map(|&i| file.cases[i].clone()).collect();
-    let mut height = (flat.len() as f32 * 160.0 + 100.0).min(8000.0);
-    let mut page = Win::open(&mut cx, &file.component, page_cases(&flat), height)?;
+    // A window holds at most `MAX_PAGE_HEIGHT` of cases, so the flat cases
+    // are spread over pages of `PAGE_CASES`.
+    let chunks: Vec<&[usize]> = flat.chunks(PAGE_CASES).collect();
+    let mut pages = Vec::with_capacity(chunks.len());
+    for chunk in &chunks {
+        let height = (chunk.len() as f32 * 160.0 + 100.0).min(MAX_PAGE_HEIGHT);
+        pages.push((
+            Win::open(&mut cx, &file.component, page_cases(chunk), height)?,
+            height,
+        ));
+    }
     let overlay_page = (!overlays.is_empty())
         .then(|| Win::open(&mut cx, &file.component, page_cases(&overlays), VIEWPORT[1]))
         .transpose()?;
@@ -273,36 +286,44 @@ pub(crate) fn render(
         let mut paints: Vec<Option<CasePaint>> = selected.iter().map(|_| None).collect();
         let position = |i: usize| selected.iter().position(|&s| s == i).unwrap_or_default();
 
-        let mut fonts = Vec::new();
-        for k in 0..flat.len() {
-            fonts.push(page.record_fonts(&mut cx, &text_system, k, 1)?);
-        }
-        let mut slots = page.lay_out(&mut cx)?;
-        // The first guess at the page's height can fall short in a theme
-        // with large type, and a case below the window's bottom draws
-        // nothing: such a theme gets a taller window.
-        let needed = (slots.iter().map(|h| h + 24.0).sum::<f32>() + 48.0).min(8000.0);
-        if needed > height {
-            height = needed;
-            page = Win::open(&mut cx, &file.component, page_cases(&flat), height)?;
-            slots = page.lay_out(&mut cx)?;
-        }
-        *page.slots.borrow_mut() = slots;
-        cx.update_window(page.handle, |_, window, _| window.refresh())
-            .map_err(|e| e.to_string())?;
-        page.frame(&mut cx)?;
-        for (k, &i) in flat.iter().enumerate() {
-            let paint = capture(
-                &mut cx,
-                &page,
-                k,
-                i,
-                &file.cases[i],
-                fonts[k].clone(),
-                None,
-                &dir,
-            )?;
-            paints[position(i)] = Some(paint);
+        for (chunk, (page, height)) in chunks.iter().zip(pages.iter_mut()) {
+            let mut fonts = Vec::new();
+            for k in 0..chunk.len() {
+                fonts.push(page.record_fonts(&mut cx, &text_system, k, 1)?);
+            }
+            let mut slots = page.lay_out(&mut cx)?;
+            // The first guess at the page's height can fall short in a theme
+            // with large type, and a case below the window's bottom draws
+            // nothing: such a theme gets a taller window.
+            let needed = slots.iter().map(|h| h + 24.0).sum::<f32>() + 48.0;
+            if needed > MAX_PAGE_HEIGHT {
+                return Err(format!(
+                    "{} cases need a {needed}px page, more than a window's {MAX_PAGE_HEIGHT}px; lower PAGE_CASES",
+                    chunk.len()
+                ));
+            }
+            if needed > *height {
+                *height = needed;
+                *page = Win::open(&mut cx, &file.component, page_cases(chunk), needed)?;
+                slots = page.lay_out(&mut cx)?;
+            }
+            *page.slots.borrow_mut() = slots;
+            cx.update_window(page.handle, |_, window, _| window.refresh())
+                .map_err(|e| e.to_string())?;
+            page.frame(&mut cx)?;
+            for (k, &i) in chunk.iter().enumerate() {
+                let paint = capture(
+                    &mut cx,
+                    page,
+                    k,
+                    i,
+                    &file.cases[i],
+                    fonts[k].clone(),
+                    None,
+                    &dir,
+                )?;
+                paints[position(i)] = Some(paint);
+            }
         }
 
         if let Some(overlay_page) = &overlay_page {
