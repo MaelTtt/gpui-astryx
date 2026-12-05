@@ -602,6 +602,12 @@ impl Render for Gallery {
                     )
                     .tab(Tab::new("settings", "Settings"))
                     .tab(Tab::new("billing", "Billing").disabled(true))
+                    .menu(
+                        TabMenu::new("More")
+                            .option(TabMenuOption::new("members", "Members"))
+                            .option(TabMenuOption::new("integrations", "Integrations"))
+                            .option(TabMenuOption::new("audit", "Audit log")),
+                    )
                     .on_change(cx.listener(|this, value: &SharedString, _, cx| {
                         this.section = value.clone();
                         cx.notify();

@@ -5,29 +5,40 @@ use std::{
     any::type_name,
     cell::{Cell, RefCell},
     rc::Rc,
+    sync::Arc,
     time::Instant,
 };
 
 use astryx_tokens::{Color, CubicBezier, TypeStyle};
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, Entity, FocusHandle, Font, FontFeatures,
-    FontStyle, FontWeight, GlobalElementId, InspectorElementId, InteractiveElement as _,
-    IntoElement, LayoutId, MouseButton, ParentElement as _, Pixels, Refineable as _, RenderOnce,
+    AnyElement, App, Bounds, ClickEvent, Div, Element, ElementId, Entity, FocusHandle, Font,
+    FontFeatures, FontStyle, FontWeight, GlobalElementId, InspectorElementId,
+    InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, LayoutId, MouseButton,
+    MouseDownEvent, NoAction, ParentElement as _, Pixels, Refineable as _, RenderOnce, Role,
     ScrollHandle, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, TextRun,
-    Window, canvas, div, fill, linear_color_stop, linear_gradient, point,
-    prelude::FluentBuilder as _, px, size,
+    Window,
+    base::{
+        DeferredPopover, GlobalState, Popup,
+        actions::{Cancel, SelectDown, SelectFirst, SelectLast, SelectUp},
+    },
+    canvas, div, fill, linear_color_stop, linear_gradient, point,
+    prelude::FluentBuilder as _,
+    px, size,
 };
 
 use super::{
-    ElementSize, astryx_values,
+    ElementSize, PopoverAlignment, PopoverPlacement, astryx_values, drop_shadows,
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon},
     keyboard_hint::KeyboardHint,
+    padding_box,
+    popover::{Placed, anchor, place, toward},
+    tooltip::entrance,
 };
 use crate::{
     AstryxStyled as _,
     container::{self, Container},
-    fade::current_backdrop,
+    fade::{self, current_backdrop},
     i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _, FontStack, shadows},
 };
@@ -152,6 +163,121 @@ impl Tab {
     }
 }
 
+/// One option of a [`TabMenu`].
+pub struct TabMenuOption {
+    value: SharedString,
+    label: SharedString,
+    icon: Option<AnyElement>,
+    glyph: Option<Glyph>,
+}
+
+impl TabMenuOption {
+    /// An option; `value` is what [`TabList::on_change`] reports when it is
+    /// picked, `label` shows in the menu, and on the menu's trigger while
+    /// the option is selected.
+    pub fn new(value: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
+        Self {
+            value: value.into(),
+            label: label.into(),
+            icon: None,
+            glyph: None,
+        }
+    }
+
+    /// Drawn before the label in a 1rem box, in the secondary icon color.
+    #[must_use]
+    pub fn icon(mut self, icon: impl IntoElement) -> Self {
+        self.icon = Some(icon.into_any_element());
+        self.glyph = None;
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub fn icon_named(mut self, name: &str) -> Self {
+        self.glyph = Glyph::by_name(name);
+        self.icon = None;
+        self
+    }
+}
+
+/// Astryx's `TabMenu`: a trigger among a [`TabList`]'s tabs that opens a
+/// menu of more of them, for a curated group of extra options rather than a
+/// strip that scrolls.
+///
+/// The trigger shows the menu's label, or the selected option's label in
+/// the selected tab's weight and color, with the underline, while one of its
+/// options is selected. It is one of the list's stops: the arrow keys reach
+/// it, and a click, Enter or Space opens the menu with focus on its first
+/// option. In the menu the arrow keys, Home and End move between options,
+/// Enter, Space or a click picks one (reported through
+/// [`TabList::on_change`], as a tab's value), and Escape, Tab or a click
+/// outside close it; focus then goes back to the trigger.
+pub struct TabMenu {
+    label: SharedString,
+    options: Vec<TabMenuOption>,
+}
+
+impl TabMenu {
+    /// A menu; `label` is the trigger's text while none of its options is
+    /// selected, the menu's heading and its accessible name.
+    pub fn new(label: impl Into<SharedString>) -> Self {
+        Self {
+            label: label.into(),
+            options: Vec::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn option(mut self, option: TabMenuOption) -> Self {
+        self.options.push(option);
+        self
+    }
+
+    #[must_use]
+    pub fn options(mut self, options: impl IntoIterator<Item = TabMenuOption>) -> Self {
+        self.options.extend(options);
+        self
+    }
+
+    fn selected(&self, value: Option<&SharedString>) -> Option<&TabMenuOption> {
+        value.and_then(|value| self.options.iter().find(|option| &option.value == value))
+    }
+}
+
+/// A stop of a [`TabList`], in order.
+enum Entry {
+    Tab(Tab),
+    Menu(TabMenu),
+}
+
+impl Entry {
+    /// Whether the entry holds the selection when `value` is selected: its
+    /// tab, or a menu with that option.
+    fn holds(&self, value: &SharedString) -> bool {
+        match self {
+            Entry::Tab(tab) => &tab.value == value,
+            Entry::Menu(menu) => menu.options.iter().any(|option| &option.value == value),
+        }
+    }
+
+    fn disabled(&self) -> bool {
+        matches!(self, Entry::Tab(tab) if tab.disabled)
+    }
+
+    /// The label the entry shows, if any.
+    fn text(&self, value: Option<&SharedString>) -> Option<SharedString> {
+        match self {
+            Entry::Tab(tab) => {
+                (!tab.label_hidden && !tab.label.is_empty()).then(|| tab.label.clone())
+            }
+            Entry::Menu(menu) => Some(
+                menu.selected(value)
+                    .map_or_else(|| menu.label.clone(), |option| option.label.clone()),
+            ),
+        }
+    }
+}
 /// An Astryx tab list: a row of tabs, one selected and underlined, for
 /// switching between views. It is one Tab stop; the arrow keys, Home and End
 /// move between its tabs, and Enter or Space picks the focused one.
@@ -173,7 +299,7 @@ pub struct TabList {
     id: ElementId,
     label: Option<SharedString>,
     value: Option<SharedString>,
-    tabs: Vec<Tab>,
+    entries: Vec<Entry>,
     size: ElementSize,
     layout: TabListLayout,
     divider: bool,
@@ -189,7 +315,7 @@ impl TabList {
             id: id.into(),
             label: None,
             value: None,
-            tabs: Vec::new(),
+            entries: Vec::new(),
             size: ElementSize::default(),
             layout: TabListLayout::default(),
             divider: false,
@@ -208,8 +334,8 @@ impl TabList {
         self
     }
 
-    /// The selected tab's value. With none, or a value no tab has, nothing
-    /// is selected.
+    /// The selected tab's or menu option's value. With none, or a value no
+    /// tab or option has, nothing is selected.
     #[must_use]
     pub fn value(mut self, value: impl Into<SharedString>) -> Self {
         self.value = Some(value.into());
@@ -218,13 +344,20 @@ impl TabList {
 
     #[must_use]
     pub fn tab(mut self, tab: Tab) -> Self {
-        self.tabs.push(tab);
+        self.entries.push(Entry::Tab(tab));
         self
     }
 
     #[must_use]
     pub fn tabs(mut self, tabs: impl IntoIterator<Item = Tab>) -> Self {
-        self.tabs.extend(tabs);
+        self.entries.extend(tabs.into_iter().map(Entry::Tab));
+        self
+    }
+
+    /// A [`TabMenu`] after the tabs and menus added so far.
+    #[must_use]
+    pub fn menu(mut self, menu: TabMenu) -> Self {
+        self.entries.push(Entry::Menu(menu));
         self
     }
 
@@ -304,9 +437,9 @@ struct StripScroll {
     handle: ScrollHandle,
     /// The selected value it last scrolled into view, once it has drawn.
     revealed: Option<Option<SharedString>>,
-    /// The tab that had focus when it last drew; a tab taking focus is
+    /// The stop that had focus when it last drew; a stop taking focus is
     /// scrolled into view.
-    focused: Option<SharedString>,
+    focused: Option<ElementId>,
     /// The strip's width when it last drew: a list that narrows scrolls its
     /// selected tab back into view.
     width: Option<Pixels>,
@@ -405,25 +538,31 @@ impl RenderOnce for TabList {
             window.request_animation_frame();
         }
 
-        let ids: Vec<ElementId> = self
-            .tabs
+        let entries = self.entries;
+        let ids: Vec<ElementId> = entries
             .iter()
-            .map(|tab| ElementId::Name(format!("{}-{}", self.id, tab.value).into()))
+            .enumerate()
+            .map(|(i, entry)| match entry {
+                Entry::Tab(tab) => ElementId::Name(format!("{}-{}", self.id, tab.value).into()),
+                Entry::Menu(_) => ElementId::Name(format!("{}-menu-{i}", self.id).into()),
+            })
             .collect();
         let handles: Vec<FocusHandle> = ids
             .iter()
             .map(|id| tab_focus(&self.id, id, window, cx))
             .collect();
-        let selected = self
+        let held = self
             .value
             .as_ref()
-            .and_then(|value| self.tabs.iter().position(|tab| &tab.value == value));
+            .and_then(|value| entries.iter().position(|entry| entry.holds(value)));
+        // Astryx scrolls a selected tab into view, not a menu holding the
+        // selection (`TabList.tsx` reveals `[data-tab-value]` stops).
+        let selected = held.filter(|&i| matches!(entries[i], Entry::Tab(_)));
         let focused = handles.iter().position(|handle| handle.is_focused(window));
-        let ring_shown = self
-            .tabs
+        let ring_shown = entries
             .iter()
             .zip(&handles)
-            .any(|(tab, handle)| !tab.disabled && is_focus_visible(handle, window));
+            .any(|(entry, handle)| !entry.disabled() && is_focus_visible(handle, window));
         let hint = KeyboardHint::new(
             &self.id,
             true,
@@ -459,12 +598,12 @@ impl RenderOnce for TabList {
                 furthest: 0.0,
                 glide: None,
             });
-            let focused_value = focused.map(|i| self.tabs[i].value.clone());
+            let focused_id = focused.map(|i| ids[i].clone());
             let value = self.value.clone();
             let (reveal, gliding) = state.update(cx, |s, _| {
                 let mut reveal = None;
-                if s.focused != focused_value {
-                    s.focused = focused_value;
+                if s.focused != focused_id {
+                    s.focused = focused_id;
                     reveal = focused;
                 }
                 if s.revealed.as_ref() != Some(&value) {
@@ -487,20 +626,26 @@ impl RenderOnce for TabList {
             }
             (state, reveal)
         });
-        let slots: Slots = Rc::new(RefCell::new(vec![None; self.tabs.len()]));
+        let slots: Slots = Rc::new(RefCell::new(vec![None; entries.len()]));
         let edges = Rc::new(Cell::new([false; 2]));
 
-        let cells: Vec<Option<f32>> = self
-            .tabs
+        let texts: Vec<Option<SharedString>> = entries
             .iter()
-            .map(|tab| {
-                (!tab.label_hidden && !tab.label.is_empty()).then(|| {
-                    let width_at = |w| advance(&tab.label, &font, label_style, w, window);
-                    width_at(t.font.weight.normal).max(width_at(t.font.weight.semibold))
+            .map(|entry| entry.text(self.value.as_ref()))
+            .collect();
+        let cells: Vec<Option<f32>> = texts
+            .iter()
+            .map(|text| {
+                text.as_ref().map(|text| {
+                    let width_at = |w| advance(text, &font, label_style, w, window);
+                    let width =
+                        width_at(t.font.weight.normal).max(width_at(t.font.weight.semibold));
+                    // Chrome sizes inline content in layout units (1/64px),
+                    // rounding a text's advance up to one.
+                    (width * 64.0 - 1e-3).ceil() / 64.0
                 })
             })
-            .collect();
-        // Chrome lays each label out at its exact advance and snaps edges to
+            .collect(); // Chrome lays each label out at its exact advance and snaps edges to
         // device pixels where they fall along the row. A label cell here
         // takes the width between its edges so snapped, so the rounding does
         // not add up along the row, unless the tabs fill the list and are
@@ -530,23 +675,24 @@ impl RenderOnce for TabList {
             })
             .unzip();
 
-        let count = self.tabs.len();
-        let tabs: Vec<AnyElement> = self
-            .tabs
+        let count = entries.len();
+        let tabs: Vec<AnyElement> = entries
             .into_iter()
             .zip(ids.into_iter().zip(handles))
-            .zip(cells)
+            .zip(cells.into_iter().zip(texts))
             .enumerate()
-            .map(|(i, ((tab, (id, handle)), cell))| {
-                let is_selected = selected == Some(i);
-                // How selected the tab looks, 0 to 1, while the fade runs.
+            .map(|(i, ((entry, (id, handle)), (cell, text)))| {
+                let is_selected = held == Some(i);
+                // How selected the entry looks, 0 to 1, while the fade runs.
                 let shown = match &fading {
+                    // A menu moving between its own options stays selected.
+                    Some((Some(previous), _)) if is_selected && entry.holds(previous) => 1.0,
                     Some((_, p)) if is_selected => *p,
-                    Some((Some(previous), p)) if *previous == tab.value => 1.0 - p,
+                    Some((Some(previous), p)) if entry.holds(previous) => 1.0 - p,
                     _ => f32::from(u8::from(is_selected)),
                 };
                 let focus = ControlFocus {
-                    visible: !tab.disabled && is_focus_visible(&handle, window),
+                    visible: !entry.disabled() && is_focus_visible(&handle, window),
                     handle,
                 };
                 let weight = if is_selected {
@@ -554,105 +700,138 @@ impl RenderOnce for TabList {
                 } else {
                     t.font.weight.normal
                 };
-                let on_change = self.on_change.clone();
-                let group = hover_group("tab", &id);
-                let icon = if is_selected {
-                    tab.selected_icon.or(tab.icon)
-                } else {
-                    tab.icon
-                };
-                let label = cell.map(|(cell, snapped, shift)| {
-                    // Astryx sizes the label by a hidden semibold copy, so
-                    // selecting a tab does not change its width, and centers
-                    // the text in it. The cell takes the wider weight's exact
-                    // advance; the text is offset by exact advances too, as
-                    // GPUI rounds a text element's width up to a pixel.
-                    let shown = advance(&tab.label, &font, label_style, weight, window);
-                    div()
-                        .w(px(snapped))
-                        .pl(px(((cell - shown) / 2.0 - shift).max(0.0)))
-                        .child(tab.label.clone())
-                });
-                let value = tab.value;
-                let tab = gpui::base::Tab::new(id.clone())
-                    .selected(is_selected)
-                    .disabled(tab.disabled)
-                    .accessibility_label(tab.label)
-                    .set_position(i + 1, count)
-                    .relative()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(t.space.s1))
-                    .px(px(t.space.s3))
-                    .min_h(px(element))
-                    .rounded(px(radius))
-                    .whitespace_nowrap()
-                    .type_style(&TypeStyle {
-                        weight,
-                        ..label_style
-                    })
-                    .text_color(c.text_secondary.mix(c.text_primary, shown).hsla())
-                    .map(|this| {
-                        if fill {
-                            this.flex_1()
+                let label = cell
+                    .zip(text.clone())
+                    .map(|((cell, snapped, shift), text)| {
+                        // Astryx sizes the label by a hidden semibold copy, so
+                        // selecting a tab does not change its width, and centers
+                        // the text in it. The cell takes the wider weight's exact
+                        // advance; the text is offset by exact advances too, as
+                        // GPUI rounds a text element's width up to a pixel.
+                        let shown = advance(&text, &font, label_style, weight, window);
+                        div()
+                            .w(px(snapped))
+                            .pl(px(((cell - shown) / 2.0 - shift).max(0.0)))
+                            .child(text)
+                    });
+                let measure_hint = (focused == Some(i)).then(|| hint.measure().into_any_element());
+                let element = match entry {
+                    Entry::Tab(tab) => {
+                        let on_change = self.on_change.clone();
+                        let group = hover_group("tab", &id);
+                        let icon = if is_selected {
+                            tab.selected_icon.or(tab.icon)
                         } else {
-                            this.flex_shrink_0()
-                        }
-                    })
-                    .when(!tab.disabled, |this| {
-                        this.group(group.clone()).cursor_pointer()
-                    })
-                    .when_some(on_change, |this, on_change| {
-                        this.on_click(move |_, window, cx| on_change(&value, window, cx))
-                    })
-                    .when_some(icon, |this, icon| {
-                        this.child(
-                            div()
-                                .flex()
-                                .flex_none()
-                                .items_center()
-                                .justify_center()
-                                .size(px(icon_size))
-                                .child(icon),
-                        )
-                    })
-                    .children(label)
-                    .when_some(tab.end_content, |this, end| {
-                        this.child(div().flex().flex_none().items_center().child(end))
-                    })
-                    // The hover and pressed overlays sit over the label, as
-                    // Astryx's positioned layer paints over it.
-                    .when(!tab.disabled, |this| {
-                        let (hover, pressed) = (c.overlay_hover, c.overlay_pressed);
-                        this.child(
-                            div()
-                                .id(ElementId::Name(format!("{id}-overlay").into()))
-                                .absolute()
-                                .inset_0()
-                                .rounded(px(radius))
-                                .group_hover(group.clone(), move |s| s.bg(hover.hsla()))
-                                .group_active(group, move |s| s.bg(pressed.hsla())),
-                        )
-                    })
-                    .when(shown > 0.0, |this| {
-                        this.child(indicator(c.accent, shown, drop, t.space.s3, t.radius.full))
-                    })
-                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
-                    .when(focused == Some(i), |this| this.child(hint.measure()));
+                            tab.icon
+                        };
+                        let value = tab.value;
+                        gpui::base::Tab::new(id.clone())
+                            .selected(is_selected)
+                            .disabled(tab.disabled)
+                            .accessibility_label(tab.label)
+                            .set_position(i + 1, count)
+                            .relative()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(t.space.s1))
+                            .px(px(t.space.s3))
+                            .min_h(px(element))
+                            .rounded(px(radius))
+                            .whitespace_nowrap()
+                            .type_style(&TypeStyle {
+                                weight,
+                                ..label_style
+                            })
+                            .text_color(c.text_secondary.mix(c.text_primary, shown).hsla())
+                            .map(|this| {
+                                if fill {
+                                    this.flex_1()
+                                } else {
+                                    this.flex_shrink_0()
+                                }
+                            })
+                            .when(!tab.disabled, |this| {
+                                this.group(group.clone()).cursor_pointer()
+                            })
+                            .when_some(on_change, |this, on_change| {
+                                this.on_click(move |_, window, cx| on_change(&value, window, cx))
+                            })
+                            .when_some(icon, |this, icon| {
+                                this.child(
+                                    div()
+                                        .flex()
+                                        .flex_none()
+                                        .items_center()
+                                        .justify_center()
+                                        .size(px(icon_size))
+                                        .child(icon),
+                                )
+                            })
+                            .children(label)
+                            .when_some(tab.end_content, |this, end| {
+                                this.child(div().flex().flex_none().items_center().child(end))
+                            })
+                            // The hover and pressed overlays sit over the label,
+                            // as Astryx's positioned layer paints over it.
+                            .when(!tab.disabled, |this| {
+                                let (hover, pressed) = (c.overlay_hover, c.overlay_pressed);
+                                this.child(
+                                    div()
+                                        .id(ElementId::Name(format!("{id}-overlay").into()))
+                                        .absolute()
+                                        .inset_0()
+                                        .rounded(px(radius))
+                                        .group_hover(group.clone(), move |s| s.bg(hover.hsla()))
+                                        .group_active(group, move |s| s.bg(pressed.hsla())),
+                                )
+                            })
+                            .when(shown > 0.0, |this| {
+                                this.child(indicator(
+                                    c.accent,
+                                    shown,
+                                    drop,
+                                    t.space.s3,
+                                    t.radius.full,
+                                ))
+                            })
+                            .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
+                            .children(measure_hint)
+                            .into_any_element()
+                    }
+                    Entry::Menu(menu) => menu_trigger(
+                        MenuTrigger {
+                            id,
+                            name: text.unwrap_or_default(),
+                            menu,
+                            focus,
+                            label,
+                            value: self.value.clone(),
+                            on_change: self.on_change.clone(),
+                            selected: is_selected,
+                            shown,
+                            weight,
+                            position: (i + 1, count),
+                            element,
+                            drop,
+                            hint: measure_hint,
+                        },
+                        window,
+                        cx,
+                    ),
+                };
                 if scrolls {
                     Measured {
-                        child: tab.into_any_element(),
+                        child: element,
                         slots: slots.clone(),
                         index: i,
                     }
                     .into_any_element()
                 } else {
-                    tab.into_any_element()
+                    element
                 }
             })
             .collect();
-
         let tab_strip = gpui::base::Tabs::new(self.id.clone())
             .aria_label(label)
             .capture_key_down(hint.on_key_down())
@@ -802,6 +981,448 @@ impl RenderOnce for TabList {
     }
 }
 
+/// The key context of an open [`TabMenu`]'s options.
+const MENU_CONTEXT: &str = "TabMenu";
+
+pub(crate) fn init(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("up", SelectUp, Some(MENU_CONTEXT)),
+        KeyBinding::new("down", SelectDown, Some(MENU_CONTEXT)),
+        KeyBinding::new("home", SelectFirst, Some(MENU_CONTEXT)),
+        KeyBinding::new("end", SelectLast, Some(MENU_CONTEXT)),
+        KeyBinding::new("escape", Cancel, Some(MENU_CONTEXT)),
+        // Tab closes the menu (APG menu button): it reaches the key handler.
+        KeyBinding::new("tab", NoAction, Some(MENU_CONTEXT)),
+        KeyBinding::new("shift-tab", NoAction, Some(MENU_CONTEXT)),
+    ]);
+}
+
+/// What a [`TabMenu`] keeps across frames.
+#[derive(Default)]
+struct MenuOpen {
+    open: bool,
+    /// Whether the first option takes focus once the menu renders.
+    focus_first: bool,
+    /// Registers the menu as a popup opened from inside any popover the list
+    /// sits in, so a press in it is not a press outside that popover.
+    layer: Option<DeferredPopover>,
+}
+
+fn set_open(state: &Entity<MenuOpen>, open: bool, window: &mut Window, cx: &mut App) {
+    state.update(cx, |menu, cx| {
+        menu.open = open;
+        menu.focus_first = open;
+        menu.layer = open.then(|| GlobalState::register_deferred_popover(cx));
+    });
+    window.refresh();
+}
+
+/// Closes the menu and gives focus back to its trigger, however it closes
+/// (Astryx's `onHide`).
+fn close_menu(state: &Entity<MenuOpen>, trigger: &FocusHandle, window: &mut Window, cx: &mut App) {
+    set_open(state, false, window, cx);
+    window.focus(trigger, cx);
+}
+
+/// What a [`TabMenu`]'s trigger is drawn from.
+struct MenuTrigger {
+    id: ElementId,
+    /// Its accessible name: the label it shows.
+    name: SharedString,
+    menu: TabMenu,
+    focus: ControlFocus,
+    label: Option<Div>,
+    /// The list's selected value.
+    value: Option<SharedString>,
+    on_change: Option<ChangeHandler>,
+    selected: bool,
+    /// How selected it looks, 0 to 1, while the list's fade runs.
+    shown: f32,
+    weight: f32,
+    position: (usize, usize),
+    element: f32,
+    drop: f32,
+    hint: Option<AnyElement>,
+}
+
+/// A [`TabMenu`]'s trigger (`TabMenu.tsx`), with its menu below it while
+/// open. Unlike a tab it shows no pressed overlay, and its underline, in
+/// the primary icon color, shows at once rather than fading.
+fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyElement {
+    let MenuTrigger {
+        id,
+        name,
+        menu,
+        focus,
+        label,
+        value,
+        on_change,
+        selected,
+        shown,
+        weight,
+        position,
+        element,
+        drop,
+        hint,
+    } = parts;
+    let layer = ElementId::NamedChild(Arc::new(id.clone()), "layer".into());
+    let state = window.use_keyed_state(layer.clone(), cx, |_, _| MenuOpen::default());
+    let open = state.read(cx).open;
+    // Astryx renders the menu without an `offset`: flush with the trigger.
+    let gap = 0.0;
+    let placed = place(
+        &layer,
+        PopoverPlacement::Below,
+        PopoverAlignment::Start,
+        gap,
+        window,
+        cx,
+    );
+    if !open {
+        entrance(layer.clone(), false, gap, window, cx);
+    }
+    let trigger_focus = focus.handle.clone();
+    let content = open.then(|| {
+        dropdown(
+            Dropdown {
+                id: layer.clone(),
+                menu,
+                value,
+                on_change,
+                state: state.clone(),
+                trigger: trigger_focus,
+                placed: placed.clone(),
+                gap,
+            },
+            window,
+            cx,
+        )
+    });
+
+    let icons = &cx.theme().astryx().icons;
+    let t = cx.tokens();
+    let c = &t.color;
+    let radius = t.radius.element;
+    let rem = f32::from(window.rem_size());
+    let group = hover_group("tab", &id);
+    let hover = c.overlay_hover;
+    // The popup sits inside the tab, over it, rather than around it: the
+    // tab's focus handle stays keyed where `tab_focus` finds it.
+    let popup = Popup::new(
+        layer,
+        div()
+            .relative()
+            .size_full()
+            .child(placed.measure_trigger(open)),
+    )
+    .anchor(anchor(PopoverPlacement::Below, PopoverAlignment::Start))
+    .offset(px(gap))
+    .absolute()
+    .inset_0()
+    .when_some(placed.boundary, Popup::boundary)
+    .when_some(content, Popup::content);
+    gpui::base::Tab::new(id.clone())
+        .selected(selected)
+        .accessibility_label(name)
+        .set_position(position.0, position.1)
+        .relative()
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .justify_center()
+        .gap(px(t.space.s1))
+        .px(px(t.space.s3))
+        .min_h(px(element))
+        .rounded(px(radius))
+        .whitespace_nowrap()
+        .type_style(&TypeStyle {
+            weight,
+            ..t.text.label
+        })
+        .text_color(c.text_secondary.mix(c.text_primary, shown).hsla())
+        .group(group.clone())
+        .cursor_pointer()
+        .on_click(move |_: &ClickEvent, window, cx| {
+            let open = state.read(cx).open;
+            set_open(&state, !open, window, cx);
+        })
+        .children(label)
+        .child(
+            // The icon sits at the box's top, centered across it as a
+            // button centers its inline content: off center where a
+            // theme's spacing makes the box taller than the icon.
+            div()
+                .flex()
+                .flex_none()
+                .justify_center()
+                .size(px(t.space.s4))
+                .child(current_color_icon(
+                    Glyph::ChevronDown.of(icons),
+                    rem,
+                    if open { 180.0 } else { 0.0 },
+                )),
+        )
+        .child(
+            div()
+                .id(ElementId::Name(format!("{id}-overlay").into()))
+                .absolute()
+                .inset_0()
+                .rounded(px(radius))
+                .group_hover(group, move |s| s.bg(hover.hsla())),
+        )
+        .when(selected, |this| {
+            this.child(indicator(
+                c.icon_primary,
+                1.0,
+                drop,
+                t.space.s3,
+                t.radius.full,
+            ))
+        })
+        .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
+        .children(hint)
+        .child(popup)
+        .into_any_element()
+}
+
+/// What an open [`TabMenu`]'s menu is drawn from.
+struct Dropdown {
+    id: ElementId,
+    menu: TabMenu,
+    value: Option<SharedString>,
+    on_change: Option<ChangeHandler>,
+    state: Entity<MenuOpen>,
+    trigger: FocusHandle,
+    placed: Placed,
+    gap: f32,
+}
+
+/// An open [`TabMenu`]'s menu: a popover surface below the trigger with the
+/// menu's label as a heading over its options.
+fn dropdown(parts: Dropdown, window: &mut Window, cx: &mut App) -> AnyElement {
+    let Dropdown {
+        id,
+        menu,
+        value,
+        on_change,
+        state,
+        trigger,
+        placed,
+        gap,
+    } = parts;
+    let named = |name: String| ElementId::NamedChild(Arc::new(id.clone()), name.into());
+    let keyed = |id: ElementId, window: &mut Window, cx: &mut App| {
+        window
+            .use_keyed_state(id, cx, |_, cx| cx.focus_handle().tab_stop(false))
+            .read(cx)
+            .clone()
+    };
+    let list_focus = keyed(named("list".into()), window, cx);
+    let options: Rc<Vec<FocusHandle>> = Rc::new(
+        (0..menu.options.len())
+            .map(|k| keyed(named(format!("option-{k}")), window, cx))
+            .collect(),
+    );
+    if state.read(cx).focus_first {
+        state.update(cx, |menu, _| menu.focus_first = false);
+        let first = options.first().unwrap_or(&list_focus).clone();
+        window.defer(cx, move |window, cx| window.focus(&first, cx));
+    }
+    let close: Rc<dyn Fn(&mut Window, &mut App)> = {
+        let state = state.clone();
+        Rc::new(move |window, cx| close_menu(&state, &trigger, window, cx))
+    };
+    // Astryx's `useListFocus`: the arrows wrap, Home and End go to the ends.
+    let go = |pick: fn(Option<usize>, usize) -> usize| {
+        let options = options.clone();
+        move |window: &mut Window, cx: &mut App| {
+            let count = options.len();
+            if count > 0 {
+                let current = options.iter().position(|focus| focus.is_focused(window));
+                window.focus(&options[pick(current, count)], cx);
+            }
+        }
+    };
+    let next = go(|current, count| current.map_or(0, |i| (i + 1) % count));
+    let previous = go(|current, count| current.map_or(count - 1, |i| (i + count - 1) % count));
+    let first = go(|_, _| 0);
+    let last = go(|_, count| count - 1);
+    let (escape, tab) = (close.clone(), close.clone());
+    // A press on the trigger toggles the menu itself.
+    let press_out = {
+        let (close, geometry) = (close.clone(), placed.geometry.clone());
+        move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+            let on_trigger = geometry
+                .read(cx)
+                .trigger
+                .is_some_and(|bounds| bounds.contains(&event.position));
+            if !on_trigger {
+                close(window, cx);
+            }
+        }
+    };
+
+    let entering = entrance(id.clone(), true, gap, window, cx);
+    let toward = toward(placed.side, cx);
+    let font = cx.theme().body_font().clone();
+    let icons = &cx.theme().astryx().icons;
+    let t = cx.tokens();
+    let c = &t.color;
+    let rem = f32::from(window.rem_size());
+    let radius = t.radius.container;
+    let room = window.viewport_size().width - px(2.0 * t.space.s4);
+    let (inset, outset): (Vec<_>, Vec<_>) = shadows(t.shadow.low)
+        .into_iter()
+        .partition(|shadow| shadow.inset);
+    let hover = c.overlay_hover;
+    let rows: Vec<AnyElement> = menu
+        .options
+        .into_iter()
+        .zip(options.iter().cloned())
+        .enumerate()
+        .map(|(k, (option, handle))| {
+            let is_selected = value.as_ref() == Some(&option.value);
+            let focus = ControlFocus {
+                visible: is_focus_visible(&handle, window),
+                handle,
+            };
+            let pick = {
+                let (on_change, close, value) = (on_change.clone(), close.clone(), option.value);
+                move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                    if let Some(on_change) = &on_change {
+                        on_change(&value, window, cx);
+                    }
+                    close(window, cx);
+                }
+            };
+            gpui::base::Button::new(named(format!("option-{k}-row")))
+                .role(Role::MenuItemRadio)
+                .track_focus(&focus.handle)
+                // Options are reached with the arrow keys, never Tab.
+                .tab_stop(false)
+                .accessibility_label(option.label.clone())
+                .relative()
+                .w_full()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap(px(t.space.s2))
+                .py(px(t.space.s2))
+                .px(px(t.space.s3))
+                .rounded(px(t.radius.element))
+                .type_style(&TypeStyle {
+                    weight: if is_selected {
+                        t.font.weight.medium
+                    } else {
+                        t.font.weight.normal
+                    },
+                    ..t.text.label
+                })
+                .text_color(c.text_primary.hsla())
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover.hsla()))
+                .on_click(pick)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(t.space.s2))
+                        .when_some(
+                            option.icon.or_else(|| {
+                                option.glyph.map(|g| {
+                                    current_color_icon(g.of(icons), rem, 0.0).into_any_element()
+                                })
+                            }),
+                            |this, icon| {
+                                this.child(
+                                    div()
+                                        .flex()
+                                        .flex_none()
+                                        .items_center()
+                                        .justify_center()
+                                        .size(px(rem))
+                                        .text_color(c.icon_secondary.hsla())
+                                        .child(icon),
+                                )
+                            },
+                        )
+                        .child(option.label),
+                )
+                .when(is_selected, |this| {
+                    this.child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .text_color(c.accent.hsla())
+                            .child(current_color_icon(Glyph::Check.of(icons), rem, 0.0)),
+                    )
+                })
+                .children(focus.ring(t, t.focus.outline_color, t.radius.element, 0.0))
+                .into_any_element()
+        })
+        .collect();
+    let list = div()
+        .id(named("list".into()))
+        .track_focus(&list_focus)
+        .role(Role::Menu)
+        .aria_label(menu.label.clone())
+        .key_context(MENU_CONTEXT)
+        .on_action(move |_: &SelectDown, window, cx| next(window, cx))
+        .on_action(move |_: &SelectUp, window, cx| previous(window, cx))
+        .on_action(move |_: &SelectFirst, window, cx| first(window, cx))
+        .on_action(move |_: &SelectLast, window, cx| last(window, cx))
+        .on_action(move |_: &Cancel, window, cx| escape(window, cx))
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            let keystroke = &event.keystroke;
+            let modifiers = &keystroke.modifiers;
+            if keystroke.key == "tab" && !(modifiers.control || modifiers.alt || modifiers.platform)
+            {
+                tab(window, cx);
+                cx.stop_propagation();
+            }
+        })
+        .flex()
+        .flex_col()
+        .gap(px(t.space.s0_5))
+        .p(px(t.space.s1))
+        .child(
+            div()
+                .py(px(t.space.s1))
+                .px(px(t.space.s3))
+                .type_style(&TypeStyle {
+                    weight: t.font.weight.semibold,
+                    ..t.text.supporting
+                })
+                .text_color(c.text_secondary.hsla())
+                .child(menu.label),
+        )
+        .children(rows);
+    div()
+        .id(named("surface".into()))
+        .relative()
+        .left(px(toward.0 * entering.step))
+        .top(px(toward.1 * entering.step))
+        .when(entering.opacity < 1.0, |this| {
+            this.opacity(entering.opacity)
+        })
+        .flex()
+        .flex_col()
+        .rounded(px(radius))
+        .bg(c.background_popover.hsla())
+        .max_w(room)
+        .font_stack(&font)
+        .on_mouse_down_out(press_out)
+        .when(!outset.is_empty(), |this| {
+            this.child(drop_shadows(outset, [radius; 4], 0.0))
+        })
+        // Before the options, so the shadow paints under them.
+        .when(!inset.is_empty(), |this| {
+            this.child(padding_box(0.0, [radius; 4]).shadow(inset))
+        })
+        .child(fade::publish_backdrop(c.background_popover, list, cx))
+        .child(placed.measure_layer())
+        .into_any_element()
+}
 /// Scrolls the strip by most of its width toward `direction` (-1 to the
 /// start, 1 to the end): smoothly, as Chrome runs a smooth `scrollBy`,
 /// or at once under reduced motion. A press while one runs extends it.
@@ -1271,16 +1892,32 @@ mod tests {
                 .label_hidden(true)
                 .end_content(div())
                 .disabled(true)])
+            .menu(
+                TabMenu::new("More")
+                    .option(TabMenuOption::new("c", "C").icon(div()))
+                    .options([TabMenuOption::new("d", "D")]),
+            )
             .size(ElementSize::Lg)
             .layout(TabListLayout::Fill)
             .divider(true)
             .on_change(|_, _, _| {});
         assert_eq!(list.label.as_deref(), Some("Sections"));
         assert_eq!(list.value.as_deref(), Some("b"));
-        assert_eq!(list.tabs.len(), 2);
-        assert!(list.tabs[0].icon.is_some() && list.tabs[0].selected_icon.is_some());
-        assert!(list.tabs[1].label_hidden && list.tabs[1].disabled);
-        assert!(list.tabs[1].end_content.is_some());
+        assert_eq!(list.entries.len(), 3);
+        let [Entry::Tab(a), Entry::Tab(b), Entry::Menu(menu)] = &list.entries[..] else {
+            panic!("two tabs, then the menu");
+        };
+        assert!(a.icon.is_some() && a.selected_icon.is_some());
+        assert!(b.label_hidden && b.disabled);
+        assert!(b.end_content.is_some());
+        assert_eq!(menu.label.as_ref(), "More");
+        assert_eq!(menu.options.len(), 2);
+        assert!(menu.options[0].icon.is_some());
+        // The trigger shows the selected option's label, else the menu's.
+        let entry = Entry::Menu(TabMenu::new("More").option(TabMenuOption::new("c", "C")));
+        assert_eq!(entry.text(Some(&"c".into())).as_deref(), Some("C"));
+        assert_eq!(entry.text(Some(&"b".into())).as_deref(), Some("More"));
+        assert!(entry.holds(&"c".into()) && !entry.holds(&"b".into()));
         assert_eq!(list.size, ElementSize::Lg);
         assert_eq!(list.layout, TabListLayout::Fill);
         assert!(list.divider);

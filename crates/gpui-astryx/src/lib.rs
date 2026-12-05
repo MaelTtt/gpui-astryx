@@ -70,10 +70,10 @@ pub use components::{
     SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
     SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
     Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
-    Switch, Tab, TabList, TabListLayout, TabListOverflow, Table, TableBody, TableCell, TableColumn,
-    TableColumnAlign, TableDensity, TableDividers, TableFooter, TableHeader, TableHeaderCell,
-    TableRow, TableRowStatus, TableSortDirection, TableSortEntry, TableTextOverflow,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
+    Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody,
+    TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFooter,
+    TableHeader, TableHeaderCell, TableRow, TableRowStatus, TableSortDirection, TableSortEntry,
+    TableTextOverflow, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
     TooltipFocusTrigger,
 };
 pub use styled::AstryxStyled;

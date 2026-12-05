@@ -203,6 +203,75 @@
        {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
        {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
        {"component": "Tab", "props": {"label": "Members", "value": "members"}}
+     ]},
+    {"name": "menu", "props": {"value": "home"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "TabMenu", "props": {"label": "More", "options": [{"value": "settings", "label": "Settings"}, {"value": "billing", "label": "Billing"}, {"value": "security", "label": "Security"}]}}
+     ]},
+    {"name": "menu-selected", "props": {"value": "billing"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "TabMenu", "props": {"label": "More", "options": [{"value": "settings", "label": "Settings"}, {"value": "billing", "label": "Billing"}, {"value": "security", "label": "Security"}]}}
+     ]},
+    {"name": "menu-sm", "props": {"value": "billing", "size": "sm"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "TabMenu", "props": {"label": "More", "options": [{"value": "settings", "label": "Settings"}, {"value": "billing", "label": "Billing"}, {"value": "security", "label": "Security"}]}}
+     ]},
+    {"name": "menu-lg-divider", "props": {"value": "home", "size": "lg", "hasDivider": true},
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "TabMenu", "props": {"label": "More", "options": [{"value": "settings", "label": "Settings"}, {"value": "billing", "label": "Billing"}, {"value": "security", "label": "Security"}]}}
+     ]},
+    {"name": "menu-hover", "props": {"value": "home"}, "state": "hover", "pointer": [24, 16],
+     "children": [
+       {"component": "TabMenu", "props": {"label": "More", "options": [{"value": "settings", "label": "Settings"}, {"value": "billing", "label": "Billing"}, {"value": "security", "label": "Security"}]}},
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}}
+     ]},
+    {"name": "menu-pressed", "props": {"value": "home"}, "state": "pressed", "pointer": [24, 16],
+     "children": [
+       {"component": "TabMenu", "props": {"label": "More", "options": [{"value": "settings", "label": "Settings"}, {"value": "billing", "label": "Billing"}, {"value": "security", "label": "Security"}]}},
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}}
+     ]},
+    {"name": "menu-focus", "props": {"value": ""}, "state": "focus", "keys": ["Escape"],
+     "children": [
+       {"component": "TabMenu", "props": {"label": "More", "options": [{"value": "settings", "label": "Settings"}, {"value": "billing", "label": "Billing"}, {"value": "security", "label": "Security"}]}},
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}}
+     ]},
+    {"name": "menu-focus-selected", "props": {"value": "billing"}, "state": "focus", "keys": ["End", "Escape"],
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "TabMenu", "props": {"label": "More", "options": [{"value": "settings", "label": "Settings"}, {"value": "billing", "label": "Billing"}, {"value": "security", "label": "Security"}]}}
+     ]},
+    {"name": "menu-open", "props": {"value": ""}, "overlay": true, "state": "focus", "keys": ["Escape", "Enter"],
+     "children": [
+       {"component": "TabMenu", "props": {"label": "More", "options": [{"value": "settings", "label": "Settings", "icon": "search"}, {"value": "billing", "label": "Billing", "icon": "info"}, {"value": "security", "label": "Security", "icon": "check"}]}},
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}}
+     ]},
+    {"name": "menu-open-selected", "props": {"value": "billing"}, "overlay": true, "state": "focus", "keys": ["End", "Escape", "Enter"],
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home"}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+       {"component": "TabMenu", "props": {"label": "More", "options": [{"value": "settings", "label": "Settings", "icon": "search"}, {"value": "billing", "label": "Billing", "icon": "info"}, {"value": "security", "label": "Security", "icon": "check"}]}}
+     ]},
+    {"name": "menu-overflow", "props": {"value": "overview"}, "width": 240,
+     "children": [
+       {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+       {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+       {"component": "Tab", "props": {"label": "Billing plans", "value": "billing"}},
+       {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+       {"component": "Tab", "props": {"label": "Integrations", "value": "integrations"}},
+       {"component": "TabMenu", "props": {"label": "More", "options": [{"value": "settings", "label": "Settings"}, {"value": "billing", "label": "Billing"}, {"value": "security", "label": "Security"}]}}
      ]}
   ]
 }

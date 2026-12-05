@@ -28,10 +28,11 @@ use gpui_astryx::{
     SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
     SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
     SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList,
-    TabListLayout, TabListOverflow, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
-    TableDensity, TableDividers, TableFooter, TableHeader, TableHeaderCell, TableRow,
-    TableRowStatus, TableSortEntry, TableTextOverflow, TableVerticalAlign, Text, TextArea,
-    TextColor, TextInput, TextRole, Tooltip, TooltipFocusTrigger,
+    TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFooter, TableHeader,
+    TableHeaderCell, TableRow, TableRowStatus, TableSortEntry, TableTextOverflow,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
+    TooltipFocusTrigger,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -131,6 +132,7 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
         fields::<SegmentedControlItemProps>().to_vec(),
     ));
     supported.push(("Tab", fields::<TabProps>().to_vec()));
+    supported.push(("TabMenu", fields::<TabMenuProps>().to_vec()));
     supported.push(("ListItem", fields::<ListItemProps>().to_vec()));
     supported.push((
         "DropdownMenuItem",
@@ -1115,28 +1117,60 @@ struct TabProps {
     aria_disabled: bool,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TabMenuProps {
+    label: String,
+    options: Vec<TabMenuOptionProps>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TabMenuOptionProps {
+    value: String,
+    label: String,
+    icon: Option<IconProp>,
+}
+
 fn tab_list(
     props: &Map<String, Value>,
     children: &mut Children<'_>,
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: TabListProps = parse(props)?;
-    let mut list = TabList::new(id)
+    let mut list = TabList::new(id.clone())
         .value(p.value)
         .size(p.size.0)
         .layout(p.layout.0)
         .divider(p.has_divider)
         .overflow(p.overflow.0)
         .full_bleed(p.is_full_bleed);
-    for child in children.components()? {
-        if child.component != "Tab" {
-            return Err(format!("a child must be a Tab, got {}", child.component));
-        }
+    for (n, child) in children.components()?.into_iter().enumerate() {
         if child.children.is_some() {
-            return Err("Tab does not take children".into());
+            return Err(format!("{} does not take children", child.component));
         }
-        let tab: TabProps = parse(child.props).map_err(|e| format!("Tab: {e}"))?;
-        list = list.tab(Tab::new(tab.value, tab.label).disabled(tab.aria_disabled));
+        match child.component {
+            "Tab" => {
+                let tab: TabProps = parse(child.props).map_err(|e| format!("Tab: {e}"))?;
+                list = list.tab(Tab::new(tab.value, tab.label).disabled(tab.aria_disabled));
+            }
+            "TabMenu" => {
+                let menu: TabMenuProps = parse(child.props).map_err(|e| format!("TabMenu: {e}"))?;
+                let mut options = Vec::new();
+                for (k, option) in menu.options.into_iter().enumerate() {
+                    let entry = TabMenuOption::new(option.value, option.label);
+                    options.push(match option.icon {
+                        Some(IconProp::Name(name)) => entry.icon_named(&name),
+                        Some(IconProp::Element(el)) => {
+                            entry.icon(el.build(&id, &format!("menu-{n}-icon-{k}"))?)
+                        }
+                        None => entry,
+                    });
+                }
+                list = list.menu(TabMenu::new(menu.label).options(options));
+            }
+            other => return Err(format!("a child must be a Tab or a TabMenu, got {other}")),
+        }
     }
     Ok(list.into_any_element())
 }
@@ -2268,7 +2302,7 @@ impl ElementOrListProp {
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-enum SideNavIconProp {
+enum IconProp {
     Name(String),
     Element(ElementProp),
 }
@@ -2459,8 +2493,8 @@ enum SideNavItemCollapsibleProp {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct SideNavItemProps {
     label: String,
-    icon: Option<SideNavIconProp>,
-    selected_icon: Option<SideNavIconProp>,
+    icon: Option<IconProp>,
+    selected_icon: Option<IconProp>,
     #[serde(default)]
     is_selected: bool,
     #[serde(default)]
@@ -2490,14 +2524,14 @@ fn side_nav_item(
     }
     if let Some(icon) = p.icon {
         item = match icon {
-            SideNavIconProp::Name(name) => item.icon_named(&name),
-            SideNavIconProp::Element(el) => item.icon(el.build(&id, "icon")?),
+            IconProp::Name(name) => item.icon_named(&name),
+            IconProp::Element(el) => item.icon(el.build(&id, "icon")?),
         };
     }
     if let Some(icon) = p.selected_icon {
         item = match icon {
-            SideNavIconProp::Name(name) => item.selected_icon_named(&name),
-            SideNavIconProp::Element(el) => item.selected_icon(el.build(&id, "selected-icon")?),
+            IconProp::Name(name) => item.selected_icon_named(&name),
+            IconProp::Element(el) => item.selected_icon(el.build(&id, "selected-icon")?),
         };
     }
     if let Some(end) = p.end_content {

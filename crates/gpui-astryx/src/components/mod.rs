@@ -72,7 +72,7 @@ pub use table::{
     TableDividers, TableFooter, TableHeader, TableHeaderCell, TableRow, TableRowStatus,
     TableSortDirection, TableSortEntry, TableTextOverflow, TableVerticalAlign,
 };
-pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow};
+pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption};
 pub use text::{Heading, Text, TextColor, TextRole};
 pub use text_area::TextArea;
 pub use text_field::{AutoCapitalize, EnterKeyHint};
@@ -83,6 +83,7 @@ pub use tooltip::{Tooltip, TooltipFocusTrigger};
 pub(crate) fn init(cx: &mut gpui::App) {
     dropdown_menu::init(cx);
     selector::init(cx);
+    tabs::init(cx);
 }
 
 use astryx_tokens::{Color, ComponentStyle, Property, ShadowLayer, Tokens};

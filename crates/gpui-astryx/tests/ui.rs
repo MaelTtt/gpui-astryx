@@ -24,9 +24,9 @@ use gpui_astryx::{
     Selector, SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton,
     SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
     SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, StatefulInteractiveElement as _,
-    Styled as _, Switch, Tab, TabList, TabListOverflow, Table, TableCell, TableColumn, TableRow,
-    TableRowStatus, TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme,
-    Tooltip, VisualTestContext, Window,
+    Styled as _, Switch, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell,
+    TableColumn, TableRow, TableRowStatus, TableSortEntry, TestAppContext, Text, TextArea,
+    TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
     base::Root,
     div, point,
     prelude::FluentBuilder as _,
@@ -972,6 +972,98 @@ fn tab_list(
     }
 }
 
+/// A tab list whose value lives in `value`: Home, then a "More" menu with
+/// Settings and Billing. Reports every pick to `picks`.
+fn tab_menu_list(
+    value: &Rc<RefCell<SharedString>>,
+    picks: &Rc<RefCell<Vec<SharedString>>>,
+) -> impl Fn() -> AnyElement + 'static {
+    let (value, picks) = (value.clone(), picks.clone());
+    move || {
+        let (store, picks) = (value.clone(), picks.clone());
+        TabList::new("sections")
+            .value(value.borrow().clone())
+            .tab(Tab::new("home", "Home"))
+            .menu(
+                TabMenu::new("More")
+                    .option(TabMenuOption::new("settings", "Settings"))
+                    .option(TabMenuOption::new("billing", "Billing")),
+            )
+            .on_change(move |picked, _, _| {
+                *store.borrow_mut() = picked.clone();
+                picks.borrow_mut().push(picked.clone());
+            })
+            .into_any_element()
+    }
+}
+
+/// Whether a surface in the popover background taller than a line of text
+/// shows, once any entrance has run: an open menu's, not the keyboard
+/// hint's.
+fn menu_surface_shown(cx: &mut VisualTestContext) -> bool {
+    wait(cx, 500);
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let background = cx.tokens().color.background_popover.hsla();
+        let tall = gpui::ScaledPixels(64.0 * window.scale_factor());
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .any(|q| q.background == background.into() && q.bounds.size.height > tall)
+    })
+}
+
+#[gpui::test]
+fn a_tab_menu_picks_its_options_and_gives_focus_back(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("home")));
+    let picks = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, tab_menu_list(&value, &picks));
+    assert!(!menu_surface_shown(cx));
+
+    // A click opens it with focus on the first option, which Enter picks.
+    click(cx, 100.0, 16.0);
+    settle(cx);
+    assert!(menu_surface_shown(cx), "a click opens the menu");
+    press_settled(cx, "enter");
+    assert_eq!(*picks.borrow(), ["settings"]);
+    assert!(!menu_surface_shown(cx), "picking closes it");
+
+    // Holding the selection, the trigger is the list's stop; Enter opens it.
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.focus_next(cx);
+    });
+    press_settled(cx, "enter");
+    assert!(menu_surface_shown(cx));
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(&*value.borrow(), "billing");
+    // Focus came back to the trigger: Enter opens it again, Escape closes.
+    press_settled(cx, "enter");
+    assert!(menu_surface_shown(cx), "focus went back to the trigger");
+    press_settled(cx, "escape");
+    assert!(!menu_surface_shown(cx));
+    // Tab closes it too.
+    press_settled(cx, "enter");
+    press_settled(cx, "tab");
+    assert!(!menu_surface_shown(cx));
+    // Still on the trigger, Left reaches Home.
+    press_settled(cx, "left");
+    press_settled(cx, "enter");
+    assert_eq!(*picks.borrow(), ["settings", "billing", "home"]);
+
+    // A press outside closes it; a click on the trigger toggles it.
+    click(cx, 100.0, 16.0);
+    settle(cx);
+    assert!(menu_surface_shown(cx));
+    click(cx, 600.0, 500.0);
+    assert!(!menu_surface_shown(cx), "a press outside closes it");
+    click(cx, 100.0, 16.0);
+    settle(cx);
+    click(cx, 100.0, 16.0);
+    assert!(!menu_surface_shown(cx), "the trigger toggles it closed");
+}
 /// The quads with a border in the focus outline color: the focus ring's.
 fn focus_ring_quads(cx: &mut VisualTestContext) -> Vec<gpui::Bounds<gpui::ScaledPixels>> {
     cx.update(|window, cx| {
