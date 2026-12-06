@@ -1453,7 +1453,8 @@ impl Table {
 
     /// Called when a column resize ends, on release or on each key, with
     /// the width of every resizable column but the last, which fills the
-    /// rest; merge them into [`column_widths`](Self::column_widths).
+    /// rest of the table, less the non-resizable columns' width; merge them
+    /// into [`column_widths`](Self::column_widths).
     /// Setting it puts a resize handle on each resizable column's trailing
     /// edge, but the last proportional one's (`onColumnResizeEnd`).
     #[must_use]
@@ -2016,13 +2017,19 @@ struct ResizeGesture {
     /// The column a proportional column hands its resize to.
     neighbor: Option<usize>,
     table_width: f32,
+    /// The width of every track no drag moves, which the last column's
+    /// remainder leaves out. Astryx's `computeColumnWidths` sums only the
+    /// resizable snapshots, so a non-resizable column between resizable
+    /// ones collapses to nothing when a drag starts; this is the port's
+    /// deliberate difference from it.
+    fixed: f32,
 }
 
 impl ResizeGesture {
     /// Every resizable column's width once the boundary moves by `delta`
     /// (`computeColumnWidths`): a proportional column trades width with its
     /// neighbor, any other takes it within its limits, and the last column
-    /// gets what remains of the table.
+    /// gets what remains of the table, less the fixed tracks' width.
     fn widths(&self, delta: f32) -> Vec<f32> {
         let mut widths: Vec<f32> = self.snapshots.iter().map(|s| s.initial).collect();
         let Some(this) = self.snapshots.get(self.resize) else {
@@ -2047,7 +2054,9 @@ impl ResizeGesture {
                 .filter(|&(i, _)| i != last)
                 .map(|(_, w)| w)
                 .sum();
-            widths[last] = self.snapshots[last].min.max(self.table_width - others);
+            widths[last] = self.snapshots[last]
+                .min
+                .max(self.table_width - self.fixed - others);
         }
         widths
     }
@@ -2076,11 +2085,16 @@ struct ResizeDrag {
 }
 
 /// The table's and its columns' widths as last laid out, which a resize
-/// starts from.
+/// starts from. `widths` are the resizable columns' rendered widths under
+/// their keys; `fixed_widths` are the rendered widths of every track no
+/// drag moves — a non-resizable column or a utility column — under its
+/// track index, kept while the index is below `total_tracks`.
 #[derive(Default)]
 struct ResizeLayout {
     table_width: f32,
     widths: HashMap<SharedString, f32>,
+    fixed_widths: HashMap<usize, f32>,
+    total_tracks: usize,
 }
 
 #[derive(Default)]
@@ -2148,11 +2162,20 @@ impl ResizePlan {
             .collect();
         let neighbor = (self.columns[resize].proportional && resize + 1 < self.columns.len())
             .then_some(resize + 1);
+        // The tracks a drag leaves alone keep their rendered width, which
+        // the remainder then does not reach into.
+        let fixed: f32 = layout
+            .fixed_widths
+            .iter()
+            .filter(|&(track, _)| *track < layout.total_tracks)
+            .map(|(_, w)| *w)
+            .sum();
         Some(ResizeGesture {
             snapshots,
             resize,
             neighbor,
             table_width: layout.table_width,
+            fixed,
         })
     }
 
@@ -2290,6 +2313,7 @@ fn render_resize_overlay(
     cx: &mut App,
 ) -> AnyElement {
     let total = ctx.tracks.len();
+    plan.layout.borrow_mut().total_tracks = total;
     let state = plan.state.read(cx);
     let dragged = state.drag.as_ref().map(|d| d.key.clone());
     let header_hovered = state.header_hovered;
@@ -2300,22 +2324,42 @@ fn render_resize_overlay(
     for track in 0..total {
         let resizable = tracks.iter().find(|(i, _, _)| *i == track);
         let mut column = ctx.apply_track(div().relative().h_full(), track, 1);
-        if let Some((_, key, _)) = resizable {
-            let key = key.clone();
-            let layout = plan.layout.clone();
-            column = column.child(
-                canvas(
-                    move |bounds, _, _| {
-                        layout
-                            .borrow_mut()
-                            .widths
-                            .insert(key, f32::from(bounds.size.width));
-                    },
-                    |_, (), _, _| {},
-                )
-                .absolute()
-                .size_full(),
-            );
+        // Every track publishes its rendered width: a resizable one under
+        // its key, the next resize starts from; a track no drag moves under
+        // its index, which the next gesture's remainder leaves out.
+        let layout = plan.layout.clone();
+        match resizable {
+            Some((_, key, _)) => {
+                let key = key.clone();
+                column = column.child(
+                    canvas(
+                        move |bounds, _, _| {
+                            layout
+                                .borrow_mut()
+                                .widths
+                                .insert(key, f32::from(bounds.size.width));
+                        },
+                        |_, (), _, _| {},
+                    )
+                    .absolute()
+                    .size_full(),
+                );
+            }
+            None => {
+                column = column.child(
+                    canvas(
+                        move |bounds, _, _| {
+                            layout
+                                .borrow_mut()
+                                .fixed_widths
+                                .insert(track, f32::from(bounds.size.width));
+                        },
+                        |_, (), _, _| {},
+                    )
+                    .absolute()
+                    .size_full(),
+                );
+            }
         }
         if let Some((_, key, true)) = resizable {
             let key = key.clone();
@@ -4832,6 +4876,7 @@ mod tests {
             resize: 0,
             neighbor: Some(1),
             table_width: 300.0,
+            fixed: 0.0,
         };
         assert_eq!(gesture.widths(15.0), [115.0, 85.0, 100.0]);
         assert_eq!(gesture.widths(50.0), [120.0, 80.0, 100.0]);
@@ -4849,6 +4894,7 @@ mod tests {
             resize: 0,
             neighbor: None,
             table_width: 300.0,
+            fixed: 0.0,
         };
         gesture.snapshots[0].max = 200.0;
         assert_eq!(gesture.widths(40.0), [160.0, 140.0]);
@@ -4862,6 +4908,26 @@ mod tests {
         gesture.resize = 1;
         assert_eq!(gesture.widths(40.0), [120.0, 180.0]);
     }
+
+    #[test]
+    fn the_last_column_stays_clear_of_the_fixed_tracks() {
+        // A 400px table with a 120px track no drag moves: the last
+        // column takes 180px of the 280px left, not the whole remainder,
+        // and keeps its own floor when the fixed track crowds it.
+        let gesture = ResizeGesture {
+            snapshots: vec![snapshot("a", 100.0, 60.0), snapshot("b", 100.0, 60.0)],
+            resize: 0,
+            neighbor: None,
+            table_width: 400.0,
+            fixed: 120.0,
+        };
+        assert_eq!(gesture.widths(20.0), [120.0, 160.0]);
+        assert_eq!(gesture.widths(-20.0), [80.0, 200.0]);
+        let mut crowded = gesture;
+        crowded.fixed = 300.0;
+        assert_eq!(crowded.widths(0.0), [100.0, 60.0]);
+    }
+
     #[test]
     fn tree_rows_flatten_by_expansion_with_levels() {
         let mut table = Table::new("t")

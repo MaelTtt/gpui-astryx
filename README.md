@@ -417,7 +417,13 @@ the pinned packages.
   gate) and still take coarse pointers; and a focused separator shows its
   accent line without the browser's own focus outline, which Astryx leaves
   unstyled. A separator announces the width its column had in the last
-  frame. Sticky columns pin in data-driven mode only, left to right; the
+  frame. When the table has a column Astryx marks `resizable: false`, the
+  port keeps that column's rendered width out of the remainder the last
+  resizable column absorbs, where Astryx's `computeColumnWidths` sums only
+  the resizable snapshots and hands the fixed column's width to the last
+  one, collapsing it; this is checked by a headless test, not by parity,
+  because Astryx web fails it. Sticky columns pin in data-driven mode
+  only, left to right; the
   pinned base is always the card background (no `--table-sticky-background`
   override), and a pinned cell draws the row's divider at the table's
   border width, with no carried app border (Astryx's

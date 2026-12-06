@@ -4907,6 +4907,91 @@ fn table_column_resize_drags_and_reports_on_release(cx: &mut TestAppContext) {
     draw(cx);
     assert_eq!(reports.borrow().len(), 1);
 }
+
+/// The farthest right edge painted, in logical pixels.
+fn painted_right_edge(cx: &mut VisualTestContext) -> f32 {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .map(|q| (q.bounds.origin.x.0 + q.bounds.size.width.0) / scale)
+            .fold(0.0, f32::max)
+    })
+}
+
+#[gpui::test]
+fn table_column_resize_leaves_a_non_resizable_column_its_width(cx: &mut TestAppContext) {
+    // A 300px table: A and C resize, B does not. A and B start at 100px
+    // and C flexes to the 100px left. Astryx's computeColumnWidths leaves
+    // B out of its sum, so a drag hands B's width to C; this port measures
+    // B's track and keeps it out of the remainder.
+    let widths = Rc::new(RefCell::new(Vec::new()));
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let reports_out = reports.clone();
+    let cx = mount_in_root(cx, move || {
+        let kept_widths = widths.borrow().clone();
+        let (widths, reports) = (widths.clone(), reports.clone());
+        div()
+            .w(px(300.0))
+            .child(
+                Table::new("resize-fixed-tbl")
+                    .columns([
+                        TableColumn::new("a", "A").width(ColumnWidth::pixel(100.0)),
+                        TableColumn::new("b", "B")
+                            .width(ColumnWidth::pixel(100.0))
+                            .resizable(false),
+                        TableColumn::new("c", "C"),
+                    ])
+                    .rows([TableRow::new("r").cells(["1", "2", "3"])])
+                    .column_widths(kept_widths)
+                    .on_column_resize_end(move |updates, window, _| {
+                        reports.borrow_mut().push(updates.to_vec());
+                        let mut kept = widths.borrow_mut();
+                        for (key, width) in updates {
+                            match kept.iter_mut().find(|(k, _)| k == key) {
+                                Some(entry) => entry.1 = *width,
+                                None => kept.push((key.clone(), *width)),
+                            }
+                        }
+                        window.refresh();
+                    }),
+            )
+            .into_any_element()
+    });
+    let left = Some(MouseButton::Left);
+
+    // Nothing paints past the table's 300px.
+    assert!((painted_right_edge(cx) - 300.0).abs() <= 1.0);
+
+    // Drag A's boundary 40px right.
+    cx.simulate_mouse_down(
+        point(px(97.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_mouse_move(point(px(137.0), px(50.0)), left, Modifiers::default());
+    // A ends at 140px and C takes the 60px left after B's 100px, so the
+    // rows still end at 300px; Astryx's sum would give C 160px and push
+    // them 100px past the table.
+    assert!((painted_right_edge(cx) - 300.0).abs() <= 1.0);
+
+    // The release reports A only; C fills the rest and is never reported.
+    cx.simulate_mouse_up(
+        point(px(137.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        reports_out.borrow().as_slice(),
+        [vec![("a".into(), 140.0)]].as_slice()
+    );
+    assert!((painted_right_edge(cx) - 300.0).abs() <= 1.0);
+}
 /// Where a pinned table paints its pinned cells' opaque bases (their left
 /// edges, deduplicated) and its edge shadows (the gradient strips' left
 /// edges), relative to the window.
