@@ -263,6 +263,21 @@
     "list-item": {
       "reads": []
     },
+    "number-input": {
+      "reads": [
+        "--*",
+        "border-color",
+        "border-radius",
+        "padding",
+        "padding-inline"
+      ],
+      "unread": {
+        "padding-block": "a one-line field's height is fixed by its size, its line is centered and the stepper column cancels the block padding edge by edge (Astryx NumberInput.tsx), so block padding moves nothing"
+      }
+    },
+    "number-input-stepper": {
+      "reads": []
+    },
     "popover": {
       "reads": [
         "--*"

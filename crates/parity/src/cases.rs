@@ -20,20 +20,20 @@ use gpui_astryx::{
     DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
     DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, ElementId, ElementSize, Elevation, EnterKeyHint,
-    FieldStatusVariant, Heading, IconButton, InputStatus, InputStatusType, IntoElement, ItemAlign,
-    Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, List,
-    ListDensity, ListEdge, ListItem, ListStyle, ParentElement as _, PillPlacement, Popover,
-    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
-    RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
-    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
-    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
-    Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption,
-    Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers,
-    TableFooter, TableHeader, TableHeaderCell, TableRow, TableRowStatus, TableSortEntry,
-    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
-    TextRole, Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
+    EntryErrorBehavior, FieldStatusVariant, Heading, IconButton, InputStatus, InputStatusType,
+    IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight,
+    LayoutPanel, List, ListDensity, ListEdge, ListItem, ListStyle, NumberInput, ParentElement as _,
+    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
+    ResizeHandlePosition, SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector,
+    SelectorEntry, SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout,
+    SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
+    SideNavSection, Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade,
+    SpinnerSize, Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu,
+    TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity,
+    TableDividers, TableFooter, TableHeader, TableHeaderCell, TableRow, TableRowStatus,
+    TableSortEntry, TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea,
+    TextColor, TextInput, TextRole, Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -78,6 +78,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<ListProps>("List", true, list),
     mapping::<TextInputProps>("TextInput", false, text_input),
     mapping::<TextAreaProps>("TextArea", false, text_area),
+    mapping::<NumberInputProps>("NumberInput", false, number_input),
     mapping::<PopoverProps>("Popover", true, popover),
     mapping::<TooltipProps>("Tooltip", true, tooltip),
     mapping::<DialogProps>("Dialog", true, dialog),
@@ -904,6 +905,87 @@ fn text_input(
         .has_clear(p.has_clear)
         .when_some(p.status_variant, |input, v| input.status_variant(v.0))
         .when_some(p.disabled_message, TextInput::disabled_message)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct NumberInputProps {
+    label: String,
+    value: Option<f64>,
+    placeholder: Option<String>,
+    description: Option<String>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    status: Option<StatusProps>,
+    width: Option<f32>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_read_only: bool,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+    #[serde(default)]
+    has_auto_focus: bool,
+    start_icon: Option<String>,
+    #[serde(default)]
+    has_clear: bool,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    disabled_message: Option<String>,
+    min: Option<f64>,
+    max: Option<f64>,
+    step: Option<f64>,
+    #[serde(default)]
+    is_integer_only: bool,
+    #[serde(default)]
+    has_number_steppers: bool,
+    units: Option<String>,
+    is_wheel_enabled: Option<bool>,
+    entry_error_behavior: Option<Astryx<EntryErrorBehavior>>,
+    /// A handler, which the harness passes as a no-op for `true`: a held
+    /// stepper commits through it when the pointer is released.
+    #[serde(default)]
+    on_change: bool,
+}
+
+fn number_input(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: NumberInputProps = parse(props)?;
+    Ok(NumberInput::new(id, p.label)
+        .value(p.value)
+        .size(p.size.0)
+        .disabled(p.is_disabled)
+        .read_only(p.is_read_only)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .label_hidden(p.is_label_hidden)
+        .autofocus(p.has_auto_focus)
+        .when_some(p.placeholder, NumberInput::placeholder)
+        .when_some(p.description, NumberInput::description)
+        .when_some(p.width, |input, width| input.width(px(width)))
+        .when_some(p.status, |input, status| input.status(status.status()))
+        .when_some(p.start_icon, |input, name| input.start_icon_named(&name))
+        .has_clear(p.has_clear)
+        .when_some(p.status_variant, |input, v| input.status_variant(v.0))
+        .when_some(p.disabled_message, NumberInput::disabled_message)
+        .min(p.min)
+        .max(p.max)
+        .step(p.step)
+        .integer_only(p.is_integer_only)
+        .has_number_steppers(p.has_number_steppers)
+        .when_some(p.units, NumberInput::units)
+        .when_some(p.is_wheel_enabled, NumberInput::wheel_enabled)
+        .when_some(p.entry_error_behavior, |input, b| {
+            input.entry_error_behavior(b.0)
+        })
+        .when(p.on_change, |input| input.on_change(|_, _, _| {}))
         .into_any_element())
 }
 
@@ -3467,12 +3549,13 @@ mod tests {
         AstryxValue, AutoCapitalize, AvatarShape, AvatarSize, AvatarStatusDotVariant, Axis,
         BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant, ControlSize,
         DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
-        DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, FieldStatusVariant,
-        InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, PillPlacement,
-        PopoverAlignment, PopoverPlacement, ProgressBarVariant, SegmentedControlLayout,
-        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SliderValueDisplay,
-        SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow, TableDensity, TableDividers,
-        TableTextOverflow, TableVerticalAlign, TextColor, TextRole, TooltipFocusTrigger,
+        DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
+        FieldStatusVariant, InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge,
+        ListStyle, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
+        SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
+        SliderValueDisplay, SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow,
+        TableDensity, TableDividers, TableTextOverflow, TableVerticalAlign, TextColor, TextRole,
+        TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -3601,6 +3684,17 @@ mod tests {
             ("ListItem", "align", names::<ItemAlign>()),
             ("TextInput", "size", names::<ElementSize>()),
             ("TextArea", "size", names::<ElementSize>()),
+            ("NumberInput", "size", names::<ElementSize>()),
+            (
+                "NumberInput",
+                "statusVariant",
+                names::<FieldStatusVariant>(),
+            ),
+            (
+                "NumberInput",
+                "entryErrorBehavior",
+                names::<EntryErrorBehavior>(),
+            ),
             ("TextInput", "enterKeyHint", names::<EnterKeyHint>()),
             ("TextInput", "autoCapitalize", names::<AutoCapitalize>()),
             ("TextArea", "enterKeyHint", names::<EnterKeyHint>()),

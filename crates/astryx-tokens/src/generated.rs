@@ -123,6 +123,10 @@ pub enum Component {
     List,
     /// `list-item`
     ListItem,
+    /// `number-input`
+    NumberInput,
+    /// `number-input-stepper`
+    NumberInputStepper,
     /// `popover`
     Popover,
     /// `progress-bar`
@@ -237,7 +241,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 109;
+    pub const COUNT: usize = 111;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -295,6 +299,8 @@ impl Component {
         Self::LayoutPanel,
         Self::List,
         Self::ListItem,
+        Self::NumberInput,
+        Self::NumberInputStepper,
         Self::Popover,
         Self::ProgressBar,
         Self::ProgressBarFill,
@@ -410,6 +416,8 @@ impl Component {
             Self::LayoutPanel => "layout-panel",
             Self::List => "list",
             Self::ListItem => "list-item",
+            Self::NumberInput => "number-input",
+            Self::NumberInputStepper => "number-input-stepper",
             Self::Popover => "popover",
             Self::ProgressBar => "progress-bar",
             Self::ProgressBarFill => "progress-bar-fill",
@@ -1382,6 +1390,33 @@ const DEFAULT_ICONS: Icons = Icons {
         },
         paths: &["M9 6l6 6-6 6"],
     },
+    chevrons_left: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M18 6l-6 6 6 6M11 6l-6 6 6 6"],
+    },
+    chevrons_right: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M6 6l6 6-6 6M13 6l6 6-6 6"],
+    },
+    stepper_down: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M7.5 9.75l4.5 4.5 4.5-4.5"],
+    },
     check: Icon {
         view_box: 24.0,
         paint: IconPaint::Stroke {
@@ -1429,6 +1464,8 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -2395,6 +2432,33 @@ const BUTTER_ICONS: Icons = Icons {
         },
         paths: &["m9 18 6-6-6-6"],
     },
+    chevrons_left: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["m11 17-5-5 5-5", "m18 17-5-5 5-5"],
+    },
+    chevrons_right: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["m6 17 5-5-5-5", "m13 17 5-5-5-5"],
+    },
+    stepper_down: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M7.5 9.75l4.5 4.5 4.5-4.5"],
+    },
     check: Icon {
         view_box: 24.0,
         paint: IconPaint::Stroke {
@@ -3296,6 +3360,152 @@ const BUTTER_DARK_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: ITEM_1,
 }];
+const NUMBER_INPUT_0: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0x605F52FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+    },
+    Declaration {
+        property: Property::PaddingBlock,
+        value: StyleValue::Lengths(&[8.0]),
+    },
+    Declaration {
+        property: Property::PaddingInline,
+        value: StyleValue::Lengths(&[12.0]),
+    },
+    Declaration {
+        property: Property::BorderColor,
+        value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
+    },
+];
+const NUMBER_INPUT_1: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-success"),
+        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-success"),
+        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+    },
+];
+const NUMBER_INPUT_2: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-warning"),
+        value: StyleValue::Color(Color::rgba(0x958500FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-warning"),
+        value: StyleValue::Color(Color::rgba(0x958500FF)),
+    },
+];
+const NUMBER_INPUT_3: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-error"),
+        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-error"),
+        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+    },
+];
+const NUMBER_INPUT_4: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-secondary"),
+        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-accent"),
+        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+    },
+    Declaration {
+        property: Property::PaddingBlock,
+        value: StyleValue::Lengths(&[8.0]),
+    },
+    Declaration {
+        property: Property::PaddingInline,
+        value: StyleValue::Lengths(&[12.0]),
+    },
+    Declaration {
+        property: Property::BorderColor,
+        value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
+    },
+];
+const NUMBER_INPUT_5: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-success"),
+        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-success"),
+        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+    },
+];
+const NUMBER_INPUT_6: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-warning"),
+        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-warning"),
+        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+    },
+];
+const BUTTER_LIGHT_NUMBER_INPUT_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: NUMBER_INPUT_0,
+    },
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: NUMBER_INPUT_1,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: NUMBER_INPUT_2,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: NUMBER_INPUT_3,
+    },
+];
+const BUTTER_DARK_NUMBER_INPUT_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: NUMBER_INPUT_4,
+    },
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: NUMBER_INPUT_5,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: NUMBER_INPUT_6,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: NUMBER_INPUT_3,
+    },
+];
 const PROGRESS_BAR_FILL_0: &[Declaration] = &[Declaration {
     property: Property::BackgroundColor,
     value: StyleValue::Color(Color::rgba(0x004A05FF)),
@@ -3484,36 +3694,6 @@ const SELECTOR_0: &[Declaration] = &[
 ];
 const SELECTOR_1: &[Declaration] = &[
     Declaration {
-        property: Property::Token("--color-border-success"),
-        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-success"),
-        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
-    },
-];
-const SELECTOR_2: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-warning"),
-        value: StyleValue::Color(Color::rgba(0x958500FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-warning"),
-        value: StyleValue::Color(Color::rgba(0x958500FF)),
-    },
-];
-const SELECTOR_3: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-error"),
-        value: StyleValue::Color(Color::rgba(0xE56241FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-error"),
-        value: StyleValue::Color(Color::rgba(0xE56241FF)),
-    },
-];
-const SELECTOR_4: &[Declaration] = &[
-    Declaration {
         property: Property::PaddingBlock,
         value: StyleValue::Lengths(&[8.0]),
     },
@@ -3526,26 +3706,6 @@ const SELECTOR_4: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
     },
 ];
-const SELECTOR_5: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-success"),
-        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-success"),
-        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
-    },
-];
-const SELECTOR_6: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-warning"),
-        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-warning"),
-        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
-    },
-];
 const BUTTER_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
@@ -3555,17 +3715,17 @@ const BUTTER_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: SELECTOR_1,
+        declarations: NUMBER_INPUT_1,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: SELECTOR_2,
+        declarations: NUMBER_INPUT_2,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: SELECTOR_3,
+        declarations: NUMBER_INPUT_3,
     },
     ComponentRule {
         when: &[("variant", "secondary")],
@@ -3587,22 +3747,22 @@ const BUTTER_DARK_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: SELECTOR_4,
+        declarations: SELECTOR_1,
     },
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: SELECTOR_5,
+        declarations: NUMBER_INPUT_5,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: SELECTOR_6,
+        declarations: NUMBER_INPUT_6,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: SELECTOR_3,
+        declarations: NUMBER_INPUT_3,
     },
     ComponentRule {
         when: &[("variant", "secondary")],
@@ -3793,102 +3953,6 @@ const BUTTER_TEXT_RULES: &[ComponentRule] = &[
         declarations: TEXT_6,
     },
 ];
-const TEXT_AREA_0: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0x605F52FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
-    },
-    Declaration {
-        property: Property::PaddingBlock,
-        value: StyleValue::Lengths(&[8.0]),
-    },
-    Declaration {
-        property: Property::PaddingInline,
-        value: StyleValue::Lengths(&[12.0]),
-    },
-    Declaration {
-        property: Property::BorderColor,
-        value: StyleValue::Color(Color::rgba(0xE5E3D4FF)),
-    },
-];
-const TEXT_AREA_1: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-text-primary"),
-        value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-secondary"),
-        value: StyleValue::Color(Color::rgba(0xADAC9EFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-text-accent"),
-        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
-    },
-    Declaration {
-        property: Property::PaddingBlock,
-        value: StyleValue::Lengths(&[8.0]),
-    },
-    Declaration {
-        property: Property::PaddingInline,
-        value: StyleValue::Lengths(&[12.0]),
-    },
-    Declaration {
-        property: Property::BorderColor,
-        value: StyleValue::Color(Color::rgba(0xF3F2E21A)),
-    },
-];
-const BUTTER_LIGHT_TEXT_AREA_RULES: &[ComponentRule] = &[
-    ComponentRule {
-        when: &[],
-        state: None,
-        declarations: TEXT_AREA_0,
-    },
-    ComponentRule {
-        when: &[("status", "success")],
-        state: None,
-        declarations: SELECTOR_1,
-    },
-    ComponentRule {
-        when: &[("status", "warning")],
-        state: None,
-        declarations: SELECTOR_2,
-    },
-    ComponentRule {
-        when: &[("status", "error")],
-        state: None,
-        declarations: SELECTOR_3,
-    },
-];
-const BUTTER_DARK_TEXT_AREA_RULES: &[ComponentRule] = &[
-    ComponentRule {
-        when: &[],
-        state: None,
-        declarations: TEXT_AREA_1,
-    },
-    ComponentRule {
-        when: &[("status", "success")],
-        state: None,
-        declarations: SELECTOR_5,
-    },
-    ComponentRule {
-        when: &[("status", "warning")],
-        state: None,
-        declarations: SELECTOR_6,
-    },
-    ComponentRule {
-        when: &[("status", "error")],
-        state: None,
-        declarations: SELECTOR_3,
-    },
-];
 const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_LIGHT_AVATAR_RULES,
     &[],
@@ -3944,6 +4008,8 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_LIGHT_AVATAR_RULES,
     &[],
     &[],
+    BUTTER_LIGHT_NUMBER_INPUT_RULES,
+    &[],
     BUTTER_LIGHT_AVATAR_RULES,
     &[],
     BUTTER_LIGHT_PROGRESS_BAR_FILL_RULES,
@@ -3994,10 +4060,10 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_TEXT_RULES,
-    BUTTER_LIGHT_TEXT_AREA_RULES,
+    BUTTER_LIGHT_NUMBER_INPUT_RULES,
     &[],
     &[],
-    BUTTER_LIGHT_TEXT_AREA_RULES,
+    BUTTER_LIGHT_NUMBER_INPUT_RULES,
     &[],
 ];
 const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
@@ -4055,6 +4121,8 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_DARK_AVATAR_RULES,
     &[],
     &[],
+    BUTTER_DARK_NUMBER_INPUT_RULES,
+    &[],
     BUTTER_DARK_AVATAR_RULES,
     &[],
     BUTTER_DARK_PROGRESS_BAR_FILL_RULES,
@@ -4105,10 +4173,10 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_TEXT_RULES,
-    BUTTER_DARK_TEXT_AREA_RULES,
+    BUTTER_DARK_NUMBER_INPUT_RULES,
     &[],
     &[],
-    BUTTER_DARK_TEXT_AREA_RULES,
+    BUTTER_DARK_NUMBER_INPUT_RULES,
     &[],
 ];
 const BUTTER_LIGHT_COLOR: ColorTokens = ColorTokens {
@@ -5365,6 +5433,8 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     CHOCOLATE_LIGHT_SELECTOR_RULES,
     &[],
     &[],
@@ -5452,6 +5522,8 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_HEADING_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -7129,6 +7201,8 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     GOTHIC_AVATAR_RULES,
     &[],
+    GOTHIC_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -8479,6 +8553,8 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     MATCHA_TEXT_RULES,
     &[],
     &[],
@@ -8528,6 +8604,8 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_HEADING_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -10311,6 +10389,8 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     NEUTRAL_LIGHT_PROGRESS_BAR_RULES,
     NEUTRAL_LIGHT_PROGRESS_BAR_FILL_RULES,
     &[],
@@ -10412,6 +10492,8 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_DARK_ITEM_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -11998,6 +12080,100 @@ const STONE_HEADING_RULES: &[ComponentRule] = &[
         declarations: HEADING_53,
     },
 ];
+const NUMBER_INPUT_7: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-success"),
+        value: StyleValue::Color(Color::rgba(0x609757FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-success"),
+        value: StyleValue::Color(Color::rgba(0x609757FF)),
+    },
+];
+const NUMBER_INPUT_8: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-warning"),
+        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-warning"),
+        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
+    },
+];
+const NUMBER_INPUT_9: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-error"),
+        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-error"),
+        value: StyleValue::Color(Color::rgba(0xA98984FF)),
+    },
+];
+const NUMBER_INPUT_10: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-success"),
+        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-success"),
+        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
+    },
+];
+const NUMBER_INPUT_11: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-warning"),
+        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-warning"),
+        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
+    },
+];
+const NUMBER_INPUT_12: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-error"),
+        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-error"),
+        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+    },
+];
+const STONE_LIGHT_NUMBER_INPUT_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: NUMBER_INPUT_7,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: NUMBER_INPUT_8,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: NUMBER_INPUT_9,
+    },
+];
+const STONE_DARK_NUMBER_INPUT_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: NUMBER_INPUT_10,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: NUMBER_INPUT_11,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: NUMBER_INPUT_12,
+    },
+];
 const PROGRESS_BAR_FILL_10: &[Declaration] = &[Declaration {
     property: Property::BackgroundColor,
     value: StyleValue::Color(Color::rgba(0x516074FF)),
@@ -12176,81 +12352,21 @@ const STONE_DARK_PROGRESS_BAR_TRACK_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: PROGRESS_BAR_TRACK_3,
 }];
-const SELECTOR_7: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-success"),
-        value: StyleValue::Color(Color::rgba(0x609757FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-success"),
-        value: StyleValue::Color(Color::rgba(0x609757FF)),
-    },
-];
-const SELECTOR_8: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-warning"),
-        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-warning"),
-        value: StyleValue::Color(Color::rgba(0xA08C36FF)),
-    },
-];
-const SELECTOR_9: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-error"),
-        value: StyleValue::Color(Color::rgba(0xA98984FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-error"),
-        value: StyleValue::Color(Color::rgba(0xA98984FF)),
-    },
-];
-const SELECTOR_10: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-success"),
-        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-success"),
-        value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
-    },
-];
-const SELECTOR_11: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-warning"),
-        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-warning"),
-        value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
-    },
-];
-const SELECTOR_12: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-error"),
-        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-error"),
-        value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
-    },
-];
 const STONE_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: SELECTOR_7,
+        declarations: NUMBER_INPUT_7,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: SELECTOR_8,
+        declarations: NUMBER_INPUT_8,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: SELECTOR_9,
+        declarations: NUMBER_INPUT_9,
     },
     ComponentRule {
         when: &[("variant", "secondary")],
@@ -12267,17 +12383,17 @@ const STONE_DARK_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: SELECTOR_10,
+        declarations: NUMBER_INPUT_10,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: SELECTOR_11,
+        declarations: NUMBER_INPUT_11,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: SELECTOR_12,
+        declarations: NUMBER_INPUT_12,
     },
     ComponentRule {
         when: &[("variant", "secondary")],
@@ -12396,40 +12512,6 @@ const STONE_TEXT_RULES: &[ComponentRule] = &[
         declarations: HEADING_53,
     },
 ];
-const STONE_LIGHT_TEXT_AREA_RULES: &[ComponentRule] = &[
-    ComponentRule {
-        when: &[("status", "success")],
-        state: None,
-        declarations: SELECTOR_7,
-    },
-    ComponentRule {
-        when: &[("status", "warning")],
-        state: None,
-        declarations: SELECTOR_8,
-    },
-    ComponentRule {
-        when: &[("status", "error")],
-        state: None,
-        declarations: SELECTOR_9,
-    },
-];
-const STONE_DARK_TEXT_AREA_RULES: &[ComponentRule] = &[
-    ComponentRule {
-        when: &[("status", "success")],
-        state: None,
-        declarations: SELECTOR_10,
-    },
-    ComponentRule {
-        when: &[("status", "warning")],
-        state: None,
-        declarations: SELECTOR_11,
-    },
-    ComponentRule {
-        when: &[("status", "error")],
-        state: None,
-        declarations: SELECTOR_12,
-    },
-];
 const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
@@ -12485,6 +12567,8 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    STONE_LIGHT_NUMBER_INPUT_RULES,
+    &[],
     &[],
     &[],
     STONE_LIGHT_PROGRESS_BAR_FILL_RULES,
@@ -12535,10 +12619,10 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_TEXT_RULES,
-    STONE_LIGHT_TEXT_AREA_RULES,
+    STONE_LIGHT_NUMBER_INPUT_RULES,
     &[],
     &[],
-    STONE_LIGHT_TEXT_AREA_RULES,
+    STONE_LIGHT_NUMBER_INPUT_RULES,
     &[],
 ];
 const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
@@ -12596,6 +12680,8 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    STONE_DARK_NUMBER_INPUT_RULES,
+    &[],
     &[],
     &[],
     STONE_DARK_PROGRESS_BAR_FILL_RULES,
@@ -12646,10 +12732,10 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_TEXT_RULES,
-    STONE_DARK_TEXT_AREA_RULES,
+    STONE_DARK_NUMBER_INPUT_RULES,
     &[],
     &[],
-    STONE_DARK_TEXT_AREA_RULES,
+    STONE_DARK_NUMBER_INPUT_RULES,
     &[],
 ];
 const STONE_LIGHT_COLOR: ColorTokens = ColorTokens {
@@ -14503,6 +14589,8 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     Y2K_LIGHT_AVATAR_RULES,
     &[],
+    Y2K_LIGHT_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -14611,6 +14699,8 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     Y2K_DARK_AVATAR_RULES,
     &[],
+    &[],
+    Y2K_DARK_AVATAR_RULES,
     &[],
     Y2K_DARK_AVATAR_RULES,
     &[],
@@ -15445,6 +15535,10 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
         "{label}, position {position, number} of {total, number}, at the top, before {next}",
     ),
     ("@astryx.list.reorderRefused", "Can't move past {label}"),
+    ("@astryx.numberInput.clearLabel", "Clear {label}"),
+    ("@astryx.numberInput.decrementLabel", "Decrement {label}"),
+    ("@astryx.numberInput.incrementLabel", "Increment {label}"),
+    ("@astryx.numberInput.invalidNumber", "Invalid number"),
     ("@astryx.popover.close", "Close popover"),
     ("@astryx.resizable.collapsed", "Collapsed"),
     ("@astryx.resizable.handle.label", "Resize handle"),
@@ -15579,6 +15673,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Waarskuwingbesonderhede",
             ),
             ("@astryx.keyboardHint.toNavigate", "om te navigeer"),
+            ("@astryx.numberInput.clearLabel", "Vee {label} uit"),
+            ("@astryx.numberInput.decrementLabel", "Verminder {label}"),
+            ("@astryx.numberInput.incrementLabel", "Vermeerder {label}"),
             ("@astryx.popover.close", "Maak opspring toe"),
             ("@astryx.resizable.collapsed", "Ingevou"),
             ("@astryx.resizable.handle.label", "Verstelhandvatsel"),
@@ -15681,6 +15778,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "تفاصيل النجاح"),
             ("@astryx.input.statusButton.warning", "تفاصيل التحذير"),
             ("@astryx.keyboardHint.toNavigate", "للتنقل"),
+            ("@astryx.numberInput.clearLabel", "مسح {label}"),
+            ("@astryx.numberInput.decrementLabel", "إنقاص {label}"),
+            ("@astryx.numberInput.incrementLabel", "زيادة {label}"),
             ("@astryx.popover.close", "إغلاق النافذة المنبثقة"),
             ("@astryx.resizable.collapsed", "مطوي"),
             ("@astryx.resizable.handle.label", "مقبض تغيير الحجم"),
@@ -15784,6 +15884,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Detalls de l’advertiment",
             ),
             ("@astryx.keyboardHint.toNavigate", "per navegar"),
+            ("@astryx.numberInput.clearLabel", "Esborra {label}"),
+            ("@astryx.numberInput.decrementLabel", "Disminueix {label}"),
+            ("@astryx.numberInput.incrementLabel", "Augmenta {label}"),
             ("@astryx.popover.close", "Tanca el popover"),
             ("@astryx.resizable.collapsed", "Reduït"),
             (
@@ -15907,6 +16010,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "Podrobnosti úspěchu"),
             ("@astryx.input.statusButton.warning", "Podrobnosti varování"),
             ("@astryx.keyboardHint.toNavigate", "pro navigaci"),
+            ("@astryx.numberInput.clearLabel", "Vymazat {label}"),
+            ("@astryx.numberInput.decrementLabel", "Snížit {label}"),
+            ("@astryx.numberInput.incrementLabel", "Zvýšit {label}"),
             ("@astryx.popover.close", "Zavřít vyskakovací okno"),
             ("@astryx.resizable.collapsed", "Sbaleno"),
             (
@@ -16020,6 +16126,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "Detaljer om succes"),
             ("@astryx.input.statusButton.warning", "Advarselsdetaljer"),
             ("@astryx.keyboardHint.toNavigate", "for at navigere"),
+            ("@astryx.numberInput.clearLabel", "Ryd {label}"),
+            ("@astryx.numberInput.decrementLabel", "Mindsk {label}"),
+            ("@astryx.numberInput.incrementLabel", "Øg {label}"),
             ("@astryx.popover.close", "Luk pop op"),
             ("@astryx.resizable.collapsed", "Skjult"),
             ("@astryx.resizable.handle.label", "Håndtag til tilpasning"),
@@ -16118,6 +16227,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "Erfolgsdetails"),
             ("@astryx.input.statusButton.warning", "Warndetails"),
             ("@astryx.keyboardHint.toNavigate", "zum Navigieren"),
+            ("@astryx.numberInput.clearLabel", "{label} löschen"),
+            ("@astryx.numberInput.decrementLabel", "{label} verringern"),
+            ("@astryx.numberInput.incrementLabel", "{label} erhöhen"),
             ("@astryx.popover.close", "Popover schließen"),
             ("@astryx.resizable.collapsed", "Eingeklappt"),
             ("@astryx.resizable.handle.label", "Ziehpunkt zum Anpassen"),
@@ -16234,6 +16346,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Λεπτομέρειες προειδοποίησης",
             ),
             ("@astryx.keyboardHint.toNavigate", "για πλοήγηση"),
+            ("@astryx.numberInput.clearLabel", "Απαλοιφή {label}"),
+            ("@astryx.numberInput.decrementLabel", "Μείωση {label}"),
+            ("@astryx.numberInput.incrementLabel", "Αύξηση {label}"),
             ("@astryx.popover.close", "Κλείσιμο αναδυόμενου παραθύρου"),
             ("@astryx.resizable.collapsed", "Συμπτυγμένο"),
             ("@astryx.resizable.handle.label", "Λαβή αλλαγής μεγέθους"),
@@ -16353,6 +16468,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Detalles de la advertencia",
             ),
             ("@astryx.keyboardHint.toNavigate", "para navegar"),
+            ("@astryx.numberInput.clearLabel", "Borrar {label}"),
+            ("@astryx.numberInput.decrementLabel", "Disminuir {label}"),
+            ("@astryx.numberInput.incrementLabel", "Aumentar {label}"),
             ("@astryx.popover.close", "Cerrar el elemento emergente"),
             ("@astryx.resizable.collapsed", "Contraído"),
             ("@astryx.resizable.handle.label", "Controlador de tamaño"),
@@ -16472,6 +16590,15 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "Onnistumisen tiedot"),
             ("@astryx.input.statusButton.warning", "Varoituksen tiedot"),
             ("@astryx.keyboardHint.toNavigate", "navigoidaksesi"),
+            ("@astryx.numberInput.clearLabel", "Tyhjennä {label}"),
+            (
+                "@astryx.numberInput.decrementLabel",
+                "Pienennä arvoa: {label}",
+            ),
+            (
+                "@astryx.numberInput.incrementLabel",
+                "Suurenna arvoa: {label}",
+            ),
             ("@astryx.popover.close", "Sulje ponnahdusikkuna"),
             ("@astryx.resizable.collapsed", "Tiivistetty"),
             ("@astryx.resizable.handle.label", "Koonmuutoskahva"),
@@ -16586,6 +16713,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Détails de l’avertissement",
             ),
             ("@astryx.keyboardHint.toNavigate", "pour naviguer"),
+            ("@astryx.numberInput.clearLabel", "Effacer {label}"),
+            ("@astryx.numberInput.decrementLabel", "Diminuer {label}"),
+            ("@astryx.numberInput.incrementLabel", "Augmenter {label}"),
             ("@astryx.popover.close", "Fermer le popover"),
             ("@astryx.resizable.collapsed", "Réduit"),
             (
@@ -16711,6 +16841,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "פרטי ההצלחה"),
             ("@astryx.input.statusButton.warning", "פרטי האזהרה"),
             ("@astryx.keyboardHint.toNavigate", "לניווט"),
+            ("@astryx.numberInput.clearLabel", "ניקוי {label}"),
+            ("@astryx.numberInput.decrementLabel", "הקטנת {label}"),
+            ("@astryx.numberInput.incrementLabel", "הגדלת {label}"),
             ("@astryx.popover.close", "סגור את החלונית"),
             ("@astryx.resizable.collapsed", "מכווץ"),
             ("@astryx.resizable.handle.label", "ידית שינוי גודל"),
@@ -16816,6 +16949,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Figyelmeztetés részletei",
             ),
             ("@astryx.keyboardHint.toNavigate", "a navigációhoz"),
+            ("@astryx.numberInput.clearLabel", "{label} törlése"),
+            ("@astryx.numberInput.decrementLabel", "{label} csökkentése"),
+            ("@astryx.numberInput.incrementLabel", "{label} növelése"),
             ("@astryx.popover.close", "Előugró ablak bezárása"),
             ("@astryx.resizable.collapsed", "Összecsukva"),
             ("@astryx.resizable.handle.label", "Átméretező fogantyú"),
@@ -16925,6 +17061,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.input.statusButton.warning", "Dettagli dell’avviso"),
             ("@astryx.keyboardHint.toNavigate", "per navigare"),
+            ("@astryx.numberInput.clearLabel", "Cancella {label}"),
+            ("@astryx.numberInput.decrementLabel", "Diminuisci {label}"),
+            ("@astryx.numberInput.incrementLabel", "Aumenta {label}"),
             ("@astryx.popover.close", "Chiudi il popover"),
             ("@astryx.resizable.collapsed", "Compresso"),
             (
@@ -17052,6 +17191,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "成功の詳細"),
             ("@astryx.input.statusButton.warning", "警告の詳細"),
             ("@astryx.keyboardHint.toNavigate", "移動"),
+            ("@astryx.numberInput.clearLabel", "{label} をクリア"),
+            ("@astryx.numberInput.decrementLabel", "{label} を減らす"),
+            ("@astryx.numberInput.incrementLabel", "{label} を増やす"),
             ("@astryx.popover.close", "ポップオーバーを閉じる"),
             ("@astryx.resizable.collapsed", "折りたたみ済み"),
             ("@astryx.resizable.handle.label", "サイズ変更ハンドル"),
@@ -17166,6 +17308,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "성공 세부 정보"),
             ("@astryx.input.statusButton.warning", "경고 세부 정보"),
             ("@astryx.keyboardHint.toNavigate", "탐색"),
+            ("@astryx.numberInput.clearLabel", "{label} 지우기"),
+            ("@astryx.numberInput.decrementLabel", "{label} 감소"),
+            ("@astryx.numberInput.incrementLabel", "{label} 증가"),
             ("@astryx.popover.close", "팝오버 닫기"),
             ("@astryx.resizable.collapsed", "접힘"),
             ("@astryx.resizable.handle.label", "크기 조절 핸들"),
@@ -17260,6 +17405,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "Succesdetails"),
             ("@astryx.input.statusButton.warning", "Waarschuwingsdetails"),
             ("@astryx.keyboardHint.toNavigate", "om te navigeren"),
+            ("@astryx.numberInput.clearLabel", "{label} wissen"),
+            ("@astryx.numberInput.decrementLabel", "{label} verlagen"),
+            ("@astryx.numberInput.incrementLabel", "{label} verhogen"),
             ("@astryx.popover.close", "Pop-over sluiten"),
             ("@astryx.resizable.collapsed", "Ingeklapt"),
             ("@astryx.resizable.handle.label", "Formaatgreep"),
@@ -17364,6 +17512,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "Detaljer om suksess"),
             ("@astryx.input.statusButton.warning", "Advarseldetaljer"),
             ("@astryx.keyboardHint.toNavigate", "for å navigere"),
+            ("@astryx.numberInput.clearLabel", "Fjern {label}"),
+            ("@astryx.numberInput.decrementLabel", "Reduser {label}"),
+            ("@astryx.numberInput.incrementLabel", "Øk {label}"),
             ("@astryx.popover.close", "Lukk popover"),
             ("@astryx.resizable.collapsed", "Skjult"),
             (
@@ -17471,6 +17622,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Szczegóły ostrzeżenia",
             ),
             ("@astryx.keyboardHint.toNavigate", "aby nawigować"),
+            ("@astryx.numberInput.clearLabel", "Wyczyść {label}"),
+            ("@astryx.numberInput.decrementLabel", "Zmniejsz {label}"),
+            ("@astryx.numberInput.incrementLabel", "Zwiększ {label}"),
             ("@astryx.popover.close", "Zamknij okno"),
             ("@astryx.resizable.collapsed", "Zwinięto"),
             ("@astryx.resizable.handle.label", "Uchwyt zmiany rozmiaru"),
@@ -17652,6 +17806,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "⟦{label}, þóšíţíóñ {position, number} óƒ {total, number}, àţ ţĥé ţóþ, ƀéƒóřé {next}⟧",
             ),
             ("@astryx.list.reorderRefused", "⟦Çàñ'ţ ɱóṽé þàšţ {label}⟧"),
+            ("@astryx.numberInput.clearLabel", "⟦Çłéàř {label}⟧"),
+            ("@astryx.numberInput.decrementLabel", "⟦Ðéçřéɱéñţ {label}⟧"),
+            ("@astryx.numberInput.incrementLabel", "⟦Íñçřéɱéñţ {label}⟧"),
+            ("@astryx.numberInput.invalidNumber", "⟦Íñṽàłíð ñúɱƀéř⟧"),
             ("@astryx.popover.close", "⟦Çłóšé þóþóṽéř⟧"),
             ("@astryx.resizable.collapsed", "⟦Çółłàþšéð⟧"),
             ("@astryx.resizable.handle.label", "⟦Řéšížé ĥàñðłé⟧"),
@@ -17784,6 +17942,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "Detalhes do sucesso"),
             ("@astryx.input.statusButton.warning", "Detalhes do aviso"),
             ("@astryx.keyboardHint.toNavigate", "para navegar"),
+            ("@astryx.numberInput.clearLabel", "Limpar {label}"),
+            ("@astryx.numberInput.decrementLabel", "Diminuir {label}"),
+            ("@astryx.numberInput.incrementLabel", "Aumentar {label}"),
             ("@astryx.popover.close", "Fechar o popover"),
             ("@astryx.resizable.collapsed", "Recolhido"),
             (
@@ -17905,6 +18066,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "Detalhes do sucesso"),
             ("@astryx.input.statusButton.warning", "Detalhes do aviso"),
             ("@astryx.keyboardHint.toNavigate", "para navegar"),
+            ("@astryx.numberInput.clearLabel", "Limpar {label}"),
+            ("@astryx.numberInput.decrementLabel", "Diminuir {label}"),
+            ("@astryx.numberInput.incrementLabel", "Aumentar {label}"),
             ("@astryx.popover.close", "Fechar o popover"),
             ("@astryx.resizable.collapsed", "Recolhido"),
             (
@@ -18024,6 +18188,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "Detalii succes"),
             ("@astryx.input.statusButton.warning", "Detalii avertisment"),
             ("@astryx.keyboardHint.toNavigate", "pentru a naviga"),
+            ("@astryx.numberInput.clearLabel", "Șterge {label}"),
+            ("@astryx.numberInput.decrementLabel", "Micșorează {label}"),
+            ("@astryx.numberInput.incrementLabel", "Mărește {label}"),
             ("@astryx.popover.close", "Închide fereastra"),
             ("@astryx.resizable.collapsed", "Restrâns"),
             ("@astryx.resizable.handle.label", "Mâner de redimensionare"),
@@ -18152,6 +18319,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Сведения о предупреждении",
             ),
             ("@astryx.keyboardHint.toNavigate", "для навигации"),
+            ("@astryx.numberInput.clearLabel", "Очистить {label}"),
+            ("@astryx.numberInput.decrementLabel", "Уменьшить {label}"),
+            ("@astryx.numberInput.incrementLabel", "Увеличить {label}"),
             ("@astryx.popover.close", "Закрыть всплывающее окно"),
             ("@astryx.resizable.collapsed", "Свёрнуто"),
             ("@astryx.resizable.handle.label", "Маркер изменения размера"),
@@ -18265,6 +18435,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "Детаљи успеха"),
             ("@astryx.input.statusButton.warning", "Детаљи упозорења"),
             ("@astryx.keyboardHint.toNavigate", "за навигацију"),
+            ("@astryx.numberInput.clearLabel", "Обриши {label}"),
+            ("@astryx.numberInput.decrementLabel", "Смањи {label}"),
+            ("@astryx.numberInput.incrementLabel", "Повећај {label}"),
             ("@astryx.popover.close", "Затвори прозор"),
             ("@astryx.resizable.collapsed", "Скупљено"),
             (
@@ -18378,6 +18551,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.input.statusButton.warning", "Varningsdetaljer"),
             ("@astryx.keyboardHint.toNavigate", "för att navigera"),
+            ("@astryx.numberInput.clearLabel", "Rensa {label}"),
+            ("@astryx.numberInput.decrementLabel", "Minska {label}"),
+            ("@astryx.numberInput.incrementLabel", "Öka {label}"),
             ("@astryx.popover.close", "Stäng popover"),
             ("@astryx.resizable.collapsed", "Komprimerad"),
             (
@@ -18486,6 +18662,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "Başarı ayrıntıları"),
             ("@astryx.input.statusButton.warning", "Uyarı ayrıntıları"),
             ("@astryx.keyboardHint.toNavigate", "gezinmek için"),
+            ("@astryx.numberInput.clearLabel", "{label} temizle"),
+            ("@astryx.numberInput.decrementLabel", "{label} azalt"),
+            ("@astryx.numberInput.incrementLabel", "{label} artır"),
             ("@astryx.popover.close", "Açılır pencereyi kapat"),
             ("@astryx.resizable.collapsed", "Daraltıldı"),
             (
@@ -18590,6 +18769,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "Деталі успіху"),
             ("@astryx.input.statusButton.warning", "Деталі попередження"),
             ("@astryx.keyboardHint.toNavigate", "для навігації"),
+            ("@astryx.numberInput.clearLabel", "Очистити {label}"),
+            ("@astryx.numberInput.decrementLabel", "Зменшити {label}"),
+            ("@astryx.numberInput.incrementLabel", "Збільшити {label}"),
             ("@astryx.popover.close", "Закрити спливаюче вікно"),
             ("@astryx.resizable.collapsed", "Згорнуто"),
             ("@astryx.resizable.handle.label", "Маркер зміни розміру"),
@@ -18702,6 +18884,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "Chi tiết thành công"),
             ("@astryx.input.statusButton.warning", "Chi tiết cảnh báo"),
             ("@astryx.keyboardHint.toNavigate", "để điều hướng"),
+            ("@astryx.numberInput.clearLabel", "Xóa {label}"),
+            ("@astryx.numberInput.decrementLabel", "Giảm {label}"),
+            ("@astryx.numberInput.incrementLabel", "Tăng {label}"),
             ("@astryx.popover.close", "Đóng cửa sổ bật lên"),
             ("@astryx.resizable.collapsed", "Đã thu gọn"),
             ("@astryx.resizable.handle.label", "Tay cầm đổi kích thước"),
@@ -18801,6 +18986,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "成功详情"),
             ("@astryx.input.statusButton.warning", "警告详情"),
             ("@astryx.keyboardHint.toNavigate", "进行导航"),
+            ("@astryx.numberInput.clearLabel", "清除 {label}"),
+            ("@astryx.numberInput.decrementLabel", "减少 {label}"),
+            ("@astryx.numberInput.incrementLabel", "增加 {label}"),
             ("@astryx.popover.close", "关闭弹出框"),
             ("@astryx.resizable.collapsed", "已折叠"),
             ("@astryx.resizable.handle.label", "尺寸调整手柄"),
@@ -18894,6 +19082,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.input.statusButton.success", "成功詳細資料"),
             ("@astryx.input.statusButton.warning", "警告詳細資料"),
             ("@astryx.keyboardHint.toNavigate", "進行導覽"),
+            ("@astryx.numberInput.clearLabel", "清除 {label}"),
+            ("@astryx.numberInput.decrementLabel", "減少 {label}"),
+            ("@astryx.numberInput.incrementLabel", "增加 {label}"),
             ("@astryx.popover.close", "關閉彈出視窗"),
             ("@astryx.resizable.collapsed", "已收合"),
             ("@astryx.resizable.handle.label", "大小調整控點"),

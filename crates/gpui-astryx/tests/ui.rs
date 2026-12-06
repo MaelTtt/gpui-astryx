@@ -19,12 +19,12 @@ use gpui_astryx::{
     Elevation, EnterKeyHint, Heading, IconButton, InputStatus, InteractiveElement as _,
     IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent,
     LayoutFooter, LayoutHeader, LayoutPanel, List, ListItem, ListStyle, Modifiers, MouseButton,
-    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
-    Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
-    SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
-    SideNavSection, Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade,
-    SpinnerSize, StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList,
+    NumberInput, ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList,
+    RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta,
+    ScrollEvent, SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector,
+    SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading,
+    SideNavItem, SideNavSection, Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner,
+    SpinnerShade, SpinnerSize, StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList,
     TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableRow,
     TableRowStatus, TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme,
     Tooltip, VisualTestContext, Window,
@@ -1462,6 +1462,249 @@ fn a_disabled_text_input_shows_its_message_on_hover(cx: &mut TestAppContext) {
     assert!(tooltip_surface(cx).is_some(), "the message shows on hover");
 }
 
+/// A number input whose value lives in `value`; every report goes to
+/// `reported`.
+fn number_input(
+    value: &Rc<Cell<Option<f64>>>,
+    reported: &Rc<RefCell<Vec<Option<f64>>>>,
+    configure: impl Fn(NumberInput) -> NumberInput + 'static,
+) -> impl Fn() -> AnyElement + 'static {
+    let (value, reported) = (value.clone(), reported.clone());
+    move || {
+        let (store, reported) = (value.clone(), reported.clone());
+        configure(
+            NumberInput::new("quantity", "Quantity")
+                .width(px(240.0))
+                .value(value.get())
+                .on_change(move |next, _, _| {
+                    reported.borrow_mut().push(*next);
+                    store.set(*next);
+                }),
+        )
+        .into_any_element()
+    }
+}
+
+// The 16px stepper column ends at the field's right border; the increment
+// fills its top half, the decrement its bottom half.
+const INCREMENT: (f32, f32) = (231.0, 36.0);
+const DECREMENT: (f32, f32) = (231.0, 52.0);
+
+fn draw(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+#[gpui::test]
+fn a_number_input_commits_its_draft_on_enter_and_blur(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        number_input(&value, &reported, |input| input.max(100.0)),
+    );
+    activate(cx);
+
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "end");
+    press(cx, "backspace");
+    cx.simulate_input("12");
+    draw(cx);
+    assert!(reported.borrow().is_empty(), "typing only drafts");
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [Some(12.0)]);
+
+    // Past the range, a draft commits as the bound.
+    cx.simulate_input("00");
+    draw(cx);
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.draw(cx).clear(cx);
+    });
+    assert_eq!(*reported.borrow(), [Some(12.0), Some(100.0)]);
+}
+
+#[gpui::test]
+fn a_number_input_keeps_text_that_is_no_number_and_says_so(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let errors = Rc::new(RefCell::new(Vec::<Option<String>>::new()));
+    let cx = mount(
+        cx,
+        number_input(&value, &reported, {
+            let errors = errors.clone();
+            move |input| {
+                let errors = errors.clone();
+                input.on_entry_error_change(move |error, _, _| {
+                    errors
+                        .borrow_mut()
+                        .push(error.as_ref().map(|e| e.kind().to_owned()));
+                })
+            }
+        }),
+    );
+    activate(cx);
+
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "end");
+    cx.simulate_input("x");
+    draw(cx);
+    assert!(errors.borrow().is_empty(), "no rejection while typing");
+    press(cx, "enter");
+    assert_eq!(*errors.borrow(), [Some("unreadable".to_owned())]);
+    assert!(reported.borrow().is_empty());
+
+    // Valid again, the rejection ends; Enter commits.
+    press(cx, "backspace");
+    assert_eq!(*errors.borrow(), [Some("unreadable".to_owned()), None]);
+    cx.simulate_input("1");
+    draw(cx);
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [Some(51.0)]);
+}
+
+#[gpui::test]
+fn number_input_keys_step_on_the_grid(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        number_input(&value, &reported, |input| input.min(0.0).max(8.0).step(2.0)),
+    );
+    activate(cx);
+
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "up");
+    press(cx, "up");
+    press(cx, "up");
+    press(cx, "down");
+    // 5 lands on 6 of the grid from 0, then 8, the bound, holds.
+    assert_eq!(*reported.borrow(), [Some(6.0), Some(8.0), Some(6.0)]);
+}
+
+#[gpui::test]
+fn disabled_and_read_only_number_inputs_do_not_step(cx: &mut TestAppContext) {
+    for read_only in [false, true] {
+        let value = Rc::new(Cell::new(Some(5.0)));
+        let reported = Rc::new(RefCell::new(Vec::new()));
+        let cx = mount(
+            cx,
+            number_input(&value, &reported, move |input| {
+                input
+                    .disabled(!read_only)
+                    .read_only(read_only)
+                    .has_number_steppers(true)
+            }),
+        );
+        activate(cx);
+        click(cx, FIELD.0, FIELD.1);
+        press(cx, "up");
+        click(cx, INCREMENT.0, INCREMENT.1);
+        assert!(reported.borrow().is_empty(), "read only: {read_only}");
+    }
+}
+
+#[gpui::test]
+fn the_wheel_steps_a_focused_number_input(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, number_input(&value, &reported, |input| input));
+    activate(cx);
+    let wheel = |cx: &mut VisualTestContext, dy: f32| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(FIELD.0), px(FIELD.1)),
+            delta: ScrollDelta::Pixels(point(px(0.0), px(dy))),
+            ..Default::default()
+        });
+        draw(cx);
+    };
+    wheel(cx, 10.0);
+    assert!(reported.borrow().is_empty(), "only a focused field steps");
+    click(cx, FIELD.0, FIELD.1);
+    wheel(cx, 10.0);
+    wheel(cx, -10.0);
+    wheel(cx, -10.0);
+    assert_eq!(*reported.borrow(), [Some(6.0), Some(5.0), Some(4.0)]);
+}
+
+#[gpui::test]
+fn number_steppers_step_and_a_hold_commits_once_on_release(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        number_input(&value, &reported, |input| {
+            input.max(9.0).has_number_steppers(true)
+        }),
+    );
+    activate(cx);
+
+    click(cx, INCREMENT.0, INCREMENT.1);
+    click(cx, DECREMENT.0, DECREMENT.1);
+    assert_eq!(*reported.borrow(), [Some(6.0), Some(5.0)]);
+
+    // Held, it repeats after 500ms, then every 250ms and faster, into a
+    // draft of its own; the release commits where it got to.
+    let at = point(px(INCREMENT.0), px(INCREMENT.1));
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+    draw(cx);
+    wait(cx, 500);
+    wait(cx, 250);
+    draw(cx);
+    assert_eq!(reported.borrow().len(), 2, "a hold commits nothing yet");
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    draw(cx);
+    assert_eq!(*reported.borrow(), [Some(6.0), Some(5.0), Some(7.0)]);
+
+    // A held stepper stops at the bound.
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+    draw(cx);
+    wait(cx, 5000);
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    draw(cx);
+    assert_eq!(reported.borrow().last(), Some(&Some(9.0)));
+    // At the bound, the increment does nothing.
+    let count = reported.borrow().len();
+    click(cx, INCREMENT.0, INCREMENT.1);
+    assert_eq!(reported.borrow().len(), count);
+}
+
+#[gpui::test]
+fn the_clear_button_empties_a_number_input(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        number_input(&value, &reported, |input| input.has_clear(true)),
+    );
+    // The 20px button ends at the field's inline padding.
+    click(cx, 217.0, FIELD.1);
+    assert_eq!(*reported.borrow(), [None]);
+    // The field took focus, so a typed number commits on Enter.
+    cx.simulate_input("3");
+    draw(cx);
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [None, Some(3.0)]);
+}
+
+#[gpui::test]
+fn a_number_input_shows_its_format_at_rest(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        number_input(&value, &reported, |input| {
+            input.format_value(|v| format!("{v} items").into())
+        }),
+    );
+    activate(cx);
+    // Focused, the plain number is what Enter commits after an edit.
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "end");
+    cx.simulate_input("0");
+    draw(cx);
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [Some(50.0)]);
+}
 /// Moves the caret to the end of a multi-line field.
 const TO_END: &str = if cfg!(target_os = "macos") {
     "cmd-down"
@@ -3406,6 +3649,14 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .masked(true)
                     .disabled(true)
                     .status(InputStatus::error("Wrong")),
+            )
+            .child(
+                NumberInput::new("n", "Seats")
+                    .value(4.0)
+                    .units("seats")
+                    .has_clear(true)
+                    .has_number_steppers(true)
+                    .status(InputStatus::error("Too many")),
             )
             .child(
                 TextArea::new("w", "Bio")

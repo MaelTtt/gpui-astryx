@@ -131,6 +131,10 @@ accepted because no port could remove them:
   on its row.
 - GPUI does not grow a shadow's radii with its spread; a shadow matches when
   it uses the element's radii.
+- GPUI caps each corner of a box at half the box's shorter side, where CSS
+  draws a larger corner while the radii along each side fit (a stepper
+  button 14.5px tall filling its column's 8px corner). A corner matches
+  when the web radius is past that cap and GPUI's is at it.
 - Chrome rounds a font's ascent and descent to whole pixels before it centers
   a line, so its baseline can sit up to a couple of pixels from GPUI's. GPUI
   glyphs are moved onto Chrome's baseline before they are compared, and the

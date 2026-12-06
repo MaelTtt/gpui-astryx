@@ -299,6 +299,12 @@ impl Rules {
     };
 }
 
+/// The digit group and decimal separators `locale` writes numbers with.
+pub(crate) fn number_separators(locale: &str) -> (char, char) {
+    let rules = rules(locale);
+    (rules.group, rules.decimal)
+}
+
 /// The rules of `locale`'s language (and region, for European Portuguese),
 /// as `Intl` gives them for Astryx's locales; English's for any other.
 /// Ordinal categories are English's only: no ported message uses them in

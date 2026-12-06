@@ -142,6 +142,12 @@ pub struct Icons {
     /// A scroll button's chevrons, pointing to the start and the end.
     pub chevron_left: Icon,
     pub chevron_right: Icon,
+    /// Pagination's first and last page buttons.
+    pub chevrons_left: Icon,
+    pub chevrons_right: Icon,
+    /// A number input's stepper chevron, pointing down; the increment
+    /// button turns it half a turn (`numberInput:stepperDown`).
+    pub stepper_down: Icon,
     /// A single-selection checkmark.
     pub check: Icon,
     /// A search field's magnifier.

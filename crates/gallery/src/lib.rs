@@ -26,6 +26,8 @@ pub struct Gallery {
     password: SharedString,
     bio: SharedString,
     note: SharedString,
+    seats: Option<f64>,
+    budget: Option<f64>,
     details_open: bool,
     welcome_dismissed: bool,
     details: bool,
@@ -87,6 +89,8 @@ impl Gallery {
             password: "hunter2".into(),
             bio: "Mathematician and writer.\nFirst to publish an algorithm for a machine.".into(),
             note: "The engine weaves algebraic patterns as the loom weaves flowers.".into(),
+            seats: Some(4.0),
+            budget: Some(1250.0),
             details_open: true,
             welcome_dismissed: false,
             details: false,
@@ -719,6 +723,55 @@ impl Render for Gallery {
                     .disabled(true)
                     .disabled_message("Only an admin can change this.")
                     .value("Can't touch this"),
+            );
+
+        let numbers = div()
+            .flex()
+            .flex_col()
+            .gap_5()
+            .w(px(320.0))
+            .child(
+                NumberInput::new("seats", "Seats")
+                    .description("Whole seats, 1 to 12; Up and Down step.")
+                    .min(1.0)
+                    .max(12.0)
+                    .integer_only(true)
+                    .has_number_steppers(true)
+                    .value(self.seats)
+                    .on_change(cx.listener(|this, value: &Option<f64>, _, cx| {
+                        this.seats = *value;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                NumberInput::new("budget", "Budget")
+                    .optional(true)
+                    .has_clear(true)
+                    .step(50.0)
+                    .units("USD")
+                    .placeholder("0")
+                    .format_value(|v| format!("{v:.2}").into())
+                    .value(self.budget)
+                    .on_change(cx.listener(|this, value: &Option<f64>, _, cx| {
+                        this.budget = *value;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                NumberInput::new("opacity", "Opacity (small, warning)")
+                    .size(ElementSize::Sm)
+                    .min(0.0)
+                    .max(100.0)
+                    .units("%")
+                    .status(InputStatus::warning("Below 20% is hard to see."))
+                    .value(Some(15.0)),
+            )
+            .child(
+                NumberInput::new("locked-number", "Disabled")
+                    .disabled(true)
+                    .has_number_steppers(true)
+                    .disabled_message("Set by the plan.")
+                    .value(Some(40.0)),
             );
 
         let areas = div()
@@ -2205,6 +2258,11 @@ impl Render for Gallery {
                                         "TextInput",
                                         "Controlled; labels, statuses, sizes, masking, clear and start icon.",
                                         inputs,
+                                    ))
+                                    .child(section(
+                                        "NumberInput",
+                                        "Controlled; commits on Enter or blur, steppers, units, clear and statuses.",
+                                        numbers,
                                     ))
                                     .child(section(
                                         "TextArea",

@@ -1055,15 +1055,31 @@ fn compare_box(
         }
         findings.extend(found);
     }
+    // GPUI caps each corner of a styled box at half its shorter side
+    // (`Corners::clamp_radii_for_quad_size`); Chrome draws a larger corner
+    // while the radii along each side fit, as a stepper button clipped by its
+    // column's rounded corner.
+    let [_, _, gpui_width, gpui_height] = g.rect;
+    let cap = gpui_width.min(gpui_height) / 2.0;
     for (k, corner) in ["top-left", "top-right", "bottom-right", "bottom-left"]
         .iter()
         .enumerate()
     {
+        let (web, gpui) = (w.radii[k], g.radii[k]);
+        if (web - gpui).abs() > TOLERANCE.radius + 1e-3
+            && web > cap
+            && (gpui - cap).abs() <= TOLERANCE.radius + 1e-3
+        {
+            notes.push(format!(
+                "{what} {corner} radius: web {web}, gpui {gpui} (GPUI caps a corner at half its box's shorter side, {cap})"
+            ));
+            continue;
+        }
         num(
             findings,
             &format!("{what} {corner} radius"),
-            w.radii[k],
-            g.radii[k],
+            web,
+            gpui,
             TOLERANCE.radius,
         );
     }
@@ -2786,6 +2802,38 @@ mod tests {
     }
 
     type Change<T> = (&'static str, fn(&mut T));
+
+    #[test]
+    fn a_corner_gpui_caps_at_half_the_shorter_side_is_noted() {
+        let web = PaintBox {
+            rect: [0.0, 0.0, 15.0, 14.5],
+            radii: [0.0, 8.0, 0.0, 0.0],
+            ..paint_box()
+        };
+        let compare = |radius: f32| {
+            let gpui = PaintBox {
+                radii: [0.0, radius, 0.0, 0.0],
+                ..web.clone()
+            };
+            let (mut findings, mut notes) = (Vec::new(), Vec::new());
+            compare_box(
+                &mut findings,
+                &mut notes,
+                &no_runs(),
+                &web,
+                &gpui,
+                None,
+                [255; 4],
+            );
+            (findings, notes)
+        };
+        let (findings, notes) = compare(7.25);
+        assert!(findings.is_empty(), "{findings:?}");
+        assert!(notes[0].contains("caps a corner"), "{notes:?}");
+        // A corner short of the cap is still a difference.
+        let (findings, _) = compare(4.0);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+    }
 
     #[test]
     fn compare_box_finds_each_difference() {
