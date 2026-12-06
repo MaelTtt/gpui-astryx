@@ -108,6 +108,9 @@ pub struct Text {
     /// `None` for the role's default color.
     color: Option<TextColor>,
     weight: Option<FontWeight>,
+    /// Astryx's `size` override: its name, which a theme rule reads, and
+    /// the font size it sets.
+    size: Option<(&'static str, f32)>,
     style: StyleRefinement,
 }
 
@@ -119,8 +122,18 @@ impl Text {
             role: TextRole::Body,
             color: None,
             weight: None,
+            size: None,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// Astryx's `size` prop: the font size named `name` (`"sm"`,
+    /// `--font-size-sm`) over the role's and a theme's, keeping the line
+    /// height.
+    #[must_use]
+    pub(crate) fn size(mut self, name: &'static str, size: f32) -> Self {
+        self.size = Some((name, size));
+        self
     }
 
     #[must_use]
@@ -165,15 +178,23 @@ impl RenderOnce for Text {
             TextRole::Inherit => TextColor::Inherit,
             _ => TextColor::Primary,
         });
-        let props = [
+        let mut props = vec![
             ("type", self.role.astryx_name()),
             ("color", color.astryx_name()),
         ];
+        if let Some((name, _)) = self.size {
+            props.push(("size", name));
+        }
         let themed = t.component(Component::Text, &props);
-        let typed = self
-            .role
-            .style(t)
-            .map(|base| themed_type(&themed, theme, font, base));
+        // An explicit size outranks a theme's `text` rule for the type, as
+        // on Astryx web; the rule's line height stays.
+        let typed = self.role.style(t).map(|base| {
+            let (font, type_style) = themed_type(&themed, theme, font, base);
+            match self.size {
+                Some((_, size)) => (font, TypeStyle { size, ..type_style }),
+                None => (font, type_style),
+            }
+        });
         let color = match color {
             TextColor::Primary => Some(t.color.text_primary),
             TextColor::Secondary | TextColor::Placeholder => Some(t.color.text_secondary),

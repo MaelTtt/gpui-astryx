@@ -28,7 +28,9 @@ pub(crate) struct TruncatedLine {
 }
 
 /// Where a line cut to `width` ends: the last character boundary at which
-/// the text so far (`x_for_index`) and the ellipsis fit.
+/// the text so far (`x_for_index`) and the ellipsis fit. Chrome keeps the
+/// first character even when the ellipsis then overflows (and is clipped),
+/// so the cut is never before it.
 fn cut(
     text: &str,
     width: Pixels,
@@ -39,9 +41,10 @@ fn cut(
         .map(|(ix, _)| ix)
         .skip(1)
         .chain([text.len()])
-        .take_while(|&ix| x_for_index(ix) + ellipsis <= width)
+        .enumerate()
+        .take_while(|&(i, ix)| i == 0 || x_for_index(ix) + ellipsis <= width)
         .last()
-        .unwrap_or(0)
+        .map_or(0, |(_, ix)| ix)
 }
 
 fn shape(text: SharedString, window: &mut Window) -> (ShapedLine, Pixels) {
@@ -150,7 +153,8 @@ mod tests {
         let x = |ix: usize| px(ix as f32 * 10.0);
         assert_eq!(cut("Hello, world", px(70.0), px(10.0), x), 6, "\"Hello,\"");
         assert_eq!(cut("Hello, world", px(80.0), px(10.0), x), 7, "\"Hello, \"");
-        assert_eq!(cut("Hello", px(5.0), px(10.0), x), 0);
+        assert_eq!(cut("Hello", px(5.0), px(10.0), x), 1, "\"H\", as Chrome");
+        assert_eq!(cut("", px(5.0), px(10.0), x), 0);
     }
 
     #[test]

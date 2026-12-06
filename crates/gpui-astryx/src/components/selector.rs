@@ -37,6 +37,7 @@ use super::{
     },
     themed_padding_block, themed_padding_inline,
     tooltip::entrance,
+    truncate::truncated_line,
 };
 use crate::{
     AstryxStyled as _, fade,
@@ -1191,7 +1192,7 @@ impl RenderOnce for Selector {
                                     .items_center()
                                     .line_height(px(line_height))
                                     .when(can_open, |this| this.cursor_pointer())
-                                    .child(div().flex_1().min_w_0().truncate().child(display_text)),
+                                    .child(trigger_text(display_text)),
                             )
                             .when(self.loading, |this| {
                                 this.child(
@@ -1283,7 +1284,7 @@ impl RenderOnce for Selector {
                             .items_center()
                             .line_height(px(line_height))
                             .when(can_open, |this| this.cursor_pointer())
-                            .child(div().flex_1().min_w_0().truncate().child(display_text)),
+                            .child(trigger_text(display_text)),
                     )
                     .when(self.loading, |this| {
                         this.child(
@@ -2039,6 +2040,17 @@ impl RenderOnce for OptionRow {
             })
             .children(ring)
     }
+}
+
+/// The trigger's value or placeholder on one line, cut with an ellipsis
+/// where Chrome cuts it.
+fn trigger_text(text: SharedString) -> impl IntoElement {
+    div()
+        .flex_1()
+        .min_w_0()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .child(truncated_line(text))
 }
 
 #[cfg(test)]

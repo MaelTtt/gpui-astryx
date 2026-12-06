@@ -22,18 +22,19 @@ use gpui_astryx::{
     DropdownMenuSubMenuPresentation, ElementId, ElementSize, Elevation, EnterKeyHint,
     EntryErrorBehavior, FieldStatusVariant, Heading, IconButton, InputStatus, InputStatusType,
     IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight,
-    LayoutPanel, List, ListDensity, ListEdge, ListItem, ListStyle, NumberInput, ParentElement as _,
-    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
-    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
-    ResizeHandlePosition, SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector,
-    SelectorEntry, SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout,
-    SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
-    SideNavSection, Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade,
-    SpinnerSize, Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu,
-    TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity,
-    TableDividers, TableFooter, TableHeader, TableHeaderCell, TableRow, TableRowStatus,
-    TableSortEntry, TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea,
-    TextColor, TextInput, TextRole, Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
+    LayoutPanel, List, ListDensity, ListEdge, ListItem, ListStyle, NumberInput, Pagination,
+    PaginationSize, PaginationVariant, ParentElement as _, PillPlacement, Popover,
+    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
+    RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
+    Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption,
+    Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers,
+    TableFooter, TableHeader, TableHeaderCell, TableRow, TableRowStatus, TableSortEntry,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
+    TextRole, Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -79,6 +80,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TextInputProps>("TextInput", false, text_input),
     mapping::<TextAreaProps>("TextArea", false, text_area),
     mapping::<NumberInputProps>("NumberInput", false, number_input),
+    mapping::<PaginationProps>("Pagination", false, pagination),
     mapping::<PopoverProps>("Popover", true, popover),
     mapping::<TooltipProps>("Tooltip", true, tooltip),
     mapping::<DialogProps>("Dialog", true, dialog),
@@ -986,6 +988,57 @@ fn number_input(
             input.entry_error_behavior(b.0)
         })
         .when(p.on_change, |input| input.on_change(|_, _, _| {}))
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct PaginationProps {
+    page: usize,
+    /// A handler, which the harness passes as a no-op for `true`.
+    #[serde(default)]
+    on_change: bool,
+    total_items: Option<usize>,
+    total_pages: Option<usize>,
+    #[serde(default)]
+    has_more: bool,
+    page_size: Option<usize>,
+    #[serde(default)]
+    page_size_options: Vec<usize>,
+    #[serde(default)]
+    variant: Astryx<PaginationVariant>,
+    page_label: Option<String>,
+    has_first_last: Option<bool>,
+    step: Option<usize>,
+    sibling_count: Option<usize>,
+    #[serde(default)]
+    size: Astryx<PaginationSize>,
+    #[serde(default)]
+    is_disabled: bool,
+    label: Option<String>,
+}
+
+fn pagination(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: PaginationProps = parse(props)?;
+    Ok(Pagination::new(id, p.page)
+        .when(p.on_change, |this| this.on_change(|_, _, _| {}))
+        .when_some(p.total_items, Pagination::total_items)
+        .when_some(p.total_pages, Pagination::total_pages)
+        .has_more(p.has_more)
+        .when_some(p.page_size, Pagination::page_size)
+        .page_size_options(p.page_size_options)
+        .variant(p.variant.0)
+        .when_some(p.page_label, Pagination::page_label)
+        .when_some(p.has_first_last, Pagination::has_first_last)
+        .when_some(p.step, Pagination::step)
+        .when_some(p.sibling_count, Pagination::sibling_count)
+        .size(p.size.0)
+        .disabled(p.is_disabled)
+        .when_some(p.label, Pagination::label)
         .into_any_element())
 }
 
@@ -3551,11 +3604,11 @@ mod tests {
         DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
         DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
         FieldStatusVariant, InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge,
-        ListStyle, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
-        SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
-        SliderValueDisplay, SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow,
-        TableDensity, TableDividers, TableTextOverflow, TableVerticalAlign, TextColor, TextRole,
-        TooltipFocusTrigger,
+        ListStyle, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
+        PopoverPlacement, ProgressBarVariant, SegmentedControlLayout, SelectorIndicatorPosition,
+        SelectorOptionLayout, SelectorVariant, SliderValueDisplay, SpinnerShade, SpinnerSize,
+        TabListLayout, TabListOverflow, TableDensity, TableDividers, TableTextOverflow,
+        TableVerticalAlign, TextColor, TextRole, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -3695,6 +3748,8 @@ mod tests {
                 "entryErrorBehavior",
                 names::<EntryErrorBehavior>(),
             ),
+            ("Pagination", "variant", names::<PaginationVariant>()),
+            ("Pagination", "size", names::<PaginationSize>()),
             ("TextInput", "enterKeyHint", names::<EnterKeyHint>()),
             ("TextInput", "autoCapitalize", names::<AutoCapitalize>()),
             ("TextArea", "enterKeyHint", names::<EnterKeyHint>()),

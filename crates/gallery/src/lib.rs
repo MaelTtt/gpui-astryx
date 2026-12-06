@@ -28,6 +28,10 @@ pub struct Gallery {
     note: SharedString,
     seats: Option<f64>,
     budget: Option<f64>,
+    results_page: usize,
+    results_page_size: usize,
+    slide: usize,
+    feed_page: usize,
     details_open: bool,
     welcome_dismissed: bool,
     details: bool,
@@ -91,6 +95,10 @@ impl Gallery {
             note: "The engine weaves algebraic patterns as the loom weaves flowers.".into(),
             seats: Some(4.0),
             budget: Some(1250.0),
+            results_page: 3,
+            results_page_size: 10,
+            slide: 2,
+            feed_page: 1,
             details_open: true,
             welcome_dismissed: false,
             details: false,
@@ -772,6 +780,69 @@ impl Render for Gallery {
                     .has_number_steppers(true)
                     .disabled_message("Set by the plan.")
                     .value(Some(40.0)),
+            );
+
+        let pagination = div()
+            .flex()
+            .flex_col()
+            .gap_5()
+            .child(
+                Pagination::new("results-pages", self.results_page)
+                    .total_items(240)
+                    .page_size(self.results_page_size)
+                    .page_size_options([10, 25, 50])
+                    .on_page_size_change(cx.listener(|this, size: &usize, _, cx| {
+                        this.results_page_size = *size;
+                        cx.notify();
+                    }))
+                    .on_change(cx.listener(|this, page: &usize, _, cx| {
+                        this.results_page = *page;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Pagination::new("results-count", self.results_page)
+                    .variant(PaginationVariant::Count)
+                    .total_items(240)
+                    .page_size(self.results_page_size)
+                    .on_change(cx.listener(|this, page: &usize, _, cx| {
+                        this.results_page = *page;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Pagination::new("results-input", self.results_page)
+                    .variant(PaginationVariant::Input)
+                    .total_items(240)
+                    .page_size(self.results_page_size)
+                    .size(PaginationSize::Sm)
+                    .on_change(cx.listener(|this, page: &usize, _, cx| {
+                        this.results_page = *page;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Pagination::new("slides", self.slide)
+                    .variant(PaginationVariant::Dots)
+                    .total_pages(6)
+                    .on_change(cx.listener(|this, page: &usize, _, cx| {
+                        this.slide = *page;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Pagination::new("feed", self.feed_page)
+                    .variant(PaginationVariant::Compact)
+                    .has_more(self.feed_page < 4)
+                    .on_change(cx.listener(|this, page: &usize, _, cx| {
+                        this.feed_page = *page;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Pagination::new("locked-pages", 3)
+                    .total_pages(8)
+                    .disabled(true),
             );
 
         let areas = div()
@@ -2263,6 +2334,11 @@ impl Render for Gallery {
                                         "NumberInput",
                                         "Controlled; commits on Enter or blur, steppers, units, clear and statuses.",
                                         numbers,
+                                    ))
+                                    .child(section(
+                                        "Pagination",
+                                        "Controlled; page numbers with a page-size selector, count, page box, dots and cursor pages.",
+                                        pagination,
                                     ))
                                     .child(section(
                                         "TextArea",

@@ -73,6 +73,8 @@ pub struct Button {
     tooltip: Option<SharedString>,
     href: Option<SharedString>,
     text_primary: Option<Color>,
+    fill: Option<Color>,
+    shown_label: Option<SharedString>,
     on_click: Option<ClickHandler>,
     click_action: Option<ClickAction>,
     children: Vec<AnyElement>,
@@ -96,6 +98,8 @@ impl Button {
             tooltip: None,
             href: None,
             text_primary: None,
+            fill: None,
+            shown_label: None,
             on_click: None,
             click_action: None,
             children: Vec::new(),
@@ -213,6 +217,22 @@ impl Button {
         self
     }
 
+    /// The resting fill under the hover and pressed overlays, in place of
+    /// the variant's (Pagination's current page on a ghost button).
+    #[must_use]
+    pub(crate) fn fill(mut self, color: Color) -> Self {
+        self.fill = Some(color);
+        self
+    }
+
+    /// Text drawn in place of the label, which stays the accessible name,
+    /// as Astryx's `children` replace a button's visible label.
+    #[must_use]
+    pub(crate) fn shown_label(mut self, text: impl Into<SharedString>) -> Self {
+        self.shown_label = Some(text.into());
+        self
+    }
+
     #[must_use]
     pub fn on_click(
         mut self,
@@ -278,6 +298,7 @@ impl RenderOnce for Button {
             ButtonVariant::Ghost => (Color::rgba(0), text_primary),
             ButtonVariant::Destructive => (c.error, c.on_error),
         };
+        let fill = self.fill.unwrap_or(fill);
         let size = self
             .size
             .or_else(|| crate::container::current_size(cx))
@@ -484,14 +505,11 @@ impl RenderOnce for Button {
                 )
             })
             .when(!self.icon_only, |this| {
+                let shown = self.shown_label.unwrap_or(self.label);
                 if hides_content {
-                    this.child(
-                        div()
-                            .text_color(gpui::transparent_black())
-                            .child(self.label),
-                    )
+                    this.child(div().text_color(gpui::transparent_black()).child(shown))
                 } else {
-                    this.child(self.label)
+                    this.child(shown)
                 }
             })
             .when(draw_children, |this| {

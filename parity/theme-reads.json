@@ -278,6 +278,27 @@
     "number-input-stepper": {
       "reads": []
     },
+    "pagination": {
+      "reads": []
+    },
+    "pagination-dot": {
+      "reads": []
+    },
+    "pagination-ellipsis": {
+      "reads": []
+    },
+    "pagination-input-label": {
+      "reads": []
+    },
+    "pagination-input-total": {
+      "reads": []
+    },
+    "pagination-item": {
+      "reads": []
+    },
+    "pagination-list": {
+      "reads": []
+    },
     "popover": {
       "reads": [
         "--*"
