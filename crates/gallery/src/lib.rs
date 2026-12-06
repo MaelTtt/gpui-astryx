@@ -32,6 +32,7 @@ pub struct Gallery {
     results_page_size: usize,
     slide: usize,
     feed_page: usize,
+    events_page: usize,
     details_open: bool,
     welcome_dismissed: bool,
     details: bool,
@@ -99,6 +100,7 @@ impl Gallery {
             results_page_size: 10,
             slide: 2,
             feed_page: 1,
+            events_page: 1,
             details_open: true,
             welcome_dismissed: false,
             details: false,
@@ -1991,6 +1993,41 @@ impl Render for Gallery {
                     .detach();
                 })),
         );
+        let paged_table = Card::new().child(
+            Table::new("gallery-table-paged")
+                .density(TableDensity::Compact)
+                .columns([
+                    TableColumn::new("event", "Event"),
+                    TableColumn::new("service", "Service"),
+                    TableColumn::new("when", "When").align(TableColumnAlign::End),
+                ])
+                .rows(
+                    paginate(&events, self.events_page, 3)
+                        .iter()
+                        .enumerate()
+                        .map(|(i, (event, service, when))| {
+                            let key = (self.events_page - 1) * 3 + i;
+                            TableRow::new(SharedString::from(format!("event-{key}"))).cells([
+                                TableCell::text(*event),
+                                TableCell::text(*service),
+                                TableCell::text(*when),
+                            ])
+                        }),
+                )
+                .row_index_start((self.events_page - 1) * 3 + 1)
+                .row_count(events.len() + 1)
+                .pagination(
+                    TablePagination::new(self.events_page)
+                        .total_items(events.len())
+                        .page_size(3)
+                        .variant(TablePaginationVariant::Count)
+                        .align(TablePaginationAlign::End)
+                        .on_change(cx.listener(|this, page: &usize, _, cx| {
+                            this.events_page = *page;
+                            cx.notify();
+                        })),
+                ),
+        );
         let resize_table = Card::new().child(
             Table::new("gallery-table-resize")
                 .density(TableDensity::Compact)
@@ -2181,6 +2218,7 @@ impl Render for Gallery {
             .child(grouped_table)
             .child(tree_table)
             .child(load_more_table)
+            .child(paged_table)
             .child(resize_table)
             .child(sticky_table)
             .child(

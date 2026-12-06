@@ -187,7 +187,19 @@ function TableWithPlugins({rawProps, rawChildren}) {
       }),
     );
   }
-  return h(Core.Table, {...props(rest), data, idKey, plugins}, children(rawChildren));
+  if (spec.pagination) {
+    plugins.push(
+      Core.useTablePagination({
+        ...spec.pagination,
+        onPageChange: () => {},
+        onPageSizeChange: () => {},
+      }),
+    );
+  }
+  const table = h(Core.Table, {...props(rest), data, idKey, plugins}, children(rawChildren));
+  // Pagination renders beside the table as siblings in a fragment; a page
+  // puts them in a block, not the case frame's row.
+  return spec.pagination ? h('div', {style: {width: '100%'}}, table) : table;
 }
 
 // Astryx's option data has no layout or end content: a caller shows them

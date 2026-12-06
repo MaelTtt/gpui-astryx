@@ -1528,6 +1528,161 @@
         ],
         "plugins": {"stickyColumns": {"startKeys": ["name"], "endKeys": ["team"]}}
       }
+    },
+    {
+      "name": "pagination",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 2, "totalItems": 30, "pageSize": 3}}
+      }
+    },
+    {
+      "name": "pagination-above-count-start",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 1, "totalItems": 30, "pageSize": 3, "variant": "count", "position": "above", "align": "start"}}
+      }
+    },
+    {
+      "name": "pagination-both-compact-end",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 2, "totalPages": 4, "variant": "compact", "position": "both", "align": "end"}}
+      }
+    },
+    {
+      "name": "pagination-dots-sm",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 3, "totalPages": 5, "variant": "dots", "size": "sm"}}
+      }
+    },
+    {
+      "name": "pagination-cursor",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 2, "hasMore": true, "variant": "none"}}
+      }
+    },
+    {
+      "name": "pagination-single-page",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 1, "totalItems": 3}}
+      }
+    },
+    {
+      "name": "pagination-position-none",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 1, "totalItems": 30, "pageSize": 3, "position": "none"}}
+      }
+    },
+    {
+      "name": "pagination-page-size",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 1, "totalItems": 30, "pageSize": 3, "pageSizeOptions": [3, 10, 25], "label": "People pages"}}
+      }
+    },
+    {
+      "name": "pagination-compact-striped",
+      "width": 480,
+      "props": {
+        "density": "compact",
+        "isStriped": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 10, "totalItems": 30, "pageSize": 3, "size": "sm"}}
+      }
     }
   ]
 }

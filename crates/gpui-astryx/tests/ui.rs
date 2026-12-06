@@ -26,10 +26,11 @@ use gpui_astryx::{
     SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark,
     SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
     StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList, TabListOverflow, TabMenu,
-    TabMenuOption, Table, TableCell, TableColumn, TableRow, TableRowStatus, TableSortEntry,
-    TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip, VisualTestContext, Window,
+    TabMenuOption, Table, TableCell, TableColumn, TablePagination, TablePaginationPosition,
+    TableRow, TableRowStatus, TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole,
+    Theme, Tooltip, VisualTestContext, Window,
     base::Root,
-    div, point,
+    div, paginate, point,
     prelude::FluentBuilder as _,
     px,
     tokens::{Mode, themes},
@@ -5426,5 +5427,111 @@ fn pagination_with_no_items_draws_no_controls(cx: &mut TestAppContext) {
     let cx = mount(cx, pagination(&page, &reported, |p| p.total_items(0)));
     // Where previous would be.
     click(cx, PREVIOUS_X, PAGE_Y);
+    assert!(reported.borrow().is_empty());
+}
+
+const PEOPLE: [&str; 5] = ["Ada", "Alan", "Grace", "Edsger", "Barbara"];
+
+/// A table of [`PEOPLE`], `per_page` a page, with its pagination at
+/// `position`, then a button that counts its presses in `after`.
+fn paged_table(
+    page: &Rc<Cell<usize>>,
+    reported: &Rc<RefCell<Vec<usize>>>,
+    after: &Rc<Cell<usize>>,
+    per_page: usize,
+    position: TablePaginationPosition,
+) -> impl Fn() -> AnyElement + 'static {
+    let (page, reported, after) = (page.clone(), reported.clone(), after.clone());
+    move || {
+        let (store, reported, after) = (page.clone(), reported.clone(), after.clone());
+        div()
+            .w(px(300.0))
+            .child(
+                Table::new("people")
+                    .columns([TableColumn::new("name", "Name")])
+                    .rows(
+                        paginate(&PEOPLE, page.get(), per_page)
+                            .iter()
+                            .map(|name| TableRow::new(*name).cell(*name)),
+                    )
+                    .pagination(
+                        TablePagination::new(page.get())
+                            .total_items(PEOPLE.len())
+                            .page_size(per_page)
+                            .position(position)
+                            .on_change(move |next, window, _| {
+                                reported.borrow_mut().push(*next);
+                                store.set(*next);
+                                window.refresh();
+                            }),
+                    ),
+            )
+            .child(
+                Button::new("after", "After").on_click(move |_, _, _| after.set(after.get() + 1)),
+            )
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn table_pagination_moves_through_the_pages(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(1));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let after = Rc::new(Cell::new(0));
+    let cx = mount_in_root(
+        cx,
+        paged_table(&page, &reported, &after, 2, TablePaginationPosition::Below),
+    );
+    // Previous is disabled on page 1: the pages 1 to 3, then next.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [3]);
+    assert_eq!(paginate(&PEOPLE, page.get(), 2), ["Barbara"]);
+    // Next is disabled on the last page, so Tab leaves the controls.
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(after.get(), 1);
+    assert_eq!(*reported.borrow(), [3]);
+}
+
+#[gpui::test]
+fn table_pagination_draws_on_both_sides(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(1));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let after = Rc::new(Cell::new(0));
+    let cx = mount_in_root(
+        cx,
+        paged_table(&page, &reported, &after, 2, TablePaginationPosition::Both),
+    );
+    // Above: pages 1 to 3 and next; then the same below.
+    for _ in 0..4 {
+        press(cx, "tab");
+    }
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [2]);
+    // Page 2 enables previous on both sides: 5 stops each. Focus stays on
+    // the upper next; four more stops reach the lower page 3.
+    for _ in 0..4 {
+        press(cx, "tab");
+    }
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [2, 3]);
+    assert_eq!(after.get(), 0);
+}
+
+#[gpui::test]
+fn table_pagination_hides_on_a_single_page(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(1));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let after = Rc::new(Cell::new(0));
+    let cx = mount_in_root(
+        cx,
+        paged_table(&page, &reported, &after, 5, TablePaginationPosition::Below),
+    );
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(after.get(), 1);
     assert!(reported.borrow().is_empty());
 }

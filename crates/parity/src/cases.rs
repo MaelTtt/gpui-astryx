@@ -32,7 +32,8 @@ use gpui_astryx::{
     Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
     Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption,
     Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers,
-    TableFooter, TableHeader, TableHeaderCell, TableRow, TableRowStatus, TableSortEntry,
+    TableFooter, TableHeader, TableHeaderCell, TablePagination, TablePaginationAlign,
+    TablePaginationPosition, TablePaginationVariant, TableRow, TableRowStatus, TableSortEntry,
     TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
     TextRole, Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
     prelude::FluentBuilder as _,
@@ -3055,6 +3056,31 @@ struct TablePluginsProp {
     infinite_scroll: Option<TableInfiniteScrollPluginProp>,
     column_resize: Option<TableColumnResizePluginProp>,
     sticky_columns: Option<TableStickyColumnsPluginProp>,
+    pagination: Option<TablePaginationPluginProp>,
+}
+
+/// `useTablePagination`'s config; `onPageChange` and `onPageSizeChange`
+/// are implied.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TablePaginationPluginProp {
+    page: usize,
+    total_items: Option<usize>,
+    total_pages: Option<usize>,
+    #[serde(default)]
+    has_more: bool,
+    page_size: Option<usize>,
+    #[serde(default)]
+    page_size_options: Vec<usize>,
+    #[serde(default)]
+    variant: Astryx<TablePaginationVariant>,
+    #[serde(default)]
+    size: Astryx<PaginationSize>,
+    #[serde(default)]
+    position: Astryx<TablePaginationPosition>,
+    #[serde(default)]
+    align: Astryx<TablePaginationAlign>,
+    label: Option<String>,
 }
 
 /// `useTableStickyColumns`' config.
@@ -3393,6 +3419,30 @@ fn table(
                     .loading_more(s.is_loading)
                     .on_load_more(|_, _, _| {});
             }
+            if let Some(ref p) = pl.pagination {
+                let mut pagination = TablePagination::new(p.page)
+                    .has_more(p.has_more)
+                    .page_size_options(p.page_size_options.iter().copied())
+                    .variant(p.variant.0)
+                    .size(p.size.0)
+                    .position(p.position.0)
+                    .align(p.align.0)
+                    .on_change(|_, _, _| {})
+                    .on_page_size_change(|_, _, _| {});
+                if let Some(n) = p.total_items {
+                    pagination = pagination.total_items(n);
+                }
+                if let Some(n) = p.total_pages {
+                    pagination = pagination.total_pages(n);
+                }
+                if let Some(n) = p.page_size {
+                    pagination = pagination.page_size(n);
+                }
+                if let Some(ref label) = p.label {
+                    pagination = pagination.label(label.clone());
+                }
+                table = table.pagination(pagination);
+            }
         }
         let cols_spec = p.columns.unwrap_or_default();
         let keys: Vec<String> = cols_spec.iter().map(|c| c.key.clone()).collect();
@@ -3607,8 +3657,9 @@ mod tests {
         ListStyle, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
         PopoverPlacement, ProgressBarVariant, SegmentedControlLayout, SelectorIndicatorPosition,
         SelectorOptionLayout, SelectorVariant, SliderValueDisplay, SpinnerShade, SpinnerSize,
-        TabListLayout, TabListOverflow, TableDensity, TableDividers, TableTextOverflow,
-        TableVerticalAlign, TextColor, TextRole, TooltipFocusTrigger,
+        TabListLayout, TabListOverflow, TableDensity, TableDividers, TablePaginationAlign,
+        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
+        TextColor, TextRole, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -3791,6 +3842,21 @@ mod tests {
             ("Table", "dividers", names::<TableDividers>()),
             ("Table", "verticalAlign", names::<TableVerticalAlign>()),
             ("Table", "textOverflow", names::<TableTextOverflow>()),
+            (
+                "useTablePagination",
+                "variant",
+                names::<TablePaginationVariant>(),
+            ),
+            (
+                "useTablePagination",
+                "position",
+                names::<TablePaginationPosition>(),
+            ),
+            (
+                "useTablePagination",
+                "align",
+                names::<TablePaginationAlign>(),
+            ),
         ];
         let mut problems = Vec::new();
         for (component, prop, ours) in checks {

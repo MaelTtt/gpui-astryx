@@ -34,6 +34,7 @@ mod slider;
 mod spinner;
 mod switch;
 mod table;
+mod table_pagination;
 mod table_sticky;
 mod tabs;
 mod text;
@@ -83,6 +84,10 @@ pub use table::{
     TableColumnSettings, TableDensity, TableDividers, TableFooter, TableHeader, TableHeaderCell,
     TableRow, TableRowStatus, TableSortDirection, TableSortEntry, TableTextOverflow,
     TableTreeIndent, TableVerticalAlign,
+};
+pub use table_pagination::{
+    TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+    paginate,
 };
 pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption};
 pub use text::{Heading, Text, TextColor, TextRole};

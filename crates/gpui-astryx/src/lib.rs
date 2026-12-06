@@ -75,9 +75,11 @@ pub use components::{
     SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, Switch, Tab, TabList,
     TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
     TableColumn, TableColumnAlign, TableColumnOption, TableColumnSettings, TableDensity,
-    TableDividers, TableFooter, TableHeader, TableHeaderCell, TableRow, TableRowStatus,
-    TableSortDirection, TableSortEntry, TableTextOverflow, TableTreeIndent, TableVerticalAlign,
-    Text, TextArea, TextColor, TextInput, TextRole, Tooltip, TooltipFocusTrigger, page_range,
+    TableDividers, TableFooter, TableHeader, TableHeaderCell, TablePagination,
+    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
+    TableRowStatus, TableSortDirection, TableSortEntry, TableTextOverflow, TableTreeIndent,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
+    TooltipFocusTrigger, page_range, paginate,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

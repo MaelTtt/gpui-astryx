@@ -19,6 +19,7 @@ use super::{
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon, icon},
     snap_border_width,
+    table_pagination::TablePagination,
     table_sticky::{Sticky, StickyCells, StickyShadows},
     text::plain_text,
     truncate::truncated_line,
@@ -1020,6 +1021,8 @@ pub struct Table {
     // Sticky columns
     sticky_start: Vec<SharedString>,
     sticky_end: Vec<SharedString>,
+    // Pagination
+    pagination: Option<TablePagination>,
     // Style
     style: StyleRefinement,
 }
@@ -1077,6 +1080,7 @@ impl Table {
             resize_max_width: None,
             sticky_start: Vec::new(),
             sticky_end: Vec::new(),
+            pagination: None,
             style: StyleRefinement::default(),
         }
     }
@@ -1499,6 +1503,14 @@ impl Table {
         keys: impl IntoIterator<Item = impl Into<SharedString>>,
     ) -> Self {
         self.sticky_end = keys.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Pagination controls around the table (`useTablePagination`). Give
+    /// the table only the current page's rows.
+    #[must_use]
+    pub fn pagination(mut self, pagination: TablePagination) -> Self {
+        self.pagination = Some(pagination);
         self
     }
 }
@@ -3882,7 +3894,25 @@ impl RenderOnce for Table {
             self.arrange();
         }
 
-        let container_ctx = container::current(cx);
+        let (pagination_above, pagination_below) = self
+            .pagination
+            .as_ref()
+            .map_or((false, false), TablePagination::sides);
+        // Controls beside the scroll area take its place as the container's
+        // first or last child, so it neither bleeds nor rounds on that edge.
+        let container_ctx = container::current(cx).map(|mut c| {
+            if pagination_above {
+                c.first = false;
+                c.corners[0] = 0.0;
+                c.corners[1] = 0.0;
+            }
+            if pagination_below {
+                c.last = false;
+                c.corners[2] = 0.0;
+                c.corners[3] = 0.0;
+            }
+            c
+        });
         let pad_block = self.density.padding_block(t);
         let pad_inline = self.density.padding_inline(t);
         // Inside a bordered Card (`overflow: clip`), CSS clips a bleeding table
@@ -4737,6 +4767,7 @@ impl RenderOnce for Table {
         // flex-col stretch widens it across both inline bleed margins (matching
         // CSS `width: calc(100% + bleed_left + bleed_right)`).
         let load_more_id = self.id.clone();
+        let table_id = self.id.clone();
         let scroll_wrapper = div()
             .id(self.id)
             .overflow_x_scroll()
@@ -4760,7 +4791,20 @@ impl RenderOnce for Table {
                 ))
             });
 
-        div().w_full().flex().flex_col().child(scroll_wrapper)
+        let pagination = self.pagination.take();
+        let pagination_side =
+            |above: bool| pagination.as_ref().map(|p| p.render(&table_id, above, cx));
+        div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .when(pagination_above, |this| {
+                this.children(pagination_side(true))
+            })
+            .child(scroll_wrapper)
+            .when(pagination_below, |this| {
+                this.children(pagination_side(false))
+            })
     }
 }
 
