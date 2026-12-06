@@ -28,7 +28,7 @@ use gpui_astryx::{
     StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList, TabListOverflow, TabMenu,
     TabMenuOption, Table, TableCell, TableColumn, TablePagination, TablePaginationPosition,
     TableRow, TableRowStatus, TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole,
-    Theme, Tooltip, VisualTestContext, Window,
+    Theme, Toolbar, Tooltip, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -478,6 +478,38 @@ fn an_interactive_avatar_group_moves_focus_with_the_arrow_keys(cx: &mut TestAppC
         "arrows wrap"
     );
 }
+#[gpui::test]
+fn toolbar_arrows_move_across_its_lanes(cx: &mut TestAppContext) {
+    let clicks = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let button = |name: &'static str| {
+                let clicks = clicks.clone();
+                Button::new(name, name)
+                    .variant(ButtonVariant::Ghost)
+                    .on_click(move |_, _, _| clicks.borrow_mut().push(name))
+            };
+            Toolbar::new("editing", "Editing")
+                .start(button("cut"))
+                .start(button("copy"))
+                .end(button("save"))
+                .into_any_element()
+        }
+    });
+    press(cx, "tab");
+    for key in ["right", "right", "right", "left"] {
+        press(cx, "enter");
+        press(cx, key);
+    }
+    press(cx, "enter");
+    assert_eq!(
+        *clicks.borrow(),
+        ["cut", "copy", "save", "cut", "save"],
+        "arrows cross from the start lane to the end lane and wrap"
+    );
+}
+
 /// The status dot's quad: the one bordered in the surface color.
 fn status_dot(cx: &mut VisualTestContext) -> gpui::Quad {
     cx.update(|window, cx| {

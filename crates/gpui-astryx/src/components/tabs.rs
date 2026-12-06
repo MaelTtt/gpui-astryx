@@ -942,7 +942,15 @@ impl RenderOnce for TabList {
         });
 
         let style = self.style;
-        div()
+        // A container clips what reaches into its padding inside its border
+        // (CSS `overflow: clip`): a full-bleed list draws out to the
+        // container's edges, and shows inside its border.
+        let clip = if self.full_bleed {
+            reach.border_width
+        } else {
+            0.0
+        };
+        let list = div()
             .relative()
             .flex()
             .items_stretch()
@@ -977,7 +985,19 @@ impl RenderOnce for TabList {
             .map(|mut this| {
                 this.style().refine(&style);
                 this
-            })
+            });
+        if clip > 0.0 {
+            div()
+                .flex()
+                .flex_col()
+                .ml(px(clip - reach_start))
+                .mr(px(clip - reach_end))
+                .overflow_x_hidden()
+                .child(list.ml(px(-clip)).mr(px(-clip)))
+                .into_any_element()
+        } else {
+            list.into_any_element()
+        }
     }
 }
 

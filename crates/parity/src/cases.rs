@@ -26,16 +26,17 @@ use gpui_astryx::{
     PaginationSize, PaginationVariant, ParentElement as _, PillPlacement, Popover,
     PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
     RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
-    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
-    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
-    Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption,
-    Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers,
-    TableFooter, TableHeader, TableHeaderCell, TablePagination, TablePaginationAlign,
-    TablePaginationPosition, TablePaginationVariant, TableRow, TableRowStatus, TableSortEntry,
-    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
-    TextRole, Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
+    Section, SectionDivider, SectionVariant, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
+    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
+    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList,
+    TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFooter, TableHeader,
+    TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
+    TablePaginationVariant, TableRow, TableRowStatus, TableSortEntry, TableTextOverflow,
+    TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Toolbar,
+    Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -67,6 +68,8 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<AvatarGroupOverflowProps>("AvatarGroupOverflow", true, avatar_group_overflow),
     mapping::<BannerProps>("Banner", true, banner),
     mapping::<CardProps>("Card", true, card),
+    mapping::<SectionProps>("Section", true, section),
+    mapping::<ToolbarProps>("Toolbar", false, toolbar),
     mapping::<TextProps>("Text", true, text),
     mapping::<HeadingProps>("Heading", true, heading),
     mapping::<SwitchProps>("Switch", false, switch),
@@ -614,6 +617,173 @@ fn card(
         .children(children.elements(&id)?)
         .when_some(p.width, |card, width| card.w(px(width)))
         .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SectionProps {
+    #[serde(default)]
+    variant: Astryx<SectionVariant>,
+    width: Option<f32>,
+    height: Option<f32>,
+    max_width: Option<f32>,
+    min_height: Option<f32>,
+    #[serde(default)]
+    dividers: Vec<Astryx<SectionDivider>>,
+    padding: Option<f32>,
+    padding_inline: Option<f32>,
+    padding_inline_start: Option<f32>,
+    padding_inline_end: Option<f32>,
+    padding_block: Option<f32>,
+    padding_block_start: Option<f32>,
+    padding_block_end: Option<f32>,
+}
+
+fn section(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SectionProps = parse(props)?;
+    Ok(Section::new()
+        .variant(p.variant.0)
+        .dividers(p.dividers.into_iter().map(|d| d.0))
+        .when_some(space_step("padding", p.padding)?, Section::padding)
+        .when_some(
+            space_step("paddingInline", p.padding_inline)?,
+            Section::padding_inline,
+        )
+        .when_some(
+            space_step("paddingInlineStart", p.padding_inline_start)?,
+            Section::padding_inline_start,
+        )
+        .when_some(
+            space_step("paddingInlineEnd", p.padding_inline_end)?,
+            Section::padding_inline_end,
+        )
+        .when_some(
+            space_step("paddingBlock", p.padding_block)?,
+            Section::padding_block,
+        )
+        .when_some(
+            space_step("paddingBlockStart", p.padding_block_start)?,
+            Section::padding_block_start,
+        )
+        .when_some(
+            space_step("paddingBlockEnd", p.padding_block_end)?,
+            Section::padding_block_end,
+        )
+        .when_some(p.width, |s, width| s.w(px(width)))
+        .when_some(p.height, |s, height| s.h(px(height)))
+        .when_some(p.max_width, |s, width| s.max_w(px(width)))
+        .when_some(p.min_height, |s, height| s.min_h(px(height)))
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+/// One element or a list of them, as a slot prop takes (a Toolbar's
+/// `startContent`).
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ElementProps {
+    One(ElementProp),
+    Many(Vec<ElementProp>),
+}
+
+impl ElementProps {
+    fn into_vec(self) -> Vec<ElementProp> {
+        match self {
+            Self::One(element) => vec![element],
+            Self::Many(elements) => elements,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ToolbarProps {
+    label: String,
+    start_content: Option<ElementProps>,
+    center_content: Option<ElementProps>,
+    end_content: Option<ElementProps>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    gap: Option<f32>,
+    orientation: Option<Astryx<Axis>>,
+    variant: Option<Astryx<SectionVariant>>,
+    #[serde(default)]
+    dividers: Vec<Astryx<SectionDivider>>,
+    style: Option<WidthStyle>,
+}
+
+#[derive(Clone, Copy)]
+enum Lane {
+    Start,
+    Center,
+    End,
+}
+
+/// Adds a slot's elements to a toolbar lane, a Button kept typed so the
+/// toolbar sees whether it is a ghost one (edge compensation).
+fn toolbar_lane(
+    mut toolbar: Toolbar,
+    lane: Lane,
+    elements: Option<ElementProps>,
+    parent: &ElementId,
+) -> Result<Toolbar, String> {
+    let name = match lane {
+        Lane::Start => "start",
+        Lane::Center => "center",
+        Lane::End => "end",
+    };
+    for (i, element) in elements
+        .map(ElementProps::into_vec)
+        .unwrap_or_default()
+        .into_iter()
+        .enumerate()
+    {
+        let id = ElementId::Name(format!("{parent}-{name}-{i}").into());
+        toolbar = if element.component == "Button" && element.children.is_none() {
+            let button = typed_button(&element.props, id)?;
+            match lane {
+                Lane::Start => toolbar.start(button),
+                Lane::Center => toolbar.center(button),
+                Lane::End => toolbar.end(button),
+            }
+        } else {
+            let built = node(
+                &element.component,
+                &element.props,
+                element.children.as_ref(),
+                id,
+            )?;
+            match lane {
+                Lane::Start => toolbar.start(built),
+                Lane::Center => toolbar.center(built),
+                Lane::End => toolbar.end(built),
+            }
+        };
+    }
+    Ok(toolbar)
+}
+
+fn toolbar(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ToolbarProps = parse(props)?;
+    let mut toolbar = Toolbar::new(id.clone(), p.label)
+        .size(p.size.0)
+        .when_some(p.orientation, |t, orientation| t.orientation(orientation.0))
+        .dividers(p.dividers.into_iter().map(|d| d.0))
+        .when_some(p.variant, |t, variant| t.variant(variant.0))
+        .when_some(space_step("gap", p.gap)?, Toolbar::gap)
+        .when_some(p.style, |t, style| t.w(px(style.width)));
+    toolbar = toolbar_lane(toolbar, Lane::Start, p.start_content, &id)?;
+    toolbar = toolbar_lane(toolbar, Lane::Center, p.center_content, &id)?;
+    toolbar = toolbar_lane(toolbar, Lane::End, p.end_content, &id)?;
+    Ok(toolbar.into_any_element())
 }
 
 /// GPUI text is always its own box; Astryx draws the same with `block`.
@@ -3655,11 +3825,11 @@ mod tests {
         DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
         FieldStatusVariant, InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge,
         ListStyle, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
-        PopoverPlacement, ProgressBarVariant, SegmentedControlLayout, SelectorIndicatorPosition,
-        SelectorOptionLayout, SelectorVariant, SliderValueDisplay, SpinnerShade, SpinnerSize,
-        TabListLayout, TabListOverflow, TableDensity, TableDividers, TablePaginationAlign,
-        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
-        TextColor, TextRole, TooltipFocusTrigger,
+        PopoverPlacement, ProgressBarVariant, SectionVariant, SegmentedControlLayout,
+        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SliderValueDisplay,
+        SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow, TableDensity, TableDividers,
+        TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableTextOverflow,
+        TableVerticalAlign, TextColor, TextRole, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -3761,6 +3931,9 @@ mod tests {
             ("Banner", "elevation", names::<Elevation>()),
             ("Card", "variant", names::<CardVariant>()),
             ("Card", "elevation", names::<Elevation>()),
+            ("Section", "variant", names::<SectionVariant>()),
+            ("Toolbar", "size", names::<ElementSize>()),
+            ("Toolbar", "orientation", names::<Axis>()),
             ("Text", "type", names::<TextRole>()),
             ("Text", "color", names::<TextColor>()),
             ("Divider", "variant", names::<DividerVariant>()),

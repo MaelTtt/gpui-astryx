@@ -1085,6 +1085,43 @@ impl Render for Gallery {
             }),
         );
 
+        let sections = row()
+            .items_start()
+            .child(
+                Card::new()
+                    .w(px(300.0))
+                    .gap_3()
+                    .child(
+                        Toolbar::new("card-toolbar", "Document")
+                            .dividers([SectionDivider::Bottom])
+                            .start(
+                                Button::new("toolbar-back", "Back").variant(ButtonVariant::Ghost),
+                            )
+                            .center(Text::new("Draft").role(TextRole::Label))
+                            .end(Button::new("toolbar-edit", "Edit").variant(ButtonVariant::Ghost))
+                            .end(Button::new("toolbar-share", "Share")),
+                    )
+                    .child(
+                        Text::new("Sections reach the card's edges.").color(TextColor::Secondary),
+                    )
+                    .child(
+                        Section::new()
+                            .variant(SectionVariant::Muted)
+                            .dividers([SectionDivider::Top])
+                            .child(Text::new("A muted footer section.").role(TextRole::Supporting)),
+                    ),
+            )
+            .child(
+                div().w(px(220.0)).child(
+                    Toolbar::new("tools", "Tools")
+                        .orientation(Axis::Vertical)
+                        .variant(SectionVariant::Muted)
+                        .start(Button::new("tool-select", "Select").variant(ButtonVariant::Ghost))
+                        .start(Button::new("tool-draw", "Draw").variant(ButtonVariant::Ghost))
+                        .end(Button::new("tool-erase", "Erase").variant(ButtonVariant::Secondary)),
+                ),
+            );
+
         let layouts = row()
             .items_start()
             .child(
@@ -2404,6 +2441,11 @@ impl Render for Gallery {
                                         resizables,
                                     ))
                                     .child(section("Card", "Variants and elevation.", cards))
+                                    .child(section(
+                                        "Section and Toolbar",
+                                        "Sections bleed to their card's edges; toolbar lanes, arrow keys between controls.",
+                                        sections,
+                                    ))
                                     .child(section(
                                         "Layout",
                                         "Header, panels, content and footer, inset by their container.",

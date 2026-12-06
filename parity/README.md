@@ -178,7 +178,9 @@ each case's screenshots are compared too, at 2 device pixels per CSS pixel:
 - Where a note accepts GPUI's text width rounding, the screenshots get the
   same sideways allowance (the move accepted, rounded up) inside the moved
   box or glyph's area only (a shadow's area includes its blur), and along
-  the right edge when the case itself is wider. Everywhere else a pixel
+  the right edge when the case itself is wider. A box whose x and width
+  each match while its right edge moves further, by both together, gets
+  that move when the text before and inside it allows it. Everywhere else a pixel
   must match within one device pixel.
 - A case passes with up to 100 differing pixels: what Chrome and GPUI
   antialias differently along curved edges stays well under that.

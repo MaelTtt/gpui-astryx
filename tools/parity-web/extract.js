@@ -972,17 +972,18 @@ export function extractCase(root) {
     const clipX = cs.overflowX !== 'visible';
     const clipY = cs.overflowY !== 'visible';
     if (clipX || clipY) {
+      // Overflow clips to the padding box, inside the border.
+      const [bt, brw, bb, bl] = [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map(px);
       const own = {
-        left: clipX ? r.left : -Infinity,
-        top: clipY ? r.top : -Infinity,
-        right: clipX ? r.right : Infinity,
-        bottom: clipY ? r.bottom : Infinity,
+        left: clipX ? r.left + bl : -Infinity,
+        top: clipY ? r.top + bt : -Infinity,
+        right: clipX ? r.right - brw : Infinity,
+        bottom: clipY ? r.bottom - bb : Infinity,
       };
       childClip = intersect(own, clip);
-      // Both axes clip to the padding box, rounded by the inner radii.
+      // Both axes clip rounded by the inner radii.
       const outer = radii(cs, r.width, r.height);
       if (clipX && clipY && outer.some(v => v > 0)) {
-        const [bt, brw, bb, bl] = [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map(px);
         const inner = [
           outer[0] - Math.max(bt, bl),
           outer[1] - Math.max(bt, brw),

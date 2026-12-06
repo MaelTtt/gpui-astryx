@@ -900,6 +900,28 @@ fn faded_color(
     findings.extend(found);
 }
 
+/// A box's right edge moves by its x and width moves together, each within
+/// what text rounding allows; the screenshots let its pixels move as far.
+fn right_edge_moved(runs: &TextRuns, w: &PaintBox, g: &PaintBox) {
+    let [x, y, width, height] = w.rect;
+    let moved_x = g.rect[0] - x;
+    let moved = g.rect[0] + g.rect[2] - x - width;
+    if moved.abs() <= moved_x.abs().max((g.rect[2] - width).abs()) {
+        return;
+    }
+    let [left, right] = runs.moves(x, y, y + height, None);
+    let allowance = if moved < 0.0 {
+        left + runs.after(x + width, y, y + height)
+    } else {
+        right + runs.stretch(w.rect)
+    };
+    if allowance > 0.0 && moved.abs() <= TOLERANCE.geometry + allowance + 1e-3 {
+        runs.moved
+            .borrow_mut()
+            .push(([x + moved.min(0.0), y, width, height], moved.abs()));
+    }
+}
+
 fn compare_box(
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
@@ -911,6 +933,7 @@ fn compare_box(
 ) {
     let what = format!("box {}", w.what);
     let [x, y, width, height] = w.rect;
+    let unmatched = findings.len();
     runs.check(
         findings,
         notes,
@@ -956,6 +979,9 @@ fn compare_box(
         ],
         Some(w.rect),
     );
+    if findings.len() == unmatched {
+        right_edge_moved(runs, w, g);
+    }
     num(
         findings,
         &format!("{what} height"),
@@ -2464,6 +2490,40 @@ mod tests {
             unlike,
         );
         assert_eq!(pairs.matched, [(0, 1), (1, 0)]);
+    }
+
+    #[test]
+    fn a_right_edge_moves_by_its_x_and_width_together() {
+        let ink = [
+            web_glyph([0.0, 0.0, 10.0, 10.0], 0),
+            web_glyph([12.0, 0.0, 10.0, 10.0], 1),
+        ];
+        let widths = [0, 1].map(|run| RunWidth {
+            run,
+            width: 9.5,
+            rect: None,
+        });
+        let runs = TextRuns::new(&ink, &widths, &[]);
+        let at = |rect| PaintBox {
+            rect,
+            ..paint_box()
+        };
+        // The second run's box, pushed right by the first and widened by
+        // its own: its right edge moves by both.
+        right_edge_moved(
+            &runs,
+            &at([11.0, 0.0, 12.0, 10.0]),
+            &at([11.4, 0.0, 12.4, 10.0]),
+        );
+        let (area, by) = runs.moved.borrow()[0];
+        assert!(close(area[0], 11.0) && close(by, 0.8), "{area:?} {by}");
+        // No text moves a box on another row.
+        right_edge_moved(
+            &runs,
+            &at([30.0, 20.0, 5.0, 10.0]),
+            &at([30.3, 20.0, 5.3, 10.0]),
+        );
+        assert_eq!(runs.moved.borrow().len(), 1);
     }
 
     #[test]

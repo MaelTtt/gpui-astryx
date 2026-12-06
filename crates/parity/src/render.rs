@@ -844,14 +844,15 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
                 let m = quads[n].content_mask.bounds;
                 mask = mask.union(&m);
                 let full_width = m.size.width >= shown.size.width;
-                let full_height = m.size.height >= shown.size.height;
                 if full_width && m.origin.y <= shown.origin.y {
                     widths.top = m.size.height;
                 } else if full_width && m.bottom_right().y >= shown.bottom_right().y {
                     widths.bottom = m.size.height;
-                } else if !full_height && m.origin.x <= shown.origin.x {
+                // A side strip runs the full height when the box has no top
+                // or bottom border, and between them when it has.
+                } else if !full_width && m.origin.x <= shown.origin.x {
                     widths.left = m.size.width;
-                } else if !full_height && m.bottom_right().x >= shown.bottom_right().x {
+                } else if !full_width && m.bottom_right().x >= shown.bottom_right().x {
                     widths.right = m.size.width;
                 }
             }

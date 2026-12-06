@@ -58,6 +58,9 @@ pub(crate) struct LayoutVars {
     pub kind: Option<&'static str>,
     /// The Layout slot a region renders in, for the region itself.
     pub slot: Option<LayoutSlot>,
+    /// `--_section-padding-propagated`: the padding an enclosing Section
+    /// was given, which a Section inside reads before the theme's.
+    pub section_padding: Option<f32>,
 }
 
 impl LayoutVars {

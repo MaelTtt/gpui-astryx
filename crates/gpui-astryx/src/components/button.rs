@@ -612,6 +612,10 @@ impl IconButton {
         self
     }
 
+    pub(crate) fn is_ghost(&self) -> bool {
+        self.button.is_ghost()
+    }
+
     /// See [`Button::loading`].
     #[must_use]
     pub fn loading(mut self, loading: bool) -> Self {

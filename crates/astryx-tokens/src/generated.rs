@@ -159,6 +159,8 @@ pub enum Component {
     RadioList,
     /// `radio-list-item`
     RadioListItem,
+    /// `section`
+    Section,
     /// `segmented-control`
     SegmentedControl,
     /// `segmented-control-item`
@@ -249,13 +251,15 @@ pub enum Component {
     TextAreaCounter,
     /// `text-input`
     TextInput,
+    /// `toolbar`
+    Toolbar,
     /// `tooltip`
     Tooltip,
 }
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 118;
+    pub const COUNT: usize = 120;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -331,6 +335,7 @@ impl Component {
         Self::RadioIndicatorDot,
         Self::RadioList,
         Self::RadioListItem,
+        Self::Section,
         Self::SegmentedControl,
         Self::SegmentedControlItem,
         Self::Selector,
@@ -376,6 +381,7 @@ impl Component {
         Self::TextAreaControl,
         Self::TextAreaCounter,
         Self::TextInput,
+        Self::Toolbar,
         Self::Tooltip,
     ];
 
@@ -455,6 +461,7 @@ impl Component {
             Self::RadioIndicatorDot => "radio-indicator-dot",
             Self::RadioList => "radio-list",
             Self::RadioListItem => "radio-list-item",
+            Self::Section => "section",
             Self::SegmentedControl => "segmented-control",
             Self::SegmentedControlItem => "segmented-control-item",
             Self::Selector => "selector",
@@ -500,6 +507,7 @@ impl Component {
             Self::TextAreaControl => "text-area-control",
             Self::TextAreaCounter => "text-area-counter",
             Self::TextInput => "text-input",
+            Self::Toolbar => "toolbar",
             Self::Tooltip => "tooltip",
         }
     }
@@ -1492,6 +1500,8 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -3703,6 +3713,44 @@ const BUTTER_DARK_PROGRESS_BAR_TRACK_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: PROGRESS_BAR_TRACK_1,
 }];
+const SECTION_0: &[Declaration] = &[Declaration {
+    property: Property::Padding,
+    value: StyleValue::Lengths(&[16.0]),
+}];
+const BUTTER_LIGHT_SECTION_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: SECTION_0,
+    },
+    ComponentRule {
+        when: &[("variant", "section")],
+        state: None,
+        declarations: AVATAR_0,
+    },
+    ComponentRule {
+        when: &[("variant", "muted")],
+        state: None,
+        declarations: AVATAR_0,
+    },
+];
+const BUTTER_DARK_SECTION_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: SECTION_0,
+    },
+    ComponentRule {
+        when: &[("variant", "section")],
+        state: None,
+        declarations: AVATAR_1,
+    },
+    ComponentRule {
+        when: &[("variant", "muted")],
+        state: None,
+        declarations: AVATAR_1,
+    },
+];
 const BUTTER_LIGHT_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
@@ -4061,6 +4109,7 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    BUTTER_LIGHT_SECTION_RULES,
     &[],
     BUTTER_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
     BUTTER_LIGHT_SELECTOR_RULES,
@@ -4106,6 +4155,7 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_LIGHT_NUMBER_INPUT_RULES,
+    &[],
     &[],
 ];
 const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
@@ -4181,6 +4231,7 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    BUTTER_DARK_SECTION_RULES,
     &[],
     BUTTER_DARK_SEGMENTED_CONTROL_ITEM_RULES,
     BUTTER_DARK_SELECTOR_RULES,
@@ -4226,6 +4277,7 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_DARK_NUMBER_INPUT_RULES,
+    &[],
     &[],
 ];
 const BUTTER_LIGHT_COLOR: ColorTokens = ColorTokens {
@@ -5295,6 +5347,11 @@ const CHOCOLATE_HEADING_RULES: &[ComponentRule] = &[
         declarations: HEADING_17,
     },
 ];
+const CHOCOLATE_SECTION_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: CARD_3,
+}];
 const CHOCOLATE_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("variant", "secondary")],
     state: None,
@@ -5489,6 +5546,7 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    CHOCOLATE_SECTION_RULES,
     &[],
     &[],
     CHOCOLATE_LIGHT_SELECTOR_RULES,
@@ -5530,6 +5588,7 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -5609,6 +5668,7 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    CHOCOLATE_SECTION_RULES,
     &[],
     &[],
     CHOCOLATE_DARK_SELECTOR_RULES,
@@ -5650,6 +5710,7 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -7002,6 +7063,23 @@ const GOTHIC_HEADING_RULES: &[ComponentRule] = &[
         declarations: HEADING_26,
     },
 ];
+const GOTHIC_SECTION_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: CARD_3,
+    },
+    ComponentRule {
+        when: &[("variant", "section")],
+        state: None,
+        declarations: AVATAR_2,
+    },
+    ComponentRule {
+        when: &[("variant", "muted")],
+        state: None,
+        declarations: AVATAR_2,
+    },
+];
 const GOTHIC_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
@@ -7280,6 +7358,7 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    GOTHIC_SECTION_RULES,
     &[],
     GOTHIC_SEGMENTED_CONTROL_ITEM_RULES,
     GOTHIC_SELECTOR_RULES,
@@ -7325,6 +7404,7 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     GOTHIC_AVATAR_RULES,
+    &[],
     &[],
 ];
 const GOTHIC_LIGHT_COLOR: ColorTokens = ColorTokens {
@@ -8408,6 +8488,15 @@ const MATCHA_HEADING_RULES: &[ComponentRule] = &[
         declarations: HEADING_35,
     },
 ];
+const SECTION_1: &[Declaration] = &[Declaration {
+    property: Property::Padding,
+    value: StyleValue::Lengths(&[18.0]),
+}];
+const MATCHA_SECTION_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: SECTION_1,
+}];
 const TEXT_17: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
@@ -8592,6 +8681,7 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    MATCHA_SECTION_RULES,
     &[],
     &[],
     &[],
@@ -8633,6 +8723,7 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -8712,6 +8803,7 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    MATCHA_SECTION_RULES,
     &[],
     &[],
     &[],
@@ -8753,6 +8845,7 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -10490,6 +10583,7 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    CHOCOLATE_SECTION_RULES,
     NEUTRAL_SEGMENTED_CONTROL_RULES,
     NEUTRAL_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
     &[],
@@ -10531,6 +10625,7 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -10610,6 +10705,7 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    CHOCOLATE_SECTION_RULES,
     NEUTRAL_SEGMENTED_CONTROL_RULES,
     NEUTRAL_DARK_SEGMENTED_CONTROL_ITEM_RULES,
     &[],
@@ -10651,6 +10747,7 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -12683,6 +12780,7 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    CHOCOLATE_SECTION_RULES,
     &[],
     &[],
     STONE_LIGHT_SELECTOR_RULES,
@@ -12728,6 +12826,7 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_LIGHT_NUMBER_INPUT_RULES,
+    &[],
     &[],
 ];
 const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
@@ -12803,6 +12902,7 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    CHOCOLATE_SECTION_RULES,
     &[],
     &[],
     STONE_DARK_SELECTOR_RULES,
@@ -12848,6 +12948,7 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_DARK_NUMBER_INPUT_RULES,
+    &[],
     &[],
 ];
 const STONE_LIGHT_COLOR: ColorTokens = ColorTokens {
@@ -14429,6 +14530,40 @@ const Y2K_DARK_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: ITEM_4,
 }];
+const Y2K_LIGHT_SECTION_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: SECTION_1,
+    },
+    ComponentRule {
+        when: &[("variant", "section")],
+        state: None,
+        declarations: AVATAR_3,
+    },
+    ComponentRule {
+        when: &[("variant", "muted")],
+        state: None,
+        declarations: AVATAR_3,
+    },
+];
+const Y2K_DARK_SECTION_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: SECTION_1,
+    },
+    ComponentRule {
+        when: &[("variant", "section")],
+        state: None,
+        declarations: AVATAR_4,
+    },
+    ComponentRule {
+        when: &[("variant", "muted")],
+        state: None,
+        declarations: AVATAR_4,
+    },
+];
 const Y2K_LIGHT_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
@@ -14717,6 +14852,7 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_LIGHT_SECTION_RULES,
     &[],
     Y2K_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
     Y2K_LIGHT_SELECTOR_RULES,
@@ -14762,6 +14898,7 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_LIGHT_AVATAR_RULES,
+    &[],
     &[],
 ];
 const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
@@ -14837,6 +14974,7 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_DARK_SECTION_RULES,
     &[],
     Y2K_DARK_SEGMENTED_CONTROL_ITEM_RULES,
     Y2K_DARK_SELECTOR_RULES,
@@ -14882,6 +15020,7 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_DARK_AVATAR_RULES,
+    &[],
     &[],
 ];
 const Y2K_LIGHT_COLOR: ColorTokens = ColorTokens {

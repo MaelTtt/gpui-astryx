@@ -27,6 +27,7 @@ mod popover;
 mod progress_bar;
 mod radio;
 mod resizable;
+mod section;
 mod segmented;
 mod selector;
 mod side_nav;
@@ -41,6 +42,7 @@ mod text;
 mod text_area;
 mod text_field;
 mod text_input;
+mod toolbar;
 mod tooltip;
 mod truncate;
 
@@ -70,6 +72,7 @@ pub use popover::{Popover, PopoverAlignment, PopoverPlacement};
 pub use progress_bar::{ProgressBar, ProgressBarVariant};
 pub use radio::{RadioList, RadioListItem};
 pub use resizable::{PillPlacement, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition};
+pub use section::{Section, SectionDivider, SectionVariant};
 pub use segmented::{SegmentedControl, SegmentedControlItem, SegmentedControlLayout};
 pub use selector::{
     Selector, SelectorDivider, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
@@ -94,6 +97,7 @@ pub use text::{Heading, Text, TextColor, TextRole};
 pub use text_area::TextArea;
 pub use text_field::{AutoCapitalize, EnterKeyHint};
 pub use text_input::{InputStatus, InputStatusType, TextInput};
+pub use toolbar::Toolbar;
 pub use tooltip::{Tooltip, TooltipFocusTrigger};
 
 /// Registers what components need once per app: key bindings.

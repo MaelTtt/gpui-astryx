@@ -336,6 +336,12 @@
     "radio-list-item": {
       "reads": []
     },
+    "section": {
+      "reads": [
+        "--*",
+        "padding"
+      ]
+    },
     "segmented-control": {
       "reads": [
         "border-radius",
@@ -527,6 +533,9 @@
       "unread": {
         "padding-block": "a one-line field's height is fixed by its size and its line is centered (Astryx Field/inputStyles.stylex.ts), so block padding moves nothing"
       }
+    },
+    "toolbar": {
+      "reads": []
     },
     "tooltip": {
       "reads": [
