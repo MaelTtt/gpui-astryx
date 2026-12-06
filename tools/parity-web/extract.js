@@ -53,13 +53,60 @@ function over(top, bottom) {
   return [mix(0), mix(1), mix(2), a];
 }
 
+// A one-layer `linear-gradient` with two stops as
+// `linear-gradient(<angle>deg, #RRGGBBAA <stop>%, #RRGGBBAA <stop>%)`, faded
+// with `opacity`: the form the GPUI capture writes, so the comparator can
+// read both. Other images are returned as they are.
+const SIDES = {'to top': 0, 'to right': 90, 'to bottom': 180, 'to left': 270};
+function canonicalGradient(image, opacity) {
+  const layers = splitTopLevel(image);
+  const m = layers.length === 1 && /^linear-gradient\((.*)\)$/s.exec(layers[0]);
+  if (!m) return image;
+  const args = splitTopLevel(m[1]);
+  let angle = 180;
+  if (args[0] in SIDES) angle = SIDES[args.shift()];
+  else if (/^-?[\d.]+deg$/.test(args[0])) angle = parseFloat(args.shift());
+  if (args.length !== 2) return image;
+  const stops = args.map((arg, i) => {
+    const s = /^(.*?)(?:\s+(-?[\d.]+)%)?$/s.exec(arg);
+    return [withOpacity(rgba(s[1]), opacity) ?? '#00000000', s[2] == null ? i * 100 : parseFloat(s[2])];
+  });
+  return `linear-gradient(${Math.round(((angle % 360) + 360) % 360)}deg, ${stops.map(([c, p]) => `${c} ${Math.round(p)}%`).join(', ')})`;
+}
+
+// Whether background layer `i` of `cs` paints only under the box's bottom
+// border: a strip no taller than the border (none at all without one), at
+// the bottom of the border box. A pinned Table cell's `::before` lays its opaque base there, under
+// the divider it draws, while its own color (the row's overlay) fills the
+// rest; the border is recorded over it.
+function underBottomBorder(cs, i) {
+  const pick = value => {
+    const all = splitTopLevel(value);
+    return all[i % all.length];
+  };
+  const size = pick(cs.backgroundSize).split(/\s+/);
+  const position = pick(cs.backgroundPosition).split(/\s+/);
+  const border = parseFloat(cs.borderBottomWidth) || 0;
+  return (
+    pick(cs.backgroundOrigin) === 'border-box' &&
+    size.length === 2 &&
+    size[1].endsWith('px') &&
+    parseFloat(size[1]) <= border &&
+    position[1] === '100%'
+  );
+}
+
 // Astryx paints hover and pressed overlays as a one-color gradient over the
 // fill; GPUI draws the composited color, so flatten those to one color.
 function flatBackground(cs) {
   const base = rgba(cs.backgroundColor);
   const image = cs.backgroundImage;
   if (!image || image === 'none') return {color: base, gradient: null};
-  const layers = splitTopLevel(image);
+  const layers = splitTopLevel(image)
+    .map((layer, i) => [layer, i])
+    .filter(([, i]) => !underBottomBorder(cs, i))
+    .map(([layer]) => layer);
+  if (!layers.length) return {color: base, gradient: null};
   let color = base;
   for (const layer of layers.reverse()) {
     const m = /^linear-gradient\((.*)\)$/s.exec(layer);
@@ -254,6 +301,19 @@ function intersect(a, b) {
     right: Math.min(a.right, b.right),
     bottom: Math.min(a.bottom, b.bottom),
   };
+}
+
+// The widths of `border`, a box's at `r`, that show inside `shown`, the part
+// of the box its clip lets show: a side the clip cuts into loses that much,
+// as GPUI's scene keeps only the border strips that show.
+function visibleBorder([top, right, bottom, left], r, shown) {
+  const keep = (w, cut) => round(Math.max(0, w - Math.max(0, cut)));
+  return [
+    keep(top, shown.top - r.top),
+    keep(right, r.right - shown.right),
+    keep(bottom, r.bottom - shown.bottom),
+    keep(left, shown.left - r.left),
+  ];
 }
 
 function transformed(ch, transform) {
@@ -649,7 +709,7 @@ export function extractCase(root) {
   function paintBox(cs, r, opacity, clip, what) {
     const flat = flatBackground(cs);
     const background = withOpacity(flat.color, opacity);
-    const gradient = flat.gradient;
+    const gradient = flat.gradient && canonicalGradient(flat.gradient, opacity);
     const widths = [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map(px);
     const styles = [cs.borderTopStyle, cs.borderRightStyle, cs.borderBottomStyle, cs.borderLeftStyle];
     const sideColors = [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor].map(v => color(v, opacity));
@@ -658,15 +718,16 @@ export function extractCase(root) {
     if (borderColors.length > 1) out.warnings.push(`${what} has different border colors per side: ${borderColors.join(', ')}`);
     const rad = radii(cs, r.width, r.height);
     let own = null;
-    if (background || gradient || border.some(w => w > 0)) {
-      // An ancestor's overflow clip cuts a box down to what shows; GPUI
-      // reports a clipped quad the same way.
-      const shown = intersect({left: r.left, top: r.top, right: r.right, bottom: r.bottom}, clip);
+    // An ancestor's overflow clip cuts a box down to what shows; GPUI
+    // reports a clipped quad the same way.
+    const shown = intersect({left: r.left, top: r.top, right: r.right, bottom: r.bottom}, clip);
+    const seen = visibleBorder(border, r, shown);
+    if (background || gradient || seen.some(w => w > 0)) {
       out.boxes.push({
         rect: rectOf({left: shown.left, top: shown.top, width: shown.right - shown.left, height: shown.bottom - shown.top}, origin),
         background,
         ...(gradient ? {gradient} : {}),
-        border,
+        border: seen,
         borderColor: borderColors[0] ?? null,
         radii: clipRadii(shown, rad, clip, Boolean(background || gradient), border),
         what,
@@ -720,6 +781,7 @@ export function extractCase(root) {
       });
     }
     paintOutline(cs, r, opacity, clip, what, own);
+    return own;
   }
   // A box's outline; `own` is the box paintBox pushed for it, if any.
   function paintOutline(cs, r, opacity, clip, what, own = null) {
@@ -740,10 +802,12 @@ export function extractCase(root) {
         own.borderColor = oc;
         return;
       }
+      const seen = visibleBorder([ow, ow, ow, ow], ring, shown);
+      if (seen.every(w => w === 0)) return;
       out.boxes.push({
         rect: rectOf({left: shown.left, top: shown.top, width: shown.right - shown.left, height: shown.bottom - shown.top}, origin),
         background: null,
-        border: [ow, ow, ow, ow],
+        border: seen,
         borderColor: oc,
         radii: rad.map(v => (v > 0 ? round(v + grow) : 0)),
         what: `${what} outline`,
@@ -752,28 +816,43 @@ export function extractCase(root) {
   }
   // Where an absolutely positioned pseudo-element of `el` paints, when `el`
   // is its containing block; null when that cannot be read off the styles.
-  function pseudoRect(cs, r, ps) {
+  function pseudoRect(el, cs, r, ps) {
     if (ps.position !== 'absolute' || cs.position === 'static') return null;
     const flat = t => t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)';
-    if (!flat(cs.transform) || !flat(ps.transform)) return null;
+    if (!flat(cs.transform)) return null;
+    // A translation alone moves the box (a pinned Table column's shadow
+    // strip, pushed past the column's edge by its own width).
+    const shift = /^matrix\(1, 0, 0, 1, (-?[\d.e-]+), (-?[\d.e-]+)\)$/.exec(ps.transform);
+    if (ps.transform !== 'none' && !shift) return null;
     const sides = [ps.left, ps.top, ps.width, ps.height];
     if (sides.some(v => !v.endsWith('px'))) return null;
     // The `translate` property moves the box as a transform would (a
     // reorderable List's insertion line).
     const moved = !ps.translate || ps.translate === 'none' ? [] : ps.translate.split(/\s+/);
     if (moved.some(v => !v.endsWith('px'))) return null;
-    const [dx, dy] = [px(moved[0] ?? '0px'), px(moved[1] ?? '0px')];
+    const [dx, dy] = [px(moved[0] ?? '0px') + (shift ? +shift[1] : 0), px(moved[1] ?? '0px') + (shift ? +shift[2] : 0)];
     const content = ps.boxSizing === 'border-box';
     const extra = (a, b) => (content ? 0 : px(ps[`padding${a}`]) + px(ps[`padding${b}`]) + px(ps[`border${a}Width`]) + px(ps[`border${b}Width`]));
-    const left = r.left + px(cs.borderLeftWidth) + px(ps.left) + dx;
-    const top = r.top + px(cs.borderTopWidth) + px(ps.top) + dy;
+    // A cell of a table with collapsed borders lays out with its share of
+    // the borders it shares, which its computed widths do not give (nor
+    // clientLeft, which rounds): a probe filling its padding box measures it.
+    let pad = {left: r.left + px(cs.borderLeftWidth), top: r.top + px(cs.borderTopWidth)};
+    if (cs.display === 'table-cell' && cs.borderCollapse === 'collapse') {
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;inset:0;margin:0;border:0;padding:0;display:block;transform:none;translate:none';
+      el.appendChild(probe);
+      pad = probe.getBoundingClientRect();
+      probe.remove();
+    }
+    const left = pad.left + px(ps.left) + dx;
+    const top = pad.top + px(ps.top) + dy;
     const width = px(ps.width) + extra('Left', 'Right');
     const height = px(ps.height) + extra('Top', 'Bottom');
     return {left, top, width, height, right: left + width, bottom: top + height};
   }
   // An empty-content pseudo-element's box, in paint order: `::before` under
   // the element's children, `::after` over them.
-  function visitPseudo(el, cs, r, pseudo, opacity, clip, what) {
+  function visitPseudo(el, cs, r, pseudo, opacity, clip, what, own = null) {
     const ps = getComputedStyle(el, pseudo);
     if (ps.content === 'none' || ps.content === 'normal' || ps.display === 'none') return;
     const paints =
@@ -783,13 +862,41 @@ export function extractCase(root) {
       ([ps.borderTopWidth, ps.borderRightWidth, ps.borderBottomWidth, ps.borderLeftWidth].some(w => px(w) > 0) && ps.borderTopStyle !== 'none') ||
       (ps.content !== '""' && ps.content !== "''");
     if (!paints) return;
-    const pr = pseudoRect(cs, r, ps);
+    const po = opacity * (parseFloat(ps.opacity) || 0);
+    if (po <= 0 || ps.visibility !== 'visible') return;
+    const pr = pseudoRect(el, cs, r, ps);
     if (!pr || (ps.content !== '""' && ps.content !== "''")) {
       out.warnings.push(`${what}${pseudo} paints (content ${ps.content}) but its box cannot be measured`);
       return;
     }
-    const po = opacity * (parseFloat(ps.opacity) || 0);
-    if (po > 0 && ps.visibility === 'visible' && pr.width > 0 && pr.height > 0) paintBox(ps, pr, po, clip, `${what}${pseudo}`);
+    // A layer that lays an opaque fill over the element's bottom border
+    // hides it (a pinned Table cell's `::before`, which redraws the divider
+    // over its base): the element's border there does not show.
+    const covers =
+      own &&
+      own.border[2] > 0 &&
+      px(ps.borderBottomWidth) > 0 &&
+      po >= 1 &&
+      pr.left <= r.left + 1 &&
+      pr.right >= r.right - 1 &&
+      pr.bottom >= r.bottom - 0.01 &&
+      splitTopLevel(ps.backgroundImage).some((layer, i) => {
+        const m = /^linear-gradient\((.*)\)$/s.exec(layer);
+        if (!m || !underBottomBorder(ps, i)) return false;
+        const colors = splitTopLevel(m[1]).filter(a => !/^(to\s|[-\d.]+(deg|turn|rad))/.test(a));
+        return colors.length > 0 && colors.every(c => rgba(c)[3] >= 1);
+      });
+    if (covers) {
+      // With no fill of its own (a row at rest), the layer only redraws the
+      // element's divider over the element's own base: one box with that
+      // border, as GPUI paints it.
+      const fill = flatBackground(ps);
+      const sides = [ps.borderTopWidth, ps.borderRightWidth, ps.borderLeftWidth].every(w => px(w) === 0);
+      if (sides && !fill.gradient && !withOpacity(fill.color, po)) return;
+      own.border = [own.border[0], own.border[1], 0, own.border[3]];
+      if (own.border.every(w => w === 0)) own.borderColor = null;
+    }
+    if (pr.width > 0 && pr.height > 0) paintBox(ps, pr, po, clip, `${what}${pseudo}`);
   }
   function visit(el, parentOpacity, clip, layer = false) {
     if (!layer && inTopLayer(el)) {
@@ -840,7 +947,7 @@ export function extractCase(root) {
           }
         }
       }
-      paintBox(cs, r, opacity, clip, what);
+      const own = paintBox(cs, r, opacity, clip, what);
       // Chrome draws a decoration inside its element, for the text in it;
       // where cannot be measured, so the comparator gets the element.
       const lines = cs.textDecorationLine;
@@ -849,7 +956,7 @@ export function extractCase(root) {
         out.decorations.push({rect: rectOf(r, origin), color: decorationColor, what: `${what} ${cs.textDecorationStyle} ${lines}`});
       }
       before = materializePseudo(el, '::before');
-      if (!before) visitPseudo(el, cs, r, '::before', opacity, clip, what);
+      if (!before) visitPseudo(el, cs, r, '::before', opacity, clip, what, own);
     }
 
     if (el instanceof HTMLInputElement && visible) visitInput(el, cs, opacity, clip);

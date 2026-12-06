@@ -83,7 +83,7 @@ cargo run -- --theme matcha --mode dark
 | `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; optional, required, description and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
 | `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
 | `List`, `ListItem` | compact, balanced, spacious density; dividers; edge (flush rows); text or element header; disc, decimal and custom markers with a start number; rows with descriptions, start and end content, center, start and first-line alignment; links, clickable, selected and disabled rows; reorderable rows (`Reorderable`) with a handle that a mouse drags, showing an insertion line, or that Enter, Space or a click puts in reorder mode, where the arrow keys move the row and a hint offers the same moves; rows that stay put |
-| `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`, `TableHeaderCell` | data-driven (`columns` + `rows`) and children modes; compact, balanced, spacious density; rows, columns, grid, none dividers; zebra striping; row hover; pixel and proportional column widths with `min_width`; start, center, end alignment; middle, top, bottom vertical alignment; wrap and truncate overflow; default, custom and hidden empty states; sortable headers with single and Shift multi-sort; row selection checkboxes with select-all indeterminate; expandable detail panels; row status indicators; grouped rows with collapsible group headings; column settings (show, hide and reorder columns through `TableColumnSettings`); tree rows (`TableRow::sub_rows`) with sm, md, lg indents, a chosen tree column, an expand-all header toggle and row-click expansion; a "Load more" button for incremental loading, with its busy state; column resizing (`column_widths`, `on_column_resize_end`, `resize_min_width`, `resize_max_width`, `TableColumn::resizable`) by dragging a boundary or with the arrow keys (10px, 50px with Shift), Home and End, a proportional column trading width with the next one, the last column taking the rest and the last proportional column flexing without a handle, the header revealing every boundary on hover; full bleed inside a `Card` |
+| `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`, `TableHeaderCell` | data-driven (`columns` + `rows`) and children modes; compact, balanced, spacious density; rows, columns, grid, none dividers; zebra striping; row hover; pixel and proportional column widths with `min_width`; start, center, end alignment; middle, top, bottom vertical alignment; wrap and truncate overflow; default, custom and hidden empty states; sortable headers with single and Shift multi-sort; row selection checkboxes with select-all indeterminate; expandable detail panels; row status indicators; grouped rows with collapsible group headings; column settings (show, hide and reorder columns through `TableColumnSettings`); tree rows (`TableRow::sub_rows`) with sm, md, lg indents, a chosen tree column, an expand-all header toggle and row-click expansion; a "Load more" button for incremental loading, with its busy state; column resizing (`column_widths`, `on_column_resize_end`, `resize_min_width`, `resize_max_width`, `TableColumn::resizable`) by dragging a boundary or with the arrow keys (10px, 50px with Shift), Home and End, a proportional column trading width with the next one, the last column taking the rest and the last proportional column flexing without a handle, the header revealing every boundary on hover; sticky columns (`sticky_start_columns`, `sticky_end_columns`) pinned to the scroll area's edges over an opaque base that replays the row's stripe, selection and hover, with edge shadows that fade in while columns hide behind them; full bleed inside a `Card` |
 
 Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
 from `gpui-base`, GPUI Kit's unstyled layer. Astryx's focus outline is drawn
@@ -369,7 +369,7 @@ the pinned packages.
   description.
 - `Table` implements data-driven and children modes, sorting (single and
   multi-sort), selection, row expansion, row status, grouped rows, column
-  settings, tree rows, incremental loading and column resizing directly as builder options
+  settings, tree rows, incremental loading, column resizing and sticky columns directly as builder options
   rather than Astryx's React hook plugin registry. Tree rows nest as `TableRow::sub_rows`
   rather than a `childrenKey` field; `sortSiblings` has no counterpart,
   as the caller orders each row's sub-rows, and the expanders carry no
@@ -388,10 +388,20 @@ the pinned packages.
   gate) and still take coarse pointers; and a focused separator shows its
   accent line without the browser's own focus outline, which Astryx leaves
   unstyled. A separator announces the width its column had in the last
-  frame. Windowed virtualization (`useTableRowsVirtualization`,
-  `useTableColumnsVirtualization`), sticky columns,
-  pagination, filtering, `TableSelectionToolbar` and cell
-  `contextMenuActions` are not ported.
+  frame. Sticky columns pin in data-driven mode only, left to right; the
+  pinned base is always the card background (no `--table-sticky-background`
+  override), and a pinned cell draws the row's divider at the table's
+  border width, with no carried app border (Astryx's
+  `--_table-row-divider-app-*`). Parity covers pinned tables at rest: the
+  harness does not scroll, so the scrolled state is checked by a headless
+  test only. Windowed virtualization (`useTableRowsVirtualization`,
+  `useTableColumnsVirtualization`), pagination, filtering,
+  `TableSelectionToolbar` and cell `contextMenuActions` are not ported.
+  A column divider is drawn as the right border of the column before it;
+  between pixel-width columns, the first column takes half a divider more
+  and the last half less, so each divider centers on the line Chrome
+  centers it on (Chrome then paints it on the whole pixel after, half a
+  pixel from GPUI's).
   Children-mode tables approximate CSS `table-layout: auto` by measuring
   shaped text widths. With column dividers, a row whose cells span
   columns draws its column edges up to about half a pixel off the other

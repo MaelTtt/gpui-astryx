@@ -63,10 +63,23 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
 Both sides record the same things in CSS pixels, relative to the case's
 top-left corner:
 
-- `boxes`: rect, background (gradients flattened), per-side border widths and
-  color, corner radii, in paint order. An empty `::before` or `::after`
-  placed absolutely in its element is a box too, before or after the
-  element's children.
+- `boxes`: rect, background, per-side border widths and color, corner
+  radii, in paint order. One-color gradient layers are flattened into the
+  background, less a layer that only lies under the bottom border (a
+  pinned Table cell's base under its divider). A two-stop linear gradient
+  is written as `linear-gradient(<angle>deg, <color> <stop>%, <color>
+  <stop>%)` on both sides and compared by angle, stops and colors; a box
+  with any other gradient fails, to be judged by eye in the diff image. An empty
+  `::before` or `::after` placed absolutely in its element (moved by a
+  translation at most) is a box too, before or after the element's
+  children; in a table with collapsed borders it is placed from the cell's
+  laid-out padding box. One that is fully transparent paints nothing. A
+  layer that lays an opaque strip over its element's bottom border and
+  draws that divider again (a pinned Table cell's `::before`) hides the
+  element's own: with a fill of its own it is a box with the divider and the
+  element has none there; with none (a row at rest) it only redraws the
+  element's divider over the element's base, so the element keeps it and
+  the layer is no box.
 - `shadows`: the cast rect, radii, blur (as a CSS blur radius), color, inset.
   An inset shadow is cast inside the border, from the padding box.
 - `ink`: one rect and color per glyph or icon, in reading order (text lines,
@@ -200,7 +213,9 @@ alone in a frame after one that draws nothing (GPUI reshapes a line only when
 its layout cache misses).
 
 Both sides report a box cut down to what an ancestor's overflow clip lets
-show, so a fill slid partly out of its track compares by its visible part.
+show, with the border widths that show, so a fill slid partly out of its
+track compares by its visible part, and a table cell scrolled partly out
+of view keeps only the dividers left in view.
 A glyph counts when more than a device pixel of its ink shows inside its
 clip and the case's screenshot. Glyphs that show nothing on the web, under
 an opaque box painted after them (a TabList's scroll arrow) or in the

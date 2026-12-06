@@ -168,6 +168,14 @@ function TableWithPlugins({rawProps, rawChildren}) {
   }
   if (spec.groupedRows) plugins.push(grouped.plugin);
   if (spec.tree) plugins.push(treePlugin);
+  if (spec.stickyColumns) {
+    plugins.push(
+      Core.useTableStickyColumns({
+        startKeys: spec.stickyColumns.startKeys,
+        endKeys: spec.stickyColumns.endKeys,
+      }),
+    );
+  }
   if (spec.infiniteScroll) {
     plugins.push(
       Core.useTableInfiniteScroll({

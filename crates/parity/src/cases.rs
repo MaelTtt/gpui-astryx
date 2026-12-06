@@ -2919,6 +2919,17 @@ struct TablePluginsProp {
     tree: Option<TableTreePluginProp>,
     infinite_scroll: Option<TableInfiniteScrollPluginProp>,
     column_resize: Option<TableColumnResizePluginProp>,
+    sticky_columns: Option<TableStickyColumnsPluginProp>,
+}
+
+/// `useTableStickyColumns`' config.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableStickyColumnsPluginProp {
+    #[serde(default)]
+    start_keys: Vec<String>,
+    #[serde(default)]
+    end_keys: Vec<String>,
 }
 
 /// `useTableColumnResize`'s config; `columns` are the table's own and
@@ -3235,6 +3246,11 @@ fn table(
                     .on_column_resize_end(|_, _, _| {})
                     .when_some(r.min_width, Table::resize_min_width)
                     .when_some(r.max_width, Table::resize_max_width);
+            }
+            if let Some(ref s) = pl.sticky_columns {
+                table = table
+                    .sticky_start_columns(s.start_keys.clone())
+                    .sticky_end_columns(s.end_keys.clone());
             }
             if let Some(ref s) = pl.infinite_scroll {
                 table = table

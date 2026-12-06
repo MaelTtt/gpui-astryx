@@ -19,6 +19,7 @@ use super::{
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon, icon},
     snap_border_width,
+    table_sticky::{Sticky, StickyCells, StickyShadows},
     text::plain_text,
     truncate::truncated_line,
 };
@@ -1016,6 +1017,9 @@ pub struct Table {
     on_column_resize_end: Option<ColumnResizeHandler>,
     resize_min_width: Option<f32>,
     resize_max_width: Option<f32>,
+    // Sticky columns
+    sticky_start: Vec<SharedString>,
+    sticky_end: Vec<SharedString>,
     // Style
     style: StyleRefinement,
 }
@@ -1071,6 +1075,8 @@ impl Table {
             on_column_resize_end: None,
             resize_min_width: None,
             resize_max_width: None,
+            sticky_start: Vec::new(),
+            sticky_end: Vec::new(),
             style: StyleRefinement::default(),
         }
     }
@@ -1469,6 +1475,55 @@ impl Table {
         self.resize_max_width = Some(width);
         self
     }
+
+    /// Pins the run of columns from the first through the last of these
+    /// keys, and the selection, expansion and status columns before them,
+    /// to the start edge while the table scrolls sideways
+    /// (`useTableStickyColumns`' `startKeys`).
+    #[must_use]
+    pub fn sticky_start_columns(
+        mut self,
+        keys: impl IntoIterator<Item = impl Into<SharedString>>,
+    ) -> Self {
+        self.sticky_start = keys.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Pins the run of columns from the first of these keys through the
+    /// last column to the end edge while the table scrolls sideways
+    /// (`useTableStickyColumns`' `endKeys`). A column in both runs pins to
+    /// the start.
+    #[must_use]
+    pub fn sticky_end_columns(
+        mut self,
+        keys: impl IntoIterator<Item = impl Into<SharedString>>,
+    ) -> Self {
+        self.sticky_end = keys.into_iter().map(Into::into).collect();
+        self
+    }
+}
+
+impl Table {
+    /// How many leading and trailing tracks pin, `utility_tracks` being
+    /// the selection, expansion and status tracks before the columns
+    /// (`useTableStickyColumns.tsx: countPinnedRuns`): the start run reaches
+    /// from the first track through the last start key, the end run from
+    /// the first end key through the last track, and a track in both pins
+    /// to the start.
+    fn pinned_runs(&self, utility_tracks: usize) -> (usize, usize) {
+        let total = utility_tracks + self.columns.len();
+        let start = self
+            .columns
+            .iter()
+            .rposition(|c| self.sticky_start.contains(&c.key))
+            .map_or(0, |i| utility_tracks + i + 1);
+        let end = self
+            .columns
+            .iter()
+            .position(|c| self.sticky_end.contains(&c.key))
+            .map_or(0, |i| total - (utility_tracks + i).max(start));
+        (start, end)
+    }
 }
 
 impl Styled for Table {
@@ -1563,6 +1618,8 @@ struct TablePaintCtx {
     tree_indent_step: f32,
     on_toggle_tree_row: Option<RowToggleHandler>,
     tree_row_click: bool,
+    /// The pinned runs (`useTableStickyColumns`).
+    sticky: Option<Sticky>,
 }
 
 impl TablePaintCtx {
@@ -1612,6 +1669,19 @@ impl TablePaintCtx {
                     share_sum += f;
                     set = true;
                 }
+            }
+        }
+        // Under `border-collapse`, Chrome centers a column divider on the
+        // line between pixel-width columns. Here the divider is the left
+        // column's right border, so the first column takes half a divider
+        // more and the last half a divider less.
+        if self.dividers.has_columns() && total > 1 && px_sum > 0.0 && flex_sum == 0.0 && !set {
+            let half = self.border_width * 0.5;
+            if col_start == 0 {
+                px_sum += half;
+            }
+            if end >= total {
+                px_sum -= half;
             }
         }
         if set {
@@ -3040,7 +3110,7 @@ fn render_group_header(
 
 /// CSS's `ease` curve, `cubic-bezier(0.25, 0.1, 0.25, 1)`, which a
 /// transition without a timing function takes.
-fn css_ease(progress: f32) -> f32 {
+pub(super) fn css_ease(progress: f32) -> f32 {
     // Solve x(s) = progress for the curve's parameter, then read y(s).
     let (x1, y1, x2, y2) = (0.25_f32, 0.1_f32, 0.25_f32, 1.0_f32);
     let bezier = |a: f32, b: f32, s: f32| {
@@ -3708,7 +3778,31 @@ fn render_row(
         .when_some(row_click, |this, on_click| {
             this.cursor_pointer().on_click(on_click)
         })
-        .children(rendered_cells)
+        .map(|this| match ctx.sticky.clone() {
+            Some(sticky) => this.child(StickyCells {
+                cells: rendered_cells,
+                sticky,
+                overlay: row_bg.map(|bg| bg.hsla()),
+                hover_overlay: apply_hover.then(|| hover_bg.hsla()),
+                top_border: if above_has_border {
+                    ctx.border_width
+                } else {
+                    0.0
+                },
+                bottom_border: if row_bottom_border {
+                    ctx.border_width
+                } else {
+                    0.0
+                },
+                column_border: if ctx.dividers.has_columns() {
+                    ctx.border_width
+                } else {
+                    0.0
+                },
+                corners: [c_tl, c_tr, row_br, row_bl],
+            }),
+            None => this.children(rendered_cells),
+        })
         .map(|mut this| {
             this.style().refine(&row_style);
             this
@@ -4025,6 +4119,36 @@ impl RenderOnce for Table {
         };
 
         let total_cols = tracks.len();
+        let scroll_handle = window
+            .use_keyed_state(
+                (self.id.clone(), SharedString::from("scroll")),
+                cx,
+                |_, _| ScrollHandle::new(),
+            )
+            .read(cx)
+            .clone();
+        let sticky = (!children_mode)
+            .then(|| self.pinned_runs(utility_tracks))
+            .filter(|&(start, end)| start + end > 0)
+            .map(|(start, end)| {
+                let shadows = window
+                    .use_keyed_state(
+                        (self.id.clone(), SharedString::from("sticky-shadows")),
+                        cx,
+                        |_, _| Rc::new(RefCell::new(StickyShadows::default())),
+                    )
+                    .read(cx)
+                    .clone();
+                Sticky::new(
+                    start,
+                    end,
+                    scroll_handle.clone(),
+                    t.color.background_card.hsla(),
+                    t.color.border.hsla(),
+                    t.color.shadow.hsla(),
+                )
+                .with_shadows(shadows)
+            });
         let tree_col = self.tree.as_ref().map(|_| {
             let utility = usize::from(has_selection_col)
                 + usize::from(has_expansion_col)
@@ -4069,6 +4193,7 @@ impl RenderOnce for Table {
             tree_indent_step: self.tree_indent.step(t),
             on_toggle_tree_row: self.on_toggle_tree_row.clone(),
             tree_row_click: self.tree_row_click,
+            sticky,
         };
 
         let a11y_label = self
@@ -4441,7 +4566,23 @@ impl RenderOnce for Table {
                                 .flex()
                                 .flex_row()
                                 .w_full()
-                                .children(header_cells),
+                                .map(|this| match ctx.sticky.clone() {
+                                    Some(sticky) => this.child(StickyCells {
+                                        cells: header_cells,
+                                        sticky,
+                                        overlay: None,
+                                        hover_overlay: None,
+                                        top_border: 0.0,
+                                        bottom_border: ctx.border_width,
+                                        column_border: if ctx.dividers.has_columns() {
+                                            ctx.border_width
+                                        } else {
+                                            0.0
+                                        },
+                                        corners: [inner_tl, inner_tr, 0.0, 0.0],
+                                    }),
+                                    None => this.children(header_cells),
+                                }),
                         )
                         .into_any_element(),
                 );
@@ -4561,15 +4702,6 @@ impl RenderOnce for Table {
                 has_resize_overlay = true;
             }
         }
-
-        let scroll_handle = window
-            .use_keyed_state(
-                (self.id.clone(), SharedString::from("scroll")),
-                cx,
-                |_, _| ScrollHandle::new(),
-            )
-            .read(cx)
-            .clone();
 
         let table_el_id: ElementId = (self.id.clone(), SharedString::from("table")).into();
         let aria_row_count = self.row_count.unwrap_or(total_aria_rows);
@@ -4721,6 +4853,26 @@ mod tests {
         let tree = table.tree.expect("tree state");
         assert_eq!(tree.expandable, ["src", "lib", "lazy"]);
         assert!(!tree.all_expanded);
+    }
+
+    #[test]
+    fn pinned_runs_reach_from_the_edges_through_their_keys() {
+        let table = |start: &[&str], end: &[&str]| {
+            Table::new("t")
+                .columns(["a", "b", "c", "d", "e"].map(|k| TableColumn::new(k, k)))
+                .sticky_start_columns(start.iter().copied())
+                .sticky_end_columns(end.iter().copied())
+        };
+        assert_eq!(table(&[], &[]).pinned_runs(0), (0, 0));
+        // The start run reaches through its last key, gaps included.
+        assert_eq!(table(&["a", "c"], &[]).pinned_runs(0), (3, 0));
+        // It takes the selection column before it along.
+        assert_eq!(table(&["b"], &[]).pinned_runs(1), (3, 0));
+        // The end run reaches from its first key through the last column.
+        assert_eq!(table(&[], &["d"]).pinned_runs(1), (0, 2));
+        assert_eq!(table(&[], &["c", "e"]).pinned_runs(0), (0, 3));
+        // A column in both runs pins to the start.
+        assert_eq!(table(&["c"], &["b"]).pinned_runs(0), (3, 2));
     }
 
     #[test]

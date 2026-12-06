@@ -31,6 +31,7 @@ mod slider;
 mod spinner;
 mod switch;
 mod table;
+mod table_sticky;
 mod tabs;
 mod text;
 mod text_area;

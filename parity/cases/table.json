@@ -1436,6 +1436,98 @@
         ],
         "plugins": {"selection": {"selectedKeys": []}, "columnResize": {}}
       }
+    },
+    {
+      "name": "sticky-start-striped",
+      "width": 480,
+      "props": {
+        "isStriped": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"stickyColumns": {"startKeys": ["name"]}}
+      }
+    },
+    {
+      "name": "sticky-end-overflow",
+      "width": 360,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 160}},
+          {"key": "role", "header": "Role", "width": {"type": "pixel", "value": 140}},
+          {"key": "team", "header": "Team", "width": {"type": "pixel", "value": 140}},
+          {"key": "office", "header": "Office", "width": {"type": "pixel", "value": 120}}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core", "office": "London"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations", "office": "Bletchley"}
+        ],
+        "plugins": {"stickyColumns": {"endKeys": ["office"]}}
+      }
+    },
+    {
+      "name": "sticky-both-overflow",
+      "width": 360,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 130}},
+          {"key": "role", "header": "Role", "width": {"type": "pixel", "value": 140}},
+          {"key": "team", "header": "Team", "width": {"type": "pixel", "value": 140}},
+          {"key": "office", "header": "Office", "width": {"type": "pixel", "value": 110}}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core", "office": "London"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations", "office": "Bletchley"}
+        ],
+        "plugins": {"selection": {"selectedKeys": ["Alan Turing"]}, "stickyColumns": {"startKeys": ["name"], "endKeys": ["office"]}},
+        "idKey": "name"
+      }
+    },
+    {
+      "name": "sticky-overflow-grid-striped",
+      "width": 360,
+      "props": {
+        "dividers": "grid",
+        "isStriped": true,
+        "density": "compact",
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 140}},
+          {"key": "role", "header": "Role", "width": {"type": "pixel", "value": 140}},
+          {"key": "team", "header": "Team", "width": {"type": "pixel", "value": 140}},
+          {"key": "office", "header": "Office", "width": {"type": "pixel", "value": 110}}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core", "office": "London"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations", "office": "Bletchley"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers", "office": "Arlington"}
+        ],
+        "plugins": {"stickyColumns": {"startKeys": ["name"], "endKeys": ["office"]}}
+      }
+    },    {
+      "name": "sticky-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [60, 70],
+      "props": {
+        "hasHover": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"stickyColumns": {"startKeys": ["name"], "endKeys": ["team"]}}
+      }
     }
   ]
 }

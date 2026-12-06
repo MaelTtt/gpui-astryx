@@ -26,8 +26,8 @@ use crate::{
     cases,
     fonts::RecordingTextSystem,
     format::{
-        Capture, Case, CaseFile, CasePaint, Decoration, Ink, PaintBox, PaintShadow, State,
-        VIEWPORT, hex, normalize_radii, overlay_shot, round2,
+        Capture, Case, CaseFile, CasePaint, Decoration, Gradient, Ink, PaintBox, PaintShadow,
+        State, VIEWPORT, hex, normalize_radii, overlay_shot, round2,
     },
 };
 
@@ -659,7 +659,28 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
             shown.size.height >= outer.size.height,
         );
         let mut widths = Edges::default();
-        match (full_width, full_height) {
+        // An overflow clip may also cut the strip along its length (a Table
+        // cell scrolled partly out of view): the box shows only across the
+        // strip's extent.
+        let (along_x, along_y) = if full_width || full_height {
+            (full_width, full_height)
+        } else {
+            let wide = shown.size.width > shown.size.height;
+            (wide, !wide)
+        };
+        let mut mask = outer;
+        if along_x && !full_width {
+            mask = Bounds::from_corners(
+                point(shown.origin.x, outer.origin.y),
+                point(shown.bottom_right().x, outer.bottom_right().y),
+            );
+        } else if along_y && !full_height {
+            mask = Bounds::from_corners(
+                point(outer.origin.x, shown.origin.y),
+                point(outer.bottom_right().x, shown.bottom_right().y),
+            );
+        }
+        match (along_x, along_y) {
             (true, false) if shown.origin.y <= outer.origin.y => {
                 widths.top = shown.size.height;
             }
@@ -713,7 +734,7 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
             background: gpui_astryx::Hsla { a: 0.0, ..color }.into(),
             border_color: color,
             border_widths: widths,
-            content_mask: ContentMask { bounds: outer },
+            content_mask: ContentMask { bounds: mask },
             ..*strip
         })
     };
@@ -750,8 +771,11 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
             let q = &quads[n];
             // A border strip's mask lies inside the box; a background cut by
             // an overflow clip wider than the box has the clip's, past it.
+            // With a border on one side only, the interior reaches the other
+            // three edges too, but unlike a strip it holds the box's center.
             if !touches_edge(&q.content_mask.bounds)
                 || (plain(q) && !contains(&outer, &q.content_mask.bounds))
+                || (plain(q) && q.content_mask.bounds.contains(&outer.center()))
             {
                 interiors.push(n);
             } else if plain(q) {
@@ -767,11 +791,48 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
                 whole.push((n, *q));
             }
         }
-        if !plain_strips.is_empty() {
-            let first = plain_strips[0];
+        // Two boxes on the same rectangle each draw their own border (a
+        // pinned Table cell and the layer over it that redraws its
+        // divider): a strip that repeats one already met starts another box.
+        let mut boxes: Vec<Vec<usize>> = Vec::new();
+        for &n in &plain_strips {
+            let mask = quads[n].content_mask.bounds;
+            match boxes
+                .iter_mut()
+                .find(|b| b.iter().all(|&m| quads[m].content_mask.bounds != mask))
+            {
+                Some(b) => b.push(n),
+                None => boxes.push(vec![n]),
+            }
+        }
+        // An interior with a whole quad's background is that quad's.
+        let owned: Vec<usize> = interiors
+            .iter()
+            .copied()
+            .filter(|&n| {
+                whole
+                    .iter()
+                    .any(|(_, w)| w.background == quads[n].background)
+            })
+            .collect();
+        for strips in boxes {
+            let first = strips[0];
             let strip = quads[first];
+            // A lone strip with no interior to take is a border on one side
+            // only, as when it is alone at its bounds.
+            let takes_interior = interiors.iter().any(|&n| {
+                plain(&quads[n]) && quads[n].background != strip.background && !owned.contains(&n)
+            });
+            if let [n] = strips[..]
+                && !takes_interior
+                && let Some(quad) = lone_border(n)
+            {
+                whole.push((n, quad));
+                continue;
+            }
             // An overflow clip cuts every piece: the strips line the part of
-            // the box that shows, and a side it cuts away has no strip.
+            // the box that shows, and a side it cuts away has no strip and
+            // no border, as the web capture reports it.
             let shown = pieces
                 .iter()
                 .map(|&n| quads[n].content_mask.bounds)
@@ -779,7 +840,7 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
                 .map_or(outer, |m| outer.intersect(&m));
             let mut widths = Edges::default();
             let mut mask = strip.content_mask.bounds;
-            for &n in &plain_strips {
+            for &n in &strips {
                 let m = quads[n].content_mask.bounds;
                 mask = mask.union(&m);
                 let full_width = m.size.width >= shown.size.width;
@@ -794,41 +855,16 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
                     widths.right = m.size.width;
                 }
             }
-            // The web capture reports a clipped box with the borders of its
-            // sides cut away too. Their widths are gone from the scene; a
-            // border is as wide as the opposite side's, or as the others'.
-            let cut = Edges {
-                top: shown.origin.y > outer.origin.y,
-                right: shown.bottom_right().x < outer.bottom_right().x,
-                bottom: shown.bottom_right().y < outer.bottom_right().y,
-                left: shown.origin.x > outer.origin.x,
-            };
-            let across = |a: ScaledPixels, b: ScaledPixels| if a.0 > 0.0 { a } else { b };
-            let others = |a: ScaledPixels, b: ScaledPixels| ScaledPixels(a.0.max(b.0));
-            let seen = widths;
-            if cut.top {
-                widths.top = across(seen.bottom, others(seen.left, seen.right));
-            }
-            if cut.bottom {
-                widths.bottom = across(seen.top, others(seen.left, seen.right));
-            }
-            if cut.left {
-                widths.left = across(seen.right, others(seen.top, seen.bottom));
-            }
-            if cut.right {
-                widths.right = across(seen.left, others(seen.top, seen.bottom));
-            }
             // The interior painted with the strips carries the background.
-            let interior = interiors
-                .iter()
-                .copied()
-                .find(|&n| plain(&quads[n]) && quads[n].background != strip.background);
+            let interior = interiors.iter().copied().find(|&n| {
+                plain(&quads[n]) && quads[n].background != strip.background && !owned.contains(&n)
+            });
             if let Some(n) = interior {
                 mask = mask.union(&quads[n].content_mask.bounds);
                 interiors.retain(|&i| i != n);
             }
             whole.push((
-                plain_strips
+                strips
                     .iter()
                     .chain(&interior)
                     .copied()
@@ -859,6 +895,43 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
     out.sort_by_key(|(n, _)| *n);
     merge_borders(out)
 }
+/// A linear gradient background in the form the web capture writes. GPUI
+/// keeps a `Background`'s fields private; its `Debug` text is the only
+/// reading of them. Anything else is that text.
+fn gradient_text(background: &gpui_astryx::Background) -> String {
+    let debug = format!("{background:?}");
+    let read = || -> Option<String> {
+        let rest = debug.strip_prefix("LinearGradient(")?;
+        let (angle, mut rest) = rest.split_once(", ")?;
+        let mut field = |name: &str| -> Option<f32> {
+            let at = rest.find(name)? + name.len();
+            let end = rest[at..].find([',', ' ', '}'])? + at;
+            let value = rest[at..end].parse().ok()?;
+            rest = &rest[end..];
+            Some(value)
+        };
+        let mut stop = || -> Option<(String, f32)> {
+            let [h, s, l, a] = [field("h: ")?, field("s: ")?, field("l: ")?, field("a: ")?];
+            let color = Rgba::from(gpui_astryx::Hsla { h, s, l, a });
+            let color = if color.a > 0.0 {
+                hex(color)
+            } else {
+                "#00000000".into()
+            };
+            Some((color, field("percentage: ")? * 100.0))
+        };
+        let stops = [stop()?, stop()?];
+        Some(
+            Gradient {
+                angle: angle.parse().ok()?,
+                stops,
+            }
+            .text(),
+        )
+    };
+    read().unwrap_or(debug)
+}
+
 /// GPUI paints an element's background, then its children, then its border
 /// as a second quad with a transparent background (`Style::paint`). Fold
 /// each such border into the background quad of the same box.
@@ -885,7 +958,27 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
             && near(i.bottom_left.0, r(o.bottom_left, w.bottom, w.left))
     };
     let mut out: Vec<(usize, Quad)> = Vec::with_capacity(quads.len());
-    for (n, quad) in quads {
+    for (n, mut quad) in quads {
+        // A side an overflow clip cuts into shows only what is left of its
+        // border, as the web capture reports it.
+        let (b, shown) = (
+            quad.bounds,
+            quad.bounds.intersect(&quad.content_mask.bounds),
+        );
+        let keep = |w: ScaledPixels, cut: f32| ScaledPixels((w.0 - cut.max(0.0)).max(0.0));
+        let w = quad.border_widths;
+        quad.border_widths = Edges {
+            top: keep(w.top, shown.top().0 - b.top().0),
+            right: keep(w.right, b.right().0 - shown.right().0),
+            bottom: keep(w.bottom, b.bottom().0 - shown.bottom().0),
+            left: keep(w.left, shown.left().0 - b.left().0),
+        };
+        if quad.border_widths == Edges::default()
+            && w != Edges::default()
+            && quad.background.as_solid().is_some_and(|c| c.a == 0.0)
+        {
+            continue;
+        }
         let border_only =
             has_border(&quad) && quad.background.as_solid().is_some_and(|c| c.a == 0.0);
         // The box's own background first: a child may fill inside a border
@@ -910,8 +1003,10 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
                 q.border_widths = quad.border_widths;
                 q.border_color = quad.border_color;
                 // An inner fill is clipped to the inside of the border; the
-                // merged box is the outer one.
-                q.content_mask = quad.content_mask;
+                // merged box is the outer one. A border clipped short of the
+                // box (a pinned Table cell's, under its layer's) leaves the
+                // background's.
+                q.content_mask.bounds = q.content_mask.bounds.union(&quad.content_mask.bounds);
             }
             None => out.push((n, quad)),
         }
@@ -1003,7 +1098,9 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
         }))
         .collect();
     for (n, quad) in &logical_quads(&scene.quads, &sprites) {
-        if !within(&quad.bounds)
+        // What shows of it: an overflow clip may cut a box reaching past the
+        // case down to the part inside, as the web capture reports it.
+        if !within(&quad.bounds.intersect(&quad.content_mask.bounds))
             || (overlay && page_fill(*n, quad))
             || !shown(&quad.bounds, &quad.content_mask)
         {
@@ -1011,7 +1108,7 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
         }
         let (background, gradient) = match quad.background.as_solid() {
             Some(solid) => (color(solid), None),
-            None => (None, Some(format!("{:?}", quad.background))),
+            None => (None, Some(gradient_text(&quad.background))),
         };
         let w = &quad.border_widths;
         let border_color = color(quad.border_color);
@@ -1278,7 +1375,14 @@ mod tests {
         let q = whole[0].1;
         assert_eq!(q.background.as_solid(), Some(white()));
         assert_eq!(q.border_color, black());
-        assert_eq!(q.border_widths, Edges::all(ScaledPixels(1.0)));
+        // The bottom border lies past the clip.
+        assert_eq!(
+            q.border_widths,
+            Edges {
+                bottom: ScaledPixels(0.0),
+                ..Edges::all(ScaledPixels(1.0))
+            }
+        );
     }
 
     #[test]
@@ -1306,7 +1410,7 @@ mod tests {
     }
 
     #[test]
-    fn a_strip_quad_clipped_at_its_sides_keeps_its_borders() {
+    fn a_strip_quad_clipped_at_its_sides_keeps_the_borders_that_show() {
         // A 2px outline 5px around a 30px-wide box, in a list that clips
         // its sides at the box's edges: only the top and bottom strips show.
         let outer = bounds(-5.0, -5.0, 40.0, 30.0);
@@ -1322,7 +1426,14 @@ mod tests {
         assert_eq!(whole.len(), 1);
         let q = whole[0].1;
         assert_eq!(q.border_color, black());
-        assert_eq!(q.border_widths, Edges::all(ScaledPixels(2.0)));
+        assert_eq!(
+            q.border_widths,
+            Edges {
+                top: ScaledPixels(2.0),
+                bottom: ScaledPixels(2.0),
+                ..Edges::default()
+            }
+        );
         assert_eq!(q.background.as_solid().map(|c| c.a), Some(0.0));
         assert_eq!(q.content_mask.bounds, bounds(0.0, -5.0, 30.0, 30.0));
     }
@@ -1373,6 +1484,75 @@ mod tests {
             bordered[0].1.border_widths,
             Edges {
                 bottom: ScaledPixels(2.0),
+                ..Edges::default()
+            }
+        );
+    }
+
+    #[test]
+    fn a_border_an_overflow_clip_cuts_away_leaves_the_background_whole() {
+        // A pinned Table cell paints its bottom divider under a clip that
+        // ends above it: the clipped side has no border, and the background
+        // it merges into keeps its full height.
+        let outer = bounds(0.0, 0.0, 20.0, 20.0);
+        let fill = quad(outer, white());
+        let edge = Quad {
+            border_color: black(),
+            border_widths: Edges {
+                right: ScaledPixels(1.0),
+                bottom: ScaledPixels(1.0),
+                ..Edges::default()
+            },
+            content_mask: ContentMask {
+                bounds: bounds(0.0, 0.0, 20.0, 19.0),
+            },
+            ..quad(outer, transparent_black())
+        };
+        let merged = merge_borders(vec![(0, fill), (1, edge)]);
+        assert_eq!(merged.len(), 1);
+        let q = merged[0].1;
+        assert_eq!(
+            q.border_widths,
+            Edges {
+                right: ScaledPixels(1.0),
+                ..Edges::default()
+            }
+        );
+        assert_eq!(q.content_mask.bounds, outer);
+
+        // A border wholly cut away paints nothing.
+        let bottom = Quad {
+            border_widths: Edges {
+                bottom: ScaledPixels(1.0),
+                ..Edges::default()
+            },
+            ..edge
+        };
+        assert!(merge_borders(vec![(1, bottom)]).is_empty());
+    }
+
+    #[test]
+    fn the_interior_of_a_box_bordered_on_one_side_holds_its_center() {
+        // An opaque fill with an opaque bottom border: GPUI paints the
+        // interior and one strip, and the interior reaches three edges.
+        let outer = bounds(0.0, 0.0, 40.0, 20.0);
+        let piece = |mask, background| Quad {
+            content_mask: ContentMask { bounds: mask },
+            ..quad(outer, background)
+        };
+        let quads = [
+            piece(bounds(0.0, 0.0, 40.0, 19.0), white()),
+            piece(bounds(0.0, 19.0, 40.0, 1.0), black()),
+        ];
+        let whole = logical_quads(&quads, &[]);
+        assert_eq!(whole.len(), 1);
+        let q = whole[0].1;
+        assert_eq!(q.background.as_solid(), Some(white()));
+        assert_eq!(q.border_color, black());
+        assert_eq!(
+            q.border_widths,
+            Edges {
+                bottom: ScaledPixels(1.0),
                 ..Edges::default()
             }
         );

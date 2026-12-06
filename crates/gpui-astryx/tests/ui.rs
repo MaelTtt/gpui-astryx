@@ -4623,6 +4623,85 @@ fn table_column_resize_drags_and_reports_on_release(cx: &mut TestAppContext) {
     draw(cx);
     assert_eq!(reports.borrow().len(), 1);
 }
+/// Where a pinned table paints its pinned cells' opaque bases (their left
+/// edges, deduplicated) and its edge shadows (the gradient strips' left
+/// edges), relative to the window.
+fn sticky_paint(cx: &mut VisualTestContext) -> (Vec<f32>, Vec<f32>) {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let base = cx.tokens().color.background_card.hsla();
+        let scene = window.rendered_scene();
+        let mut bases: Vec<f32> = scene
+            .quads
+            .iter()
+            .filter(|q| {
+                q.background.as_solid() == Some(base)
+                    && (q.bounds.size.width.0 / scale - 100.0).abs() < 0.5
+            })
+            .map(|q| (q.bounds.origin.x.0 / scale).round())
+            .collect();
+        bases.sort_by(f32::total_cmp);
+        bases.dedup();
+        let mut shadows: Vec<f32> = scene
+            .quads
+            .iter()
+            .filter(|q| q.background.as_solid().is_none())
+            .map(|q| (q.bounds.origin.x.0 / scale).round())
+            .collect();
+        shadows.sort_by(f32::total_cmp);
+        shadows.dedup();
+        (bases, shadows)
+    })
+}
+
+#[gpui::test]
+fn table_sticky_columns_stay_at_the_edges_while_scrolling(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .w(px(200.0))
+            .child(
+                Table::new("sticky-tbl")
+                    .columns(
+                        ["a", "b", "c", "d"]
+                            .map(|key| TableColumn::new(key, key).width(ColumnWidth::pixel(100.0))),
+                    )
+                    .rows([TableRow::new("r").cells(["1", "2", "3", "4"])])
+                    .sticky_start_columns(["a"])
+                    .sticky_end_columns(["d"]),
+            )
+            .into_any_element()
+    });
+    let settle = |cx: &mut VisualTestContext| {
+        // Past the shadows' 150ms fade.
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        sticky_paint(cx)
+    };
+    let scroll = |cx: &mut VisualTestContext, dx: f32| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(100.0), px(20.0)),
+            delta: ScrollDelta::Pixels(point(px(dx), px(0.0))),
+            ..Default::default()
+        });
+    };
+
+    // At rest the end run is pinned over hidden columns; only its shadow
+    // shows, on the scrolled side of its edge.
+    assert_eq!(sticky_paint(cx), (vec![0.0, 100.0], vec![94.0]));
+
+    // Scrolled partway, both runs keep to the edges and both cast shadows.
+    scroll(cx, -50.0);
+    assert_eq!(settle(cx), (vec![0.0, 100.0], vec![94.0, 100.0]));
+
+    // At the end nothing hides past the end edge: its shadow fades out.
+    scroll(cx, -500.0);
+    assert_eq!(settle(cx), (vec![0.0, 100.0], vec![100.0]));
+
+    // Back at the start, the start shadow goes too.
+    scroll(cx, 500.0);
+    assert_eq!(settle(cx), (vec![0.0, 100.0], vec![94.0]));
+}
+
 #[gpui::test]
 fn table_inside_card_clips_bottom_row_to_card_inner_radii(cx: &mut TestAppContext) {
     let expanded = Rc::new(Cell::new(false));

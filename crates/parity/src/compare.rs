@@ -9,8 +9,8 @@ use serde::Serialize;
 
 use crate::{
     format::{
-        Capture, Case, CasePaint, Decoration, Fuzzy, Ink, Mask, PaintBox, PaintShadow, RunWidth,
-        TextLine, parse_hex,
+        Capture, Case, CasePaint, Decoration, Fuzzy, Gradient, Ink, Mask, PaintBox, PaintShadow,
+        RunWidth, TextLine, parse_hex,
     },
     render::SCALE,
 };
@@ -973,7 +973,34 @@ fn compare_box(
         None,
         behind,
     );
-    if w.gradient.is_some() || g.gradient.is_some() {
+    let gradients = (
+        w.gradient.as_deref().map(Gradient::parse),
+        g.gradient.as_deref().map(Gradient::parse),
+    );
+    if let (Some(Some(wg)), Some(Some(gg))) = gradients {
+        num(
+            findings,
+            &format!("{what} gradient angle"),
+            wg.angle,
+            gg.angle,
+            0.5,
+        );
+        for (k, ((wc, wp), (gc, gp))) in wg.stops.iter().zip(&gg.stops).enumerate() {
+            color(
+                findings,
+                &format!("{what} gradient stop {k}"),
+                Some(wc),
+                Some(gc),
+            );
+            num(
+                findings,
+                &format!("{what} gradient stop {k} position"),
+                *wp,
+                *gp,
+                0.5,
+            );
+        }
+    } else if w.gradient.is_some() || g.gradient.is_some() {
         findings.push(format!(
             "{what} gradient: web {}, gpui {} (gradients are compared by eye; see the diff image)",
             w.gradient.as_deref().unwrap_or("none"),
@@ -2807,6 +2834,52 @@ mod tests {
             assert_eq!(findings.len(), 1, "{what}: {findings:?}");
             assert!(findings[0].starts_with(what), "{what}: {findings:?}");
         }
+    }
+
+    #[test]
+    fn two_stop_gradients_compare_by_angle_stop_and_color() {
+        let strip = |text: &str| PaintBox {
+            background: None,
+            gradient: Some(text.into()),
+            ..paint_box()
+        };
+        let web = strip("linear-gradient(270deg, #0000001A 0%, #00000000 100%)");
+        let findings = |gpui: &PaintBox| {
+            let mut findings = Vec::new();
+            compare_box(
+                &mut findings,
+                &mut Vec::new(),
+                &no_runs(),
+                &web,
+                gpui,
+                None,
+                [255; 4],
+            );
+            findings
+        };
+        assert!(findings(&web.clone()).is_empty());
+        let near = strip("linear-gradient(270deg, #0000001B 0%, #00000000 100%)");
+        assert!(findings(&near).is_empty());
+        for (what, text) in [
+            (
+                "angle",
+                "linear-gradient(90deg, #0000001A 0%, #00000000 100%)",
+            ),
+            (
+                "stop 0",
+                "linear-gradient(270deg, #00000040 0%, #00000000 100%)",
+            ),
+            (
+                "stop 1 position",
+                "linear-gradient(270deg, #0000001A 0%, #00000000 50%)",
+            ),
+        ] {
+            let found = findings(&strip(text));
+            assert_eq!(found.len(), 1, "{what}: {found:?}");
+            assert!(found[0].contains(what), "{what}: {found:?}");
+        }
+        let raw = findings(&strip("LinearGradient(oklab)"));
+        assert!(raw[0].contains("compared by eye"), "{raw:?}");
     }
 
     #[test]

@@ -1901,6 +1901,32 @@ impl Render for Gallery {
                     },
                 )),
         );
+        let sticky_table = div().max_w(px(420.0)).child(
+            Card::new().child(
+                Table::new("gallery-table-sticky")
+                    .striped(true)
+                    .hover(true)
+                    .columns([
+                        TableColumn::new("host", "Host").width(ColumnWidth::pixel(120.0)),
+                        TableColumn::new("cpu", "CPU").width(ColumnWidth::pixel(110.0)),
+                        TableColumn::new("memory", "Memory").width(ColumnWidth::pixel(110.0)),
+                        TableColumn::new("disk", "Disk").width(ColumnWidth::pixel(110.0)),
+                        TableColumn::new("status", "Status").width(ColumnWidth::pixel(100.0)),
+                    ])
+                    .rows(
+                        [
+                            ("web-1", "42%", "6.1 GB", "120 GB", "Healthy"),
+                            ("web-2", "77%", "7.4 GB", "98 GB", "Busy"),
+                            ("db-1", "31%", "28 GB", "1.2 TB", "Healthy"),
+                        ]
+                        .map(|(host, cpu, memory, disk, status)| {
+                            TableRow::new(host).cells([host, cpu, memory, disk, status])
+                        }),
+                    )
+                    .sticky_start_columns(["host"])
+                    .sticky_end_columns(["status"]),
+            ),
+        );
         let crew = [
             ("ada", "Ada Lovelace", "Engineer", 98_u32, "Core"),
             ("alan", "Alan Turing", "Researcher", 94, "Research"),
@@ -2032,6 +2058,7 @@ impl Render for Gallery {
             .child(tree_table)
             .child(load_more_table)
             .child(resize_table)
+            .child(sticky_table)
             .child(
                 Table::new("gallery-table-children")
                     .density(TableDensity::Compact)

@@ -334,6 +334,39 @@ pub(crate) fn hex(rgba: gpui_kit::Rgba) -> String {
     )
 }
 
+/// A two-stop linear gradient in the captures' shared form,
+/// `linear-gradient(<angle>deg, #RRGGBBAA <stop>%, #RRGGBBAA <stop>%)`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Gradient {
+    pub angle: f32,
+    pub stops: [(String, f32); 2],
+}
+
+impl Gradient {
+    pub(crate) fn text(&self) -> String {
+        let [(a, p), (b, q)] = &self.stops;
+        format!(
+            "linear-gradient({}deg, {a} {}%, {b} {}%)",
+            self.angle.rem_euclid(360.0).round(),
+            p.round(),
+            q.round()
+        )
+    }
+
+    pub(crate) fn parse(text: &str) -> Option<Self> {
+        let inner = text.strip_prefix("linear-gradient(")?.strip_suffix(')')?;
+        let mut parts = inner.split(", ");
+        let angle = parts.next()?.strip_suffix("deg")?.parse().ok()?;
+        let mut stop = || -> Option<(String, f32)> {
+            let (color, at) = parts.next()?.split_once(' ')?;
+            parse_hex(color)?;
+            Some((color.to_owned(), at.strip_suffix('%')?.parse().ok()?))
+        };
+        let stops = [stop()?, stop()?];
+        parts.next().is_none().then_some(Self { angle, stops })
+    }
+}
+
 pub(crate) fn parse_hex(color: &str) -> Option<[u8; 4]> {
     let h = color.strip_prefix('#')?;
     if h.len() != 8 {
@@ -346,6 +379,23 @@ pub(crate) fn parse_hex(color: &str) -> Option<[u8; 4]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gradients_read_back_what_they_write() {
+        let g = Gradient {
+            angle: -90.0,
+            stops: [("#0000001A".into(), 0.0), ("#00000000".into(), 100.0)],
+        };
+        let text = g.text();
+        assert_eq!(
+            text,
+            "linear-gradient(270deg, #0000001A 0%, #00000000 100%)"
+        );
+        let back = Gradient::parse(&text).expect("parses");
+        assert_eq!(back.angle, 270.0);
+        assert_eq!(back.stops, g.stops);
+        assert!(Gradient::parse("linear-gradient(to left, red, blue)").is_none());
+    }
 
     fn paint_box(rect: [f32; 4]) -> PaintBox {
         PaintBox {
