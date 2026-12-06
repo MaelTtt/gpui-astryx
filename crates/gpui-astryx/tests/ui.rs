@@ -4992,6 +4992,59 @@ fn table_column_resize_leaves_a_non_resizable_column_its_width(cx: &mut TestAppC
     );
     assert!((painted_right_edge(cx) - 300.0).abs() <= 1.0);
 }
+/// The lowest bottom edge painted under the harness's page, in logical
+/// pixels.
+fn painted_bottom_edge(cx: &mut VisualTestContext) -> f32 {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .skip(1)
+            .map(|q| (q.bounds.origin.y.0 + q.bounds.size.height.0) / scale)
+            .fold(0.0, f32::max)
+    })
+}
+
+#[gpui::test]
+fn pressing_a_resize_handle_keeps_a_proportional_fixed_column(cx: &mut TestAppContext) {
+    // The gallery's shape: four proportional columns, the third not
+    // resizable. Pressing the second one's handle freezes the resizable
+    // columns; the third keeps its share, so no cell wraps and the rows
+    // keep their height.
+    let cx = mount_in_root(cx, move || {
+        div()
+            .w(px(300.0))
+            .child(
+                Table::new("resize-share-tbl")
+                    .columns([
+                        TableColumn::new("a", "A").width(ColumnWidth::proportional_min(1.0, 50.0)),
+                        TableColumn::new("b", "B").width(ColumnWidth::proportional_min(1.0, 50.0)),
+                        TableColumn::new("c", "Region")
+                            .width(ColumnWidth::proportional_min(1.0, 50.0))
+                            .resizable(false),
+                        TableColumn::new("d", "D").width(ColumnWidth::proportional_min(1.0, 50.0)),
+                    ])
+                    .rows([TableRow::new("r").cells(["1", "2", "iad", "4"])])
+                    .on_column_resize_end(|_, _, _| {}),
+            )
+            .into_any_element()
+    });
+    let before = painted_bottom_edge(cx);
+    cx.simulate_mouse_down(
+        point(px(147.0), px(10.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    let pressed = painted_bottom_edge(cx);
+    assert!(
+        (pressed - before).abs() <= 1.0,
+        "rows grew from {before} to {pressed} on press"
+    );
+}
+
 /// Where a pinned table paints its pinned cells' opaque bases (their left
 /// edges, deduplicated) and its edge shadows (the gradient strips' left
 /// edges), relative to the window.

@@ -2087,14 +2087,13 @@ struct ResizeDrag {
 /// The table's and its columns' widths as last laid out, which a resize
 /// starts from. `widths` are the resizable columns' rendered widths under
 /// their keys; `fixed_widths` are the rendered widths of every track no
-/// drag moves — a non-resizable column or a utility column — under its
-/// track index, kept while the index is below `total_tracks`.
+/// drag moves (a non-resizable column or a utility column) under its
+/// track index, refilled each frame.
 #[derive(Default)]
 struct ResizeLayout {
     table_width: f32,
     widths: HashMap<SharedString, f32>,
     fixed_widths: HashMap<usize, f32>,
-    total_tracks: usize,
 }
 
 #[derive(Default)]
@@ -2164,12 +2163,7 @@ impl ResizePlan {
             .then_some(resize + 1);
         // The tracks a drag leaves alone keep their rendered width, which
         // the remainder then does not reach into.
-        let fixed: f32 = layout
-            .fixed_widths
-            .iter()
-            .filter(|&(track, _)| *track < layout.total_tracks)
-            .map(|(_, w)| *w)
-            .sum();
+        let fixed: f32 = layout.fixed_widths.values().sum();
         Some(ResizeGesture {
             snapshots,
             resize,
@@ -2313,7 +2307,9 @@ fn render_resize_overlay(
     cx: &mut App,
 ) -> AnyElement {
     let total = ctx.tracks.len();
-    plan.layout.borrow_mut().total_tracks = total;
+    // A column that becomes resizable, hides or moves must not leave its
+    // old track's width behind: this frame's paint measures them again.
+    plan.layout.borrow_mut().fixed_widths.clear();
     let state = plan.state.read(cx);
     let dragged = state.drag.as_ref().map(|d| d.key.clone());
     let header_hovered = state.header_hovered;
