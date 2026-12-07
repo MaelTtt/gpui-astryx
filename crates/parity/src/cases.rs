@@ -29,15 +29,15 @@ use gpui_astryx::{
     Section, SectionDivider, SectionVariant, SegmentedControl, SegmentedControlItem,
     SegmentedControlLayout, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
     SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
-    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, StatusDot, StatusDotVariant,
-    Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption,
-    Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers,
-    TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader, TableHeaderCell,
-    TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
-    TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow,
-    TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Toolbar,
-    Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
+    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
+    SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, StatusDot,
+    StatusDotVariant, Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu,
+    TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity,
+    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader,
+    TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
+    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
+    TextRole, Toolbar, Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -79,6 +79,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<DividerProps>("Divider", false, divider),
     mapping::<RadioListProps>("RadioList", true, radio_list),
     mapping::<ProgressBarProps>("ProgressBar", false, progress_bar),
+    mapping::<SkeletonProps>("Skeleton", false, skeleton),
     mapping::<SpinnerProps>("Spinner", false, spinner),
     mapping::<StatusDotProps>("StatusDot", false, status_dot),
     mapping::<SegmentedControlProps>("SegmentedControl", true, segmented_control),
@@ -1087,6 +1088,78 @@ fn status_dot(
         .pulsing(p.is_pulsing)
         .when_some(p.tooltip, StatusDot::tooltip)
         .when_some(icon, StatusDot::icon)
+        .into_any_element())
+}
+
+/// A CSS length as Astryx takes one: a number of pixels or a CSS string.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CssLength {
+    Pixels(f32),
+    Css(String),
+}
+
+impl CssLength {
+    fn length(self, rem: f32) -> Result<gpui_astryx::Length, String> {
+        let css = match self {
+            Self::Pixels(pixels) => return Ok(px(pixels).into()),
+            Self::Css(css) => css,
+        };
+        let number = |unit: &str| css.strip_suffix(unit)?.trim().parse::<f32>().ok();
+        if let Some(percent) = number("%") {
+            Ok(gpui_astryx::relative(percent / 100.0).into())
+        } else if let Some(pixels) = number("px") {
+            Ok(px(pixels).into())
+        } else if let Some(rems) = number("rem") {
+            Ok(px(rems * rem).into())
+        } else {
+            Err(format!("length `{css}` has no GPUI equivalent"))
+        }
+    }
+}
+
+/// Astryx's radius scale takes numbers as well as names.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SkeletonRadiusProp {
+    Step(u8),
+    Name(Astryx<SkeletonRadius>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SkeletonProps {
+    width: Option<CssLength>,
+    height: Option<CssLength>,
+    radius: Option<SkeletonRadiusProp>,
+    #[serde(default)]
+    index: u32,
+}
+
+fn skeleton(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SkeletonProps = parse(props)?;
+    let radius = match p.radius {
+        Some(SkeletonRadiusProp::Step(step)) => {
+            let name = step.to_string();
+            SkeletonRadius::from_astryx_name(&name)
+                .ok_or_else(|| format!("radius `{step}` has no GPUI equivalent"))?
+        }
+        Some(SkeletonRadiusProp::Name(name)) => name.0,
+        None => SkeletonRadius::default(),
+    };
+    // A rem is the root font size, which Astryx leaves at the browser's.
+    let rem = 16.0;
+    let width = p.width.map(|w| w.length(rem)).transpose()?;
+    let height = p.height.map(|h| h.length(rem)).transpose()?;
+    Ok(Skeleton::new(id)
+        .when_some(width, Skeleton::width)
+        .when_some(height, Skeleton::height)
+        .radius(radius)
+        .index(p.index)
         .into_any_element())
 }
 
@@ -4033,11 +4106,11 @@ mod tests {
         FieldStatusVariant, InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge,
         ListStyle, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
         PopoverPlacement, ProgressBarVariant, SectionVariant, SegmentedControlLayout,
-        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SliderValueDisplay,
-        SpinnerShade, SpinnerSize, StatusDotVariant, TabListLayout, TabListOverflow, TableDensity,
-        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
-        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextRole,
-        TooltipFocusTrigger,
+        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SkeletonRadius,
+        SliderValueDisplay, SpinnerShade, SpinnerSize, StatusDotVariant, TabListLayout,
+        TabListOverflow, TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
+        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
+        TextColor, TextRole, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -4109,6 +4182,40 @@ mod tests {
         ty.split('|')
             .filter_map(|part| part.trim().strip_prefix('\'')?.strip_suffix('\''))
             .collect()
+    }
+
+    /// Every literal of a TypeScript union, numbers too (`'none' | 0 | 1`).
+    fn literals_and_numbers(ty: &str) -> BTreeSet<&str> {
+        let numbers = ty.split('|').map(str::trim).filter(|part| {
+            !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+        });
+        literals(ty).into_iter().chain(numbers).collect()
+    }
+
+    /// The type Astryx documents for `component`'s `prop`.
+    fn contract_type<'a>(contracts: &'a Value, component: &str, prop: &str) -> &'a str {
+        contracts["components"][component]["props"]
+            .as_array()
+            .and_then(|props| props.iter().find(|p| p["name"] == prop))
+            .and_then(|p| p["type"].as_str())
+            .unwrap_or_else(|| panic!("Astryx documents {component} `{prop}`"))
+    }
+
+    /// A scale Astryx names with numbers as well as words matches its enum
+    /// whole; Avatar's pixel sizes, by contrast, map to a separate setter.
+    #[test]
+    fn numbered_scales_match_astryx_contracts() {
+        let contracts: Value =
+            serde_json::from_str(include_str!("../../../parity/contracts.json")).expect("json");
+        let checks = [("Skeleton", "radius", names::<SkeletonRadius>())];
+        for (component, prop, ours) in checks {
+            let ours: BTreeSet<&str> = ours.into_iter().collect();
+            assert_eq!(
+                literals_and_numbers(contract_type(&contracts, component, prop)),
+                ours,
+                "{component} `{prop}`"
+            );
+        }
     }
     /// Every option enum offers exactly the values Astryx documents for its
     /// prop, so an Astryx release that adds one fails here.

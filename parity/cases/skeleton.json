@@ -1,0 +1,16 @@
+{
+  "component": "Skeleton",
+  "cases": [
+    {"name": "line", "props": {"width": 200, "height": 20}},
+    {"name": "radius-none", "props": {"width": 120, "height": 40, "radius": "none"}},
+    {"name": "radius-0", "props": {"width": 120, "height": 40, "radius": 0}},
+    {"name": "radius-1", "props": {"width": 120, "height": 40, "radius": 1}},
+    {"name": "radius-2", "props": {"width": 120, "height": 40, "radius": 2}},
+    {"name": "radius-3", "props": {"width": 120, "height": 40, "radius": 3}},
+    {"name": "radius-4", "props": {"width": 120, "height": 40, "radius": 4}},
+    {"name": "rounded", "props": {"width": 40, "height": 40, "radius": "rounded"}},
+    {"name": "staggered", "props": {"width": 280, "height": 16, "index": 3}},
+    {"name": "css-lengths", "props": {"width": "240px", "height": "1.5rem"}},
+    {"name": "reduced-motion", "reducedMotion": true, "props": {"width": 200, "height": 20}}
+  ]
+}

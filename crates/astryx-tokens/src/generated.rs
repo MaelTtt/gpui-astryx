@@ -191,6 +191,8 @@ pub enum Component {
     SideNavItem,
     /// `side-nav-section`
     SideNavSection,
+    /// `skeleton`
+    Skeleton,
     /// `slider`
     Slider,
     /// `slider-control`
@@ -261,7 +263,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 121;
+    pub const COUNT: usize = 122;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -353,6 +355,7 @@ impl Component {
         Self::SideNavHeading,
         Self::SideNavItem,
         Self::SideNavSection,
+        Self::Skeleton,
         Self::Slider,
         Self::SliderControl,
         Self::SliderThumb,
@@ -480,6 +483,7 @@ impl Component {
             Self::SideNavHeading => "side-nav-heading",
             Self::SideNavItem => "side-nav-item",
             Self::SideNavSection => "side-nav-section",
+            Self::Skeleton => "skeleton",
             Self::Slider => "slider",
             Self::SliderControl => "slider-control",
             Self::SliderThumb => "slider-thumb",
@@ -1515,6 +1519,7 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
     &[],
     &[],
     &[],
@@ -4178,6 +4183,7 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     BUTTER_TEXT_RULES,
     BUTTER_LIGHT_NUMBER_INPUT_RULES,
     &[],
@@ -4269,6 +4275,7 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_DARK_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -5617,6 +5624,7 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     CHOCOLATE_TEXT_RULES,
     &[],
     &[],
@@ -5702,6 +5710,7 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_DARK_SELECTOR_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -7431,6 +7440,7 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     GOTHIC_TEXT_RULES,
     GOTHIC_AVATAR_RULES,
     &[],
@@ -8755,6 +8765,7 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     MATCHA_TEXT_RULES,
     &[],
     &[],
@@ -8837,6 +8848,7 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_SECTION_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -10639,6 +10651,7 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     NEUTRAL_LIGHT_SWITCH_RULES,
     &[],
     &[],
@@ -10743,6 +10756,7 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     CHOCOLATE_SECTION_RULES,
     NEUTRAL_SEGMENTED_CONTROL_RULES,
     NEUTRAL_DARK_SEGMENTED_CONTROL_ITEM_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -12838,6 +12852,7 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     STONE_LIGHT_SWITCH_RULES,
     &[],
     &[],
@@ -12943,6 +12958,7 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_DARK_SELECTOR_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -14932,6 +14948,7 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     Y2K_TEXT_RULES,
     Y2K_LIGHT_AVATAR_RULES,
     &[],
@@ -15023,6 +15040,7 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_DARK_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],

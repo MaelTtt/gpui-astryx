@@ -420,6 +420,11 @@
         "--*"
       ]
     },
+    "skeleton": {
+      "reads": [
+        "background-color"
+      ]
+    },
     "slider": {
       "reads": []
     },

@@ -31,6 +31,7 @@ mod section;
 mod segmented;
 mod selector;
 mod side_nav;
+mod skeleton;
 mod slider;
 mod spinner;
 mod status_dot;
@@ -82,6 +83,7 @@ pub use selector::{
     SelectorOptionLayout, SelectorSection, SelectorVariant,
 };
 pub use side_nav::{SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection};
+pub use skeleton::{Skeleton, SkeletonRadius};
 pub use slider::{Slider, SliderMark, SliderValue, SliderValueDisplay};
 pub use spinner::{Spinner, SpinnerShade, SpinnerSize};
 pub use status_dot::{StatusDot, StatusDotVariant};

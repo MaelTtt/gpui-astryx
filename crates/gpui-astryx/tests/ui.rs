@@ -23,8 +23,8 @@ use gpui_astryx::{
     ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState,
     ResizeHandle, ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem,
     SegmentedControlLayout, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
-    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark,
-    SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
+    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
+    SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
     StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch, Tab,
     TabList, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
     TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
@@ -2079,6 +2079,48 @@ fn status_dot_pulses_unless_motion_is_reduced_and_explains_itself_on_hover(
     hover(cx, 24.0, 24.0);
     wait(cx, 250);
     assert!(tooltip_surface(cx).is_some(), "the tooltip shows on hover");
+}
+
+#[gpui::test]
+fn skeleton_pulses_after_its_delay_unless_motion_is_reduced(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        Skeleton::new("line")
+            .width(px(200.0))
+            .height(px(20.0))
+            .index(2)
+            .into_any_element()
+    });
+    let alpha = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            let skeleton = cx.tokens().color.skeleton.hsla().a;
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .find(|q| (q.bounds.size.width.0 / scale - 200.0).abs() < 0.01)
+                .and_then(|q| q.background.as_solid())
+                .map(|c| c.a / skeleton)
+                .expect("the skeleton paints")
+        })
+    };
+    assert!((alpha(cx) - 0.25).abs() < 1e-3, "it rests at a quarter");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(1150));
+    assert!(
+        (alpha(cx) - 0.25).abs() < 1e-3,
+        "index 2 waits 1.2 s before pulsing"
+    );
+    let period = cx.update(|_, cx| cx.tokens().motion.duration.medium_max);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(50) + period / 2);
+    assert!(
+        (alpha(cx) - 0.625).abs() < 1e-3,
+        "half way up it is at the sixth step"
+    );
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    assert!((alpha(cx) - 0.25).abs() < 1e-3, "reduced motion holds it");
 }
 
 /// A popover whose content records each frame it paints in.

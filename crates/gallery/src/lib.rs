@@ -1323,6 +1323,31 @@ impl Render for Gallery {
             }),
         );
 
+        let skeletons = div()
+            .flex()
+            .items_center()
+            .gap(px(t.space.s3))
+            .child(
+                Skeleton::new("skeleton-avatar")
+                    .width(px(40.0))
+                    .height(px(40.0))
+                    .radius(SkeletonRadius::Rounded),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .gap(px(t.space.s2))
+                    .child(
+                        Skeleton::new("skeleton-title")
+                            .width(px(160.0))
+                            .height(px(14.0))
+                            .index(1),
+                    )
+                    .child(Skeleton::new("skeleton-line").height(px(12.0)).index(2)),
+            );
+
         let dividers = div()
             .flex()
             .flex_col()
@@ -2606,6 +2631,11 @@ impl Render for Gallery {
                                         "Divider",
                                         "Subtle, strong, labelled and vertical.",
                                         dividers,
+                                    ))
+                                    .child(section(
+                                        "Skeleton",
+                                        "Placeholders pulsing in turn while content loads.",
+                                        skeletons,
                                     )),
                             ),
                     ),
