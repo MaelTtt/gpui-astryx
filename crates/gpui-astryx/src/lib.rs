@@ -73,14 +73,14 @@ pub use components::{
     SelectorEntry, SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout,
     SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
     SideNavSection, Slider, SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade,
-    SpinnerSize, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption,
-    Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableColumnOption,
-    TableColumnSettings, TableDensity, TableDividers, TableFilter, TableFilterValue,
-    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
-    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortDirection, TableSortEntry, TableTextOverflow,
-    TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Toolbar,
-    Tooltip, TooltipFocusTrigger, page_range, paginate,
+    SpinnerSize, StatusDot, StatusDotVariant, Switch, Tab, TabList, TabListLayout, TabListOverflow,
+    TabMenu, TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
+    TableColumnOption, TableColumnSettings, TableDensity, TableDividers, TableFilter,
+    TableFilterValue, TableFilterVariant, TableFooter, TableHeader, TableHeaderCell,
+    TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+    TableRow, TableRowStatus, TableSelectionToolbar, TableSortDirection, TableSortEntry,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
+    TextRole, Toolbar, Tooltip, TooltipFocusTrigger, page_range, paginate,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

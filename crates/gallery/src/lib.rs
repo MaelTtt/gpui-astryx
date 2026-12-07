@@ -1300,6 +1300,29 @@ impl Render for Gallery {
                     ),
             );
 
+        let status_dots = row().gap_5().children(
+            [
+                (StatusDotVariant::Success, "Online"),
+                (StatusDotVariant::Warning, "Degraded"),
+                (StatusDotVariant::Error, "Down"),
+                (StatusDotVariant::Accent, "Deploying"),
+                (StatusDotVariant::Neutral, "Paused"),
+            ]
+            .into_iter()
+            .map(|(variant, label)| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(t.space.s2))
+                    .child(
+                        StatusDot::new(SharedString::from(format!("dot-{label}")), variant, label)
+                            .pulsing(variant == StatusDotVariant::Accent)
+                            .tooltip(format!("The service is {}", label.to_lowercase())),
+                    )
+                    .child(Text::new(label))
+            }),
+        );
+
         let dividers = div()
             .flex()
             .flex_col()
@@ -2439,6 +2462,11 @@ impl Render for Gallery {
                                         "Badge",
                                         "Status and decorative colors.",
                                         badges,
+                                    ))
+                                    .child(section(
+                                        "StatusDot",
+                                        "Statuses, a pulse for activity, and a tooltip on hover.",
+                                        status_dots,
                                     ))
                                     .child(section(
                                         "Kbd",

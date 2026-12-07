@@ -25,11 +25,11 @@ use gpui_astryx::{
     SegmentedControlLayout, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
     SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark,
     SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
-    StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList, TabListOverflow, TabMenu,
-    TabMenuOption, Table, TableCell, TableColumn, TableFilter, TableFilterValue,
-    TableFilterVariant, TablePagination, TablePaginationPosition, TableRow, TableRowStatus,
-    TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole,
-    Theme, Toolbar, Tooltip, VisualTestContext, Window,
+    StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch, Tab,
+    TabList, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
+    TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
+    TextInput, TextRole, Theme, Toolbar, Tooltip, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -2034,6 +2034,53 @@ fn indeterminate_progress_bar_animates_and_respects_reduced_motion(cx: &mut Test
         "under reduced motion the fill spans the track: {reduced:?}"
     );
 }
+#[gpui::test]
+fn status_dot_pulses_unless_motion_is_reduced_and_explains_itself_on_hover(
+    cx: &mut TestAppContext,
+) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .p(px(20.0))
+            .child(
+                StatusDot::new("live", StatusDotVariant::Success, "Live")
+                    .pulsing(true)
+                    .tooltip("Streaming now"),
+            )
+            .into_any_element()
+    });
+    // The dot's opacity: its 8-pixel quad's alpha.
+    let alpha = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .find(|q| (q.bounds.size.width.0 / scale - 8.0).abs() < 0.01)
+                .and_then(|q| q.background.as_solid())
+                .map(|c| c.a)
+                .expect("the dot paints")
+        })
+    };
+    let rest = alpha(cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(1000));
+    let mid = alpha(cx);
+    assert!(
+        rest - mid > 0.4,
+        "a second in, the pulse dims it to half: {rest} -> {mid}"
+    );
+
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    assert!((alpha(cx) - rest).abs() < 1e-4, "reduced motion holds it");
+
+    assert!(tooltip_surface(cx).is_none());
+    hover(cx, 24.0, 24.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "the tooltip shows on hover");
+}
+
 /// A popover whose content records each frame it paints in.
 fn popover(
     painted: &Rc<Cell<bool>>,

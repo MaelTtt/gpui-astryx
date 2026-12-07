@@ -30,14 +30,14 @@ use gpui_astryx::{
     SegmentedControlLayout, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
     SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
     SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
-    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList,
-    TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
-    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
-    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
-    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Toolbar, Tooltip,
-    TooltipFocusTrigger, ViewElement, Window, div,
+    SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, StatusDot, StatusDotVariant,
+    Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption,
+    Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers,
+    TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader, TableHeaderCell,
+    TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+    TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow,
+    TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Toolbar,
+    Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -80,6 +80,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<RadioListProps>("RadioList", true, radio_list),
     mapping::<ProgressBarProps>("ProgressBar", false, progress_bar),
     mapping::<SpinnerProps>("Spinner", false, spinner),
+    mapping::<StatusDotProps>("StatusDot", false, status_dot),
     mapping::<SegmentedControlProps>("SegmentedControl", true, segmented_control),
     mapping::<TabListProps>("TabList", true, tab_list),
     mapping::<ListProps>("List", true, list),
@@ -1046,6 +1047,47 @@ impl StatusProps {
             None => status,
         }
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct StatusDotProps {
+    variant: Astryx<StatusDotVariant>,
+    label: String,
+    #[serde(default)]
+    is_pulsing: bool,
+    tooltip: Option<String>,
+    /// One component element, as a Popover's `content`.
+    icon: Option<Value>,
+}
+
+fn status_dot(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: StatusDotProps = parse(props)?;
+    let icon = match &p.icon {
+        Some(icon) => {
+            let icon_id = ElementId::Name(format!("{id}-icon").into());
+            let mut icon = Children {
+                value: Some(icon),
+                used: false,
+            }
+            .elements(&icon_id)
+            .map_err(|e| format!("icon: {e}"))?;
+            match (icon.pop(), icon.is_empty()) {
+                (Some(icon), true) => Some(icon),
+                _ => return Err("icon must be one component".into()),
+            }
+        }
+        None => None,
+    };
+    Ok(StatusDot::new(id, p.variant.0, p.label)
+        .pulsing(p.is_pulsing)
+        .when_some(p.tooltip, StatusDot::tooltip)
+        .when_some(icon, StatusDot::icon)
+        .into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -3992,9 +4034,10 @@ mod tests {
         ListStyle, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
         PopoverPlacement, ProgressBarVariant, SectionVariant, SegmentedControlLayout,
         SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SliderValueDisplay,
-        SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow, TableDensity, TableDividers,
-        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
-        TableTextOverflow, TableVerticalAlign, TextColor, TextRole, TooltipFocusTrigger,
+        SpinnerShade, SpinnerSize, StatusDotVariant, TabListLayout, TabListOverflow, TableDensity,
+        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
+        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextRole,
+        TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -4067,7 +4110,6 @@ mod tests {
             .filter_map(|part| part.trim().strip_prefix('\'')?.strip_suffix('\''))
             .collect()
     }
-
     /// Every option enum offers exactly the values Astryx documents for its
     /// prop, so an Astryx release that adds one fails here.
     #[test]
@@ -4091,6 +4133,7 @@ mod tests {
                 "variant",
                 names::<AvatarStatusDotVariant>(),
             ),
+            ("StatusDot", "variant", names::<StatusDotVariant>()),
             ("Banner", "status", names::<BannerStatus>()),
             ("Banner", "container", names::<BannerContainer>()),
             ("Banner", "elevation", names::<Elevation>()),

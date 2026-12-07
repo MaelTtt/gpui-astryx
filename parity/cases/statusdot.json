@@ -1,0 +1,14 @@
+{
+  "component": "StatusDot",
+  "cases": [
+    {"name": "success", "props": {"variant": "success", "label": "Online"}},
+    {"name": "warning", "props": {"variant": "warning", "label": "Degraded"}},
+    {"name": "error", "props": {"variant": "error", "label": "Offline"}},
+    {"name": "accent", "props": {"variant": "accent", "label": "New"}},
+    {"name": "neutral", "props": {"variant": "neutral", "label": "Idle"}},
+    {"name": "pulsing", "props": {"variant": "success", "label": "Live", "isPulsing": true}},
+    {"name": "pulsing-reduced-motion", "reducedMotion": true, "props": {"variant": "success", "label": "Live", "isPulsing": true}},
+    {"name": "icon", "props": {"variant": "accent", "label": "Syncing", "icon": {"component": "Spinner", "props": {"size": "sm", "shade": "inherit"}}}},
+    {"name": "tooltip", "props": {"variant": "error", "label": "Offline", "tooltip": "No heartbeat for 5 minutes"}}
+  ]
+}

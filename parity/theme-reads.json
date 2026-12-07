@@ -435,6 +435,12 @@
     "spinner": {
       "reads": []
     },
+    "status-dot": {
+      "reads": [
+        "background-color",
+        "color"
+      ]
+    },
     "switch": {
       "reads": [
         "--*",

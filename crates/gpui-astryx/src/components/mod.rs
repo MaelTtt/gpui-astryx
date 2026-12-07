@@ -33,6 +33,7 @@ mod selector;
 mod side_nav;
 mod slider;
 mod spinner;
+mod status_dot;
 mod switch;
 mod table;
 mod table_filter;
@@ -83,6 +84,7 @@ pub use selector::{
 pub use side_nav::{SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection};
 pub use slider::{Slider, SliderMark, SliderValue, SliderValueDisplay};
 pub use spinner::{Spinner, SpinnerShade, SpinnerSize};
+pub use status_dot::{StatusDot, StatusDotVariant};
 pub use switch::Switch;
 pub use table::{
     ColumnWidth, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableColumnOption,
