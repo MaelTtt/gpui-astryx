@@ -63,7 +63,10 @@ gpui-pre = { opt-level = 3 }
 gpui-pre-platform = { opt-level = 3 }
 gpui-pre-sum-tree = { opt-level = 3 }
 taffy = { opt-level = 3 }
+cosmic-text = { opt-level = 3 }
 harfrust = { opt-level = 3 }
+skrifa = { opt-level = 3 }
+swash = { opt-level = 3 }
 ttf-parser = { opt-level = 3 }
 resvg = { opt-level = 3 }
 smol = { opt-level = 3 }

@@ -5,10 +5,12 @@
 //! absolutely positioned around the control, outside layout, drawn only while
 //! the control has keyboard-visible focus, like CSS `:focus-visible`.
 
+use std::cell::RefCell;
+
 use astryx_tokens::{Color, Tokens};
 use gpui::{
-    App, Div, ElementId, FocusHandle, SharedString, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px,
+    App, Bounds, Div, ElementId, FocusHandle, IntoElement, Pixels, SharedString, Styled as _,
+    WeakFocusHandle, Window, canvas, div, prelude::FluentBuilder as _, px,
 };
 
 use crate::theme::ColorExt as _;
@@ -38,6 +40,57 @@ impl ControlFocus {
     pub(crate) fn ring(&self, t: &Tokens, color: Color, radius: f32, border: f32) -> Option<Div> {
         self.visible.then(|| focus_ring(t, color, radius, border))
     }
+
+    /// While the control has focus, a box that notes where the control is,
+    /// so a dialog it opens can enter from its side (`bounds_of`). Add it
+    /// with `children`.
+    pub(crate) fn locator(&self, window: &Window) -> Option<impl IntoElement + use<>> {
+        self.handle.is_focused(window).then(|| {
+            // Weak: a kept handle outlives its control, and GPUI moves focus
+            // on from a handle that is still alive.
+            let handle = self.handle.downgrade();
+            canvas(
+                move |bounds, _, _| {
+                    FOCUSED_BOUNDS.with(|noted| *noted.borrow_mut() = Some((handle, bounds)));
+                },
+                |_, (), _, _| {},
+            )
+            .absolute()
+            .inset_0()
+        })
+    }
+
+    /// An outline drawn just inside the box instead, as CSS
+    /// `outline-offset: calc(-1 * --focus-outline-width)` draws it, for a
+    /// box with corner `radius` that sits flush against others (a menu row).
+    pub(crate) fn inset_ring(&self, t: &Tokens, color: Color, radius: f32) -> Option<Div> {
+        self.visible.then(|| {
+            div()
+                .absolute()
+                .inset_0()
+                .when(radius > 0.0, |this| this.rounded(px(radius)))
+                .border(px(t.focus.outline_width))
+                .border_color(color.hsla())
+        })
+    }
+}
+
+thread_local! {
+    /// The focused control and where it was last drawn. Not a GPUI global:
+    /// updating one notifies its observers, which a paint must not do.
+    static FOCUSED_BOUNDS: RefCell<Option<(WeakFocusHandle, Bounds<Pixels>)>> =
+        const { RefCell::new(None) };
+}
+
+/// Where the control `handle` focuses was last drawn, while it had focus.
+pub(crate) fn bounds_of(handle: &FocusHandle) -> Option<Bounds<Pixels>> {
+    FOCUSED_BOUNDS.with(|noted| {
+        noted
+            .borrow()
+            .as_ref()
+            .filter(|(focused, _)| focused.upgrade().as_ref() == Some(handle))
+            .map(|(_, bounds)| *bounds)
+    })
 }
 
 /// The hover group a control's parts style themselves by, unique to the

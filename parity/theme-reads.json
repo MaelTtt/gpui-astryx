@@ -1,6 +1,40 @@
 {
   "about": "For each ported Astryx theme target: the theme rule properties gpui-astryx reads (`--*` is every scoped token), and exported ones it deliberately leaves unread. Written by the every_theme_rule_is_read test in crates/parity.",
   "targets": {
+    "avatar": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "avatar-fallback": {
+      "reads": [
+        "background-color",
+        "color",
+        "font-size",
+        "font-weight"
+      ]
+    },
+    "avatar-group": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "avatar-group-overflow": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "avatar-status-dot": {
+      "reads": [
+        "background-color",
+        "color"
+      ]
+    },
+    "avatar-status-dot-glyph": {
+      "reads": [
+        "color"
+      ]
+    },
     "badge": {
       "reads": [
         "background-color",
@@ -86,8 +120,84 @@
     "checkbox-label": {
       "reads": []
     },
+    "collapsible": {
+      "reads": []
+    },
+    "collapsible-content": {
+      "reads": []
+    },
+    "collapsible-group": {
+      "reads": []
+    },
+    "collapsible-trigger": {
+      "reads": []
+    },
+    "dialog": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "dialog-header": {
+      "reads": []
+    },
+    "dialog-header-close-icon": {
+      "reads": []
+    },
+    "dialog-header-end-content": {
+      "reads": []
+    },
+    "dialog-header-start-content": {
+      "reads": []
+    },
+    "dialog-header-title-block": {
+      "reads": []
+    },
     "divider": {
       "reads": []
+    },
+    "dropdown-menu": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "dropdown-menu-divider": {
+      "reads": []
+    },
+    "dropdown-menu-indicator-icon": {
+      "reads": [
+        "color"
+      ]
+    },
+    "dropdown-menu-item": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "dropdown-menu-radio": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "dropdown-menu-section-heading": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "empty-state": {
+      "reads": [
+        "background-color"
+      ]
+    },
+    "empty-state-description": {
+      "reads": []
+    },
+    "empty-state-title": {
+      "reads": [
+        "color",
+        "font-size",
+        "font-weight",
+        "line-height"
+      ]
     },
     "field": {
       "reads": [],
@@ -105,7 +215,10 @@
       ]
     },
     "field-status-icon": {
-      "reads": []
+      "reads": [
+        "color",
+        "font-size"
+      ]
     },
     "heading": {
       "reads": [
@@ -137,10 +250,70 @@
     "kbd-key": {
       "reads": []
     },
+    "layout": {
+      "reads": []
+    },
+    "layout-content": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "layout-footer": {
+      "reads": []
+    },
+    "layout-header": {
+      "reads": []
+    },
+    "layout-panel": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "link": {
+      "reads": [
+        "color"
+      ]
+    },
     "list": {
       "reads": []
     },
     "list-item": {
+      "reads": []
+    },
+    "number-input": {
+      "reads": [
+        "--*",
+        "border-color",
+        "border-radius",
+        "padding",
+        "padding-inline"
+      ],
+      "unread": {
+        "padding-block": "a one-line field's height is fixed by its size, its line is centered and the stepper column cancels the block padding edge by edge (Astryx NumberInput.tsx), so block padding moves nothing"
+      }
+    },
+    "number-input-stepper": {
+      "reads": []
+    },
+    "pagination": {
+      "reads": []
+    },
+    "pagination-dot": {
+      "reads": []
+    },
+    "pagination-ellipsis": {
+      "reads": []
+    },
+    "pagination-input-label": {
+      "reads": []
+    },
+    "pagination-input-total": {
+      "reads": []
+    },
+    "pagination-item": {
+      "reads": []
+    },
+    "pagination-list": {
       "reads": []
     },
     "popover": {
@@ -180,6 +353,12 @@
     "radio-list-item": {
       "reads": []
     },
+    "section": {
+      "reads": [
+        "--*",
+        "padding"
+      ]
+    },
     "segmented-control": {
       "reads": [
         "border-radius",
@@ -193,8 +372,102 @@
         "height"
       ]
     },
+    "selector": {
+      "reads": [
+        "--*",
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style",
+        "border-width",
+        "color",
+        "padding",
+        "padding-block",
+        "padding-inline"
+      ]
+    },
+    "selector-check": {
+      "reads": []
+    },
+    "selector-empty-state": {
+      "reads": []
+    },
+    "selector-indicator-icon": {
+      "reads": [
+        "color",
+        "font-size"
+      ]
+    },
+    "selector-option": {
+      "reads": []
+    },
+    "selector-option-row": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "selector-popup": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "selector-search": {
+      "reads": []
+    },
+    "selector-section-heading": {
+      "reads": []
+    },
+    "side-nav": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "side-nav-heading": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "side-nav-item": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "side-nav-section": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "skeleton": {
+      "reads": [
+        "background-color"
+      ]
+    },
+    "slider": {
+      "reads": []
+    },
+    "slider-control": {
+      "reads": []
+    },
+    "slider-thumb": {
+      "reads": []
+    },
+    "slider-track": {
+      "reads": []
+    },
     "spinner": {
       "reads": []
+    },
+    "stack": {
+      "reads": []
+    },
+    "stack-item": {
+      "reads": []
+    },
+    "status-dot": {
+      "reads": [
+        "background-color",
+        "color"
+      ]
     },
     "switch": {
       "reads": [
@@ -235,6 +508,30 @@
     "tab-strip": {
       "reads": []
     },
+    "table": {
+      "reads": []
+    },
+    "table-body": {
+      "reads": []
+    },
+    "table-cell": {
+      "reads": []
+    },
+    "table-footer": {
+      "reads": []
+    },
+    "table-header": {
+      "reads": []
+    },
+    "table-header-cell": {
+      "reads": []
+    },
+    "table-row": {
+      "reads": []
+    },
+    "table-scroll-wrapper": {
+      "reads": []
+    },
     "text": {
       "reads": [
         "font-family",
@@ -271,8 +568,13 @@
         "padding-block": "a one-line field's height is fixed by its size and its line is centered (Astryx Field/inputStyles.stylex.ts), so block padding moves nothing"
       }
     },
-    "tooltip": {
+    "toolbar": {
       "reads": []
+    },
+    "tooltip": {
+      "reads": [
+        "--*"
+      ]
     }
   }
 }

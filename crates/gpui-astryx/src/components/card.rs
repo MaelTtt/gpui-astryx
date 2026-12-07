@@ -7,7 +7,8 @@ use gpui::{
 use super::{Elevation, drop_shadows, padding_box, snap_border_width};
 use crate::{
     components::{AstryxValue as _, astryx_values},
-    container::{self, Container},
+    container::{self, Container, LayoutVars},
+    fade,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
@@ -143,29 +144,51 @@ impl RenderOnce for Card {
         let [tl, tr, br, bl] = themed
             .edges(Property::BorderRadius)
             .unwrap_or([t.radius.container; 4]);
+        // A Layout inside insets its regions by the card's inline-start and
+        // block-start padding (Astryx's `container({useThemeDefault: 'card'})`).
+        let inset = [padding[3], padding[0]];
+        let layout = LayoutVars {
+            outer: Some(inset),
+            inner: Some(inset),
+            own_outer: None,
+            max_height: None,
+            kind: Some("card"),
+            slot: None,
+            ..container::current(cx).map(|c| c.layout).unwrap_or_default()
+        };
         // Each child reads the padding, the first the top corners and the
         // last the bottom ones, as Astryx's container publishes them.
         let last = self.children.len().saturating_sub(1);
-        // A see-through card shows what is under it through its color.
-        let surface = bg.map(|bg| {
-            container::surface(cx)
-                .unwrap_or(t.color.background_body.hsla())
-                .blend(bg.hsla())
-        });
-        let children = self.children.into_iter().enumerate().map(|(i, child)| {
-            let (first, last) = (i == 0, i == last);
-            let corners = [
-                if first { tl } else { 0.0 },
-                if first { tr } else { 0.0 },
-                if last { br } else { 0.0 },
-                if last { bl } else { 0.0 },
-            ];
-            let child = container::publish(Container { padding, corners }, child);
-            match surface {
-                Some(surface) => container::publish_surface(surface, child),
-                None => child,
-            }
-        });
+        let children: Vec<AnyElement> = self
+            .children
+            .into_iter()
+            .enumerate()
+            .map(|(i, child)| {
+                let (first, last) = (i == 0, i == last);
+                let corners = [
+                    if first { tl } else { 0.0 },
+                    if first { tr } else { 0.0 },
+                    if last { br } else { 0.0 },
+                    if last { bl } else { 0.0 },
+                ];
+                // What the card's children paint over, for a faded one.
+                let child = match bg {
+                    Some(bg) => fade::publish_backdrop(bg, child, cx),
+                    None => child,
+                };
+                container::publish(
+                    Container {
+                        padding,
+                        corners,
+                        border_width,
+                        first,
+                        last,
+                        layout,
+                    },
+                    child,
+                )
+            })
+            .collect();
         let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))
             .into_iter()
             .partition(|shadow| shadow.inset);

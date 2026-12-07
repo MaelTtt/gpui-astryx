@@ -1,0 +1,160 @@
+{
+  "component": "Dialog",
+  "cases": [
+    {
+      "name": "basic",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": {"component": "Text", "children": "Your changes are saved."}
+    },
+    {
+      "name": "header",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Delete file?", "onOpenChange": true}},
+        {"component": "Text", "children": "The file moves to the trash."}
+      ]
+    },
+    {
+      "name": "header-subtitle",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Invite people", "subtitle": "They get an email with a link."}},
+        {"component": "Text", "children": "Anyone with the link can view."}
+      ]
+    },
+    {
+      "name": "header-divider",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Settings", "subtitle": "Saved as you go", "onOpenChange": true, "hasDivider": true}},
+        {"component": "Text", "children": "Notifications are on."}
+      ]
+    },
+    {
+      "name": "wide",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "width": 560},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Wide settings", "onOpenChange": true}},
+        {"component": "Text", "children": "This one is 560 pixels wide, with room for longer lines of text that would wrap in the default width."}
+      ]
+    },
+    {
+      "name": "wider-than-viewport",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "width": 1200},
+      "children": {"component": "Text", "children": "Kept a spacing step from each edge of the window."}
+    },
+    {
+      "name": "max-height",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "maxHeight": 124},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Terms"}},
+        {"component": "Text", "children": "These terms are longer than the dialog is tall, so the dialog clips them at its bottom edge rather than growing past its maximum height on the page."}
+      ]
+    },
+    {
+      "name": "required",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "purpose": "required"},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Session expired"}},
+        {"component": "Text", "children": "Sign in again to continue."}
+      ]
+    },
+    {
+      "name": "reduced-motion",
+      "overlay": true,
+      "reducedMotion": true,
+      "props": {"isOpen": true, "onOpenChange": true, "purpose": "form"},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Rename", "onOpenChange": true}},
+        {"component": "Text", "children": "Pick a new name."}
+      ]
+    },
+    {
+      "name": "layout",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": {"component": "Layout", "props": {
+        "header": {"component": "DialogHeader", "props": {"title": "Delete file?", "subtitle": "report.pdf", "onOpenChange": true}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "The file moves to the trash."}},
+        "footer": {"component": "LayoutFooter", "children": {"component": "Text", "props": {"display": "block"}, "children": "Kept for 30 days"}}
+      }}
+    },
+    {
+      "name": "layout-dividers",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": {"component": "Layout", "props": {
+        "header": {"component": "DialogHeader", "props": {"title": "Settings", "onOpenChange": true, "hasDivider": true}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "Notifications are on."}},
+        "footer": {"component": "LayoutFooter", "props": {"hasDivider": true}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Saved as you go"}}
+      }}
+    },
+    {
+      "name": "layout-max-height",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "maxHeight": 180},
+      "children": {"component": "Layout", "props": {
+        "header": {"component": "DialogHeader", "props": {"title": "Terms", "hasDivider": true}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "These terms run longer than the dialog is tall. Everything between the header and the footer scrolls while both stay in place."}},
+        "footer": {"component": "LayoutFooter", "props": {"hasDivider": true}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Read to the end"}}
+      }}
+    },
+    {
+      "name": "padding",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "padding": 8},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Roomy", "onOpenChange": true}},
+        {"component": "Text", "children": "More room around the content."}
+      ]
+    },
+    {
+      "name": "position-top-start",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "position": {"top": 40, "start": 48}},
+      "children": {"component": "Text", "children": "Rests near the top left."}
+    },
+    {
+      "name": "position-bottom-end",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "position": {"bottom": 24, "end": 32}},
+      "children": {"component": "Text", "children": "Rests near the bottom right."}
+    },
+    {
+      "name": "position-top",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "position": {"top": 80}},
+      "children": {"component": "Text", "children": "Only a top offset."}
+    },
+    {
+      "name": "inline",
+      "props": {"isOpen": true, "onOpenChange": true, "isInline": true},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Preview", "onOpenChange": true}},
+        {"component": "Text", "children": "Drawn where it is written."}
+      ]
+    },
+    {
+      "name": "inline-narrow",
+      "props": {"isOpen": true, "onOpenChange": true, "isInline": true, "width": 240, "padding": 2},
+      "children": {"component": "Text", "children": "Narrow preview."}
+    },
+    {
+      "name": "fullscreen",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "variant": "fullscreen"},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Editor", "onOpenChange": true}},
+        {"component": "Text", "children": "Fills the whole window."}
+      ]
+    }
+  ]
+}

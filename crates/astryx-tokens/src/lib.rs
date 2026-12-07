@@ -139,10 +139,27 @@ pub struct Icons {
     pub close: Icon,
     /// A disclosure toggle's chevron, pointing down.
     pub chevron_down: Icon,
-    /// A scroll button's chevron toward the start, pointing left.
+    /// A scroll button's chevrons, pointing to the start and the end.
     pub chevron_left: Icon,
-    /// A scroll button's chevron toward the end, pointing right.
     pub chevron_right: Icon,
+    /// Pagination's first and last page buttons.
+    pub chevrons_left: Icon,
+    pub chevrons_right: Icon,
+    /// A number input's stepper chevron, pointing down; the increment
+    /// button turns it half a turn (`numberInput:stepperDown`).
+    pub stepper_down: Icon,
+    /// A single-selection checkmark.
+    pub check: Icon,
+    /// A search field's magnifier.
+    pub search: Icon,
+    /// Table sort direction indicators.
+    pub arrow_up: Icon,
+    pub arrow_down: Icon,
+    pub arrows_up_down: Icon,
+    /// A table column's filter trigger.
+    pub funnel: Icon,
+    /// An external link's new-tab mark.
+    pub external_link: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current

@@ -1,55 +1,130 @@
 //! Astryx components. Each follows its Astryx web counterpart's variants,
 //! sizes and token usage; behavior comes from GPUI Kit's `gpui-base`.
 
+mod avatar;
+mod avatar_group;
 mod badge;
 mod banner;
 mod button;
 mod card;
 mod checkbox;
+mod collapsible;
+mod dialog;
 mod divider;
+mod dropdown_menu;
 mod field;
 mod focus;
 mod icon;
 mod indicator;
-mod info_tip;
 mod kbd;
+mod keyboard_hint;
+mod layout;
+mod link;
 mod list;
+mod list_reorder;
+mod number_input;
+mod number_parse;
+mod pagination;
 mod popover;
 mod progress_bar;
 mod radio;
+mod resizable;
+mod section;
 mod segmented;
+mod selector;
+mod side_nav;
+mod skeleton;
+mod slider;
 mod spinner;
+mod stack;
+mod status_dot;
 mod switch;
+mod table;
+mod table_filter;
+mod table_pagination;
+mod table_selection_toolbar;
+mod table_sticky;
 mod tabs;
 mod text;
 mod text_area;
 mod text_field;
 mod text_input;
+mod toolbar;
 mod tooltip;
-mod tween;
+mod truncate;
 
+pub use avatar::{Avatar, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant};
+pub use avatar_group::{AvatarGroup, AvatarGroupOverflow};
 pub use badge::{Badge, BadgeVariant};
 pub use banner::{Banner, BannerContainer, BannerStatus};
-pub use button::{Button, ButtonVariant};
+pub use button::{Button, ButtonVariant, IconButton};
 pub use card::{Card, CardVariant};
 pub use checkbox::Checkbox;
+pub use collapsible::{
+    Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
+    CollapsibleGroupType,
+};
+pub use dialog::{Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant};
 pub use divider::{Divider, DividerVariant};
+pub use dropdown_menu::{
+    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation,
+};
+pub use field::FieldStatusVariant;
 pub use kbd::Kbd;
+pub use layout::{Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel};
+pub use link::Link;
 pub use list::{ItemAlign, List, ListDensity, ListEdge, ListItem, ListStyle};
+pub use list_reorder::{ReorderMove, Reorderable};
+pub use number_input::{EntryErrorBehavior, NumberInput};
+pub use number_parse::NumberInputEntryError;
+pub use pagination::{PageRangeItem, Pagination, PaginationSize, PaginationVariant, page_range};
 pub use popover::{Popover, PopoverAlignment, PopoverPlacement};
-pub use progress_bar::{ProgressBar, ProgressBarMark, ProgressBarVariant};
+pub use progress_bar::{ProgressBar, ProgressBarVariant};
 pub use radio::{RadioList, RadioListItem};
+pub use resizable::{PillPlacement, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition};
+pub use section::{Section, SectionDivider, SectionVariant};
 pub use segmented::{SegmentedControl, SegmentedControlItem, SegmentedControlLayout};
+pub use selector::{
+    Selector, SelectorDivider, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
+    SelectorOptionLayout, SelectorSection, SelectorVariant,
+};
+pub use side_nav::{SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection};
+pub use skeleton::{Skeleton, SkeletonRadius};
+pub use slider::{Slider, SliderMark, SliderValue, SliderValueDisplay};
 pub use spinner::{Spinner, SpinnerShade, SpinnerSize};
+pub use stack::{
+    HStack, SpacingStep, Stack, StackAlign, StackItem, StackItemSize, StackWrap, VStack,
+};
+pub use status_dot::{StatusDot, StatusDotVariant};
 pub use switch::Switch;
-pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow};
-pub use text::{Heading, Text, TextColor, TextRole};
-pub use text_area::TextArea;
-#[doc(hidden)]
-pub use text_area::is_grip_ink;
+pub use table::{
+    ColumnWidth, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableColumnOption,
+    TableColumnSettings, TableDensity, TableDividers, TableFooter, TableHeader, TableHeaderCell,
+    TableRow, TableRowStatus, TableSortDirection, TableSortEntry, TableTextOverflow,
+    TableTreeIndent, TableVerticalAlign,
+};
+pub use table_filter::{TableFilter, TableFilterValue, TableFilterVariant};
+pub use table_pagination::{
+    TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+    paginate,
+};
+pub use table_selection_toolbar::TableSelectionToolbar;
+pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption};
+pub use text::{Heading, Text, TextColor, TextRole, TextWeight};
+pub use text_area::{TextArea, is_grip_ink};
+pub use text_field::{AutoCapitalize, EnterKeyHint, hide_carets};
 pub use text_input::{InputStatus, InputStatusType, TextInput};
-pub(crate) use tooltip::init as init_tooltips;
-pub use tooltip::{Tooltip, TooltipPlacement};
+pub use toolbar::Toolbar;
+pub use tooltip::{Tooltip, TooltipFocusTrigger};
+
+/// Registers what components need once per app: key bindings.
+pub(crate) fn init(cx: &mut gpui::App) {
+    dropdown_menu::init(cx);
+    selector::init(cx);
+    tabs::init(cx);
+}
 
 use astryx_tokens::{Color, ComponentStyle, Property, ShadowLayer, Tokens};
 use gpui::{
@@ -386,6 +461,16 @@ pub(crate) fn themed_padding_inline(style: &ComponentStyle<'_>) -> Option<[f32; 
         style
             .edges(Property::Padding)
             .map(|[_, right, _, left]| [left, right])
+    })
+}
+
+/// A theme's block padding (top, bottom), from `padding-block` or the
+/// `padding` shorthand.
+pub(crate) fn themed_padding_block(style: &ComponentStyle<'_>) -> Option<[f32; 2]> {
+    style.pair(Property::PaddingBlock).or_else(|| {
+        style
+            .edges(Property::Padding)
+            .map(|[top, _, bottom, _]| [top, bottom])
     })
 }
 

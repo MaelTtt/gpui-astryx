@@ -1,0 +1,22 @@
+{
+  "component": "Section",
+  "cases": [
+    {"name": "default", "props": {"width": 240}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Section content"}},
+    {"name": "muted", "props": {"width": 240, "variant": "muted"}, "children": [
+      {"component": "Text", "props": {"display": "block"}, "children": "Muted section"},
+      {"component": "Text", "props": {"color": "secondary", "display": "block"}, "children": "Secondary text"}
+    ]},
+    {"name": "transparent", "props": {"width": 240, "variant": "transparent"}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Transparent section"}},
+    {"name": "dividers-block", "props": {"width": 240, "dividers": ["top", "bottom"]}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Top and bottom"}},
+    {"name": "dividers-inline", "props": {"width": 240, "variant": "muted", "dividers": ["start", "end"]}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Start and end"}},
+    {"name": "padding", "props": {"width": 240, "padding": 2}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Tight padding"}},
+    {"name": "padding-axes", "props": {"width": 240, "variant": "muted", "padding": 1, "paddingInline": 6, "paddingBlock": 3}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Inline and block"}},
+    {"name": "padding-edges", "props": {"width": 240, "variant": "muted", "paddingInlineStart": 8, "paddingInlineEnd": 1, "paddingBlockStart": 0, "paddingBlockEnd": 5}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Every edge apart"}},
+    {"name": "sizing", "props": {"width": 320, "maxWidth": 200, "minHeight": 96, "variant": "muted"}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Capped width"}},
+    {"name": "height", "props": {"width": 200, "height": 120, "dividers": ["bottom"]}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Fixed height"}},
+    {"name": "nested", "props": {"width": 280, "variant": "muted", "padding": 2}, "children": [
+      {"component": "Text", "props": {"display": "block"}, "children": "Outer"},
+      {"component": "Section", "props": {"dividers": ["top"]}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Inner takes the outer padding"}}
+    ]}
+  ]
+}

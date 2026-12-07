@@ -1,10 +1,12 @@
+use std::sync::Arc;
+
 use astryx_tokens::{Component, Property, TypeStyle};
 use gpui::{
     AnyElement, App, AppContext as _, Bounds, CursorStyle, Edges, ElementId, EmptyView,
     Focusable as _, Font, FontWeight, Hsla, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, PathBuilder, Pixels, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, Styled as _, TextRun, Window,
-    base::input::{IndentInline, OutdentInline, Textarea, TextareaState},
+    StatefulInteractiveElement as _, StyleRefinement, Styled as _, TextRun, Window,
+    base::input::{IndentInline, OutdentInline, Paste, Textarea, TextareaState},
     canvas, div, point,
     prelude::FluentBuilder as _,
     px,
@@ -12,16 +14,18 @@ use gpui::{
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{
-    ElementSize, Spinner, SpinnerSize,
+    ElementSize, InputStatus, Spinner, SpinnerSize, Tooltip,
+    field::FieldStatusVariant,
     focus::hover_group,
     icon::{Glyph, icon},
     text_field::{
-        EditorSlot, FieldFrame, FieldProps, Sync, editor_style, field_setters, shows_focus,
-        status_icon,
+        ChangeHandler, EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync,
+        editor_style, field_setters, shows_focus, status_icon,
     },
 };
 use crate::{
     AstryxStyled as _,
+    i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, FontStack},
 };
@@ -38,8 +42,14 @@ pub struct TextArea {
     field: FieldProps,
     rows: usize,
     max_length: Option<usize>,
+    on_focus: Option<FocusChangeHandler>,
+    on_blur: Option<FocusChangeHandler>,
+    on_paste: Option<ChangeHandler>,
     start_icon: Option<AnyElement>,
+    start_glyph: Option<Glyph>,
     loading: bool,
+    status_variant: FieldStatusVariant,
+    disabled_message: Option<SharedString>,
 }
 
 impl TextArea {
@@ -49,25 +59,56 @@ impl TextArea {
             field: FieldProps::new(id.into(), label.into()),
             rows: 3,
             max_length: None,
+            on_focus: None,
+            on_blur: None,
+            on_paste: None,
             start_icon: None,
+            start_glyph: None,
             loading: false,
+            status_variant: FieldStatusVariant::default(),
+            disabled_message: None,
         }
     }
 
-    /// An icon at the start of the first line, drawn as given (Astryx's
-    /// `startIcon`); Astryx draws its own icons 16 pixels wide in the
-    /// theme's secondary icon color. The text keeps clear of it.
+    /// An icon at the start of the first line, in the secondary icon color
+    /// at Astryx's `sm` icon size (1rem); the text keeps clear of it.
     #[must_use]
     pub fn start_icon(mut self, icon: impl IntoElement) -> Self {
         self.start_icon = Some(icon.into_any_element());
+        self.start_glyph = None;
         self
     }
 
-    /// Show a small spinner at the end of the first line, for work in
-    /// progress on the value (Astryx's `isLoading`).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn start_icon_named(mut self, name: &str) -> Self {
+        self.start_glyph = Glyph::by_name(name);
+        self.start_icon = None;
+        self
+    }
+
+    /// Show a spinner at the end of the first line, for work under way on
+    /// the value. The field stays editable.
     #[must_use]
     pub fn loading(mut self, loading: bool) -> Self {
         self.loading = loading;
+        self
+    }
+
+    /// How the [`status`](Self::status) message shows: attached under the
+    /// field (the default), in its own box below it, or in a tooltip on the
+    /// status icon.
+    #[must_use]
+    pub fn status_variant(mut self, variant: FieldStatusVariant) -> Self {
+        self.status_variant = variant;
+        self
+    }
+
+    /// Why a disabled field is disabled, shown in a tooltip when the pointer
+    /// is over it.
+    #[must_use]
+    pub fn disabled_message(mut self, message: impl Into<SharedString>) -> Self {
+        self.disabled_message = Some(message.into());
         self
     }
 
@@ -85,6 +126,33 @@ impl TextArea {
     #[must_use]
     pub fn max_length(mut self, max_length: usize) -> Self {
         self.max_length = Some(max_length);
+        self
+    }
+
+    /// Called when the field gains focus.
+    #[must_use]
+    pub fn on_focus(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(std::rc::Rc::new(handler));
+        self
+    }
+
+    /// Called when the field loses focus.
+    #[must_use]
+    pub fn on_blur(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(std::rc::Rc::new(handler));
+        self
+    }
+
+    /// Called with the clipboard's text when the user pastes into the
+    /// field, before it is inserted; not while the field is disabled. The
+    /// paste still goes ahead, and [`on_change`](Self::on_change) reports
+    /// the result.
+    #[must_use]
+    pub fn on_paste(
+        mut self,
+        handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_paste = Some(std::rc::Rc::new(handler));
         self
     }
 }
@@ -122,7 +190,9 @@ const GRIP_INK: [Hsla; 2] = [
     },
 ];
 
-/// A disabled field dims its grip by half, as Astryx's opacity does.
+/// A disabled field dims its grip by half, as Astryx's opacity does: the
+/// grip is a single layer over the field, so half its alpha is what the
+/// faded group shows.
 const DISABLED_GRIP: f32 = 0.5;
 
 /// Whether `color` is one of the grip's strokes, at full or disabled
@@ -219,19 +289,6 @@ fn line_width(
         .width
 }
 
-/// A count in English digit groups, as Astryx's `{count, number}`.
-fn grouped(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, digit) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
-}
-
 impl RenderOnce for TextArea {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
@@ -243,24 +300,31 @@ impl RenderOnce for TextArea {
         let icons = &cx.theme().astryx().icons;
         let themed = base.component(Component::TextArea, &props);
         let status = f.status_type();
+        // A detached status shows its icon in its own box instead.
+        let field_status = status.filter(|_| self.status_variant != FieldStatusVariant::Detached);
+        let rem = f32::from(window.rem_size());
+        let start_icon = self.start_icon.or_else(|| {
+            self.start_glyph.map(|glyph| {
+                icon(glyph.of(icons), rem, t.color.icon_secondary.hsla()).into_any_element()
+            })
+        });
 
-        // The <textarea> carries its own padding, with room for the status
-        // icon at its end and the counter under its text. A theme's inline
-        // padding replaces the textarea's (Astryx's `derivedVarRegistry`:
-        // `--_textarea-inline-padding`), which the overlays line up with.
+        // The <textarea> carries its own padding, with room for the start
+        // icon, the spinner and status icon at its end and the counter under
+        // its text. A theme's inline padding replaces the textarea's
+        // (Astryx's `derivedVarRegistry`: `--_textarea-inline-padding`),
+        // which the overlays line up with.
         let pad_block = match f.size {
             ElementSize::Sm | ElementSize::Md => s.s1,
             ElementSize::Lg => s.s2,
         };
         let [inset_start, pad_inline] = themed.pair(Property::PaddingInline).unwrap_or([s.s2; 2]);
-        // Room for a 16 pixel start icon and its gap, and at the end for the
-        // spinner, the status icon, or both.
-        let pad_start = inset_start + if self.start_icon.is_some() { s.s6 } else { 0.0 };
+        let pad_start = inset_start + if start_icon.is_some() { s.s6 } else { 0.0 };
         let pad_end = pad_inline
-            + match (self.loading, status.is_some()) {
+            + match (self.loading, field_status.is_some()) {
                 (true, true) => s.s12,
-                (true, false) | (false, true) => s.s6,
                 (false, false) => 0.0,
+                _ => s.s6,
             };
         let pad_bottom = if self.max_length.is_some() {
             s.s7
@@ -270,7 +334,7 @@ impl RenderOnce for TextArea {
         let line_height = t.text.body.line_height();
         // Dragging the grip sets the height, down to a single row.
         let min_height = line_height + pad_block + pad_bottom;
-        let grip_id = ElementId::Name(format!("{}-resize", f.id).into());
+        let grip_id = ElementId::NamedChild(Arc::new(f.id.clone()), "resize".into());
         let grip = window.use_keyed_state(grip_id.clone(), cx, |_, _| Grip::default());
         let text_height = grip
             .read(cx)
@@ -282,8 +346,10 @@ impl RenderOnce for TextArea {
         let engine_pad_end = (pad_end - ENGINE_WRAP_MARGIN).max(0.0);
         let overhang = (ENGINE_WRAP_MARGIN - pad_end).max(0.0);
 
-        let slot = window.use_keyed_state(f.id.clone(), cx, EditorSlot::<TextareaState>::new);
-        let editor = slot.read(cx).editor.clone();
+        let traits = f.traits;
+        let slot = window.use_keyed_state(f.id.clone(), cx, move |window, cx| {
+            EditorSlot::<TextareaState>::new(traits, window, cx)
+        });
         let sync = Sync {
             config: f.engine_config(false, self.rows),
             style: editor_style(t),
@@ -294,10 +360,17 @@ impl RenderOnce for TextArea {
                 left: px(pad_start),
             },
             value: f.value.clone(),
-            handlers: f.handlers(None),
-            auto_focus: f.auto_focus,
+            handlers: Handlers {
+                change: f.on_change.clone(),
+                enter: None,
+                focus: self.on_focus.clone(),
+                blur: self.on_blur.clone(),
+            },
+            traits,
+            autofocus: f.autofocus,
         };
         slot.update(cx, |slot, cx| slot.sync(sync, window, cx));
+        let editor = slot.read(cx).editor.clone();
 
         let focus = editor.read(cx).focus_handle(cx);
         let disabled = f.disabled;
@@ -319,7 +392,11 @@ impl RenderOnce for TextArea {
         let weight = t.font.weight.normal;
         let counter = self.max_length.map(|limit| {
             let count = f.value.graphemes(true).count();
-            let label = SharedString::from(format!("{}/{}", grouped(count), grouped(limit)));
+            let label = translate(
+                cx,
+                "@astryx.textArea.counter",
+                &[("count", count.into()), ("limit", limit.into())],
+            );
             let width = line_width(
                 &label,
                 cx.theme().body_font(),
@@ -330,6 +407,7 @@ impl RenderOnce for TextArea {
             (label, width, count > limit)
         });
         let group = hover_group("text-area", &f.id);
+        let named = |name: &'static str| ElementId::NamedChild(Arc::new(f.id.clone()), name.into());
 
         let control = div()
             .id(f.id.clone())
@@ -352,17 +430,21 @@ impl RenderOnce for TextArea {
             )
             // Overlays sit in the wrapper's padding box, at the text's
             // inline inset; the status icon is size `md`, 1.25rem.
-            .when_some(self.start_icon, |this, start| {
+            .when_some(start_icon, |this, start_icon| {
                 this.child(
                     div()
                         .absolute()
                         .top(px(border_width + s.s2))
                         .left(px(border_width + inset_start))
                         .flex()
-                        .child(start),
+                        .size(px(rem))
+                        .text_size(px(rem))
+                        .text_color(t.color.icon_secondary.hsla())
+                        .when(disabled, |this| this.opacity(0.5))
+                        .child(start_icon),
                 )
             })
-            .when(self.loading || status.is_some(), |this| {
+            .when(self.loading || field_status.is_some(), |this| {
                 this.child(
                     div()
                         .absolute()
@@ -373,14 +455,29 @@ impl RenderOnce for TextArea {
                         .gap(px(s.s2))
                         .when(self.loading, |this| {
                             this.child(
-                                Spinner::new(ElementId::Name(format!("{}-spinner", f.id).into()))
-                                    .size(SpinnerSize::Sm)
-                                    .decorative(),
+                                div()
+                                    .flex_none()
+                                    .when(disabled, |this| this.opacity(0.5))
+                                    .child(
+                                        Spinner::new(named("spinner"))
+                                            .size(SpinnerSize::Sm)
+                                            .decorative(),
+                                    ),
                             )
                         })
-                        .when_some(status, |this, status| {
-                            this.child(status_icon(status, t, icons, 20.0, disabled))
-                        }),
+                        .children(field_status.map(|status| {
+                            let icon = status_icon(status, t, icons, 20.0, disabled);
+                            match f.status.as_ref().and_then(InputStatus::message_text) {
+                                Some(message)
+                                    if self.status_variant == FieldStatusVariant::Tooltip =>
+                                {
+                                    Tooltip::new(named("status-tooltip"), icon)
+                                        .content(message.clone())
+                                        .into_any_element()
+                                }
+                                _ => icon.into_any_element(),
+                            }
+                        })),
                 )
             })
             .when_some(counter, |this, (label, width, over)| {
@@ -464,14 +561,35 @@ impl RenderOnce for TextArea {
                 cx.stop_propagation();
                 tab_away(false, window, cx);
             })
+            .when_some(
+                self.on_paste.clone().filter(|_| !disabled),
+                |this, handler| {
+                    this.capture_action(move |_: &Paste, window, cx| {
+                        let text = cx.read_from_clipboard().and_then(|item| item.text());
+                        if let Some(text) = text {
+                            handler(&text.into(), window, cx);
+                        }
+                    })
+                },
+            )
+            // Astryx's `useInputContainer` takes busy as disabled here.
             .when(!disabled && !self.loading, |this| {
                 // A press anywhere on the frame (padding, icons) focuses the
-                // field, as Astryx's `useInputContainer`, unless it is busy.
+                // field, as Astryx's `useInputContainer`.
                 this.on_mouse_down(MouseButton::Left, move |_, window, cx| {
                     focus.focus(window, cx);
                 })
             });
-        self.field.wrap(scope(scoped, control), t, cx)
+        let control = scope(scoped, control);
+        // Astryx's disabled-reason tooltip, above the whole control.
+        let control = match self.disabled_message.filter(|_| disabled) {
+            Some(message) => Tooltip::new(named("disabled-message"), control)
+                .content(message)
+                .trigger_style(StyleRefinement::default().flex_col())
+                .into_any_element(),
+            None => control.into_any_element(),
+        };
+        self.field.wrap(control, self.status_variant, t, cx)
     }
 }
 
@@ -497,12 +615,19 @@ mod tests {
             .label_hidden(true)
             .width(px(320.0))
             .on_change(|_, _, _| {})
-            .auto_focus(true)
             .on_focus(|_, _| {})
             .on_blur(|_, _| {})
-            .start_icon(div())
-            .loading(true);
-        assert!(area.start_icon.is_some() && area.loading);
+            .on_paste(|_, _, _| {})
+            .enter_key_hint(crate::EnterKeyHint::Send)
+            .autofocus(true)
+            .start_icon_named("search")
+            .loading(true)
+            .status_variant(FieldStatusVariant::Detached)
+            .disabled_message("Locked");
+        assert_eq!(area.start_glyph, Some(Glyph::Search));
+        assert!(area.loading);
+        assert_eq!(area.status_variant, FieldStatusVariant::Detached);
+        assert_eq!(area.disabled_message.as_deref(), Some("Locked"));
         let f = &area.field;
         assert_eq!(f.value.as_ref(), "Ada");
         assert_eq!(f.placeholder.as_ref(), "About you");
@@ -514,15 +639,9 @@ mod tests {
         assert_eq!(f.status, Some(InputStatus::error("Too long")));
         assert_eq!(f.width, Some(px(320.0)));
         assert!(f.on_change.is_some());
-        assert!(f.auto_focus && f.on_focus.is_some() && f.on_blur.is_some());
+        assert!(area.on_focus.is_some() && area.on_blur.is_some() && area.on_paste.is_some());
+        assert_eq!(f.traits.enter_key_hint, Some(crate::EnterKeyHint::Send));
+        assert!(f.autofocus);
         assert_eq!(TextArea::new("a", "A").rows(0).rows, 1);
-    }
-
-    #[test]
-    fn counter_groups_digits() {
-        assert_eq!(grouped(0), "0");
-        assert_eq!(grouped(999), "999");
-        assert_eq!(grouped(2000), "2,000");
-        assert_eq!(grouped(1_234_567), "1,234,567");
     }
 }

@@ -11,9 +11,10 @@ use std::{
 };
 
 use gpui_astryx::{
-    AppContext as _, AstryxStyled as _, Bounds, ContentMask, Context, Corners, Edges,
-    HeadlessAppContext, IntoElement, MouseButton, ParentElement as _, Pixels, Point, Quad, Render,
-    Rgba, ScaledPixels, Styled as _, Theme, Window, WindowBounds, WindowOptions, div, point,
+    ActiveTheme as _, AppContext as _, AstryxStyled as _, Bounds, ContentMask, Context, Corners,
+    Edges, HeadlessAppContext, IntoElement, MouseButton, ParentElement as _, Pixels, Point, Quad,
+    Render, Rgba, ScaledPixels, Styled as _, Theme, Window, WindowBounds, WindowOptions, div,
+    point,
     prelude::FluentBuilder as _,
     px, size,
     test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _},
@@ -25,8 +26,8 @@ use crate::{
     cases,
     fonts::RecordingTextSystem,
     format::{
-        Capture, Case, CaseFile, CasePaint, Ink, PaintBox, PaintShadow, State, VIEWPORT, hex,
-        normalize_radii, overlay_shot, round2,
+        Capture, Case, CaseFile, CasePaint, Decoration, Gradient, Ink, PaintBox, PaintShadow,
+        State, VIEWPORT, hex, normalize_radii, overlay_shot, round2,
     },
 };
 
@@ -81,8 +82,13 @@ impl Render for Page {
                         Show::One(one) => one == *i,
                     })
                     .map(|(i, case)| {
-                        let element = cases::build(&self.component, case, ("parity", i).into())
-                            .expect("cases are validated before the window opens");
+                        let element = cases::build(
+                            &self.component,
+                            case,
+                            ("parity", i).into(),
+                            Some(cx.tokens()),
+                        )
+                        .expect("cases are validated before the window opens");
                         let store = self.bounds.clone();
                         div()
                             .flex_none()
@@ -157,14 +163,30 @@ impl Win {
         })
     }
 
+    /// Draws every case at its natural height and returns those heights,
+    /// rounded up to whole pixels.
+    fn lay_out(&self, cx: &mut HeadlessAppContext) -> Result<Vec<f32>, String> {
+        self.show.set(Show::All);
+        self.slots.borrow_mut().clear();
+        self.frame(cx)?;
+        Ok(self
+            .bounds
+            .borrow()
+            .iter()
+            .map(|b| f32::from(b.size.height).ceil())
+            .collect())
+    }
+
     fn frame(&self, cx: &mut HeadlessAppContext) -> Result<(), String> {
         cx.update_window(self.handle, |_, window, cx| window.render_frame(cx))
             .map_err(|e| e.to_string())
     }
 
-    /// Draws the page's `k`th case alone, after a frame without it, so that
+    /// Draws the page's `k`th case alone, after frames without it, so that
     /// every line it draws is shaped anew, and returns the fonts it used.
-    /// `frames` frames: a popup shows its content from its second.
+    /// `frames` frames: a popup shows its content from its second. One
+    /// blank frame is not enough: a case whose every line matches the case
+    /// recorded before it would reuse those lines and record no font.
     fn record_fonts(
         &self,
         cx: &mut HeadlessAppContext,
@@ -173,6 +195,7 @@ impl Win {
         frames: usize,
     ) -> Result<Fonts, String> {
         self.show.set(Show::Nothing);
+        self.frame(cx)?;
         self.frame(cx)?;
         text_system.start_recording();
         self.show.set(Show::One(k));
@@ -188,6 +211,10 @@ type Fonts = (
     std::collections::BTreeMap<String, [f32; 2]>,
 );
 
+/// The most flat cases one window draws, and the tallest window.
+const PAGE_CASES: usize = 16;
+const MAX_PAGE_HEIGHT: f32 = 8000.0;
+
 /// Renders the cases at the `selected` indices of `file`. Overlay cases are
 /// drawn alone, each in turn, in a window of the web side's viewport; the
 /// others together in one window, as the web side draws them.
@@ -197,15 +224,10 @@ pub(crate) fn render(
     out: &Path,
     combos: &[(&'static gpui_astryx::tokens::Theme, Mode)],
 ) -> Result<(), String> {
-    for (i, case) in file.cases.iter().enumerate() {
-        cases::build(&file.component, case, ("parity", i).into())
+    for &i in selected {
+        let case = &file.cases[i];
+        cases::build(&file.component, case, ("parity", i).into(), None)
             .map_err(|e| format!("case `{}`: {e}", case.name))?;
-        if case.overlay && case.state.is_some() {
-            return Err(format!(
-                "case `{}`: an overlay case takes no state yet",
-                case.name
-            ));
-        }
         if case.at.is_some() && !case.overlay {
             return Err(format!(
                 "case `{}`: only an overlay case is drawn `at` a place",
@@ -224,10 +246,11 @@ pub(crate) fn render(
     );
     cx.update(|cx| {
         gpui_astryx::init(cx);
-        // The web side hides its caret; a blinking one would make captures
-        // depend on timing.
+        // The web side hides its caret (`caret-color: transparent`), and a
+        // blinking one would make captures depend on timing.
         gpui_astryx::base::Theme::global_mut(cx).cursor_blink =
             gpui_astryx::base::input::CursorBlink::steady();
+        gpui_astryx::components::hide_carets(cx);
         // Headless Chrome allows motion; the system's setting must not leak in.
         set_motion(false, cx);
     });
@@ -236,8 +259,17 @@ pub(crate) fn render(
         .copied()
         .partition(|&i| file.cases[i].overlay);
     let page_cases = |list: &[usize]| list.iter().map(|&i| file.cases[i].clone()).collect();
-    let height = (flat.len() as f32 * 160.0 + 100.0).min(8000.0);
-    let page = Win::open(&mut cx, &file.component, page_cases(&flat), height)?;
+    // A window holds at most `MAX_PAGE_HEIGHT` of cases, so the flat cases
+    // are spread over pages of `PAGE_CASES`.
+    let chunks: Vec<&[usize]> = flat.chunks(PAGE_CASES).collect();
+    let mut pages = Vec::with_capacity(chunks.len());
+    for chunk in &chunks {
+        let height = (chunk.len() as f32 * 160.0 + 100.0).min(MAX_PAGE_HEIGHT);
+        pages.push((
+            Win::open(&mut cx, &file.component, page_cases(chunk), height)?,
+            height,
+        ));
+    }
     let overlay_page = (!overlays.is_empty())
         .then(|| Win::open(&mut cx, &file.component, page_cases(&overlays), VIEWPORT[1]))
         .transpose()?;
@@ -246,42 +278,70 @@ pub(crate) fn render(
         cx.update(|cx| {
             Theme::set_theme(theme, cx);
             Theme::set_mode(mode, cx);
+            // Overlay captures advance the mock clock past entrance animations;
+            // reset spinner phase so the next theme matches Chrome's frozen 0°.
+            gpui_astryx::Spinner::reset_clock(cx);
         });
         let dir = out.join(crate::combos::stem(theme, mode));
         fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let mut paints: Vec<Option<CasePaint>> = selected.iter().map(|_| None).collect();
         let position = |i: usize| selected.iter().position(|&s| s == i).unwrap_or_default();
 
-        let mut fonts = Vec::new();
-        for k in 0..flat.len() {
-            fonts.push(page.record_fonts(&mut cx, &text_system, k, 1)?);
-        }
-        page.show.set(Show::All);
-        page.slots.borrow_mut().clear();
-        page.frame(&mut cx)?;
-        *page.slots.borrow_mut() = page
-            .bounds
-            .borrow()
-            .iter()
-            .map(|b| f32::from(b.size.height).ceil())
-            .collect();
-        cx.update_window(page.handle, |_, window, _| window.refresh())
-            .map_err(|e| e.to_string())?;
-        page.frame(&mut cx)?;
-        for (k, &i) in flat.iter().enumerate() {
-            let paint = capture(&mut cx, &page, k, i, &file.cases[i], fonts[k].clone(), &dir)?;
-            paints[position(i)] = Some(paint);
+        for (chunk, (page, height)) in chunks.iter().zip(pages.iter_mut()) {
+            let mut fonts = Vec::new();
+            for k in 0..chunk.len() {
+                fonts.push(page.record_fonts(&mut cx, &text_system, k, 1)?);
+            }
+            let mut slots = page.lay_out(&mut cx)?;
+            // The first guess at the page's height can fall short in a theme
+            // with large type, and a case below the window's bottom draws
+            // nothing: such a theme gets a taller window.
+            let needed = slots.iter().map(|h| h + 24.0).sum::<f32>() + 48.0;
+            if needed > MAX_PAGE_HEIGHT {
+                return Err(format!(
+                    "{} cases need a {needed}px page, more than a window's {MAX_PAGE_HEIGHT}px; lower PAGE_CASES",
+                    chunk.len()
+                ));
+            }
+            if needed > *height {
+                *height = needed;
+                *page = Win::open(&mut cx, &file.component, page_cases(chunk), needed)?;
+                slots = page.lay_out(&mut cx)?;
+            }
+            *page.slots.borrow_mut() = slots;
+            cx.update_window(page.handle, |_, window, _| window.refresh())
+                .map_err(|e| e.to_string())?;
+            page.frame(&mut cx)?;
+            for (k, &i) in chunk.iter().enumerate() {
+                let paint = capture(
+                    &mut cx,
+                    page,
+                    k,
+                    i,
+                    &file.cases[i],
+                    fonts[k].clone(),
+                    None,
+                    &dir,
+                )?;
+                paints[position(i)] = Some(paint);
+            }
         }
 
         if let Some(overlay_page) = &overlay_page {
             for (k, &i) in overlays.iter().enumerate() {
                 // Left drawn alone, open, for the capture.
                 let fonts = overlay_page.record_fonts(&mut cx, &text_system, k, 2)?;
-                // Past its entrance: the web side turns animations off, so it
-                // captures where the entrance ends.
-                cx.advance_clock(std::time::Duration::from_secs(1));
-                overlay_page.frame(&mut cx)?;
-                let paint = capture(&mut cx, overlay_page, k, i, &file.cases[i], fonts, &dir)?;
+                let case = &file.cases[i];
+                // A case with a state opens its overlay through it, in
+                // `capture`, which then settles it.
+                let opened = if case.state.is_some() {
+                    Some(text_system.as_ref())
+                } else {
+                    past_entrance(&mut cx);
+                    overlay_page.frame(&mut cx)?;
+                    None
+                };
+                let paint = capture(&mut cx, overlay_page, k, i, case, fonts, opened, &dir)?;
                 paints[position(i)] = Some(paint);
             }
         }
@@ -299,14 +359,29 @@ pub(crate) fn render(
     Ok(())
 }
 
+/// The web side turns animations off; here a layer's entrance runs on the
+/// app's clock, so a capture moves it past the entrance's end: a popover's
+/// or a dialog's, the longer.
+fn past_entrance(cx: &mut HeadlessAppContext) {
+    let entrance = cx.update(|cx| {
+        let duration = &gpui_astryx::ActiveTheme::tokens(cx).motion.duration;
+        duration.fast_max.max(duration.medium_max)
+    });
+    cx.advance_clock(entrance);
+}
+
 /// Captures the page's `k`th case, the case file's `i`th, in its state.
+/// `opened`: the case is an overlay its state and keys open, and its
+/// fonts are recorded until it has settled.
+#[allow(clippy::too_many_arguments)]
 fn capture(
     cx: &mut HeadlessAppContext,
     page: &Win,
     k: usize,
     i: usize,
     case: &Case,
-    fonts: Fonts,
+    mut fonts: Fonts,
+    opened: Option<&RecordingTextSystem>,
     dir: &Path,
 ) -> Result<CasePaint, String> {
     let handle = page.handle;
@@ -318,11 +393,11 @@ fn capture(
         // Alone, so the case's control is the first tab stop.
         page.show.set(Show::One(k));
         page.frame(cx)?;
-        tab_once(cx, handle, &page.bounds, k)?;
+        tab_once(cx, handle, &page.bounds, k, case.overlay)?;
     } else {
         let case_bounds = laid_out(&page.bounds, k)?;
         cx.update_window(handle, |_, window, cx| {
-            apply_state(window, case.state, case_bounds, cx)
+            apply_state(window, case.state, case.pointer, case_bounds, cx)
         })
         .map_err(|e| e.to_string())?;
     }
@@ -334,6 +409,25 @@ fn capture(
             window.render_frame(cx);
         })
         .map_err(|e| e.to_string())?;
+    }
+    if let Some(text_system) = opened {
+        // A popup shows its content from the frame after it measures its
+        // trigger, and moves focus into it a frame later.
+        for _ in 0..3 {
+            page.frame(cx)?;
+        }
+        past_entrance(cx);
+        page.frame(cx)?;
+        fonts = text_system.recorded_fonts();
+    }
+    if case.overlay {
+        // Chrome's spinners rest at 0°, which moving past an entrance
+        // turned; and a layer placed beside one that just moved follows it
+        // a frame later: a sub-menu's flyout, and the flyout beside that.
+        cx.update(gpui_astryx::Spinner::reset_clock);
+        for _ in 0..3 {
+            page.frame(cx)?;
+        }
     }
     let case_bounds = laid_out(&page.bounds, k)?;
     let mut paint = cx
@@ -351,7 +445,8 @@ fn capture(
     (paint.fonts, paint.font_metrics) = fonts;
     paint.shot = format!("gpui-{i}.png");
     let shot = if case.overlay {
-        let shot = overlay_shot(&paint, MARGIN);
+        let origin = case_bounds.origin;
+        let shot = overlay_shot(&paint, MARGIN, [f32::from(origin.x), f32::from(origin.y)]);
         paint.shot_origin = Some([shot[0], shot[1]]);
         shot
     } else {
@@ -387,15 +482,20 @@ fn center(b: Bounds<Pixels>) -> Point<Pixels> {
 fn apply_state(
     window: &mut Window,
     state: Option<State>,
+    pointer: Option<[f32; 2]>,
     case: Bounds<Pixels>,
     cx: &mut gpui_astryx::App,
 ) {
+    let target = match pointer {
+        Some([dx, dy]) => gpui_astryx::point(case.origin.x + px(dx), case.origin.y + px(dy)),
+        None => center(case),
+    };
     match state {
         None | Some(State::Focus) => {}
-        Some(State::Hover) => window.pointer_move(center(case), None, cx),
+        Some(State::Hover) => window.pointer_move(target, None, cx),
         Some(State::Pressed) => {
-            window.pointer_move(center(case), None, cx);
-            window.pointer_down(center(case), MouseButton::Left, cx);
+            window.pointer_move(target, None, cx);
+            window.pointer_down(target, MouseButton::Left, cx);
         }
     }
     window.render_frame(cx);
@@ -405,6 +505,13 @@ fn apply_state(
 fn gpui_key(web: &str) -> Result<&'static str, String> {
     match web {
         "Escape" => Ok("escape"),
+        "ArrowLeft" => Ok("left"),
+        "ArrowRight" => Ok("right"),
+        "ArrowUp" => Ok("up"),
+        "ArrowDown" => Ok("down"),
+        "Home" => Ok("home"),
+        "End" => Ok("end"),
+        "Enter" => Ok("enter"),
         _ => Err(format!(
             "keys: no GPUI name for `{web}` in crates/parity/src/render.rs"
         )),
@@ -437,8 +544,18 @@ fn tab_once(
     handle: gpui_astryx::AnyWindowHandle,
     bounds: &RefCell<Vec<Bounds<Pixels>>>,
     k: usize,
+    overlay: bool,
 ) -> Result<(), String> {
+    // GPUI reports focus moves (`on_focus_in`, what opens a tooltip on
+    // keyboard focus) only in the active window, which the test platform
+    // activates from a task. Only an overlay case needs it.
+    if overlay {
+        cx.update_window(handle, |_, window, _| window.activate_window())
+            .map_err(|e| e.to_string())?;
+        cx.run_until_parked();
+    }
     cx.update_window(handle, |_, window, cx| {
+        window.render_frame(cx);
         window.key_down("tab", false, cx);
         window.key_up("tab", cx);
     })
@@ -542,7 +659,28 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
             shown.size.height >= outer.size.height,
         );
         let mut widths = Edges::default();
-        match (full_width, full_height) {
+        // An overflow clip may also cut the strip along its length (a Table
+        // cell scrolled partly out of view): the box shows only across the
+        // strip's extent.
+        let (along_x, along_y) = if full_width || full_height {
+            (full_width, full_height)
+        } else {
+            let wide = shown.size.width > shown.size.height;
+            (wide, !wide)
+        };
+        let mut mask = outer;
+        if along_x && !full_width {
+            mask = Bounds::from_corners(
+                point(shown.origin.x, outer.origin.y),
+                point(shown.bottom_right().x, outer.bottom_right().y),
+            );
+        } else if along_y && !full_height {
+            mask = Bounds::from_corners(
+                point(outer.origin.x, shown.origin.y),
+                point(outer.bottom_right().x, shown.bottom_right().y),
+            );
+        }
+        match (along_x, along_y) {
             (true, false) if shown.origin.y <= outer.origin.y => {
                 widths.top = shown.size.height;
             }
@@ -557,15 +695,46 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
             }
             _ => return None,
         }
-        let owner = quads[..n]
-            .iter()
-            .any(|q| q.bounds == outer && plain(q) && !fragment(q))
-            || shown_areas().any(|a| contains(&outer, &a) && !contains(&shown, &a));
+        let has_owner = |idx: usize, b: &Bounds<ScaledPixels>, s: &Bounds<ScaledPixels>| {
+            quads[..idx]
+                .iter()
+                .any(|q| q.bounds == *b && plain(q) && !fragment(q))
+                || shown_areas().any(|a| contains(b, &a) && !contains(s, &a))
+        };
+        // An empty bordered cell (e.g. a Table plugin header gutter) has no
+        // painted background or children of its own, only sibling cells sharing
+        // the same row/column band and matching edge strip.
+        let sibling_band = |idx: usize| -> bool {
+            quads.iter().enumerate().any(|(m, other)| {
+                if m == idx
+                    || !plain(other)
+                    || !fragment(other)
+                    || other.background != strip.background
+                {
+                    return false;
+                }
+                let ob = other.bounds;
+                let os = other.content_mask.bounds.intersect(&ob);
+                let aligned = if full_width {
+                    ob.origin.y == outer.origin.y
+                        && ob.size.height == outer.size.height
+                        && os.origin.y == shown.origin.y
+                        && os.size.height == shown.size.height
+                } else {
+                    ob.origin.x == outer.origin.x
+                        && ob.size.width == outer.size.width
+                        && os.origin.x == shown.origin.x
+                        && os.size.width == shown.size.width
+                };
+                aligned && has_owner(m, &ob, &os)
+            })
+        };
+        let owner = has_owner(n, &outer, &shown) || sibling_band(n);
         (plain(strip) && owner).then(|| Quad {
             background: gpui_astryx::Hsla { a: 0.0, ..color }.into(),
             border_color: color,
             border_widths: widths,
-            content_mask: ContentMask { bounds: outer },
+            content_mask: ContentMask { bounds: mask },
             ..*strip
         })
     };
@@ -600,7 +769,14 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
         let mut whole: Vec<(usize, Quad)> = Vec::new();
         for &n in &pieces {
             let q = &quads[n];
-            if !touches_edge(&q.content_mask.bounds) {
+            // A border strip's mask lies inside the box; a background cut by
+            // an overflow clip wider than the box has the clip's, past it.
+            // With a border on one side only, the interior reaches the other
+            // three edges too, but unlike a strip it holds the box's center.
+            if !touches_edge(&q.content_mask.bounds)
+                || (plain(q) && !contains(&outer, &q.content_mask.bounds))
+                || (plain(q) && q.content_mask.bounds.contains(&outer.center()))
+            {
                 interiors.push(n);
             } else if plain(q) {
                 plain_strips.push(n);
@@ -615,11 +791,48 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
                 whole.push((n, *q));
             }
         }
-        if !plain_strips.is_empty() {
-            let first = plain_strips[0];
+        // Two boxes on the same rectangle each draw their own border (a
+        // pinned Table cell and the layer over it that redraws its
+        // divider): a strip that repeats one already met starts another box.
+        let mut boxes: Vec<Vec<usize>> = Vec::new();
+        for &n in &plain_strips {
+            let mask = quads[n].content_mask.bounds;
+            match boxes
+                .iter_mut()
+                .find(|b| b.iter().all(|&m| quads[m].content_mask.bounds != mask))
+            {
+                Some(b) => b.push(n),
+                None => boxes.push(vec![n]),
+            }
+        }
+        // An interior with a whole quad's background is that quad's.
+        let owned: Vec<usize> = interiors
+            .iter()
+            .copied()
+            .filter(|&n| {
+                whole
+                    .iter()
+                    .any(|(_, w)| w.background == quads[n].background)
+            })
+            .collect();
+        for strips in boxes {
+            let first = strips[0];
             let strip = quads[first];
+            // A lone strip with no interior to take is a border on one side
+            // only, as when it is alone at its bounds.
+            let takes_interior = interiors.iter().any(|&n| {
+                plain(&quads[n]) && quads[n].background != strip.background && !owned.contains(&n)
+            });
+            if let [n] = strips[..]
+                && !takes_interior
+                && let Some(quad) = lone_border(n)
+            {
+                whole.push((n, quad));
+                continue;
+            }
             // An overflow clip cuts every piece: the strips line the part of
-            // the box that shows, and a side it cuts away has no strip.
+            // the box that shows, and a side it cuts away has no strip and
+            // no border, as the web capture reports it.
             let shown = pieces
                 .iter()
                 .map(|&n| quads[n].content_mask.bounds)
@@ -627,56 +840,32 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
                 .map_or(outer, |m| outer.intersect(&m));
             let mut widths = Edges::default();
             let mut mask = strip.content_mask.bounds;
-            for &n in &plain_strips {
+            for &n in &strips {
                 let m = quads[n].content_mask.bounds;
                 mask = mask.union(&m);
                 let full_width = m.size.width >= shown.size.width;
-                let full_height = m.size.height >= shown.size.height;
                 if full_width && m.origin.y <= shown.origin.y {
                     widths.top = m.size.height;
                 } else if full_width && m.bottom_right().y >= shown.bottom_right().y {
                     widths.bottom = m.size.height;
-                } else if !full_height && m.origin.x <= shown.origin.x {
+                // A side strip runs the full height when the box has no top
+                // or bottom border, and between them when it has.
+                } else if !full_width && m.origin.x <= shown.origin.x {
                     widths.left = m.size.width;
-                } else if !full_height && m.bottom_right().x >= shown.bottom_right().x {
+                } else if !full_width && m.bottom_right().x >= shown.bottom_right().x {
                     widths.right = m.size.width;
                 }
             }
-            // The web capture reports a clipped box with the borders of its
-            // sides cut away too. Their widths are gone from the scene; a
-            // border is as wide as the opposite side's, or as the others'.
-            let cut = Edges {
-                top: shown.origin.y > outer.origin.y,
-                right: shown.bottom_right().x < outer.bottom_right().x,
-                bottom: shown.bottom_right().y < outer.bottom_right().y,
-                left: shown.origin.x > outer.origin.x,
-            };
-            let across = |a: ScaledPixels, b: ScaledPixels| if a.0 > 0.0 { a } else { b };
-            let others = |a: ScaledPixels, b: ScaledPixels| ScaledPixels(a.0.max(b.0));
-            let seen = widths;
-            if cut.top {
-                widths.top = across(seen.bottom, others(seen.left, seen.right));
-            }
-            if cut.bottom {
-                widths.bottom = across(seen.top, others(seen.left, seen.right));
-            }
-            if cut.left {
-                widths.left = across(seen.right, others(seen.top, seen.bottom));
-            }
-            if cut.right {
-                widths.right = across(seen.left, others(seen.top, seen.bottom));
-            }
             // The interior painted with the strips carries the background.
-            let interior = interiors
-                .iter()
-                .copied()
-                .find(|&n| plain(&quads[n]) && quads[n].background != strip.background);
+            let interior = interiors.iter().copied().find(|&n| {
+                plain(&quads[n]) && quads[n].background != strip.background && !owned.contains(&n)
+            });
             if let Some(n) = interior {
                 mask = mask.union(&quads[n].content_mask.bounds);
                 interiors.retain(|&i| i != n);
             }
             whole.push((
-                plain_strips
+                strips
                     .iter()
                     .chain(&interior)
                     .copied()
@@ -707,6 +896,43 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
     out.sort_by_key(|(n, _)| *n);
     merge_borders(out)
 }
+/// A linear gradient background in the form the web capture writes. GPUI
+/// keeps a `Background`'s fields private; its `Debug` text is the only
+/// reading of them. Anything else is that text.
+fn gradient_text(background: &gpui_astryx::Background) -> String {
+    let debug = format!("{background:?}");
+    let read = || -> Option<String> {
+        let rest = debug.strip_prefix("LinearGradient(")?;
+        let (angle, mut rest) = rest.split_once(", ")?;
+        let mut field = |name: &str| -> Option<f32> {
+            let at = rest.find(name)? + name.len();
+            let end = rest[at..].find([',', ' ', '}'])? + at;
+            let value = rest[at..end].parse().ok()?;
+            rest = &rest[end..];
+            Some(value)
+        };
+        let mut stop = || -> Option<(String, f32)> {
+            let [h, s, l, a] = [field("h: ")?, field("s: ")?, field("l: ")?, field("a: ")?];
+            let color = Rgba::from(gpui_astryx::Hsla { h, s, l, a });
+            let color = if color.a > 0.0 {
+                hex(color)
+            } else {
+                "#00000000".into()
+            };
+            Some((color, field("percentage: ")? * 100.0))
+        };
+        let stops = [stop()?, stop()?];
+        Some(
+            Gradient {
+                angle: angle.parse().ok()?,
+                stops,
+            }
+            .text(),
+        )
+    };
+    read().unwrap_or(debug)
+}
+
 /// GPUI paints an element's background, then its children, then its border
 /// as a second quad with a transparent background (`Style::paint`). Fold
 /// each such border into the background quad of the same box.
@@ -733,16 +959,42 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
             && near(i.bottom_left.0, r(o.bottom_left, w.bottom, w.left))
     };
     let mut out: Vec<(usize, Quad)> = Vec::with_capacity(quads.len());
-    for (n, quad) in quads {
+    for (n, mut quad) in quads {
+        // A side an overflow clip cuts into shows only what is left of its
+        // border, as the web capture reports it.
+        let (b, shown) = (
+            quad.bounds,
+            quad.bounds.intersect(&quad.content_mask.bounds),
+        );
+        let keep = |w: ScaledPixels, cut: f32| ScaledPixels((w.0 - cut.max(0.0)).max(0.0));
+        let w = quad.border_widths;
+        quad.border_widths = Edges {
+            top: keep(w.top, shown.top().0 - b.top().0),
+            right: keep(w.right, b.right().0 - shown.right().0),
+            bottom: keep(w.bottom, b.bottom().0 - shown.bottom().0),
+            left: keep(w.left, shown.left().0 - b.left().0),
+        };
+        if quad.border_widths == Edges::default()
+            && w != Edges::default()
+            && quad.background.as_solid().is_some_and(|c| c.a == 0.0)
+        {
+            continue;
+        }
         let border_only =
             has_border(&quad) && quad.background.as_solid().is_some_and(|c| c.a == 0.0);
+        // The box's own background first: a child may fill inside a border
+        // that also has a background behind it (a ring).
+        let same_box = |q: &Quad| q.bounds == quad.bounds && q.corner_radii == quad.corner_radii;
         let owner = border_only
             .then(|| {
-                out.iter_mut().rev().find(|(_, q)| {
-                    !has_border(q)
-                        && (q.bounds == quad.bounds && q.corner_radii == quad.corner_radii
-                            || inside_border(q, &quad))
-                })
+                let at = out
+                    .iter()
+                    .rposition(|(_, q)| !has_border(q) && same_box(q))
+                    .or_else(|| {
+                        out.iter()
+                            .rposition(|(_, q)| !has_border(q) && inside_border(q, &quad))
+                    })?;
+                Some(&mut out[at])
             })
             .flatten();
         match owner {
@@ -752,8 +1004,10 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
                 q.border_widths = quad.border_widths;
                 q.border_color = quad.border_color;
                 // An inner fill is clipped to the inside of the border; the
-                // merged box is the outer one.
-                q.content_mask = quad.content_mask;
+                // merged box is the outer one. A border clipped short of the
+                // box (a pinned Table cell's, under its layer's) leaves the
+                // background's.
+                q.content_mask.bounds = q.content_mask.bounds.union(&quad.content_mask.bounds);
             }
             None => out.push((n, quad)),
         }
@@ -762,25 +1016,6 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
 }
 /// What the scene paints for the case at `case`. An overlay case is alone
 /// on its page, so all the page paints but its background is the case's.
-/// A gradient from one color to the same color, clear: a tab strip's edge
-/// fade, which Astryx web draws as a mask on the strip and so as no box.
-/// The screenshots still compare it.
-fn is_edge_fade(background: &gpui_astryx::Background) -> bool {
-    let Ok(value) = serde_json::to_value(background) else {
-        return false;
-    };
-    let stop = |i: usize| {
-        let c = value.get("colors")?.get(i)?.get("color")?.clone();
-        serde_json::from_value::<gpui_astryx::Hsla>(c)
-            .ok()
-            .map(Rgba::from)
-    };
-    value.get("tag").and_then(|t| t.as_str()) == Some("LinearGradient")
-        && stop(0).zip(stop(1)).is_some_and(|(a, b)| {
-            [a.r, a.g, a.b] == [b.r, b.g, b.b] && (a.a == 0.0) != (b.a == 0.0)
-        })
-}
-
 fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
     let scale = window.scale_factor();
     let scene = window.rendered_scene();
@@ -800,10 +1035,18 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
         ]
     };
     // A primitive belongs to the case when it lies within the case and its
-    // screenshot margin; the page background does not.
+    // screenshot margin. Alone on its page, an overlay case owns all the page
+    // paints but the page itself: its background, the first quad filling the
+    // window, and a translucent scrim filling it (a modal's backdrop, which
+    // the web capture does not report either). A fullscreen surface counts.
+    let page_background = scene.quads.iter().position(|q| q.bounds == page);
+    let page_fill = |n: usize, quad: &gpui_astryx::Quad| {
+        quad.bounds == page
+            && (Some(n) == page_background || quad.background.as_solid().is_some_and(|c| c.a < 1.0))
+    };
     let within = |b: &Bounds<ScaledPixels>| {
         if overlay {
-            return *b != page;
+            return true;
         }
         let [x, y, w, h] = rect(b);
         x >= -MARGIN - 0.01
@@ -811,20 +1054,13 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
             && x + w <= cw + MARGIN + 0.01
             && y + h <= ch + MARGIN + 0.01
     };
-    // Ink the screenshot's edge cuts (a label overflowing its case) still
-    // shows there.
-    let reaches = |b: &Bounds<ScaledPixels>| {
-        if overlay {
-            return *b != page;
-        }
-        let [x, y, w, h] = rect(b);
-        x < cw + MARGIN && y < ch + MARGIN && x + w > -MARGIN && y + h > -MARGIN
-    };
     let shown =
         |b: &Bounds<ScaledPixels>, mask: &ContentMask<ScaledPixels>| b.intersects(&mask.bounds);
+    // A color whose alpha rounds to zero in 8 bits paints nothing (a hidden
+    // caret is such a quad: the editor reads an exact zero as "unset").
     let color = |c: gpui_astryx::Hsla| {
         let rgba = Rgba::from(c);
-        (rgba.a > 0.0).then(|| hex(rgba))
+        ((rgba.a * 255.0).round() > 0.0).then(|| hex(rgba))
     };
     let corners = |c: &Corners<ScaledPixels>| {
         [
@@ -858,17 +1094,24 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
                 .map(|s| (s.bounds, s.content_mask.bounds)),
         )
         .map(|(b, mask)| b.intersect(&mask))
+        .chain(scene.paths.iter().filter_map(|path| {
+            let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
+            path.append_to(&mut paints, &mut curves, &mut tiles);
+            paints.first().map(|p| p.bounds)
+        }))
         .collect();
     for (n, quad) in &logical_quads(&scene.quads, &sprites) {
-        if !within(&quad.bounds)
+        // What shows of it: an overflow clip may cut a box reaching past the
+        // case down to the part inside, as the web capture reports it.
+        if !within(&quad.bounds.intersect(&quad.content_mask.bounds))
+            || (overlay && page_fill(*n, quad))
             || !shown(&quad.bounds, &quad.content_mask)
-            || is_edge_fade(&quad.background)
         {
             continue;
         }
         let (background, gradient) = match quad.background.as_solid() {
             Some(solid) => (color(solid), None),
-            None => (None, Some(format!("{:?}", quad.background))),
+            None => (None, Some(gradient_text(&quad.background))),
         };
         let w = &quad.border_widths;
         let border_color = color(quad.border_color);
@@ -930,13 +1173,34 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
         });
     }
 
+    // Opaque boxes and their draw order: a glyph one paints over is
+    // `covered`, as the web capture marks a glyph under an opaque box.
+    let opaque: Vec<(Bounds<ScaledPixels>, u32)> = scene
+        .quads
+        .iter()
+        .filter(|q| q.background.as_solid().is_some_and(|c| c.a >= 1.0))
+        .map(|q| (q.bounds.intersect(&q.content_mask.bounds), q.order))
+        .filter(|(b, _)| !b.is_empty())
+        .collect();
+    let covered = |bounds: &Bounds<ScaledPixels>, order: u32| {
+        opaque
+            .iter()
+            .any(|(b, o)| *o > order && b.intersects(bounds))
+    };
     let mut ink = |bounds: &Bounds<ScaledPixels>,
                    mask: &ContentMask<ScaledPixels>,
                    c: Option<String>,
                    what: String,
-                   glyph: bool| {
-        if reaches(bounds)
-            && shown(bounds, mask)
+                   glyph: bool,
+                   covered: bool| {
+        // A glyph counts when more than a device pixel of its ink shows
+        // inside its clip, as in the web capture; one clipped to a sliver at
+        // the edge does not. A sprite's bounds are its ink rounded out to
+        // device pixels, so that is two of them.
+        let showing = bounds.intersect(&mask.bounds);
+        if within(bounds)
+            && showing.size.width.0 >= 2.0
+            && showing.size.height.0 >= 2.0
             && let Some(color) = c
         {
             paint.ink.push(Ink {
@@ -945,7 +1209,9 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
                 what,
                 text: None,
                 glyph,
-                covered: false,
+                opacity: None,
+                covered,
+                shown: (showing != *bounds).then(|| rect(&showing)),
             });
         }
     };
@@ -956,6 +1222,7 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
             color(s.color),
             format!("sprite #{n}"),
             true,
+            covered(&s.bounds, s.order),
         );
     }
     for (n, s) in scene.subpixel_sprites.iter().enumerate() {
@@ -965,6 +1232,7 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
             color(s.color),
             format!("subpixel sprite #{n}"),
             true,
+            covered(&s.bounds, s.order),
         );
     }
     for (n, s) in scene.polychrome_sprites.iter().enumerate() {
@@ -973,6 +1241,7 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
             &s.content_mask,
             Some("#FFFFFFFF".into()),
             format!("image #{n}"),
+            false,
             false,
         );
     }
@@ -992,18 +1261,36 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
                 p.color.as_solid().and_then(color),
                 format!("path #{n}"),
                 false,
+                false,
             );
         }
     }
-    let underlines = scene
-        .underlines
-        .iter()
-        .filter(|u| within(&u.bounds))
-        .count();
-    if underlines > 0 {
-        paint.warnings.push(format!(
-            "{underlines} underline(s) painted; underlines are not compared yet"
-        ));
+    for (n, u) in scene.underlines.iter().enumerate() {
+        if !within(&u.bounds) || !shown(&u.bounds, &u.content_mask) {
+            continue;
+        }
+        if u.wavy.as_bool() {
+            paint.warnings.push(format!(
+                "underline #{n} is wavy; wavy underlines are not compared yet"
+            ));
+        }
+        // gpui-pre-wgpu's shader applies a straight underline's alpha twice
+        // (`fs_underline`): that is what shows.
+        let shown_color = if u.wavy.as_bool() {
+            u.color
+        } else {
+            gpui_astryx::Hsla {
+                a: u.color.a * u.color.a,
+                ..u.color
+            }
+        };
+        if let Some(c) = color(shown_color) {
+            paint.decorations.push(Decoration {
+                rect: rect(&u.bounds),
+                color: c,
+                what: format!("underline #{n}"),
+            });
+        }
     }
     paint
 }
@@ -1055,6 +1342,26 @@ mod tests {
     }
 
     #[test]
+    fn a_border_prefers_its_own_background_over_a_fill_inside_it() {
+        // A ring: the box fills behind its border, and a child fills inside.
+        let outer = bounds(0.0, 0.0, 20.0, 20.0);
+        let own = Quad {
+            corner_radii: Corners::all(ScaledPixels(10.0)),
+            ..quad(outer, white())
+        };
+        let inner = Quad {
+            corner_radii: Corners::all(ScaledPixels(8.0)),
+            ..quad(bounds(2.0, 2.0, 16.0, 16.0), black())
+        };
+        let merged = merge_borders(vec![(0, own), (1, inner), (2, border(outer, 2.0, 10.0))]);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].1.border_widths, Edges::all(ScaledPixels(2.0)));
+        assert_eq!(merged[0].1.background.as_solid(), Some(white()));
+        assert_eq!(merged[1].1.border_widths, Edges::default());
+        assert_eq!(merged[1].1.bounds, bounds(2.0, 2.0, 16.0, 16.0));
+    }
+
+    #[test]
     fn a_fill_inside_the_border_with_inner_radii_is_one_box() {
         let outer = bounds(0.0, 0.0, 20.0, 20.0);
         let fill = |radius| Quad {
@@ -1073,6 +1380,37 @@ mod tests {
         let alone = merge_borders(vec![(0, border(outer, 2.0, 6.0))]);
         assert_eq!(alone.len(), 1);
         assert_eq!(alone[0].1.background.as_solid().map(|c| c.a), Some(0.0));
+    }
+
+    #[test]
+    fn a_bordered_box_cut_by_an_overflow_clip_keeps_its_background() {
+        // A square bordered box whose bottom a scroll area cuts: the clip is
+        // wider than the box, so the background piece's mask reaches past
+        // it, while each border strip's mask stays inside it.
+        let outer = bounds(10.0, 10.0, 40.0, 100.0);
+        let piece = |mask, background| Quad {
+            content_mask: ContentMask { bounds: mask },
+            ..quad(outer, background)
+        };
+        let quads = [
+            piece(bounds(0.0, 0.0, 60.0, 50.0), white()),
+            piece(bounds(10.0, 10.0, 40.0, 1.0), black()),
+            piece(bounds(10.0, 11.0, 1.0, 39.0), black()),
+            piece(bounds(49.0, 11.0, 1.0, 39.0), black()),
+        ];
+        let whole = logical_quads(&quads, &[]);
+        assert_eq!(whole.len(), 1);
+        let q = whole[0].1;
+        assert_eq!(q.background.as_solid(), Some(white()));
+        assert_eq!(q.border_color, black());
+        // The bottom border lies past the clip.
+        assert_eq!(
+            q.border_widths,
+            Edges {
+                bottom: ScaledPixels(0.0),
+                ..Edges::all(ScaledPixels(1.0))
+            }
+        );
     }
 
     #[test]
@@ -1100,7 +1438,7 @@ mod tests {
     }
 
     #[test]
-    fn a_strip_quad_clipped_at_its_sides_keeps_its_borders() {
+    fn a_strip_quad_clipped_at_its_sides_keeps_the_borders_that_show() {
         // A 2px outline 5px around a 30px-wide box, in a list that clips
         // its sides at the box's edges: only the top and bottom strips show.
         let outer = bounds(-5.0, -5.0, 40.0, 30.0);
@@ -1116,7 +1454,14 @@ mod tests {
         assert_eq!(whole.len(), 1);
         let q = whole[0].1;
         assert_eq!(q.border_color, black());
-        assert_eq!(q.border_widths, Edges::all(ScaledPixels(2.0)));
+        assert_eq!(
+            q.border_widths,
+            Edges {
+                top: ScaledPixels(2.0),
+                bottom: ScaledPixels(2.0),
+                ..Edges::default()
+            }
+        );
         assert_eq!(q.background.as_solid().map(|c| c.a), Some(0.0));
         assert_eq!(q.content_mask.bounds, bounds(0.0, -5.0, 30.0, 30.0));
     }
@@ -1167,6 +1512,75 @@ mod tests {
             bordered[0].1.border_widths,
             Edges {
                 bottom: ScaledPixels(2.0),
+                ..Edges::default()
+            }
+        );
+    }
+
+    #[test]
+    fn a_border_an_overflow_clip_cuts_away_leaves_the_background_whole() {
+        // A pinned Table cell paints its bottom divider under a clip that
+        // ends above it: the clipped side has no border, and the background
+        // it merges into keeps its full height.
+        let outer = bounds(0.0, 0.0, 20.0, 20.0);
+        let fill = quad(outer, white());
+        let edge = Quad {
+            border_color: black(),
+            border_widths: Edges {
+                right: ScaledPixels(1.0),
+                bottom: ScaledPixels(1.0),
+                ..Edges::default()
+            },
+            content_mask: ContentMask {
+                bounds: bounds(0.0, 0.0, 20.0, 19.0),
+            },
+            ..quad(outer, transparent_black())
+        };
+        let merged = merge_borders(vec![(0, fill), (1, edge)]);
+        assert_eq!(merged.len(), 1);
+        let q = merged[0].1;
+        assert_eq!(
+            q.border_widths,
+            Edges {
+                right: ScaledPixels(1.0),
+                ..Edges::default()
+            }
+        );
+        assert_eq!(q.content_mask.bounds, outer);
+
+        // A border wholly cut away paints nothing.
+        let bottom = Quad {
+            border_widths: Edges {
+                bottom: ScaledPixels(1.0),
+                ..Edges::default()
+            },
+            ..edge
+        };
+        assert!(merge_borders(vec![(1, bottom)]).is_empty());
+    }
+
+    #[test]
+    fn the_interior_of_a_box_bordered_on_one_side_holds_its_center() {
+        // An opaque fill with an opaque bottom border: GPUI paints the
+        // interior and one strip, and the interior reaches three edges.
+        let outer = bounds(0.0, 0.0, 40.0, 20.0);
+        let piece = |mask, background| Quad {
+            content_mask: ContentMask { bounds: mask },
+            ..quad(outer, background)
+        };
+        let quads = [
+            piece(bounds(0.0, 0.0, 40.0, 19.0), white()),
+            piece(bounds(0.0, 19.0, 40.0, 1.0), black()),
+        ];
+        let whole = logical_quads(&quads, &[]);
+        assert_eq!(whole.len(), 1);
+        let q = whole[0].1;
+        assert_eq!(q.background.as_solid(), Some(white()));
+        assert_eq!(q.border_color, black());
+        assert_eq!(
+            q.border_widths,
+            Edges {
+                bottom: ScaledPixels(1.0),
                 ..Edges::default()
             }
         );

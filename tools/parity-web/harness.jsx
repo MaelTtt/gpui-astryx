@@ -52,21 +52,287 @@ const isElement = value =>
 
 // A prop that holds an element (a Popover's `content`) is written as
 // children are: a {component, props, children} object or a list of them.
+// A handler prop written `true` gets a no-op handler, for the parts a
+// handler's presence shows (a DialogHeader's close button).
 function props(value) {
   if (value == null) return {};
   return Object.fromEntries(
     Object.entries(value).map(([name, v]) => [
       name,
-      isElement(v) || (Array.isArray(v) && v.length > 0 && v.every(isElement)) ? children(v) : v,
+      /^on[A-Z]/.test(name) && v === true
+        ? () => {}
+        : isElement(v) || (Array.isArray(v) && v.length > 0 && v.every(isElement))
+          ? children(v)
+          : v,
     ]),
   );
 }
 
+function TableWithPlugins({rawProps, rawChildren}) {
+  const {plugins: spec, data: rawData = [], idKey: rawIdKey = 'id', ...rest} = rawProps;
+  const plugins = [];
+  // `groupBy` names the field a row's group is read from.
+  const grouped = Core.useTableGroupedRows({
+    data: rawData,
+    groupBy: r => String(r[spec.groupedRows?.groupBy ?? rawIdKey]),
+    collapsedGroups: new Set(spec.groupedRows?.collapsedGroups ?? []),
+    onToggleGroup: () => {},
+    getRowKey: r => String(r[rawIdKey]),
+    groupOrder: spec.groupedRows?.groupOrder,
+  });
+  const tree = Core.useTableTreeState({
+    data: rawData,
+    idKey: rawIdKey,
+    childrenKey: spec.tree?.childrenKey,
+    expandedIds: new Set(spec.tree?.expandedIds ?? []),
+    onExpandedIdsChange: () => {},
+    indent: spec.tree?.indent,
+    treeColumnKey: spec.tree?.treeColumnKey,
+  });
+  const treePlugin = Core.useTableTreeData({
+    ...tree.treeConfig,
+    hasExpandAllControl: spec.tree?.hasExpandAllControl,
+    hasRowClickExpansion: spec.tree?.hasRowClickExpansion,
+  });
+  const data = spec.groupedRows ? grouped.data : spec.tree ? tree.visibleData : rawData;
+  const idKey = spec.groupedRows ? grouped.idKey : rawIdKey;
+  const columnSettings = Core.useTableColumnSettings({
+    columns: [],
+    activeColumnKeys: spec.columnSettings?.activeColumnKeys ?? [],
+    onChangeActiveColumnKeys: () => {},
+  });
+  if (spec.columnSettings) plugins.push(columnSettings);
+  if (spec.columnResize) {
+    plugins.push(
+      Core.useTableColumnResize({
+        columnWidths: spec.columnResize.columnWidths,
+        onColumnResizeEnd: () => {},
+        minWidth: spec.columnResize.minWidth,
+        maxWidth: spec.columnResize.maxWidth,
+        columns: rest.columns,
+      }),
+    );
+  }
+  if (spec.sortable) {
+    plugins.push(
+      Core.useTableSortable({
+        sort: spec.sortable.sort ?? [],
+        onSortChange: () => {},
+        isMultiSortEnabled: spec.sortable.multiSort ?? false,
+      }),
+    );
+  }
+  // `fields` maps each PowerSearch field a column's `filter` names to the
+  // value type of its one operator, which picks the control.
+  if (spec.filtering) {
+    const {filters = {}, variant, fields = {}} = spec.filtering;
+    plugins.push(
+      Core.useTableFiltering({
+        filters,
+        onFilterChange: () => {},
+        variant,
+        searchConfig: {
+          name: 'parity',
+          fields: Object.entries(fields).map(([key, value]) => ({
+            key,
+            label: key,
+            operators: [{key: 'is', label: 'is', value}],
+          })),
+        },
+      }),
+    );
+  }
+  if (spec.selection) {
+    const {selectionConfig} = Core.useTableSelectionState({
+      data,
+      idKey: rawIdKey,
+      selectedKeys: new Set(spec.selection.selectedKeys ?? []),
+      setSelectedKeys: () => {},
+    });
+    plugins.push(Core.useTableSelection(selectionConfig));
+  }
+  if (spec.rowExpansion) {
+    const detailKey = spec.rowExpansion.detailKey ?? 'detail';
+    plugins.push(
+      Core.useTableRowExpansion({
+        expandedKeys: new Set(spec.rowExpansion.expandedKeys ?? []),
+        onToggle: () => {},
+        getRowKey: r => String(r[rawIdKey]),
+        renderExpanded: r => r[detailKey],
+      }),
+    );
+  }
+  if (spec.rowStatus) {
+    const statusKey = spec.rowStatus.statusKey ?? 'status';
+    plugins.push(
+      Core.useTableRowStatus({
+        getStatus: r => {
+          const v = r[statusKey];
+          if (v == null) return null;
+          if (v === 'success' || v === 'warning' || v === 'error') {
+            return {status: v, label: v};
+          }
+          if (v === 'info') {
+            return {color: 'blue', icon: 'info', label: 'info'};
+          }
+          if (v === 'accent') {
+            return {color: 'accent', label: 'accent'};
+          }
+          if (v === 'neutral') {
+            return {color: 'gray', label: 'neutral'};
+          }
+          return null;
+        },
+      }),
+    );
+  }
+  if (spec.groupedRows) plugins.push(grouped.plugin);
+  if (spec.tree) plugins.push(treePlugin);
+  if (spec.stickyColumns) {
+    plugins.push(
+      Core.useTableStickyColumns({
+        startKeys: spec.stickyColumns.startKeys,
+        endKeys: spec.stickyColumns.endKeys,
+      }),
+    );
+  }
+  if (spec.infiniteScroll) {
+    plugins.push(
+      Core.useTableInfiniteScroll({
+        hasMore: spec.infiniteScroll.hasMore ?? false,
+        isLoading: spec.infiniteScroll.isLoading ?? false,
+        // Not a Promise: the sentinel's automatic request pauses at once,
+        // so a capture shows the command at rest.
+        onLoadMore: () => undefined,
+      }),
+    );
+  }
+  if (spec.pagination) {
+    plugins.push(
+      Core.useTablePagination({
+        ...spec.pagination,
+        onPageChange: () => {},
+        onPageSizeChange: () => {},
+      }),
+    );
+  }
+  const table = h(Core.Table, {...props(rest), data, idKey, plugins}, children(rawChildren));
+  // Pagination renders beside the table as siblings in a fragment; a page
+  // puts them in a block, not the case frame's row.
+  return spec.pagination ? h('div', {style: {width: '100%'}}, table) : table;
+}
+
+// Astryx's option data has no layout or end content: a caller shows them
+// with `renderOption` and a `SelectorOption`, as a case does by setting
+// `layout` or `endContent` on an option.
+function selectorProps(raw) {
+  const flat = (raw.options ?? []).flatMap(o => (o?.type === 'section' ? o.options : [o]));
+  const custom = flat.some(o => o && typeof o === 'object' && ('layout' in o || 'endContent' in o));
+  if (!custom || raw.renderOption) return props(raw);
+  return {
+    ...props(raw),
+    renderOption: option =>
+      h(Core.SelectorOption, {
+        icon: option.icon,
+        label: option.label ?? option.value,
+        description: option.description,
+        layout: option.layout,
+        endContent: option.endContent && children(option.endContent),
+      }),
+  };
+}
+
+// A List's `reorderable` is written `{"fixedKeys": [...]}`: the object
+// `createReorderable` makes, which reports nothing, and keeps the rows with
+// those keys in place. One object per spec, so a render keeps the session.
+const reorderables = new Map();
+function listProps(raw) {
+  const {reorderable, ...rest} = raw;
+  if (reorderable == null) return props(raw);
+  const spec = JSON.stringify(reorderable);
+  if (!reorderables.has(spec)) {
+    const fixed = reorderable.fixedKeys ?? [];
+    reorderables.set(
+      spec,
+      Core.createReorderable({onReorder: () => {}, isReorderable: key => !fixed.includes(key)}),
+    );
+  }
+  return {...props(rest), reorderable: reorderables.get(spec)};
+}
+
+// A ResizeHandle needs a live region: `resizable` is written as
+// useResizable's options, and the case lays the region's pane, its handle
+// and the rest out in a frame (`ResizeHandleCase` in
+// crates/parity/src/cases.rs). An overlay handle sits inside its pane.
+function ResizeHandleCase({rawProps}) {
+  const {resizable: spec = {}, ...rest} = rawProps;
+  const horizontal = rest.direction !== 'vertical';
+  const region = Core.useResizable({...spec, direction: horizontal ? 'horizontal' : 'vertical'});
+  const overlay = rest.position === 'overlay';
+  const handle = h(Core.ResizeHandle, {...props(rest), resizable: region, key: 'handle'});
+  const pane = h(
+    'div',
+    {
+      key: 'pane',
+      style: {
+        position: 'relative',
+        flex: 'none',
+        ...(horizontal ? {width: region.size, height: '100%'} : {height: region.size, width: '100%'}),
+      },
+    },
+    overlay ? handle : null,
+  );
+  const fill = h('div', {key: 'rest', style: {flex: '1 1 0%', minWidth: 0, minHeight: 0}});
+  const beside = overlay ? [] : [handle];
+  const parts = rest.isReversed ? [fill, ...beside, pane] : [pane, ...beside, fill];
+  return h(
+    'div',
+    {style: {display: 'flex', flexDirection: horizontal ? 'row' : 'column', width: 240, height: 120}},
+    parts,
+  );
+}
+// A TableSelectionToolbar case writes the selection as its count, and a
+// `renderSelectionLabel` as a template whose `{count}` takes the count.
+function selectionToolbarProps({selection, renderSelectionLabel, ...rest}) {
+  const count = selection?.selectedCount ?? 0;
+  return {
+    ...props(rest),
+    selection: {
+      selectedKeys: new Set(Array.from({length: count}, (_, i) => String(i))),
+      selectedCount: count,
+      hasSelection: count > 0,
+      clearSelection: () => {},
+    },
+    ...(renderSelectionLabel == null
+      ? {}
+      : {renderSelectionLabel: n => renderSelectionLabel.replace('{count}', String(n))}),
+  };
+}
+
+function caseProps(component, raw) {
+  if (component === 'Selector') return selectorProps(raw);
+  if (component === 'TableSelectionToolbar') return selectionToolbarProps(raw);
+  if (component === 'List') return listProps(raw);
+  return props(raw);
+}
+
 function caseElement(component, c, i) {
   const Component = coreComponent(component);
+  const el =
+    component === 'Table' && c.props?.plugins && !Array.isArray(c.props.plugins)
+      ? h(TableWithPlugins, {rawProps: c.props, rawChildren: c.children})
+      : component === 'ResizeHandle'
+        ? h(ResizeHandleCase, {rawProps: c.props ?? {}})
+        : h(Component, caseProps(component, c.props ?? {}), children(c.children));
   // The slot's height is rounded up to a whole pixel once laid out, so every
   // case starts on whole pixels: Chrome snaps paint to the device pixel grid
   // by page position, and GPUI's capture does the same.
+  // A CollapsibleGroup without dividers renders its items as siblings in a
+  // fragment; a page puts them in a block, not the case frame's row.
+  const placed =
+    component === 'CollapsibleGroup' && !c.props?.hasDividers
+      ? h('div', {style: {width: '100%'}}, el)
+      : el;
   return h(
     'div',
     {key: i, 'data-parity-slot': i},
@@ -80,7 +346,7 @@ function caseElement(component, c, i) {
           width: c.width == null ? 'max-content' : `${c.width}px`,
         },
       },
-      h(Component, props(c.props), children(c.children)),
+      placed,
     ),
   );
 }
@@ -94,39 +360,36 @@ window.__parityRender = async ({component, cases, theme, mode, only}) => {
     .map((c, i) => [c, i])
     .filter(([c, i]) => (only == null ? !c.overlay : i === only));
   const at = only == null ? null : cases[only].at;
-  const page = () =>
-    root.render(
+  const tree = () =>
+    h(
+      Core.Theme,
+      {theme: THEMES[theme], mode},
       h(
-        Core.Theme,
-        {theme: THEMES[theme], mode},
-        h(
-          'div',
-          {
-            id: 'parity-page',
-            style: {
-              backgroundColor: 'var(--color-background-body)',
-              padding: at ? `${at[1]}px 24px 24px ${at[0]}px` : '24px',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'flex-start',
-              gap: '24px',
-              minHeight: '100vh',
-              boxSizing: 'border-box',
-            },
+        'div',
+        {
+          id: 'parity-page',
+          style: {
+            backgroundColor: 'var(--color-background-body)',
+            padding: at ? `${at[1]}px 24px 24px ${at[0]}px` : '24px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: '24px',
+            minHeight: '100vh',
+            boxSizing: 'border-box',
           },
-          shown.map(([c, i]) => caseElement(component, c, i)),
-        ),
+        },
+        shown.map(([c, i]) => caseElement(component, c, i)),
       ),
     );
-  // Mounted once to load the theme's fonts, then again: a component that
-  // measures its text as it mounts (TabList revealing its selected tab)
-  // would otherwise measure fallback glyphs. GPUI has its fonts from the
-  // first frame.
-  flushSync(page);
-  void document.body.offsetHeight;
+  flushSync(() => root.render(tree()));
   await document.fonts.ready;
+  // Mounted again now that the theme's fonts are in, and anew for each
+  // theme, as GPUI draws each: a component that measures itself as it
+  // mounts (a TabList scrolling its selected tab into view) measures the
+  // text it shows.
   flushSync(() => root.render(null));
-  flushSync(page);
+  flushSync(() => root.render(tree()));
   await document.fonts.ready;
   for (const slot of document.querySelectorAll('[data-parity-slot]')) {
     slot.style.height = `${Math.ceil(slot.firstElementChild.getBoundingClientRect().height)}px`;

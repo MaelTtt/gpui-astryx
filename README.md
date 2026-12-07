@@ -56,24 +56,44 @@ cargo run -- --theme matcha --mode dark
 
 | Component | Astryx options |
 | --- | --- |
-| `Button` | primary, secondary, ghost, destructive; sm, md, lg; elevation; selected; icon-only; children; tooltip |
+| `Button` | primary, secondary, ghost, destructive; sm, md, lg; elevation; selected; loading; click action, interruptible; icon, icon-only; tooltip; link; children |
+| `IconButton` | primary, secondary, ghost, destructive; sm, md, lg; elevation; selected; loading; click action, interruptible; label as accessible name; tooltip; link |
+| `Spinner` | sm, md, lg, xl; default, on media, subtle, inherit shades; visible or accessible-only label |
 | `Text` | body, large, label, supporting, code, display 1-3; primary, secondary, disabled, accent, inherit; weight |
 | `Heading` | levels 1-6 |
+| `Link` | a URL opened with the platform, a click action, or both; underlined on hover or always; pressed overlay; disabled; external links with an icon and a translated "opens in new tab" name; accessible label; tooltip; standalone or inside a run of text; `Text` roles, weights and colors |
 | `Badge` | neutral, info, success, warning, error, nine hues |
-| `Kbd` | shortcut strings joined by `+`; mod, ctrl, alt, shift, meta (⌘ ⌃ ⌥ ⇧ on macOS, Ctrl, Alt, Shift, Win elsewhere); enter, backspace, tab, escape, arrows, plus; spelled-out accessible name ("Command + K") |
+| `StatusDot` | success, warning, error, accent, neutral; pulsing (held still under reduced motion); accessible label; tooltip; icon |
+| `Skeleton` | width, height (filling its container by default); none, radius 0-4 and rounded; pulse staggered by index (held still under reduced motion) |
+| `Kbd` | shortcut strings joined by `+`; mod, ctrl, alt, shift, meta (⌘ ⌃ ⌥ ⇧ on macOS, Ctrl, Alt, Shift, Win elsewhere); enter, backspace, tab, escape, arrows, plus |
+| `Avatar`, `AvatarStatusDot` | xsm, sm, md, lg, xl or pixel sizes; circle, rounded, square; image with fallback image, initials from the name or a person icon; success, neutral, error status dot with icon and label, sized to the avatar; name tooltip; link; click |
+| `AvatarGroup`, `AvatarGroupOverflow` | overlapping avatars in a surface ring, the group's size and shape winning over each avatar's; "+N" count growing into a pill, custom content, clickable; arrow keys between clickable faces |
 | `Card` | default, transparent, muted, ten hues; elevation; padding |
+| `Section` | section, transparent, muted; dividers on any side; padding, per axis or per edge, handed down to nested sections; width, height, max width, min height; reaches the enclosing `Card`'s edges, clipped to its corners |
+| `Toolbar` | start, center and end lanes (the center stays centered between uneven sides); sm, md, lg handed to its buttons; gap; horizontal, vertical; section, transparent, muted; dividers; wraps when narrow; ghost buttons, tab lists and tabs pulled into the padding at its edges; arrow keys move between its controls and wrap; accessible label |
+| `Layout`, `LayoutHeader`, `LayoutContent`, `LayoutFooter`, `LayoutPanel` | header, start panel, content, end panel, footer; fill or auto height; regions inset by the enclosing `Card` or `Dialog`'s padding, reaching its edges; dividers, per region or by default; content width; padding, header's bottom padding; panel width or a `Resizable` region's size, the collapsed panel handing focus to its handle; scrolling content and panels, named for screen readers when they overflow; region roles and labels |
+| `Resizable`, `ResizeHandle` | controlled size and collapsed state; min, max, collapsible with a collapsed size, snap points; horizontal, vertical; inline or overlay handle; reversed (a pane after its handle); divider line; grab pill at the start, end or center, or on the content side, always shown or on hover, focus and drag; disabled; a press drags at once, an open pane stops at its minimum and collapses on release below the collapsed size; arrows step 10px (50px with Shift) or to the next snap point, Home and End go to the bounds, Enter and double-click collapse and open; separator role with value, bounds and a "Collapsed" value text |
 | `Divider` | horizontal, vertical; subtle, strong; label |
+| `Stack`, `HStack`, `VStack`, `StackItem` | horizontal, vertical; gap; padding, per axis or per edge; horizontal and vertical alignment (or main and cross axis), with between, around, evenly and stretch; no wrap, wrap, wrap reverse; scrollable; items sized static or fill, aligning themselves, scrollable |
+| `Collapsible`, `CollapsibleGroup` | controlled or uncontrolled; label or composed trigger; chevron at start or end, turning as it opens (at once under reduced motion); disabled; groups that keep one item or several open, controlled or uncontrolled, with dividers, compact, balanced or spacious density and a chevron position each item can override; unvalued items opening on their own |
 | `Switch` | controlled; sm, md; disabled; hidden label |
 | `Checkbox` | controlled; checked, indeterminate; sm, md; disabled; hidden label |
-| `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label; one Tab stop, arrow keys select and skip disabled options |
-| `SegmentedControl` | controlled; sm, md, lg; hug, fill; icons, icon-only segments; disabled group or segment; disabled message tooltip; one Tab stop, arrow keys select and skip disabled segments; the selection slides between segments (reduced motion moves it at once) |
-| `TabList`, `Tab` | controlled; sm, md, lg; hug, fill; divider; icons, selected icons, end content, icon-only tabs; disabled tab; the underline and label color fade to the new tab; arrow keys, Home and End move between tabs; overflow scrolls (auto, scroll) with edge fades and an arrow over each overflowing edge that pages the strip (reduced motion pages at once), the selected or focused tab scrolled into view, or shows past the list (visible) |
-| `ProgressBar` | value, max; accent, success, warning, error, neutral; value label with custom format; indeterminate (reduced motion pulses); disabled; hidden label; marks, each a Tab stop named by its label, which a tooltip shows; the fill eases to a new value (reduced motion moves it at once) |
-| `TextInput` | controlled; placeholder; description; sm, md, lg; disabled, read-only; password (masked); optional, required marker; error, warning, success status with message; width; hidden label; label tooltip (an info button that previews on hover and pins on a press); focus and blur callbacks, autofocus; start icon; clear button ("Clear" tooltip, focus returns to the field); loading spinner; on Enter |
-| `Popover` | controlled or uncontrolled; above, below, start, end; start, center, end alignment; at least the trigger's width, or a fixed width; padding; light dismiss; Escape closes; focus moves in and back; fades and slides in from the trigger's side as it opens (at once under reduced motion) |
-| `Tooltip` | above, below, start, end (mirrored right to left); any element or text as trigger, text underlined; shows after a 200 ms hover or on keyboard focus, hides on Escape or a press; controlled; delay; one tooltip per window, moving between triggers at once |
-| `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message; width; hidden label; label tooltip; focus and blur callbacks, autofocus; start icon; loading spinner; a resize grip in the corner that drags the height (down to one row), drawn as Chrome draws it; Tab moves focus |
-| `Spinner` | sm, md, lg, xl; default, subtle, on media, inherit (the surrounding text color); label below; every spinner turns in step, once per the theme's slow duration (three seconds under reduced motion); a progress indicator named "Loading" or by its label |
+| `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label; one Tab stop, arrow keys pick |
+| `SegmentedControl` | controlled; sm, md, lg; hug, fill; icons, icon-only segments; disabled group or segment; disabled message tooltip; one Tab stop, arrow keys pick, with a "← → to navigate" hint on the first keyboard entry; the selection slides between segments (reduced motion moves it at once) |
+| `TabList`, `Tab` | controlled; sm, md, lg; hug, fill; divider; icons, selected icons, end content, icon-only tabs; disabled tab; the underline and label color fade to the new tab; arrow keys, Home and End move between tabs, with a "← → to navigate" hint on the first keyboard entry; tabs that do not fit scroll, with faded edges and arrows that page smoothly, and the selected or focused tab scrolls into view; full bleed in a `Card`; an overflow menu (`TabMenu`) among the tabs, whose trigger takes the picked option's label and underline, with arrow keys, Home, End, Enter, Space, Escape and Tab in the menu and focus back on the trigger when it closes |
+| `ProgressBar` | value, max; accent, success, warning, error, neutral; value label with custom format; indeterminate (reduced motion pulses); disabled; hidden label; marks colored by what they sit on, which take Tab focus and show their label in a tooltip |
+| `TextInput` | controlled; placeholder; description; sm, md, lg; disabled, read-only, disabled message; password (masked); start icon; clear button; loading spinner; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; on Enter; autofocus; touch-keyboard Enter hint, capitalization, autocorrect |
+| `Popover` | controlled or uncontrolled; above, below, start, end; start, center, end alignment; flips, slides and stays inside the window, scrolling content taller than it; at least the trigger's width, or a fixed width; padding; light dismiss; Escape closes; focus moves in and back |
+| `Tooltip` | controlled or uncontrolled; above, below, start, end; start, center, end alignment; flips and stays inside the window; show and hide delays; opens on hover and keyboard focus (or hover only), hides on press and Escape; disabled; text triggers with a dashed underline |
+| `Dialog`, `DialogHeader` | controlled; standard, fullscreen; required, form, info purposes (what may dismiss it); width, max height; padding; position from the window's edges; inline preview; header with subtitle, start and end content, close button, divider; composes with `Layout` (header, scrolling content, footer); slides in from the control that opened it; focus moves in, is trapped and comes back |
+| `DropdownMenu` | controlled or uncontrolled; a `Button` or any trigger, with or without a chevron; items with icons, descriptions, end content, links, destructive and disabled; checkbox items; radio groups; titled groups; dividers; submenus that fly out (with hover intent and a safe triangle toward the flyout) or drill in with a Back row; a header and footer around the rows; a trigger click callback; sm, md, lg from the trigger; menu width, max height; above, below, start, end; start, center, end alignment; flips and stays inside the window; arrow keys, Home, End and typeahead move between rows, hover follows the pointer; Enter, Space or a click activates; Escape and Tab close and focus goes back to the trigger |
+| `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; optional, required, description and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
+| `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; vertical resize grip (Chrome's, down to one row); Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
+| `NumberInput` | controlled; typed text stays a draft until Enter or blur, read in the locale's way of writing numbers (grouping, decimal comma, other digit scripts, accounting negatives, exponents); clamps to min and max; integer only; text that is no number stays, marked "Invalid number", with an entry error callback; step on the grid from min with Up and Down, the wheel over the focused field, and steppers that repeat while held and commit once on release; units; formatted value at rest; clear button; start icon; sm, md, lg; disabled, read-only, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; on Enter, focus and blur; autofocus |
+| `Pagination` | controlled; pages (with ellipses and sibling count), count, compact, dots (a radio group the arrow keys move), input (a page box that commits on Enter or blur) and arrows-only variants; total items with page size, total pages, or `has_more` for cursor pagination; first and last buttons; multi-page step, named for screen readers; page-size selector that goes back to page 1; sm, md; disabled; landmark label |
+| `List`, `ListItem` | compact, balanced, spacious density; dividers; edge (flush rows); text or element header; disc, decimal and custom markers with a start number; rows with descriptions, start and end content, center, start and first-line alignment; links, clickable, selected and disabled rows; reorderable rows (`Reorderable`) with a handle that a mouse drags, showing an insertion line, or that Enter, Space or a click puts in reorder mode, where the arrow keys move the row and a hint offers the same moves; rows that stay put |
+| `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`, `TableHeaderCell` | data-driven (`columns` + `rows`) and children modes; compact, balanced, spacious density; rows, columns, grid, none dividers; zebra striping; row hover; pixel and proportional column widths with `min_width`; start, center, end alignment; middle, top, bottom vertical alignment; wrap and truncate overflow; default, custom and hidden empty states; sortable headers with single and Shift multi-sort; row selection checkboxes with select-all indeterminate; expandable detail panels; row status indicators; grouped rows with collapsible group headings; column settings (show, hide and reorder columns through `TableColumnSettings`); tree rows (`TableRow::sub_rows`) with sm, md, lg indents, a chosen tree column, an expand-all header toggle and row-click expansion; a "Load more" button for incremental loading, with its busy state; column resizing (`column_widths`, `on_column_resize_end`, `resize_min_width`, `resize_max_width`, `TableColumn::resizable`) by dragging a boundary or with the arrow keys (10px, 50px with Shift), Home and End, a proportional column trading width with the next one, the last column taking the rest and the last proportional column flexing without a handle, the header revealing every boundary on hover; sticky columns (`sticky_start_columns`, `sticky_end_columns`) pinned to the scroll area's edges over an opaque base that replays the row's stripe, selection and hover, with edge shadows that fade in while columns hide behind them; pagination (`TablePagination`, with `paginate` to slice a page's rows) above, below or on both sides, each side named apart, start, center or end aligned, hidden on a single page; filtering (`TableColumn::filter`, `filters`, `on_filter_change`) of text, number and choice columns, behind a funnel that opens the control in a popover with Reset and Apply, or inline under the labels (`TableFilterVariant::Inline`, `InlineCompact`) applying as it changes; full bleed inside a `Card` |
+| `TableSelectionToolbar` | a muted sm `Toolbar` for a table's selected rows: the caller's actions in the start (and center) lanes, the translated selected count (or the caller's own label) and an "Unselect All" ghost button that calls `on_clear`; sm, md, lg; section, transparent, muted; dividers; renders nothing with no row selected |
 
 Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
 from `gpui-base`, GPUI Kit's unstyled layer. Astryx's focus outline is drawn
@@ -114,6 +134,35 @@ the platform's usual families. On Linux, `monospace` follows fontconfig, as
 Chrome does. After adding fonts with
 `cx.text_system().add_fonts`, call `Theme::refresh_fonts(cx)`.
 
+## Localization
+
+Built-in text, such as a banner's Expand and Dismiss, a field's Optional
+marker, a key's Ctrl and a text area's counter, uses Astryx's message keys
+and catalogs, exported from Astryx's `locales` with the tokens: its English,
+its 29 translations and its `pseudo` locale. Set the locale with a BCP 47
+tag; plural categories and numbers follow it:
+
+```rust
+gpui_astryx::i18n::set_locale(cx, "fr-FR");
+```
+
+A tag finds its catalog as Astryx's `resolveLocaleChain` does (`fr-CA` falls
+back to `fr-FR`, `pt` to `pt-BR`), and a message a catalog leaves out shows
+in English. An app can still answer the keys it wants worded its own way;
+its translator comes before the bundled catalogs:
+
+```rust
+gpui_astryx::i18n::set_translator(cx, |message, _| match message.key {
+    "@astryx.banner.expand" => Some(message.format("Déplier")),
+    _ => None,
+});
+```
+
+A message's `args` hold the values its pattern names, `message.locale` the
+locale, `message.pattern()` Astryx's ICU MessageFormat pattern for it, and
+`message.format` formats a pattern of the app's own with the locale's rules.
+`cargo run -- --locale ja-JP` and `cargo xtask shot --locale ja-JP` show the
+gallery in a locale.
 ## Layout
 
 | Path | What |
@@ -143,118 +192,371 @@ the pinned packages.
 
 ## Known gaps
 
-- GPUI's Linux text system does not apply a variable font's weight axis, so
+- GPUI's Linux text system (cosmic-text) picks the installed face nearest
+  the requested weight and never sets a variable font's weight axis, so
   stacks prefer families that ship static faces. With only a variable family
-  installed, every weight draws as regular.
-- GPUI has no group opacity. A disabled Button's label blends with the
-  faded fill under it, so it shows half the contrast it has on Astryx web.
-  A disabled Switch's thumb, checkbox's checkmark and radio's dot paint
-  opaque in the color Astryx's faded control shows, worked out over the
-  surface under the control (the page, a `Card` or a `Popover`); over
-  anything else, such as an image, they keep that surface's tone.
+  installed, every weight draws as the face's default, usually regular.
+- GPUI has no group opacity: it fades each primitive on its own, where
+  Astryx fades a disabled control as one group. Components paint what the
+  faded group shows instead (a thumb, checkmark, dot or label over its fill
+  is painted opaque, mixed with the color behind the control), which is
+  exact when that color is the page or an enclosing Card's background. Over
+  anything else, such as an image or a translucent panel, the tone is off.
+  Elements a component cannot recolor still fade on their own: a disabled
+  Button's extra children, a disabled SegmentedControl's icons and a
+  disabled List row's end content (a Badge's label there shows less
+  contrast than on Astryx web).
 - GPUI cannot transform an element, so a pressed `Button` does not shrink
   to 98% as on Astryx web; it looks as Astryx's does under reduced motion
   (the pressed overlay alone). Its parity cases press it with reduced motion.
-- `SegmentedControl` has no "← → to navigate" hint (Astryx shows it in a
-  top-layer popover), and a disabled group leaves the tab order (Astryx web
-  keeps its selected segment focusable), so its `disabled_message` tooltip
-  shows on hover only. Touch drags and their spring are not ported.
-- `Kbd`'s accessible name and labels are English only. GPUI has no
-  `aria-hidden`, so a screen reader may also reach the key caps' text
-  inside the named element, which Astryx web hides. A key whose glyph the body font lacks (⌫ ⇥ ↵)
+- `Button`'s `click_action` takes a GPUI `Task` where Astryx's
+  `clickAction` takes a promise. Parity covers `isInterruptible` at rest
+  only: its web side turns animations off, which leaves Astryx's delayed
+  content hide unapplied, so the held-back spinner of an action's or an
+  interruptible button's loading is checked by headless tests instead. It
+  has no form props (`type`, `name`, `value`, `form`) and no tooltip
+  showing a cut label on keyboard focus. With an `href` it opens the link
+  with the platform, so `target`, `rel` and `as` are not ported. Its
+  `tooltip` does not describe it to screen readers, for the reason given
+  under `Tooltip`.
+- A disabled `SegmentedControl` leaves the tab order, where Astryx web
+  keeps its selected segment focusable with `aria-disabled`: GPUI Kit's
+  radio takes a disabled radio out of the tab order itself. Its disabled
+  message therefore shows on hover only, and does not describe the control
+  to screen readers, for the reason given under `Tooltip`. The selection
+  slides for pointer and keyboard changes; touch drags and their spring are
+  not ported.
+- `Kbd` reaches screen readers ("Command + K", spelled out as on Astryx
+  web) only when given an `id`: GPUI leaves elements without one out of its
+  accessibility tree, and two identical shortcuts side by side would share a
+  derived one, which GPUI rejects. A key whose glyph the body font lacks (⌫ ⇥ ↵)
   falls back to another font as in Chrome, but parity only moves GPUI's
   baseline onto Chrome's for a case drawn with one font, so each parity case
   holds keys of one font. The arrow keys have no parity case:
   Chrome spreads an arrow's one-pixel shaft over two device rows and GPUI
   snaps it to one, which moves the measured ink bounds by up to 5px.
-- `TabList`'s overflow menu (`TabMenu`) is not ported. GPUI cannot mask
-  an element, so the edge fades are painted over the tabs in the color of
-  the surface beneath: the page, a `Card` or a `Popover`. Over anything
-  else (an image, a gradient) a fade shows as a band of that color. The
-  scroll arrows take pointer presses only, as on the web, and do not
-  mirror for right-to-left layouts. Full-bleed lists (`isFullBleed`),
-  link tabs (`href`), the panel link (`panelId`), the navigation role and
-  the "← → to navigate" hint are not ported either. A tab is disabled with
+- `TabList` paints its scrolled edges' fades over the tabs in what lies
+  behind the list, since GPUI has no masks: over a backdrop that is not one
+  flat color (an image, a gradient) the fade shows as a band of the
+  nearest flat color. Link tabs (`href`) and the navigation pattern
+  (`role="navigation"`) are not ported: gpui-base's `Tab` sets its
+  accessibility role itself, after the caller's, so a tab cannot become a
+  link. The panel link (`panelId`) is not ported either. A tab is disabled with
   `Tab::disabled`, which Astryx web has only as `aria-disabled`.
-- `Banner` is controlled: a dismissed banner stays until the caller stops
-  rendering it, and focus does not return to where it came from as on
-  Astryx web. The labels and tooltips of the dismiss and expand buttons are
-  English only. Edge compensation pulls in a ghost `Button` passed as
+- `Banner`'s edge compensation pulls in a ghost `Button` passed as
   `end_content` directly, not one wrapped in another element.
 - GPUI does not apply a font's kerning between a space and the letter after
   it (Liberation Sans Bold kerns "A" and a space by -0.5px), so text after
   such a pair sits up to a pixel right of Chrome's; parity cases avoid those
   pairs. The trailing-space wrap described under `TextArea` below affects
   every wrapping text, `Banner`'s included.
-- `Popover` places itself with GPUI Kit's popup anchors, which have no
-  corner beside the trigger: `start` and `end` placements are always
-  centered on the trigger (Astryx lines them up by `alignment`, `start` by
-  default), and the parity mapping rejects other alignments there. There
-  is no bottom-sheet presentation, and the entrance does not scale up
-  from 95% as Astryx's does (GPUI cannot scale an element); it fades each
-  painted piece on its own (see group opacity above) and has no exit
-  motion, as on Astryx web with a mouse. There is no
-  accessible label (`label`, `role`, `isModal`), no hidden close button
-  for screen readers, and no separate anchor (`anchorRef`); Escape always
+- `Popover`, `DropdownMenu` and `Selector` place their layer as Astryx's
+  layer runtime does: flipped, then slid along the trigger, when it does not
+  fit, kept `--spacing-4` from the window edges and capped to the window.
+  GPUI reports a layer's size only once it is painted, so a layer that must
+  move lands in its place one frame after it opens, while it is still
+  fading in. `Popover` fades and slides in as Astryx's does, but does not
+  grow from 95% (GPUI cannot scale an element). There is no bottom-sheet
+  presentation and no separate anchor (`anchorRef`). GPUI Kit's popover
+  gives its content the dialog role itself and takes no label for it, so
+  `label` and `role` are not ported, and GPUI's accessibility tree has no
+  modal marker (`isModal`). Escape always
   closes it (`hasEscapeDismiss`), opening always moves focus into it
   (`hasAutoFocus`), and `isEnabled` is not ported.
-- `List` has no reordering (`reorderable`), layout animation
-  (`animatedLayout`), swipe actions (`swipe`), nested-control ownership
-  (`interactiveRef`) or item keys, and link rows open with the platform, so
-  `target` and `rel` are not ported. A disabled button or link row leaves the
-  tab order, where Astryx web keeps it reachable with `aria-disabled`, and
-  the header is not tied to the list for screen readers (`aria-labelledby`).
-  GPUI trims trailing spaces and punctuation before a truncation ellipsis
-  where Chrome keeps them, so a cut label can end a character earlier than
-  on Astryx web; the `truncate` parity case cuts mid-word.
-- `TextInput` has no disabled message, or detached and tooltip status
-  variants, and does not join an `InputGroup`. Its busy state is not
-  announced to screen readers (Astryx's live-region announcement), and the
-  value is not shown optimistically while a `changeAction` runs.
-  Touch-keyboard and autofill hints (`inputMode`, `enterKeyHint`,
-  `autoCapitalize`, `autoComplete`, autocorrect, spellcheck) have no GPUI
-  counterpart.
+- `DropdownMenu` fades and slides in as `Popover` does. There is no
+  bottom-sheet presentation (`presentation`) and no `items` data array
+  (rows are passed as children). A sub-menu's `Adaptive` presentation
+  flies out, as Astryx's does on a pointer device; GPUI has no touch-only
+  mode to drill in from. Disabled rows stay reachable by arrow keys and
+  typeahead, as Astryx's do.
+- `Selector`'s popup defaults to below the trigger rather than overlaying
+  the selected option over it, and has no bottom-sheet presentation
+  (`presentation`). `changeAction`, `renderOption`,
+  `renderValue`, `labelTooltip`, `disabledMessage`, `htmlName`, and
+  `InputGroup` integration are not ported, and `start_icon` takes an
+  element rather than a semantic icon name.
+- `Dialog` slides in from the control that opened it, as Astryx's does,
+  but does not grow from 95% (GPUI cannot scale an element). GPUI reports
+  no element's bounds, so the opener's place is known when it is a
+  focused `Button`, which records its own; another opener counts as the
+  pointer's position, or, opened from the keyboard, the dialog rises from
+  below as Astryx's does without a trigger. Its `padding` and
+  `position` offsets are in pixels, where Astryx also takes a spacing step
+  or any CSS length. The dialog does not see the title of a
+  `DialogHeader` it holds inside a `Layout` (Astryx links them through
+  `aria-labelledby`, and GPUI has no relations), so `aria_label` names it.
+- `Layout`'s regions take a `role` and `label`
+  for screen readers, and a scrolling content or panel whose content
+  overflows becomes a named group as in Astryx; GPUI exposes no node for a
+  label without a role, so a label alone names only such a scroll region.
+  Parity cannot see the accessibility tree, and GPUI's test platform
+  builds none, so a unit test covers the role a region takes. Its
+  `padding` and the regions' are in pixels, where Astryx takes a step of
+  the spacing scale.
+- `Resizable` sizes are in pixels: percent and string sizes, a container
+  to measure them against (`containerRef`), saved sizes (`autoSaveId`),
+  groups of regions sharing a container (`regions`, `shrinkOrder`) and
+  the legacy width options are not ported. A collapsing or opening panel
+  changes size at once, without Astryx's slide or its velocity-driven
+  release, and the handle does not follow a right-to-left layout. The
+  handle does not build on gpui-base's `resize_handle`, whose grab band is
+  a fixed 9px: Astryx's is `--spacing-4` wide, capped by the pane, and its
+  pill grabs too.
+- `Tooltip` fades and slides in as Astryx's does, but does not grow from
+  95% (GPUI cannot scale an element). It does not describe its trigger to
+  screen readers (`aria-describedby`): GPUI's accessibility tree has no
+  relations between nodes, and the trigger is the app's element, whose node a
+  wrapper cannot add a description to. Like Astryx's, it opens on keyboard
+  (focus-visible) focus, not on focus from a click. Of `focusTrigger`'s
+  choices, `auto` (the default) acts as `always`, opening for focus
+  anywhere inside the trigger: Astryx leaves out focus inside a trigger
+  that is not focusable itself, but the trigger is the app's element, whose
+  focus handle a wrapper cannot read, so focus on it and focus inside it
+  look the same. It has no touch behavior
+  (`touchTrigger`) or separate anchor (`anchorRef`).
+  A text trigger's dashed underline follows Chrome's dash pattern and
+  antialiasing on Linux.
+- `List` has no layout animation (`animatedLayout`), swipe actions
+  (`swipe`) or nested-control ownership (`interactiveRef`), and link rows
+  open with the platform, so `target` and `rel` are not ported. Reordering
+  has no touch press-and-hold, no spring glide of the rows into place, no
+  scrolling while a drag nears the window's edge and no screen reader
+  announcement of each move. A disabled button or link row leaves the
+  tab order, where Astryx web keeps it reachable with `aria-disabled`:
+  GPUI Kit's button takes a disabled button out of the tab order itself. A text
+  header names the list for screen readers; GPUI has no relations, so it is
+  copied as the list's label rather than referenced (`aria-labelledby`), and
+  a header built from other elements names nothing.
+  A cut label keeps the spaces and punctuation before its ellipsis, as
+  Chrome does; GPUI's own truncation drops them, so List and
+  SegmentedControl draw their own.
+- `ProgressBar` marks keep Astryx's default 2 by 8 pixel tick: no bundled
+  theme sizes the `progress-bar-mark` target, so none is exported to read.
+  The tooltip a focused mark shows has no parity case of its own; it is
+  the ported `Tooltip`, which has its own.
+- Built-in text follows the locale's language but not its direction: an
+  Arabic or Hebrew locale does not turn the layout right to left. Only
+  Dialog, Popover, Tooltip and Slider follow gpui-base's
+  `LayoutDirection`; the rest lay out left to right. Ordinal
+  plural categories are English's in every locale (no ported message uses
+  them), and plural and number rules cover Astryx's locales only; any other
+  language counts as English does.
+- `TextInput` and `TextArea` have no label tooltip (`labelTooltip` needs
+  Astryx's `InfoTip`, which is not ported), and `TextInput` does not join
+  an `InputGroup`. Their `loading` spinner shows for the caller's flag
+  only: Astryx also shows it while a `changeAction` is under way, which
+  takes a GPUI task here no more than `onChange` does. Parity covers the
+  disabled message and the tooltip status variant at rest; their tooltips
+  are covered by headless tests. `TextInput` passes `enterKeyHint`,
+  `autoCapitalize` and `hasAutoCorrect` to a touch keyboard, but GPUI
+  asks for no keyboard layout (`inputMode`), knows no autofill
+  (`autoComplete`), and ties spellcheck to autocorrect (`hasSpellCheck`).
+  Unset, GPUI Kit turns capitalization and autocorrect off, where a browser
+  keeps its own defaults.
 - `TextArea` has the same gaps as `TextInput`. Its resize grip has no
   keyboard or accessibility counterpart (neither has Chrome's), and the
   height it sets is kept per field for as long as the field is shown, not
-  reported. A word that fills a line exactly, followed by a space, wraps
-  to the next line in GPUI, where CSS lets the space hang past the edge. The counter groups digits English-style
-  (`2,000`) in every locale. `htmlMaxLength`, paste and spellcheck are
-  not ported.
+  reported. A word that fills a line exactly,
+  followed by a space, wraps to the next line in GPUI, where CSS lets the
+  space hang past the edge. `on_paste` reports the pasted text but cannot
+  stop the paste. `htmlMaxLength` is not ported: GPUI Kit's multi-line
+  state has no length cap or edit validator, and refusing an edit after the
+  fact would move the caret.
+- `NumberInput` has the same label tooltip and `InputGroup` gaps as
+  `TextInput`. It posts no form value (`htmlName`, `autoComplete`), takes
+  no `onKeyDown`, and shows its steppers on every pointer, where Astryx
+  hides them for coarse (touch) pointers. Parity covers it at rest, hovered,
+  focused and with a stepper hovered or pressed; typed drafts, rejections,
+  stepping and held steppers are covered by headless tests.
+- `Pagination` is controlled with no optimistic page: `on_change` reports
+  the page asked for, and the caller passes it back. `changeAction` and
+  page links (`getPageHref`, `as`) are not ported, and page changes are
+  not announced (GPUI has no live region). Disabled controls leave the Tab
+  order, as `Button` does, where Astryx keeps them focusable; that goes for
+  disabled dots too. The chevrons do not mirror in right-to-left layouts,
+  and a dot changes color at once, without Astryx's fade. Parity covers the
+  variants at rest and a page button hovered and pressed; clicks, steps,
+  the dots' arrow keys, the page box and the page-size selector are covered
+  by headless tests.
+- `Section` takes pixel sizes (GPUI lengths through `Styled`) where
+  Astryx also takes CSS strings, and has no `as` or `xstyle`.
+- `Toolbar` moves focus with GPUI Kit's `Toolbar`, with `AvatarGroup`'s
+  gaps: each control is its own Tab stop where Astryx's toolbar is one Tab
+  stop with roving focus, and Home and End do not jump to the ends. It
+  shows no "← → to navigate" hint (the hint is placed from the focused
+  item, which a toolbar of arbitrary controls cannot measure), does not
+  watch its lanes wrap to move a bottom divider onto a tab list's
+  indicator, and does not fold an `OverflowList`, which is not ported.
+- `Avatar` draws `src` and `fallback_src` with GPUI's image element, falling
+  back to the initials or icon while an image loads or when it fails; parity
+  does not compare image pixels, so its cases cover initials, the icon, the
+  status dot and shapes. A link avatar opens with the platform, so `as`,
+  `target` and `rel` are not ported, and its tooltip does not describe it
+  to screen readers, for the reason given under `Tooltip`. Parity gives the
+  status dot's icon a `Spinner`: a text glyph there sits up to 1.5px above
+  Chrome's in the themes on Liberation Sans, from the same font metric
+  rounding as other text.
+- `AvatarGroup` moves focus between clickable faces with GPUI Kit's
+  `Toolbar`: the arrow keys wrap through them as in Astryx, but each
+  clickable face (and a clickable overflow) is its own Tab stop where
+  Astryx's group is one Tab stop with roving focus, Home and End do not
+  jump to the ends, and such a group announces itself as a toolbar rather
+  than a group. Astryx's keyboard hint is the toolbar's accessible
+  description.
+- `Table` implements data-driven and children modes, sorting (single and
+  multi-sort), selection, row expansion, row status, grouped rows, column
+  settings, tree rows, incremental loading, column resizing, sticky columns, pagination and filtering directly as builder options
+  rather than Astryx's React hook plugin registry. Tree rows nest as `TableRow::sub_rows`
+  rather than a `childrenKey` field; `sortSiblings` has no counterpart,
+  as the caller orders each row's sub-rows, and the expanders carry no
+  `aria-controls`. Grouping reads each row's `TableRow::group` rather than
+  a `groupBy` function over raw data. Column settings is, as in Astryx, the
+  state only (`TableColumnSettings`); no column picker UI comes with it.
+  Reordering columns remaps cells by position, so it skips rows whose cells
+  span columns. Incremental loading (`useTableInfiniteScroll`) is its
+  "Load more" command only: `on_load_more`, `has_more` and
+  `loading_more` are the caller's, with no request latch, no automatic
+  load when the rows' end scrolls into view, and no focus hand-off when the
+  last batch removes a focused button. The button centers under the rows
+  but does not stay in view while the table scrolls sideways (Astryx makes
+  it sticky). Column resizing reads left to right only; the boundary
+  hints do not hide while the table scrolls sideways (Astryx's scroll
+  gate) and still take coarse pointers; and a focused separator shows its
+  accent line without the browser's own focus outline, which Astryx leaves
+  unstyled. A separator announces the width its column had in the last
+  frame. A resize keeps the width of every column it does not move (a
+  `resizable: false` column, the selection, expansion and status
+  columns) out of the remainder the last resizable column absorbs.
+  Astryx's `computeColumnWidths` sums only the resizable columns, so a
+  press on a handle collapses a proportional `resizable: false` column
+  (its text then wraps a letter per line and the rows grow) and pushes a
+  pixel one past the table's edge. Headless tests check both; parity
+  cannot, as Astryx web fails them. Sticky columns pin in data-driven mode
+  only, left to right; the
+  pinned base is always the card background (no `--table-sticky-background`
+  override), and a pinned cell draws the row's divider at the table's
+  border width, with no carried app border (Astryx's
+  `--_table-row-divider-app-*`). Parity covers pinned tables at rest: the
+  harness does not scroll, so the scrolled state is checked by a headless
+  test only. Pagination (`useTablePagination`) has `Pagination`'s gaps,
+  and with `position` none the caller places its own `Pagination`.
+  Filtering (`useTableFiltering`) covers text, number and single-choice
+  columns through `TableColumn::filter` with a `TableFilter`, in place of
+  Astryx's `searchConfig` field types and operators (PowerSearch); the
+  multi-choice, date, time and tokenizer field types draw no control.
+  `filters` holds one value per column key rather than a PowerSearch
+  query, and the caller filters the rows it passes. A number filter in
+  the popover drafts like the inline one: it reports a parsed number
+  while typing and the number from before the edit when the draft cannot
+  commit (Astryx's `useLiveNumberFilter`).
+  Windowed virtualization (`useTableRowsVirtualization`,
+  `useTableColumnsVirtualization`)
+  and cell `contextMenuActions` are not ported. `TableSelectionToolbar`  takes the selected count and an `on_clear` handler rather than Astryx's
+  `TableSelectionState`, as the caller owns the selected keys either way.
+  A column divider is drawn as the right border of the column before it;
+  between pixel-width columns, the first column takes half a divider more
+  and the last half less, so each divider centers on the line Chrome
+  centers it on (Chrome then paints it on the whole pixel after, half a
+  pixel from GPUI's).
+  Children-mode tables approximate CSS `table-layout: auto` by measuring
+  shaped text widths. With column dividers, a row whose cells span
+  columns draws its column edges up to about half a pixel off the other
+  rows', as each cell's divider takes room the collapsed CSS border
+  shares.
+- `Link` has no `size`, `display` or `maxLines`, which Astryx forwards to
+  `Text`, where they are not ported either. With an `href` it opens the URL
+  with the platform, so `target`, `rel`, `download` and `referrerPolicy`
+  are not ported.
+- `Collapsible` opens and closes at once: `animatedLayout`, which glides
+  the content after it and plays the revealed content's entrance, is not
+  ported. Closing one does not move focus from its hidden content back to
+  its trigger, as Astryx web does. A wrapped trigger label breaks lines as
+  GPUI does (see the trailing-space wrap under `TextArea`).
 
 ### Coverage
 
 <!-- coverage: generated by the readme_coverage_is_current test in crates/parity; refresh with UPDATE_README=1 cargo test -p astryx-parity readme_coverage -->
-23 of 205 Astryx components are ported. For each, the Astryx props its
+74 of 205 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see above) or ported without a parity mapping yet:
 
 | Component | Checked by parity | Other Astryx props |
 | --- | --- | --- |
-| `Button` | `label`, `variant`, `size`, `elevation`, `isDisabled`, `icon`, `isIconOnly`, `tooltip` | `type`, `name`, `value`, `form`, `isLoading`, `isInterruptible`, `width`, `children`, `endContent`, `onClick`, `clickAction`, `href`, `as`, `ref`, `target`, `rel` |
+| `Button` | `label`, `variant`, `size`, `elevation`, `isLoading`, `isInterruptible`, `isDisabled`, `icon`, `isIconOnly`, `tooltip`, `href` | `type`, `name`, `value`, `form`, `width`, `children`, `endContent`, `onClick`, `clickAction`, `as`, `ref`, `target`, `rel` |
+| `IconButton` | `label`, `icon`, `variant`, `size`, `elevation`, `isLoading`, `isDisabled`, `tooltip`, `isInterruptible`, `href` | `onClick`, `clickAction`, `width`, `type`, `name`, `value`, `form`, `as`, `target`, `rel` |
 | `Badge` | `variant`, `label` | `icon` |
 | `Kbd` | `keys` | `xstyle`, `className`, `style`, `ref` |
+| `Avatar` | `name`, `alt`, `size`, `shape`, `status`, `tooltip`, `href`, `onClick` | `src`, `fallbackSrc`, `as`, `target`, `rel` |
+| `AvatarGroup` | `children`, `size`, `shape` | `ref`, `xstyle`, `data-testid` |
+| `AvatarGroupOverflow` | `count`, `children`, `onClick` | `ref`, `xstyle` |
 | `Banner` | `status`, `title`, `description`, `icon`, `isDismissable`, `dismissLabel`, `endContent`, `container`, `elevation`, `children`, `collapsible` | `onDismiss`, `xstyle` |
 | `Card` | `width`, `children`, `variant`, `elevation` | `height`, `maxWidth`, `minHeight`, `padding` |
+| `Section` | `variant`, `width`, `height`, `maxWidth`, `minHeight`, `children`, `dividers`, `padding`, `paddingInline`, `paddingInlineStart`, `paddingInlineEnd`, `paddingBlock`, `paddingBlockStart`, `paddingBlockEnd` | `xstyle` |
+| `Toolbar` | `label`, `startContent`, `centerContent`, `endContent`, `size`, `gap`, `orientation`, `variant`, `dividers` | `xstyle` |
+| `TableSelectionToolbar` | `selection`, `startContent`, `label`, `renderSelectionLabel`, `clearLabel`, `size`, `variant` | `xstyle` |
 | `Text` | `type`, `children`, `color`, `display` | `size`, `weight`, `as`, `maxLines`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `justify`, `hasCapsize`, `hasStrikethrough`, `hasTabularNumbers`, `id`, `xstyle` |
 | `Heading` | `level`, `children` | `type`, `weight`, `accessibilityLevel`, `color`, `display`, `maxLines`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `justify`, `hasCapsize`, `hasStrikethrough`, `id`, `xstyle`, `className`, `style`, `ref` |
+| `Link` | `label`, `href`, `hasUnderline`, `isDisabled`, `isExternalLink`, `newTabLabel`, `onClick`, `tooltip`, `isStandalone`, `type`, `weight`, `color`, `children` | `as`, `target`, `rel`, `download`, `referrerPolicy`, `size`, `display`, `maxLines`, `ref` |
 | `Switch` | `label`, `value`, `isLabelHidden`, `isDisabled`, `size` | `ref`, `onChange`, `changeAction`, `isLoading`, `description`, `htmlName`, `disabledMessage`, `isOptional`, `isRequired`, `status`, `onFocus`, `onBlur`, `labelIcon`, `labelTooltip`, `labelPosition`, `labelSpacing`, `width` |
 | `CheckboxInput` | `label`, `isLabelHidden`, `value`, `isDisabled`, `size` | `ref`, `description`, `onChange`, `changeAction`, `isLoading`, `htmlName`, `disabledMessage`, `isReadOnly`, `isOptional`, `isRequired`, `onFocus`, `onBlur`, `labelIcon`, `status`, `width` |
 | `Divider` | `orientation`, `label`, `variant` | `isFullBleed`, `xstyle` |
 | `RadioList` | `label`, `value`, `children`, `isLabelHidden`, `description`, `orientation`, `isDisabled`, `size` | `onChange`, `htmlName`, `disabledMessage`, `isRequired`, `isOptional`, `status`, `labelTooltip`, `width`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `ProgressBar` | `label`, `value`, `max`, `isLabelHidden`, `hasValueLabel`, `variant`, `isIndeterminate`, `marks`, `isDisabled` | `formatValueLabel`, `xstyle` |
-| `SegmentedControl` | `value`, `label`, `size`, `layout`, `isDisabled`, `disabledMessage`, `children` | `onChange`, `xstyle` |
-| `TabList` | `value`, `size`, `layout`, `hasDivider`, `overflow`, `children` | `onChange`, `isFullBleed`, `role`, `xstyle` |
-| `List` | `children`, `density`, `hasDividers`, `edge`, `header`, `listStyle`, `start` | `animatedLayout`, `reorderable`, `edgeCompensation`, `xstyle` |
-| `TextInput` | `type`, `label`, `value`, `size`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `isLoading`, `placeholder`, `labelTooltip`, `startIcon`, `status`, `hasClear`, `width` | `onChange`, `changeAction`, `onEnter`, `onKeyDown`, `disabledMessage`, `statusVariant`, `hasAutoFocus`, `htmlName`, `autoComplete`, `enterKeyHint`, `inputMode`, `autoCapitalize`, `hasAutoCorrect`, `hasSpellCheck`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
-| `TextArea` | `label`, `value`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `isLoading`, `placeholder`, `rows`, `maxLength`, `status`, `labelTooltip`, `startIcon`, `size`, `width` | `ref`, `onChange`, `changeAction`, `disabledMessage`, `htmlMaxLength`, `statusVariant`, `hasSpellCheck`, `hasAutoFocus`, `onPaste`, `htmlName`, `onFocus`, `onBlur`, `autoComplete`, `enterKeyHint`, `inputMode`, `autoCapitalize`, `hasAutoCorrect`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
-| `Popover` | `children`, `content`, `placement`, `alignment`, `isOpen`, `width` | `anchorRef`, `onOpenChange`, `isEnabled`, `padding`, `label`, `role`, `isModal`, `hasCloseButton`, `closeButtonLabel`, `hasAutoFocus`, `hasLightDismiss`, `hasEscapeDismiss`, `presentation`, `xstyle` |
-| `Tooltip` | `children`, `content`, `placement`, `alignment`, `hasHoverIndication`, `isOpen` | `anchorRef`, `delay`, `hideDelay`, `focusTrigger`, `touchTrigger`, `isEnabled`, `onOpenChange`, `isDefaultOpen` |
+| `Skeleton` | `width`, `height`, `radius`, `index` | none |
 | `Spinner` | `size`, `shade`, `label`, `aria-label` | `xstyle` |
+| `StatusDot` | `variant`, `label`, `isPulsing`, `tooltip`, `icon` | `xstyle` |
+| `Stack` | `direction`, `gap`, `padding`, `paddingInline`, `paddingInlineStart`, `paddingInlineEnd`, `paddingBlock`, `paddingBlockStart`, `paddingBlockEnd`, `isScrollable`, `width`, `height`, `maxWidth`, `minHeight`, `hAlign`, `vAlign`, `justify`, `align`, `wrap`, `children` | `as`, `xstyle`, `className`, `style`, `ref` |
+| `Collapsible` | `trigger`, `children`, `defaultIsOpen`, `isOpen`, `isDisabled`, `chevronPosition`, `value`, `style` | `onOpenChange`, `animatedLayout`, `ref`, `xstyle`, `className`, `data-testid` |
+| `CollapsibleGroup` | `type`, `defaultValue`, `value`, `hasDividers`, `density`, `chevronPosition`, `children`, `style` | `onChange`, `ref`, `xstyle`, `className`, `data-testid` |
+| `HStack` | `gap`, `padding`, `hAlign`, `vAlign`, `justify`, `align`, `children` | `paddingInline`, `paddingInlineStart`, `paddingInlineEnd`, `paddingBlock`, `paddingBlockStart`, `paddingBlockEnd`, `isScrollable`, `width`, `height`, `maxWidth`, `minHeight`, `wrap`, `as`, `xstyle`, `className`, `style`, `ref` |
+| `VStack` | `gap`, `padding`, `hAlign`, `vAlign`, `justify`, `align`, `children` | `paddingInline`, `paddingInlineStart`, `paddingInlineEnd`, `paddingBlock`, `paddingBlockStart`, `paddingBlockEnd`, `isScrollable`, `width`, `height`, `maxWidth`, `minHeight`, `wrap`, `as`, `xstyle`, `className`, `style`, `ref` |
+| `StackItem` | `size`, `isScrollable`, `crossAlignSelf`, `children` | `as`, `xstyle`, `className`, `style`, `ref` |
+| `SegmentedControl` | `value`, `label`, `size`, `layout`, `isDisabled`, `disabledMessage`, `children` | `onChange`, `xstyle` |
+| `TabList` | `value`, `size`, `layout`, `hasDivider`, `isFullBleed`, `overflow`, `children` | `onChange`, `role`, `xstyle` |
+| `List` | `children`, `density`, `hasDividers`, `reorderable`, `edge`, `header`, `listStyle`, `start` | `animatedLayout`, `edgeCompensation`, `xstyle` |
+| `TextInput` | `type`, `label`, `value`, `size`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLoading`, `placeholder`, `startIcon`, `status`, `statusVariant`, `hasClear`, `hasAutoFocus`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `onChange`, `changeAction`, `onEnter`, `onKeyDown`, `labelTooltip`, `htmlName`, `autoComplete`, `inputMode`, `hasSpellCheck`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `TextArea` | `label`, `value`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLoading`, `placeholder`, `rows`, `maxLength`, `status`, `statusVariant`, `startIcon`, `hasAutoFocus`, `size`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `ref`, `onChange`, `changeAction`, `htmlMaxLength`, `labelTooltip`, `hasSpellCheck`, `onPaste`, `htmlName`, `onFocus`, `onBlur`, `autoComplete`, `inputMode`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `NumberInput` | `label`, `value`, `onChange`, `size`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `disabledMessage`, `placeholder`, `startIcon`, `status`, `entryErrorBehavior`, `statusVariant`, `min`, `max`, `step`, `isWheelEnabled`, `hasNumberSteppers`, `units`, `isIntegerOnly`, `hasClear`, `width`, `hasAutoFocus` | `onKeyDown`, `labelTooltip`, `labelIcon`, `onEntryErrorChange`, `formatValue`, `htmlName`, `autoComplete`, `onFocus`, `onBlur`, `onEnter`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `Pagination` | `page`, `onChange`, `totalItems`, `totalPages`, `hasMore`, `pageSize`, `pageSizeOptions`, `variant`, `pageLabel`, `hasFirstLast`, `step`, `siblingCount`, `size`, `isDisabled`, `label` | `changeAction`, `getPageHref`, `as`, `onPageSizeChange`, `xstyle` |
+| `Popover` | `children`, `content`, `placement`, `alignment`, `isOpen`, `width`, `hasCloseButton`, `closeButtonLabel` | `anchorRef`, `onOpenChange`, `isEnabled`, `padding`, `label`, `role`, `isModal`, `hasAutoFocus`, `hasLightDismiss`, `hasEscapeDismiss`, `presentation`, `xstyle` |
+| `Tooltip` | `children`, `content`, `placement`, `alignment`, `focusTrigger`, `hasHoverIndication`, `isOpen` | `anchorRef`, `delay`, `hideDelay`, `touchTrigger`, `isEnabled`, `onOpenChange`, `isDefaultOpen` |
+| `Dialog` | `isOpen`, `onOpenChange`, `children`, `width`, `maxHeight`, `position`, `variant`, `purpose`, `padding`, `isInline` | none |
+| `DialogHeader` | `title`, `subtitle`, `onOpenChange`, `hasDivider` | `startContent`, `endContent`, `endContentEdgeCompensation` |
+| `DropdownMenu` | `button`, `isMenuOpen`, `menuWidth`, `menuMaxHeight`, `header`, `footer`, `placement`, `alignment`, `onClick`, `hasChevron`, `children` | `renderTrigger`, `items`, `presentation`, `onOpenChange` |
+| `Selector` | `label`, `options`, `value`, `onChange`, `hasClear`, `hasSearch`, `searchPlaceholder`, `emptyText`, `emptySearchText`, `placeholder`, `size`, `variant`, `isDisabled`, `isReadOnly`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `status`, `statusVariant`, `indicatorPosition`, `placement`, `isDefaultOpen`, `width`, `isLoading` | `changeAction`, `htmlName`, `disabledMessage`, `labelTooltip`, `renderOption`, `renderValue`, `presentation`, `startIcon`, `onClick`, `onFocus`, `onKeyDown`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `Layout` | `content`, `header`, `footer`, `start`, `end`, `height`, `contentWidth`, `padding`, `children`, `defaultHasDividers` | `ref` |
+| `LayoutHeader` | `children`, `hasDivider`, `height`, `label`, `padding`, `paddingBlockEnd`, `role` | `ref` |
+| `LayoutContent` | `children`, `padding`, `isScrollable`, `label`, `role` | `ref` |
+| `LayoutFooter` | `children`, `hasDivider`, `height`, `label`, `padding`, `role` | `ref` |
+| `LayoutPanel` | `children`, `hasDivider`, `padding`, `isScrollable`, `label`, `role`, `width` | `resizable`, `ref` |
+| `SideNav` | `header`, `topContent`, `children`, `footer`, `footerIcons`, `collapsible`, `resizable` | `handleRef`, `xstyle` |
+| `SideNavHeading` | `heading`, `icon`, `headingHref`, `superheading`, `superheadingHref`, `subheading`, `subheadingHref`, `menu`, `headerEndContent` | none |
+| `SideNavSection` | `title`, `subtitle`, `children`, `endContent`, `isHeaderHidden` | `xstyle` |
+| `SideNavItem` | `label`, `icon`, `selectedIcon`, `isSelected`, `isDisabled`, `href`, `onClick`, `endContent`, `actions`, `children`, `collapsible`, `size` | `as` |
+| `SideNavCollapseButton` | `collapsible`, `label`, `size`, `children` | `handleRef` |
+| `Slider` | `label`, `value`, `min`, `max`, `step`, `orientation`, `valueDisplay`, `marks`, `minStepsBetweenThumbs`, `isDisabled`, `disabledMessage`, `isOptional`, `isRequired`, `isLabelHidden`, `description`, `status`, `width` | `onChange`, `onChangeEnd`, `formatValue`, `htmlName`, `labelTooltip`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `ResizeHandle` | `direction`, `isReversed`, `isDisabled`, `hasDivider`, `isAlwaysVisible`, `pillPlacement`, `label`, `resizable` | `children`, `xstyle` |
+| `Table` | `data`, `columns`, `idKey`, `density`, `dividers`, `isStriped`, `hasHover`, `verticalAlign`, `textOverflow`, `plugins`, `rowIndexStart`, `rowCount`, `emptyState`, `children` | `virtualization`, `xstyle` |
 | `RadioListItem` | `label`, `value`, `description`, `isDisabled` | `aria-label`, `align`, `startContent`, `endContent` |
+| `AvatarStatusDot` | `variant`, `label`, `icon` | none |
 | `SegmentedControlItem` | `value`, `label`, `isLabelHidden`, `isDisabled` | `icon` |
 | `Tab` | `value`, `label` | `isLabelHidden`, `href`, `panelId`, `as`, `icon`, `selectedIcon`, `endContent`, `xstyle` |
-| `ListItem` | `label`, `description`, `startContent`, `endContent`, `href`, `align`, `isDisabled`, `isSelected` | `onClick`, `interactiveRef`, `target`, `rel`, `itemKey`, `swipe`, `swipeActions`, `swipeBehavior` |
+| `TabMenu` | `label`, `options` | none |
+| `ListItem` | `label`, `description`, `startContent`, `endContent`, `href`, `align`, `isDisabled`, `isSelected`, `itemKey` | `onClick`, `interactiveRef`, `target`, `rel`, `swipe`, `swipeActions`, `swipeBehavior` |
+| `DropdownMenuItem` | `label`, `description`, `href`, `isDisabled`, `endContent`, `hasCloseOnSelect`, `variant` | `icon`, `onClick`, `target`, `rel`, `xstyle`, `ref` |
+| `DropdownMenuCheckboxItem` | `label`, `description`, `value`, `isDisabled`, `hasCloseOnSelect`, `endContent` | `icon`, `onChange`, `ref` |
+| `DropdownMenuRadioGroup` | `value`, `onChange`, `label`, `hasCloseOnSelect`, `children` | `ref` |
+| `DropdownMenuRadioItem` | `value`, `label`, `description`, `isDisabled`, `endContent` | `icon`, `ref` |
+| `DropdownMenuGroup` | `title`, `children` | `xstyle`, `className`, `style`, `ref` |
+| `DropdownMenuDivider` | none | `xstyle` |
+| `DropdownMenuSubMenu` | `label`, `description`, `children`, `isDisabled`, `hasSpinner`, `menuWidth`, `onOpenChange`, `presentation`, `delay`, `hideDelay`, `header`, `footer` | `icon`, `menuDataTestId`, `xstyle`, `ref` |
+| `TableHeader` | `children` | `xstyle` |
+| `TableBody` | `children` | `xstyle` |
+| `TableFooter` | `children` | `xstyle` |
+| `TableRow` | `children` | none |
+| `TableCell` | `children` | none |
+| `TableHeaderCell` | `children` | none |
+| `SelectorOption` | `label`, `description`, `layout`, `endContent` | `icon` |
 <!-- coverage end -->
 
 ## License

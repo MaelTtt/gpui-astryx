@@ -6,9 +6,9 @@ use std::{cell::RefCell, rc::Rc};
 
 use astryx_tokens::{Color, ComponentStyle, Icons, Property, Tokens};
 use gpui::{
-    App, AppContext as _, BoxShadow, Context, Div, Edges, ElementId, Entity, EventEmitter,
-    FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
-    SharedString, Styled as _, Subscription, Window,
+    App, AppContext as _, Autocapitalize, BoxShadow, Context, Div, Edges, ElementId, Entity,
+    EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement as _, Pixels, SharedString, Styled as _, Subscription, TextInputAction, Window,
     base::input::{InputAccessibility, InputEditorStyle, InputEvent, InputState, TextareaState},
     div, point,
     prelude::FluentBuilder as _,
@@ -16,17 +16,100 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, ElementSize, InputStatus,
-    field::{Field, Optionality},
+    AstryxValue as _, ElementSize, InputStatus, astryx_values,
+    field::{Field, FieldStatusVariant, Optionality},
     focus::is_focus_visible,
     icon::{Glyph, icon},
     text_input::InputStatusType,
 };
 use crate::theme::{ColorExt as _, shadows};
 
+/// Hides every field's caret, as parity's web captures do
+/// (`caret-color: transparent`), so a capture never depends on a blink.
+struct HiddenCaret;
+
+impl gpui::Global for HiddenCaret {}
+
+#[doc(hidden)]
+pub fn hide_carets(cx: &mut App) {
+    cx.set_global(HiddenCaret);
+}
+
 pub(super) type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 pub(super) type EnterHandler = Rc<dyn Fn(&mut Window, &mut App)>;
-pub(super) type FocusHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+pub(super) type FocusChangeHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+
+/// What the Return key of a touch keyboard says, as Astryx's
+/// `EnterKeyHint`. It only labels the key: what Enter does stays with the
+/// field's own handlers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EnterKeyHint {
+    Enter,
+    Done,
+    Go,
+    Next,
+    Previous,
+    Search,
+    Send,
+}
+
+astryx_values!(EnterKeyHint {
+    Enter => "enter", Done => "done", Go => "go", Next => "next",
+    Previous => "previous", Search => "search", Send => "send",
+});
+
+impl EnterKeyHint {
+    fn action(self) -> TextInputAction {
+        match self {
+            Self::Enter => TextInputAction::Enter,
+            Self::Done => TextInputAction::Done,
+            Self::Go => TextInputAction::Go,
+            Self::Next => TextInputAction::Next,
+            Self::Previous => TextInputAction::Previous,
+            Self::Search => TextInputAction::Search,
+            Self::Send => TextInputAction::Send,
+        }
+    }
+}
+
+/// When a touch keyboard capitalizes as you type, as Astryx's
+/// `AutoCapitalize`: `Off` and `None` never, `On` and `Sentences` at the
+/// start of each sentence (HTML names both states twice), `Words` at the
+/// start of each word, `Characters` every letter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum AutoCapitalize {
+    Off,
+    None,
+    On,
+    Sentences,
+    Words,
+    Characters,
+}
+
+astryx_values!(AutoCapitalize {
+    Off => "off", None => "none", On => "on", Sentences => "sentences",
+    Words => "words", Characters => "characters",
+});
+
+impl AutoCapitalize {
+    fn platform(self) -> Autocapitalize {
+        match self {
+            Self::Off | Self::None => Autocapitalize::None,
+            Self::On | Self::Sentences => Autocapitalize::Sentences,
+            Self::Words => Autocapitalize::Words,
+            Self::Characters => Autocapitalize::Characters,
+        }
+    }
+}
+
+/// What a field tells a touch keyboard (Astryx's `TextEntryTraitProps`).
+/// An unset trait keeps the engine's default.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct TextEntryTraits {
+    pub(super) enter_key_hint: Option<EnterKeyHint>,
+    pub(super) auto_capitalize: Option<AutoCapitalize>,
+    pub(super) auto_correct: Option<bool>,
+}
 
 /// The engine settings that notify when set, so they are pushed only when
 /// they change.
@@ -57,11 +140,9 @@ pub(super) struct FieldProps {
     pub(super) required: bool,
     pub(super) status: Option<InputStatus>,
     pub(super) width: Option<Pixels>,
-    pub(super) label_tooltip: Option<SharedString>,
-    pub(super) auto_focus: bool,
     pub(super) on_change: Option<ChangeHandler>,
-    pub(super) on_focus: Option<FocusHandler>,
-    pub(super) on_blur: Option<FocusHandler>,
+    pub(super) traits: TextEntryTraits,
+    pub(super) autofocus: bool,
 }
 
 impl FieldProps {
@@ -80,11 +161,9 @@ impl FieldProps {
             required: false,
             status: None,
             width: None,
-            label_tooltip: None,
-            auto_focus: false,
             on_change: None,
-            on_focus: None,
-            on_blur: None,
+            traits: TextEntryTraits::default(),
+            autofocus: false,
         }
     }
 
@@ -107,16 +186,6 @@ impl FieldProps {
         self.status.as_ref().map(InputStatus::status_type)
     }
 
-    /// The callbacks the engine's events reach; `enter` is the field's own.
-    pub(super) fn handlers(&self, enter: Option<EnterHandler>) -> Handlers {
-        Handlers {
-            change: self.on_change.clone(),
-            enter,
-            focus: self.on_focus.clone(),
-            blur: self.on_blur.clone(),
-        }
-    }
-
     /// The engine settings; `masked` is a one-line field's, `rows` a
     /// multi-line field's.
     pub(super) fn engine_config(&self, masked: bool, rows: usize) -> EngineConfig {
@@ -130,23 +199,26 @@ impl FieldProps {
         }
     }
 
-    /// The label and description above `control` and the status attached
-    /// under it (Astryx's `Field`), at the field's width.
-    pub(super) fn wrap(self, control: impl IntoElement, t: &Tokens, cx: &App) -> Div {
+    /// The label and description above `control` and the status under it
+    /// as `variant` shows it (Astryx's `Field`), at the field's width.
+    pub(super) fn wrap(
+        self,
+        control: impl IntoElement,
+        variant: FieldStatusVariant,
+        t: &Tokens,
+        cx: &App,
+    ) -> Div {
         let overlap = self.size.element(t) / 2.0;
-        let label_tooltip = self.label_tooltip.map(|help| {
-            (
-                ElementId::Name(format!("{}-label-help", self.id).into()),
-                help,
-            )
-        });
         Field {
-            label_tooltip,
             description: self.description,
             label_hidden: self.label_hidden,
             disabled: self.disabled,
             optionality: Optionality::new(self.optional, self.required),
-            status: self.status.and_then(|status| status.attached(overlap)),
+            status: self.status.and_then(|status| match variant {
+                FieldStatusVariant::Attached => status.attached(overlap),
+                FieldStatusVariant::Detached => status.detached(),
+                FieldStatusVariant::Tooltip => None,
+            }),
             ..Field::new(self.label)
         }
         .render(control, cx)
@@ -230,15 +302,6 @@ macro_rules! field_setters {
                 self
             }
 
-            /// Help an info button after the label reveals on hover and
-            /// keyboard focus, and pins open on a press (Astryx's
-            /// `labelTooltip`). A hidden label hides it too.
-            #[must_use]
-            pub fn label_tooltip(mut self, help: impl Into<::gpui::SharedString>) -> Self {
-                self.field.label_tooltip = Some(help.into());
-                self
-            }
-
             /// Keep the label as the accessible name without drawing it (or the
             /// description).
             #[must_use]
@@ -262,31 +325,38 @@ macro_rules! field_setters {
                 self
             }
 
-            /// Focus the field when it first renders, as Astryx's
+            /// What the Return key of a touch keyboard says. It only labels
+            /// the key.
+            #[must_use]
+            pub fn enter_key_hint(mut self, hint: $crate::components::EnterKeyHint) -> Self {
+                self.field.traits.enter_key_hint = Some(hint);
+                self
+            }
+
+            /// When a touch keyboard capitalizes as you type. Unset, it
+            /// never does.
+            #[must_use]
+            pub fn auto_capitalize(
+                mut self,
+                capitalize: $crate::components::AutoCapitalize,
+            ) -> Self {
+                self.field.traits.auto_capitalize = Some(capitalize);
+                self
+            }
+
+            /// Whether the platform corrects words and offers suggestions as
+            /// you type. Unset, it does not.
+            #[must_use]
+            pub fn auto_correct(mut self, auto_correct: bool) -> Self {
+                self.field.traits.auto_correct = Some(auto_correct);
+                self
+            }
+
+            /// Take focus when the field first shows, as Astryx's
             /// `hasAutoFocus`.
             #[must_use]
-            pub fn auto_focus(mut self, auto_focus: bool) -> Self {
-                self.field.auto_focus = auto_focus;
-                self
-            }
-
-            /// Called when the field gains focus.
-            #[must_use]
-            pub fn on_focus(
-                mut self,
-                handler: impl Fn(&mut ::gpui::Window, &mut ::gpui::App) + 'static,
-            ) -> Self {
-                self.field.on_focus = Some(::std::rc::Rc::new(handler));
-                self
-            }
-
-            /// Called when the field loses focus.
-            #[must_use]
-            pub fn on_blur(
-                mut self,
-                handler: impl Fn(&mut ::gpui::Window, &mut ::gpui::App) + 'static,
-            ) -> Self {
-                self.field.on_blur = Some(::std::rc::Rc::new(handler));
+            pub fn autofocus(mut self, autofocus: bool) -> Self {
+                self.field.autofocus = autofocus;
                 self
             }
         }
@@ -295,7 +365,8 @@ macro_rules! field_setters {
 pub(super) use field_setters;
 /// The `gpui-base` editing states a field can keep.
 pub(super) trait Engine: EventEmitter<InputEvent> + Focusable + Sized + 'static {
-    fn create(window: &mut Window, cx: &mut Context<'_, Self>) -> Self;
+    /// A new engine; the keyboard traits are fixed once it exists.
+    fn create(traits: TextEntryTraits, window: &mut Window, cx: &mut Context<'_, Self>) -> Self;
     fn text(&self) -> SharedString;
     fn configure(&mut self, config: &EngineConfig, window: &mut Window, cx: &mut Context<'_, Self>);
     /// Settings that do not notify, so they can be set on every render.
@@ -310,9 +381,29 @@ fn accessibility(config: &EngineConfig, role: gpui::Role) -> InputAccessibility 
         .with_value_exposed(!config.masked)
 }
 
+/// Applies the traits that are set; gpui-base takes them only while
+/// building a state.
+macro_rules! with_traits {
+    ($state:expr, $traits:expr) => {{
+        let (state, traits) = ($state, $traits);
+        let state = match traits.enter_key_hint {
+            Some(hint) => state.input_action(hint.action()),
+            None => state,
+        };
+        let state = match traits.auto_capitalize {
+            Some(capitalize) => state.autocapitalize(capitalize.platform()),
+            None => state,
+        };
+        match traits.auto_correct {
+            Some(auto_correct) => state.autocorrect(auto_correct),
+            None => state,
+        }
+    }};
+}
+
 impl Engine for InputState {
-    fn create(window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
-        Self::new(window, cx)
+    fn create(traits: TextEntryTraits, window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
+        with_traits!(Self::new(window, cx), traits)
     }
 
     fn text(&self) -> SharedString {
@@ -349,8 +440,8 @@ impl Engine for InputState {
 }
 
 impl Engine for TextareaState {
-    fn create(window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
-        Self::new(window, cx)
+    fn create(traits: TextEntryTraits, window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
+        with_traits!(Self::new(window, cx), traits)
     }
 
     fn text(&self) -> SharedString {
@@ -385,9 +476,9 @@ pub(super) struct EditorSlot<E: Engine> {
     pub(super) editor: Entity<E>,
     handlers: Rc<RefCell<Handlers>>,
     applied: Option<EngineConfig>,
-    /// Whether the field has rendered once, so auto focus happens on mount
-    /// only.
-    mounted: bool,
+    traits: TextEntryTraits,
+    /// Whether the field has asked for focus for `autofocus` yet.
+    autofocused: bool,
     _events: Subscription,
 }
 
@@ -396,8 +487,8 @@ pub(super) struct EditorSlot<E: Engine> {
 pub(super) struct Handlers {
     pub(super) change: Option<ChangeHandler>,
     pub(super) enter: Option<EnterHandler>,
-    pub(super) focus: Option<FocusHandler>,
-    pub(super) blur: Option<FocusHandler>,
+    pub(super) focus: Option<FocusChangeHandler>,
+    pub(super) blur: Option<FocusChangeHandler>,
 }
 
 /// What one render asks of the engine.
@@ -407,13 +498,35 @@ pub(super) struct Sync {
     pub(super) paddings: Edges<Pixels>,
     pub(super) value: SharedString,
     pub(super) handlers: Handlers,
-    pub(super) auto_focus: bool,
+    pub(super) traits: TextEntryTraits,
+    pub(super) autofocus: bool,
 }
 
 impl<E: Engine> EditorSlot<E> {
-    pub(super) fn new(window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
-        let editor = cx.new(|cx| E::create(window, cx));
+    pub(super) fn new(
+        traits: TextEntryTraits,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) -> Self {
         let handlers: Rc<RefCell<Handlers>> = Rc::default();
+        let (editor, events) = Self::engine(traits, &handlers, window, cx);
+        Self {
+            editor,
+            handlers,
+            applied: None,
+            traits,
+            autofocused: false,
+            _events: events,
+        }
+    }
+
+    fn engine(
+        traits: TextEntryTraits,
+        handlers: &Rc<RefCell<Handlers>>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) -> (Entity<E>, Subscription) {
+        let editor = cx.new(|cx| E::create(traits, window, cx));
         let current = handlers.clone();
         let events = window.subscribe(&editor, cx, move |editor, event, window, cx| {
             // Cloned out first: a handler may re-render and swap them.
@@ -431,35 +544,47 @@ impl<E: Engine> EditorSlot<E> {
                         handler(window, cx);
                     }
                 }
-                InputEvent::Focus => {
-                    let handler = current.borrow().focus.clone();
-                    if let Some(handler) = handler {
-                        handler(window, cx);
-                    }
-                }
-                InputEvent::Blur => {
-                    let handler = current.borrow().blur.clone();
+                InputEvent::Focus | InputEvent::Blur => {
+                    let handler = if matches!(event, InputEvent::Focus) {
+                        current.borrow().focus.clone()
+                    } else {
+                        current.borrow().blur.clone()
+                    };
                     if let Some(handler) = handler {
                         handler(window, cx);
                     }
                 }
             }
         });
-        Self {
-            editor,
-            handlers,
-            applied: None,
-            mounted: false,
-            _events: events,
-        }
+        (editor, events)
     }
 
     pub(super) fn sync(&mut self, sync: Sync, window: &mut Window, cx: &mut Context<'_, Self>) {
         *self.handlers.borrow_mut() = sync.handlers;
+        if sync.traits != self.traits {
+            // gpui-base fixes the traits when it builds a state, so new ones
+            // take a new engine; the value and the focus carry over.
+            let focused = self.editor.read(cx).focus_handle(cx).is_focused(window);
+            let (editor, events) = Self::engine(sync.traits, &self.handlers, window, cx);
+            (self.editor, self._events) = (editor, events);
+            (self.traits, self.applied) = (sync.traits, None);
+            if focused {
+                self.focus_after_frame(window, cx);
+            }
+        }
+        if sync.autofocus && !self.autofocused {
+            self.focus_after_frame(window, cx);
+        }
+        self.autofocused |= sync.autofocus;
+
         let changed = self.applied.as_ref() != Some(&sync.config);
         let value = sync.value;
+        let mut style = sync.style;
+        if cx.has_global::<HiddenCaret>() {
+            style.caret = ink(Color::rgba(0));
+        }
         self.editor.update(cx, |state, cx| {
-            state.present(sync.style, sync.paddings);
+            state.present(style, sync.paddings);
             if changed {
                 state.configure(&sync.config, window, cx);
             }
@@ -473,11 +598,13 @@ impl<E: Engine> EditorSlot<E> {
         if changed {
             self.applied = Some(sync.config);
         }
-        if !std::mem::replace(&mut self.mounted, true) && sync.auto_focus {
-            // After the frame, so the field is in the focus tree.
-            let focus = self.editor.read(cx).focus_handle(cx);
-            window.defer(cx, move |window, cx| focus.focus(window, cx));
-        }
+    }
+
+    /// Focuses the engine once this frame is drawn: elements drawn before
+    /// the field have already reported this frame's focus.
+    fn focus_after_frame(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let handle = self.editor.read(cx).focus_handle(cx);
+        window.defer(cx, move |window, cx| window.focus(&handle, cx));
     }
 }
 
@@ -489,6 +616,16 @@ pub(super) fn ink(color: Color) -> Hsla {
         color.a = f32::MIN_POSITIVE;
     }
     color
+}
+
+/// A control's text size and line height from `style`, its weight left to
+/// the parent: Astryx's reset gives form controls `font: inherit`, so a
+/// field in a table header is as bold as the header.
+pub(super) fn control_type<S: gpui::Styled>(mut this: S, style: &astryx_tokens::TypeStyle) -> S {
+    let text = this.text_style();
+    text.font_size = Some(px(style.size).into());
+    text.line_height = Some(px(style.line_height()).into());
+    this
 }
 
 /// The engine colors of a field's text, from `t`.
@@ -621,4 +758,50 @@ pub(super) fn status_icon(
         .flex_none()
         .when(disabled, |this| this.opacity(0.5))
         .child(icon(glyph.of(icons), size, color.hsla()))
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TextInputConfiguration;
+
+    use super::*;
+
+    #[test]
+    fn traits_map_onto_the_platforms() {
+        assert_eq!(EnterKeyHint::Previous.action(), TextInputAction::Previous);
+        assert_eq!(AutoCapitalize::Off.platform(), Autocapitalize::None);
+        assert_eq!(AutoCapitalize::On.platform(), Autocapitalize::Sentences);
+        assert_eq!(AutoCapitalize::Words.platform(), Autocapitalize::Words);
+    }
+
+    #[gpui::test]
+    fn the_engine_carries_the_traits(cx: &mut gpui::TestAppContext) {
+        let traits = TextEntryTraits {
+            enter_key_hint: Some(EnterKeyHint::Search),
+            auto_capitalize: Some(AutoCapitalize::Words),
+            auto_correct: Some(true),
+        };
+        let (_, cx) = cx.add_window_view(|_, _| gpui::Empty);
+        let configuration = |traits, cx: &mut gpui::VisualTestContext| {
+            cx.update(|window, cx| {
+                let slot = cx.new(|cx| EditorSlot::<TextareaState>::new(traits, window, cx));
+                slot.read(cx).editor.read(cx).text_input_configuration()
+            })
+        };
+        assert_eq!(
+            configuration(traits, cx),
+            TextInputConfiguration {
+                autocorrect: true,
+                autocapitalize: Autocapitalize::Words,
+                suggestions: true,
+                input_action: TextInputAction::Search,
+            }
+        );
+        // Unset traits keep the engine's defaults: a multi-line field's
+        // key breaks the line.
+        assert_eq!(
+            configuration(TextEntryTraits::default(), cx).input_action,
+            TextInputAction::Enter
+        );
+    }
 }

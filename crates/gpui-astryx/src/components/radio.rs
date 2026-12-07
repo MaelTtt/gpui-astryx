@@ -11,10 +11,11 @@ use super::{
     AstryxValue as _, ControlSize,
     field::{Field, supporting_text},
     focus::{ControlFocus, hover_group},
-    indicator::{IndicatorColors, faded_mark, with_press_overlay},
+    indicator::{IndicatorColors, with_press_overlay},
 };
 use crate::{
     AstryxStyled as _,
+    fade::Fade,
     scope::scoped_tokens,
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -58,10 +59,6 @@ impl RadioListItem {
 
 /// An Astryx radio group: a group label and one radio per option, of which
 /// at most one is selected.
-///
-/// The group is one Tab stop, on the selected option (or the first enabled
-/// one); the arrow keys move to the next or previous enabled option, wrap
-/// around, and select it.
 ///
 /// Controlled: `on_change` reports the value of the option picked; store it
 /// and pass it back through [`RadioList::value`] on the next render.
@@ -208,7 +205,15 @@ impl RenderOnce for RadioList {
                     .when_some(on_change, |this, on_change| {
                         this.on_change(move |_, _, window, cx| on_change(&value, window, cx))
                     })
-                    .child(indicator(self.size, checked, disabled, &focus, group, cx))
+                    .child(indicator(
+                        self.size,
+                        checked,
+                        disabled,
+                        disabled.then(|| Fade::new(0.5, cx)),
+                        Some(&focus),
+                        group,
+                        cx,
+                    ))
                     // Astryx's `Item` content: the label in body type, the
                     // description in supporting type, faded together when
                     // disabled.
@@ -256,12 +261,13 @@ impl RenderOnce for RadioList {
 }
 
 /// Astryx's `RadioIndicator`: a circle, filled with the accent and holding a
-/// dot when checked.
-fn indicator(
+/// dot when checked, ringed while `focus` shows a ring.
+pub(crate) fn indicator(
     size: ControlSize,
     checked: bool,
     disabled: bool,
-    focus: &ControlFocus,
+    fade: Option<Fade>,
+    focus: Option<&ControlFocus>,
     group: SharedString,
     cx: &App,
 ) -> Div {
@@ -275,13 +281,9 @@ fn indicator(
         ControlSize::Md => (24.0, 10.0),
     };
     let colors = IndicatorColors::new(checked, disabled, c);
-    let dot_color = if disabled {
-        faded_mark(c.on_accent, colors.fill(), cx)
-    } else {
-        c.on_accent.hsla()
-    };
     let border_width = t.size.border_width;
     let radius = side / 2.0;
+    let dot_color = fade.map_or(c.on_accent, |fade| fade.color(c.on_accent));
 
     div()
         .relative()
@@ -292,11 +294,18 @@ fn indicator(
         .size(px(side))
         .rounded(px(radius))
         .border(px(border_width))
-        .map(|this| colors.paint(this, disabled, radius, border_width, group.clone()))
+        .map(|this| colors.paint(this, fade, radius, border_width, group.clone()))
         .when(checked, |this| {
-            this.child(div().size(px(dot)).rounded(px(dot / 2.0)).bg(dot_color))
+            this.child(
+                div()
+                    .size(px(dot))
+                    .rounded(px(dot / 2.0))
+                    .bg(dot_color.hsla()),
+            )
         })
-        .children(focus.ring(t, t.focus.outline_color, radius, border_width))
+        .children(
+            focus.and_then(|focus| focus.ring(t, t.focus.outline_color, radius, border_width)),
+        )
         .map(|this| with_press_overlay(this, disabled, group, c.overlay_pressed, radius))
 }
 

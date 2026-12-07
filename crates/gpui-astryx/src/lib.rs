@@ -43,6 +43,8 @@ pub extern crate gpui_kit as gpui;
 
 pub mod components;
 mod container;
+mod fade;
+pub mod i18n;
 mod scope;
 mod styled;
 pub mod theme;
@@ -53,14 +55,35 @@ pub use gpui_kit::*;
 pub use astryx_tokens as tokens;
 
 pub use components::{
-    AstryxValue, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus, Button, ButtonVariant,
-    Card, CardVariant, Checkbox, ControlSize, Divider, DividerVariant, ElementSize, Elevation,
-    Heading, InputStatus, InputStatusType, ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem,
-    ListStyle, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarMark,
-    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Spinner, SpinnerShade, SpinnerSize, Switch, Tab, TabList,
-    TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
-    TooltipPlacement,
+    AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow, AvatarShape, AvatarSize,
+    AvatarStatusDot, AvatarStatusDotVariant, Badge, BadgeVariant, Banner, BannerContainer,
+    BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, Collapsible,
+    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
+    ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant,
+    Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
+    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
+    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
+    FieldStatusVariant, HStack, Heading, IconButton, InputStatus, InputStatusType, ItemAlign, Kbd,
+    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Link, List,
+    ListDensity, ListEdge, ListItem, ListStyle, NumberInput, NumberInputEntryError, PageRangeItem,
+    Pagination, PaginationSize, PaginationVariant, PillPlacement, Popover, PopoverAlignment,
+    PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, ReorderMove,
+    Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition, Section,
+    SectionDivider, SectionVariant, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    Selector, SelectorDivider, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
+    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
+    SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
+    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, Switch, Tab,
+    TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableColumnOption, TableColumnSettings, TableDensity,
+    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader,
+    TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
+    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortDirection,
+    TableSortEntry, TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea,
+    TextColor, TextInput, TextRole, TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack,
+    page_range, paginate,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};
@@ -74,7 +97,7 @@ pub fn init(cx: &mut App) {
     gpui_kit::base::init(cx);
     scope::init(cx);
     theme::init(cx);
-    components::init_tooltips(cx);
+    components::init(cx);
 }
 
 /// Open a window whose content follows the Astryx theme.

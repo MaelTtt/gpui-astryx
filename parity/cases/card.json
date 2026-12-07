@@ -65,6 +65,70 @@
           "children": {"component": "Text", "props": {"display": "block"}, "children": "Inner"}
         }
       ]
+    },
+    {
+      "name": "tab-list-full-bleed",
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "activity", "isFullBleed": true, "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-full-bleed-overflow",
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "security", "isFullBleed": true, "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+          {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+          {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+          {"component": "Tab", "props": {"label": "Integrations", "value": "integrations"}},
+          {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+          {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+        ]
+      }
+    },
+    {
+      "name": "section-bleed",
+      "props": {"width": 260},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Above"},
+        {"component": "Section", "props": {"variant": "muted", "dividers": ["top", "bottom"]}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Muted section"}},
+        {"component": "Text", "props": {"display": "block"}, "children": "Below"}
+      ]
+    },
+    {
+      "name": "section-edges",
+      "props": {"width": 260, "variant": "muted"},
+      "children": [
+        {"component": "Section", "props": {}, "children": {"component": "Text", "props": {"display": "block"}, "children": "First section"}},
+        {"component": "Section", "props": {"variant": "transparent", "dividers": ["top"]}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Last section"}}
+      ]
+    },
+    {
+      "name": "toolbar",
+      "props": {"width": 300},
+      "children": [
+        {
+          "component": "Toolbar",
+          "props": {
+            "label": "Card actions",
+            "dividers": ["bottom"],
+            "startContent": {"component": "Button", "props": {"label": "Back", "variant": "ghost"}},
+            "endContent": {"component": "Button", "props": {"label": "Edit", "variant": "ghost"}}
+          }
+        },
+        {"component": "Text", "props": {"display": "block"}, "children": "Card body"}
+      ]
     }
   ]
 }

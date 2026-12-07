@@ -1,12 +1,16 @@
 use astryx_tokens::{Component, Property, Tokens};
 use gpui::{
-    App, Div, ElementId, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _,
-    div, prelude::FluentBuilder as _, px,
+    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
-use super::{AstryxValue as _, InputStatusType, info_tip::InfoTip};
+use super::{
+    AstryxValue as _, Button, ButtonVariant, ElementSize, InputStatusType, astryx_values,
+    icon::{Glyph, current_color_icon, icon},
+};
 use crate::{
     AstryxStyled as _,
+    i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -31,15 +35,75 @@ impl Optionality {
         }
     }
 
-    /// Astryx's English `@astryx.field.optional` and `.required` strings.
-    fn text(self) -> Option<&'static str> {
-        match self {
-            Self::Unmarked => None,
-            Self::Optional => Some("Optional"),
-            Self::Required => Some("Required"),
-        }
+    /// Astryx's `@astryx.field.optional` and `.required` messages.
+    fn text(self, cx: &App) -> Option<SharedString> {
+        let key = match self {
+            Self::Unmarked => return None,
+            Self::Optional => "@astryx.field.optional",
+            Self::Required => "@astryx.field.required",
+        };
+        Some(translate(cx, key, &[]))
     }
 }
+
+/// Astryx's `InputClearButton` height (`Field/InputClearButton.tsx`).
+pub(crate) const CLEAR_BUTTON_HEIGHT: f32 = 20.0;
+
+/// Astryx's `InputClearButton`: a small ghost button with the close glyph
+/// that empties a field, named by `label`. A press on it does not reach
+/// the field's frame; `on_clear` runs on its click, and should give the
+/// field its focus back.
+pub(crate) fn clear_button(
+    id: ElementId,
+    label: SharedString,
+    on_clear: impl Fn(&mut Window, &mut App) + 'static,
+    t: &Tokens,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let rem = f32::from(window.rem_size());
+    let icons = &cx.theme().astryx().icons;
+    let close = icon(Glyph::Close.of(icons), rem, t.color.icon_secondary.hsla());
+    let tooltip = translate(cx, "@astryx.inputClearButton.tooltip", &[]);
+    // A press stays out of the field's frame, which would take focus on it,
+    // as Astryx's `preventDefault` on `mousedown` keeps focus where it is.
+    div()
+        .flex()
+        .flex_none()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(
+            Button::new(id, label)
+                .variant(ButtonVariant::Ghost)
+                .size(ElementSize::Sm)
+                .icon_only(true)
+                .icon(close)
+                .tooltip(tooltip)
+                .w(px(CLEAR_BUTTON_HEIGHT))
+                .h(px(CLEAR_BUTTON_HEIGHT))
+                .on_click(move |_, window, cx| {
+                    cx.stop_propagation();
+                    on_clear(window, cx);
+                }),
+        )
+        .into_any_element()
+}
+/// How a field's status message is shown.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum FieldStatusVariant {
+    /// Overlaps the lower corners of a bordered input.
+    #[default]
+    Attached,
+    /// Separate rounded box with a leading status icon below the control.
+    Detached,
+    /// Message is exposed in a tooltip on the control's status icon.
+    Tooltip,
+}
+
+astryx_values!(FieldStatusVariant {
+    Attached => "attached",
+    Detached => "detached",
+    Tooltip => "tooltip",
+});
 
 /// A status message attached under a bordered control, as Astryx's
 /// `FieldStatus` with `variant="attached"` draws it.
@@ -51,8 +115,17 @@ pub(crate) struct AttachedStatus {
     pub overlap: f32,
 }
 
+/// Either an attached or detached `FieldStatus` box.
+pub(crate) enum FieldStatusBox {
+    Attached(AttachedStatus),
+    Detached {
+        status: InputStatusType,
+        message: SharedString,
+    },
+}
+
 /// Astryx's `Field`: a label, and an optional description under it, above a
-/// control, with an optional status message attached under the control. With
+/// control, with an optional status message under the control. With
 /// `label_hidden` only the control (and status) is drawn; the caller keeps
 /// the label as the control's accessible name.
 pub(crate) struct Field {
@@ -61,10 +134,7 @@ pub(crate) struct Field {
     pub label_hidden: bool,
     pub disabled: bool,
     pub optionality: Optionality,
-    pub status: Option<AttachedStatus>,
-    /// Help an info button after the label reveals (`labelTooltip`), with
-    /// the button's id.
-    pub label_tooltip: Option<(ElementId, SharedString)>,
+    pub status: Option<FieldStatusBox>,
 }
 
 impl Field {
@@ -76,34 +146,29 @@ impl Field {
             disabled: false,
             optionality: Optionality::Unmarked,
             status: None,
-            label_tooltip: None,
         }
     }
 
     pub(crate) fn render(self, control: impl IntoElement, cx: &App) -> Div {
         let t = cx.tokens();
-        let control = match self.status {
-            None => control.into_any_element(),
+        let (control, detached) = match self.status {
+            None => (control.into_any_element(), None),
             // The message box comes first so the control paints over the
             // part it reaches behind; the reversed column still shows it
             // below.
-            Some(status) => div()
-                .flex()
-                .flex_col_reverse()
-                .child(attached_status(status, cx))
-                .child(control)
-                .into_any_element(),
-        };
-        let label = self.label;
-        // `FieldLabel`'s row: the label, then its info button.
-        let label_row = |row: Div| match self.label_tooltip {
-            None => row,
-            Some((id, help)) => div()
-                .flex()
-                .items_center()
-                .gap(px(t.space.s1))
-                .child(row)
-                .child(InfoTip::new(id, help, format!("About {label}"))),
+            Some(FieldStatusBox::Attached(status)) => (
+                div()
+                    .flex()
+                    .flex_col_reverse()
+                    .child(attached_status(status, cx))
+                    .child(control)
+                    .into_any_element(),
+                None,
+            ),
+            Some(FieldStatusBox::Detached { status, message }) => (
+                control.into_any_element(),
+                Some(detached_status(status, message, cx)),
+            ),
         };
         div()
             .flex()
@@ -114,18 +179,19 @@ impl Field {
                     div()
                         .flex()
                         .flex_col()
-                        .child(label_row(marked_field_label(
-                            label.clone(),
+                        .child(marked_field_label(
+                            self.label,
                             self.disabled,
                             self.optionality,
                             cx,
-                        )))
+                        ))
                         .when_some(self.description, |this, description| {
                             this.child(supporting_text(description, t, cx))
                         }),
                 )
             })
             .child(control)
+            .children(detached)
     }
 }
 
@@ -157,7 +223,7 @@ fn marked_field_label(
         .type_style(&t.text.label)
         .font_weight(FontWeight(t.font.weight.semibold))
         .text_color(color.hsla())
-        .map(|this| match optionality.text() {
+        .map(|this| match optionality.text(cx) {
             None => this.child(label),
             // Astryx's label is a flex row; its marker span starts with
             // " ∙ ", whose leading space collapses at the start of the span.
@@ -218,4 +284,50 @@ fn attached_status(status: AttachedStatus, cx: &App) -> Div {
         .type_style(&t.text.supporting)
         .font_weight(FontWeight(t.font.weight.normal))
         .child(status.message)
+}
+
+fn detached_status(status: InputStatusType, message: SharedString, cx: &App) -> Div {
+    let t = cx.tokens();
+    let c = &t.color;
+    let (fill, on_fill, glyph) = match status {
+        InputStatusType::Warning => (c.warning_muted, c.on_warning_muted, Glyph::Warning),
+        InputStatusType::Error => (c.error_muted, c.on_error_muted, Glyph::Error),
+        InputStatusType::Success => (c.success_muted, c.on_success_muted, Glyph::Success),
+    };
+    let props = [("type", status.astryx_name()), ("variant", "detached")];
+    let themed = t.component(Component::FieldStatus, &props);
+    let on_fill = themed.color(Property::Color, on_fill).unwrap_or(on_fill);
+    let fill = themed
+        .color(Property::BackgroundColor, on_fill)
+        .unwrap_or(fill);
+    let icon_props = [("type", status.astryx_name())];
+    let icon_themed = t.component(Component::FieldStatusIcon, &icon_props);
+    let icon_color = icon_themed
+        .color(Property::Color, on_fill)
+        .unwrap_or(on_fill);
+    let icon_size = icon_themed.length(Property::FontSize).unwrap_or(16.0);
+    let icons = &cx.theme().astryx().icons;
+    div()
+        .mt(px(t.space.s1))
+        .py(px(t.space.s2))
+        .px(px(t.space.s2))
+        .rounded(px(t.radius.element))
+        .bg(fill.hsla())
+        .text_color(on_fill.hsla())
+        .font_stack(cx.theme().body_font())
+        .type_style(&t.text.supporting)
+        .font_weight(FontWeight(t.font.weight.normal))
+        .flex()
+        .items_start()
+        .gap(px(t.space.s1))
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .h(px(t.text.supporting.line_height()))
+                .text_color(icon_color.hsla())
+                .child(current_color_icon(glyph.of(icons), icon_size, 0.0)),
+        )
+        .child(div().flex_1().min_w_0().child(message))
 }

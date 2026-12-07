@@ -1,0 +1,27 @@
+{
+  "component": "Link",
+  "cases": [
+    {"name": "default", "props": {"href": "/docs"}, "children": "Documentation"},
+    {"name": "primary", "props": {"href": "/docs", "color": "primary"}, "children": "Documentation"},
+    {"name": "secondary", "props": {"href": "/settings", "color": "secondary"}, "children": "Settings"},
+    {"name": "disabled-color", "props": {"href": "/docs", "color": "disabled"}, "children": "Documentation"},
+    {"name": "placeholder", "props": {"href": "/docs", "color": "placeholder"}, "children": "Documentation"},
+    {"name": "inherit", "props": {"href": "/docs", "color": "inherit"}, "children": "Documentation"},
+    {"name": "underline", "props": {"href": "/privacy", "hasUnderline": true}, "children": "Privacy Policy"},
+    {"name": "hover", "state": "hover", "props": {"href": "/docs"}, "children": "Documentation"},
+    {"name": "hover-secondary", "state": "hover", "props": {"href": "/docs", "color": "secondary"}, "children": "Documentation"},
+    {"name": "pressed", "state": "pressed", "props": {"href": "/docs"}, "children": "Documentation"},
+    {"name": "focus", "state": "focus", "props": {"href": "/docs"}, "children": "Documentation"},
+    {"name": "disabled", "props": {"href": "/docs", "isDisabled": true}, "children": "Documentation"},
+    {"name": "external", "props": {"href": "https://github.com", "isExternalLink": true}, "children": "GitHub"},
+    {"name": "external-label", "props": {"href": "https://github.com", "isExternalLink": true, "newTabLabel": "(new tab)"}, "children": "GitHub"},
+    {"name": "button", "props": {"onClick": true}, "children": "Show more"},
+    {"name": "button-hover", "state": "hover", "props": {"onClick": true}, "children": "Show more"},
+    {"name": "large", "props": {"href": "/docs", "type": "large"}, "children": "Documentation"},
+    {"name": "supporting", "props": {"href": "/docs", "type": "supporting"}, "children": "Documentation"},
+    {"name": "bold", "props": {"href": "/docs", "weight": "bold"}, "children": "Documentation"},
+    {"name": "standalone-inherit", "props": {"href": "/docs", "isStandalone": true, "type": "inherit"}, "children": "Documentation"},
+    {"name": "label", "props": {"href": "/home", "label": "Go home"}, "children": "Home"},
+    {"name": "tooltip", "props": {"href": "/docs", "tooltip": "Read the documentation"}, "children": "Documentation"}
+  ]
+}

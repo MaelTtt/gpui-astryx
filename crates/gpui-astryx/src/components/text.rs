@@ -1,7 +1,7 @@
 use astryx_tokens::{Component, ComponentStyle, Property, Tokens, TypeStyle};
 use gpui::{
-    App, FontWeight, IntoElement, ParentElement as _, Refineable as _, RenderOnce, SharedString,
-    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
+    AnyElement, App, FontWeight, IntoElement, ParentElement as _, Refineable as _, RenderOnce,
+    SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
 };
 
 use crate::{
@@ -9,6 +9,26 @@ use crate::{
     components::{AstryxValue as _, astryx_values},
     theme::{ActiveTheme as _, ColorExt as _, FontStack, Theme},
 };
+
+/// The words an element shows, when it is plain text: a string, a [`Text`]
+/// or a [`Heading`]. Components name themselves for assistive technology
+/// with it where Astryx points `aria-labelledby` at such an element, which
+/// GPUI's accessibility tree cannot.
+pub(crate) fn plain_text(element: &dyn std::any::Any) -> Option<SharedString> {
+    if let Some(text) = element.downcast_ref::<SharedString>() {
+        Some(text.clone())
+    } else if let Some(text) = element.downcast_ref::<&'static str>() {
+        Some(SharedString::new_static(text))
+    } else if let Some(text) = element.downcast_ref::<String>() {
+        Some(text.clone().into())
+    } else if let Some(text) = element.downcast_ref::<Text>() {
+        Some(text.content.clone())
+    } else {
+        element
+            .downcast_ref::<Heading>()
+            .map(|heading| heading.content.clone())
+    }
+}
 
 /// The role of a run of [`Text`], each with its own Astryx type style.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -61,6 +81,29 @@ pub enum TextColor {
 
 astryx_values!(TextColor { Primary => "primary", Secondary => "secondary", Disabled => "disabled", Accent => "accent", Placeholder => "placeholder", Inherit => "inherit" });
 
+/// A font weight by Astryx's `TextWeight` name, read from the theme.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TextWeight {
+    Normal,
+    Medium,
+    Semibold,
+    Bold,
+}
+
+astryx_values!(TextWeight { Normal => "normal", Medium => "medium", Semibold => "semibold", Bold => "bold" });
+
+impl TextWeight {
+    pub(crate) fn of(self, t: &Tokens) -> FontWeight {
+        let w = &t.font.weight;
+        FontWeight(match self {
+            Self::Normal => w.normal,
+            Self::Medium => w.medium,
+            Self::Semibold => w.semibold,
+            Self::Bold => w.bold,
+        })
+    }
+}
+
 /// A type style with a theme's `text` or `heading` rule applied: its font
 /// family, size, weight and line height.
 fn themed_type(
@@ -88,7 +131,12 @@ pub struct Text {
     /// `None` for the role's default color.
     color: Option<TextColor>,
     weight: Option<FontWeight>,
+    /// Astryx's `size` override: its name, which a theme rule reads, and
+    /// the font size it sets.
+    size: Option<(&'static str, f32)>,
     style: StyleRefinement,
+    /// Drawn over the text in its style, as a link's underline.
+    overlay: Option<AnyElement>,
 }
 
 impl Text {
@@ -99,8 +147,19 @@ impl Text {
             role: TextRole::Body,
             color: None,
             weight: None,
+            size: None,
             style: StyleRefinement::default(),
+            overlay: None,
         }
+    }
+
+    /// Astryx's `size` prop: the font size named `name` (`"sm"`,
+    /// `--font-size-sm`) over the role's and a theme's, keeping the line
+    /// height.
+    #[must_use]
+    pub(crate) fn size(mut self, name: &'static str, size: f32) -> Self {
+        self.size = Some((name, size));
+        self
     }
 
     #[must_use]
@@ -114,6 +173,13 @@ impl Text {
     #[must_use]
     pub fn color(mut self, color: TextColor) -> Self {
         self.color = Some(color);
+        self
+    }
+
+    /// An element laid over the text, which paints in the text's style.
+    #[must_use]
+    pub(crate) fn overlay(mut self, overlay: AnyElement) -> Self {
+        self.overlay = Some(overlay);
         self
     }
 
@@ -145,15 +211,23 @@ impl RenderOnce for Text {
             TextRole::Inherit => TextColor::Inherit,
             _ => TextColor::Primary,
         });
-        let props = [
+        let mut props = vec![
             ("type", self.role.astryx_name()),
             ("color", color.astryx_name()),
         ];
+        if let Some((name, _)) = self.size {
+            props.push(("size", name));
+        }
         let themed = t.component(Component::Text, &props);
-        let typed = self
-            .role
-            .style(t)
-            .map(|base| themed_type(&themed, theme, font, base));
+        // An explicit size outranks a theme's `text` rule for the type, as
+        // on Astryx web; the rule's line height stays.
+        let typed = self.role.style(t).map(|base| {
+            let (font, type_style) = themed_type(&themed, theme, font, base);
+            match self.size {
+                Some((_, size)) => (font, TypeStyle { size, ..type_style }),
+                None => (font, type_style),
+            }
+        });
         let color = match color {
             TextColor::Primary => Some(t.color.text_primary),
             TextColor::Secondary | TextColor::Placeholder => Some(t.color.text_secondary),
@@ -169,6 +243,7 @@ impl RenderOnce for Text {
             .when_some(self.weight, |this, weight| this.font_weight(weight))
             .when_some(color, |this, color| this.text_color(color.hsla()))
             .child(self.content)
+            .when_some(self.overlay, |this, overlay| this.relative().child(overlay))
             .map(|mut this| {
                 this.style().refine(&style);
                 this
@@ -242,6 +317,21 @@ mod tests {
         assert_eq!(text.role, TextRole::Code);
         assert_eq!(text.color, Some(TextColor::Secondary));
         assert_eq!(text.weight, Some(FontWeight::BOLD));
+    }
+
+    #[test]
+    fn plain_text_reads_strings_text_and_headings() {
+        assert_eq!(plain_text(&"Recent").as_deref(), Some("Recent"));
+        assert_eq!(
+            plain_text(&String::from("Recent")).as_deref(),
+            Some("Recent")
+        );
+        assert_eq!(plain_text(&Text::new("Recent")).as_deref(), Some("Recent"));
+        assert_eq!(
+            plain_text(&Heading::new(3, "Recent")).as_deref(),
+            Some("Recent")
+        );
+        assert_eq!(plain_text(&div()), None);
     }
 
     #[test]

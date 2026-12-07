@@ -117,6 +117,11 @@
          "startContent": {"component": "Kbd", "props": {"keys": "k"}}}},
        {"component": "ListItem", "props": {"label": "Settings", "align": "first-line"}}
      ]},
+    {"name": "truncate-at-spaces", "props": {"style": {"width": 160}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "a b c d e f g h i j k l m n o p q r s t", "description": "a, b, c, d, e, f, g, h, i, j, k, l, m"}},
+       {"component": "ListItem", "props": {"label": "ab cd ef gh ij kl mn op qr st uv", "description": "ab. cd. ef. gh. ij. kl. mn. op. qr."}}
+     ]},
     {"name": "truncate", "props": {"style": {"width": 160}},
      "children": [
        {"component": "ListItem", "props": {"label": "Quarterly planning notes", "description": "Shared with all collaborators"}}
@@ -178,6 +183,70 @@
      "children": [
        {"component": "ListItem", "props": {"label": "Profile", "href": "#"}},
        {"component": "ListItem", "props": {"label": "Billing", "href": "#"}}
+     ]},
+    {"name": "reorder", "props": {"reorderable": {}, "style": {"width": 280}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Milk", "description": "2 liters", "itemKey": "milk"}},
+       {"component": "ListItem", "props": {"label": "Eggs", "itemKey": "eggs"}},
+       {"component": "ListItem", "props": {"label": "Bread", "itemKey": "bread"}}
+     ]},
+    {"name": "reorder-compact-dividers", "props": {"reorderable": {}, "density": "compact", "hasDividers": true, "style": {"width": 240}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Inbox", "description": "12 unread", "itemKey": "inbox"}},
+       {"component": "ListItem", "props": {"label": "Drafts", "itemKey": "drafts"}}
+     ]},
+    {"name": "reorder-spacious-content", "props": {"reorderable": {}, "density": "spacious", "style": {"width": 280}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Search", "description": "Find anything", "itemKey": "search",
+         "startContent": {"component": "Kbd", "props": {"keys": "mod+k"}},
+         "endContent": {"component": "Badge", "props": {"label": "New", "variant": "info"}}}},
+       {"component": "ListItem", "props": {"label": "Settings", "itemKey": "settings",
+         "endContent": {"component": "Badge", "props": {"label": "3", "variant": "error"}}}}
+     ]},
+    {"name": "reorder-flush", "props": {"reorderable": {}, "edge": "flush", "style": {"width": 240}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Solstice mug", "description": "Ceramic, 12 oz", "itemKey": "mug"}},
+       {"component": "ListItem", "props": {"label": "Tea towel", "itemKey": "towel"}}
+     ]},
+    {"name": "reorder-align", "props": {"reorderable": {}, "style": {"width": 280}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Search", "description": "Find anything", "align": "start", "itemKey": "a"}},
+       {"component": "ListItem", "props": {"label": "Notes", "description": "Your drafts", "align": "first-line", "itemKey": "b"}},
+       {"component": "ListItem", "props": {"label": "Search", "description": "Find anything", "align": "first-line", "itemKey": "c",
+         "endContent": {"component": "Badge", "props": {"label": "New"}}}}
+     ]},
+    {"name": "reorder-disabled", "props": {"reorderable": {}, "style": {"width": 240}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Inbox", "itemKey": "inbox"}},
+       {"component": "ListItem", "props": {"label": "Archive", "isDisabled": true, "itemKey": "archive"}}
+     ]},
+    {"name": "reorder-fixed", "props": {"reorderable": {"fixedKeys": ["pinned"]}, "style": {"width": 240}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Pinned", "itemKey": "pinned"}},
+       {"component": "ListItem", "props": {"label": "Loose"}},
+       {"component": "ListItem", "props": {"label": "Milk", "itemKey": "milk"}}
+     ]},
+    {"name": "reorder-links", "props": {"reorderable": {}, "style": {"width": 240}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Profile", "href": "#", "itemKey": "profile"}},
+       {"component": "ListItem", "props": {"label": "Billing", "href": "#", "isSelected": true, "itemKey": "billing"}}
+     ]},
+    {"name": "reorder-pressed", "props": {"reorderable": {}, "style": {"width": 240}}, "state": "pressed", "pointer": [226, 18],
+     "children": [
+       {"component": "ListItem", "props": {"label": "Profile", "href": "#", "itemKey": "profile"}},
+       {"component": "ListItem", "props": {"label": "Billing", "href": "#", "itemKey": "billing"}}
+     ]},
+    {"name": "reorder-focus", "props": {"reorderable": {}, "style": {"width": 240}}, "state": "focus",
+     "children": [
+       {"component": "ListItem", "props": {"label": "Milk", "itemKey": "milk"}},
+       {"component": "ListItem", "props": {"label": "Eggs", "itemKey": "eggs"}}
+     ]},
+    {"name": "reorder-mode", "overlay": true, "props": {"reorderable": {}, "style": {"width": 240}}, "state": "focus", "keys": ["Enter"],
+     "fuzzy": {"pixels": 2, "maxDelta": 33, "rect": [218, 80, 48, 24], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so only GPUI's shaft clears the half-contrast ink threshold, and in chocolate a few shaft pixels differ"},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Pinned"}},
+       {"component": "ListItem", "props": {"label": "Milk", "itemKey": "milk"}},
+       {"component": "ListItem", "props": {"label": "Eggs", "itemKey": "eggs"}}
      ]}
   ]
 }

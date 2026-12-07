@@ -11,9 +11,9 @@ use crate::cases;
 /// Props a case sets that Astryx does not document, and why.
 const UNDOCUMENTED: &[(&str, &str, &str)] = &[
     (
-        "Banner",
-        "role",
-        "Banner.tsx reads it from the HTML props it passes on: `role=\"alert\"` moves the alert role to the message",
+        "ResizeHandle",
+        "position",
+        "ResizeHandle.tsx takes it and Resizable.doc.mjs describes it; the contract omits it",
     ),
     (
         "Banner",
@@ -21,9 +21,34 @@ const UNDOCUMENTED: &[(&str, &str, &str)] = &[
         "a case widens the banner as a page would; Astryx passes it to the frame",
     ),
     (
+        "Toolbar",
+        "style",
+        "a case widens the toolbar as a page would; Astryx passes it to the section",
+    ),
+    (
+        "TableSelectionToolbar",
+        "style",
+        "a case widens the toolbar as a page would; Astryx passes it to the Toolbar",
+    ),
+    (
+        "TableSelectionToolbar",
+        "centerContent",
+        "its props extend Toolbar's and pass it through; the contract lists only its own",
+    ),
+    (
+        "TableSelectionToolbar",
+        "dividers",
+        "its props extend Toolbar's and pass it through; the contract lists only its own",
+    ),
+    (
         "List",
         "style",
         "a case widens the list as a page would; Astryx passes it to the list",
+    ),
+    (
+        "Layout",
+        "style",
+        "a case sizes the layout as a page would; Astryx passes it to the root",
     ),
     (
         "Divider",
@@ -31,9 +56,29 @@ const UNDOCUMENTED: &[(&str, &str, &str)] = &[
         "a case sizes the divider as a page would; Astryx passes it to the element",
     ),
     (
+        "SideNav",
+        "style",
+        "a case sizes the sidebar height as a page would; Astryx passes it to the root",
+    ),
+    (
         "Tab",
         "aria-disabled",
         "Astryx's Tab has no disabled prop; it disables a tab whose passed-on aria-disabled is true",
+    ),
+    (
+        "TableRow",
+        "isHeaderRow",
+        "marks a row in TableHeader in children mode; accepted on Astryx's TableRow props without being listed in its doc",
+    ),
+    (
+        "TableCell",
+        "colSpan",
+        "standard HTML <td> attribute forwarded by Astryx's TableCell without repeating it in its doc",
+    ),
+    (
+        "TableHeaderCell",
+        "colSpan",
+        "standard HTML <th> attribute forwarded by Astryx's TableHeaderCell without repeating it in its doc",
     ),
 ];
 
@@ -135,4 +180,76 @@ fn readme_coverage_is_current() {
             );
         }
     }
+}
+
+/// Every `(component, prop)` some case sets, nested components included.
+fn exercised(repo: &std::path::Path) -> std::collections::BTreeSet<(String, String)> {
+    type Seen = std::collections::BTreeSet<(String, String)>;
+    /// Components nested anywhere in `value`: children, or element props.
+    fn nested(value: &Value, out: &mut Seen) {
+        match value {
+            Value::Array(list) => list.iter().for_each(|v| nested(v, out)),
+            Value::Object(map) => match map.get("component").and_then(Value::as_str) {
+                Some(name) => walk(name, value, out),
+                None => map.values().for_each(|v| nested(v, out)),
+            },
+            _ => {}
+        }
+    }
+    /// `Selector`'s option objects, in its `options` or a section's.
+    fn options(value: &Value, out: &mut Seen) {
+        for option in value.as_array().into_iter().flatten() {
+            if option["type"] == "section" {
+                options(&option["options"], out);
+            } else if let Some(fields) = option.as_object() {
+                for field in fields.keys() {
+                    out.insert(("SelectorOption".to_owned(), field.clone()));
+                }
+            }
+        }
+    }
+    fn walk(component: &str, node: &Value, out: &mut Seen) {
+        for (prop, value) in node["props"].as_object().into_iter().flatten() {
+            out.insert((component.to_owned(), prop.clone()));
+            if (component, prop.as_str()) == ("Selector", "options") {
+                options(value, out);
+            }
+            nested(value, out);
+        }
+        if !node["children"].is_null() {
+            out.insert((component.to_owned(), "children".to_owned()));
+            nested(&node["children"], out);
+        }
+    }
+    let mut out = std::collections::BTreeSet::new();
+    for entry in fs::read_dir(repo.join("parity/cases")).expect("parity/cases") {
+        let path = entry.expect("entry").path();
+        let file: Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("case file")).expect("json");
+        let component = file["component"].as_str().expect("component");
+        for case in file["cases"].as_array().expect("cases") {
+            walk(component, case, &mut out);
+        }
+    }
+    out
+}
+
+#[test]
+fn every_mapped_prop_has_a_case() {
+    let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let exercised = exercised(&repo);
+    let set = |component: &str, prop: &str| exercised.contains(&(component.into(), prop.into()));
+    let mut missing = Vec::new();
+    for (component, props) in cases::supported_props() {
+        for prop in props {
+            if !set(component, prop) {
+                missing.push(format!("{component} `{prop}`"));
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "mapped props no parity case sets; add a case for each: {}",
+        missing.join(", ")
+    );
 }

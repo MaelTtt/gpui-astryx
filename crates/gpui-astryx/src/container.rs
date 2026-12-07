@@ -6,16 +6,12 @@
 //! or Table can reach into the padding (`edge="outset"`, `"bleed"`). GPUI
 //! has no custom properties: a container wraps each child in [`publish`],
 //! and a component reads [`current`] while it renders.
-//!
-//! A component that paints a surface publishes its color the same way
-//! ([`publish_surface`], read with [`surface`]), for what has to paint the
-//! color under it, such as a scrolling strip's edge fade.
 
 use std::cell::RefCell;
 
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, Hsla, InspectorElementId,
-    IntoElement, LayoutId, Pixels, Window,
+    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
+    LayoutId, Pixels, Window,
 };
 
 /// What a container shares with one child, in pixels.
@@ -27,15 +23,182 @@ pub(crate) struct Container {
     /// top-right, bottom-right, bottom-left. The top corners go only to the
     /// container's first child and the bottom ones to its last.
     pub corners: [f32; 4],
+    /// The container's own border width, inside which CSS `overflow: clip`
+    /// clips full-bleed children (and reduces their inner corner radius).
+    pub border_width: f32,
+    /// Whether this child is the container's first child (may bleed to the top edge).
+    pub first: bool,
+    /// Whether this child is the container's last child (may bleed to the bottom edge).
+    pub last: bool,
+    /// What a `Layout` and its regions read, which descendants inherit as
+    /// CSS custom properties and contexts are.
+    pub layout: LayoutVars,
 }
+
+/// Astryx's `--layout-padding-*`, `--container-max-height` and
+/// `--layout-content-width` properties, and its Layout contexts.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct LayoutVars {
+    /// `--layout-padding-outer-x` and `-y`: a region's inset on the edges
+    /// it shares with the container.
+    pub outer: Option<[f32; 2]>,
+    /// `--layout-padding-inner-x` and `-y`: its inset on the edges it
+    /// shares with another region.
+    pub inner: Option<[f32; 2]>,
+    /// `--layout-padding-own-outer-x` and `-y`: a Layout's own `padding`,
+    /// read before the container's.
+    pub own_outer: Option<[f32; 2]>,
+    /// `--container-max-height`: the most a filling Layout grows to.
+    pub max_height: Option<Pixels>,
+    /// `--layout-content-width`.
+    pub content_width: Option<Pixels>,
+    /// `LayoutDividerContext`.
+    pub default_has_dividers: Option<bool>,
+    /// `LayoutContainerContext`: the container's name, a theme prop.
+    pub kind: Option<&'static str>,
+    /// The Layout slot a region renders in, for the region itself.
+    pub slot: Option<LayoutSlot>,
+    /// `--_section-padding-propagated`: the padding an enclosing Section
+    /// was given, which a Section inside reads before the theme's.
+    pub section_padding: Option<f32>,
+}
+
+impl LayoutVars {
+    /// The inset on the container's edges, `x` and `y`: the Layout's own,
+    /// else the container's, else the spacing scale's step 4 (`fallback`).
+    pub(crate) fn outer(&self, fallback: f32) -> [f32; 2] {
+        self.own_outer.or(self.outer).unwrap_or([fallback; 2])
+    }
+
+    /// The inset between regions, `x` and `y`.
+    pub(crate) fn inner(&self, fallback: f32) -> [f32; 2] {
+        self.inner.unwrap_or([fallback; 2])
+    }
+
+    /// What the content of a region inherits: everything but the slot.
+    pub(crate) fn inherited(self) -> Self {
+        Self {
+            slot: None,
+            max_height: None,
+            ..self
+        }
+    }
+}
+
+/// A Layout area, as Astryx's `LayoutAreaContext`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LayoutArea {
+    Header,
+    Start,
+    Content,
+    End,
+    Footer,
+}
+
+/// Which slots a Layout fills (Astryx's `LayoutSlotsContext`), the area a
+/// region renders in, and whether the content's block padding collapses
+/// against a header or footer without a divider.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct LayoutSlot {
+    pub area: LayoutArea,
+    pub has_header: bool,
+    pub has_footer: bool,
+    pub has_start: bool,
+    pub has_end: bool,
+    pub flush_start: bool,
+    pub flush_end: bool,
+}
+
+use crate::components::ElementSize;
 
 #[derive(Default)]
 struct ContainerScope {
     stack: RefCell<Vec<Container>>,
-    surfaces: RefCell<Vec<Hsla>>,
 }
 
 impl gpui::Global for ContainerScope {}
+
+#[derive(Default)]
+struct SizeScope {
+    stack: RefCell<Vec<ElementSize>>,
+}
+
+impl gpui::Global for SizeScope {}
+
+/// The innermost cascaded element size (Astryx's `SizeContext`), if any.
+pub(crate) fn current_size(cx: &App) -> Option<ElementSize> {
+    cx.try_global::<SizeScope>()
+        .and_then(|scope| scope.stack.borrow().last().copied())
+}
+
+/// Wraps `child` so controls inside it inherit `size` when they do not set
+/// their own size (Astryx's `SizeProvider`). Adds no layout node.
+pub(crate) fn publish_size(size: ElementSize, child: impl IntoElement) -> AnyElement {
+    PublishedSize {
+        size,
+        child: child.into_any_element(),
+    }
+    .into_any_element()
+}
+
+struct PublishedSize {
+    size: ElementSize,
+    child: AnyElement,
+}
+
+impl Element for PublishedSize {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        cx.default_global::<SizeScope>()
+            .stack
+            .borrow_mut()
+            .push(self.size);
+        let layout_id = self.child.request_layout(window, cx);
+        cx.global::<SizeScope>().stack.borrow_mut().pop();
+        (layout_id, ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
+}
 
 /// The innermost container around the component rendering now.
 pub(crate) fn current(cx: &App) -> Option<Container> {
@@ -43,40 +206,18 @@ pub(crate) fn current(cx: &App) -> Option<Container> {
         .and_then(|scope| scope.stack.borrow().last().copied())
 }
 
-/// The opaque color of the innermost surface around the component
-/// rendering now, or `None` on the page itself.
-pub(crate) fn surface(cx: &App) -> Option<Hsla> {
-    cx.try_global::<ContainerScope>()
-        .and_then(|scope| scope.surfaces.borrow().last().copied())
-}
-
 /// Wraps `child` so the components in it read `container` while they
 /// render. It adds no layout node.
 pub(crate) fn publish(container: Container, child: impl IntoElement) -> AnyElement {
     Published {
-        shared: Shared::Container(container),
+        container,
         child: child.into_any_element(),
     }
     .into_any_element()
-}
-
-/// Wraps `child` so the components in it read `color` as the [`surface`]
-/// they sit on. It adds no layout node.
-pub(crate) fn publish_surface(color: Hsla, child: impl IntoElement) -> AnyElement {
-    Published {
-        shared: Shared::Surface(color),
-        child: child.into_any_element(),
-    }
-    .into_any_element()
-}
-
-enum Shared {
-    Container(Container),
-    Surface(Hsla),
 }
 
 struct Published {
-    shared: Shared,
+    container: Container,
     child: AnyElement,
 }
 
@@ -101,21 +242,12 @@ impl Element for Published {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, ()) {
-        let scope = cx.default_global::<ContainerScope>();
-        match self.shared {
-            Shared::Container(container) => scope.stack.borrow_mut().push(container),
-            Shared::Surface(color) => scope.surfaces.borrow_mut().push(color),
-        }
+        cx.default_global::<ContainerScope>()
+            .stack
+            .borrow_mut()
+            .push(self.container);
         let layout_id = self.child.request_layout(window, cx);
-        let scope = cx.global::<ContainerScope>();
-        match self.shared {
-            Shared::Container(_) => scope.stack.borrow_mut().pop(),
-            Shared::Surface(_) => scope
-                .surfaces
-                .borrow_mut()
-                .pop()
-                .map(|_| Container::default()),
-        };
+        cx.global::<ContainerScope>().stack.borrow_mut().pop();
         (layout_id, ())
     }
 

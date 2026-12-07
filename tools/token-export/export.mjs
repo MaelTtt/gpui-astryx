@@ -184,6 +184,12 @@ const PROPERTY_KINDS = {
   boxShadow: 'shadow',
 };
 const STATES = new Set([':hover', ':active', ':focus-visible']);
+// Rules guarded against an InputGroup ancestor apply unconditionally while
+// InputGroup is not ported; components gate hover on disabled/readonly.
+const STATE_ALIASES = new Map([
+  [':not(.astryx-input-group *)', null],
+  [':hover:not([data-disabled], [data-readonly], .astryx-input-group *)', ':hover'],
+]);
 
 const kebab = s => (s.startsWith('--') ? s : s.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`));
 
@@ -266,6 +272,8 @@ function componentRules(theme, mode, tokens, warnings) {
           if (prop.startsWith(':')) {
             if (STATES.has(prop)) {
               blocks.push([prop, value]);
+            } else if (STATE_ALIASES.has(prop)) {
+              blocks.push([STATE_ALIASES.get(prop), value]);
             } else if (/\s/.test(prop)) {
               // A rule for the component inside some ancestor (a colored
               // card): components here do not see their ancestors.
@@ -298,7 +306,7 @@ function componentRules(theme, mode, tokens, warnings) {
 // box with one paint. A theme's icon registry swaps in another icon library
 // (Lucide in every published theme), so the shapes come from rendering the
 // icon each theme resolves. An icon this cannot express fails the export.
-const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight'];
+const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight', 'chevronsLeft', 'chevronsRight', 'numberInput:stepperDown', 'check', 'search', 'arrowUp', 'arrowDown', 'arrowsUpDown', 'funnel', 'externalLink'];
 
 function svgTags(markup) {
   return [...markup.matchAll(/<(\w+)((?:\s+[\w:-]+="[^"]*")*)\s*\/?>/g)].map(([, tag, attrs]) => [
@@ -433,7 +441,8 @@ async function main(argv) {
   // `properties` is what a rule can set besides scoped color tokens: Rust
   // generates its `Property` enum from it.
   const properties = Object.keys(PROPERTY_KINDS).map(kebab).sort();
-  const json = `${JSON.stringify({astryx: coreVersion, properties, themes, warnings}, null, 2)}\n`;
+  const messages = exportMessages(path.join(HERE, 'node_modules', '@astryxdesign', 'core'));
+  const json = `${JSON.stringify({astryx: coreVersion, properties, themes, messages, warnings}, null, 2)}\n`;
   const components = await contracts(path.join(HERE, 'node_modules', '@astryxdesign', 'core'));
   const contractsJson = `${JSON.stringify({astryx: coreVersion, components}, null, 1)}\n`;
   const outputs = [
@@ -457,6 +466,55 @@ async function main(argv) {
       console.log(`wrote ${name}: ${summary}`);
     }
   }
+}
+
+/**
+ * Astryx's English messages (`locales/en.json`, ICU MessageFormat), and
+ * the keys each component names: core generates one English map per
+ * component module under `src/i18n/generated-english/<Component>/`, so a
+ * component's keys are those its maps list. The shared hooks' maps share
+ * one folder; each hook is listed on its own, as `hooks/<hook>`. Rust
+ * keeps the English of the components and hooks it ports. `locales` holds
+ * each translated catalog (`locales/<tag>.json`, the pseudo locale
+ * included), without the messages it leaves as the English.
+ */
+function exportMessages(core) {
+  const catalog = JSON.parse(fs.readFileSync(path.join(core, 'locales', 'en.json'), 'utf8'));
+  const english = Object.fromEntries(
+    Object.entries(catalog)
+      .map(([key, entry]) => [key, entry.defaultMessage])
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+  const dir = path.join(core, 'src', 'i18n', 'generated-english');
+  const components = {};
+  for (const component of fs.readdirSync(dir).sort()) {
+    const folder = path.join(dir, component);
+    if (!fs.statSync(folder).isDirectory()) continue;
+    for (const file of fs.readdirSync(folder, {recursive: true}).filter(f => f.endsWith('.generated.ts'))) {
+      const name = component === 'hooks' ? `hooks/${path.basename(file, '.generated.ts')}` : component;
+      const keys = new Set(components[name] ?? []);
+      const source = fs.readFileSync(path.join(folder, file), 'utf8');
+      for (const [, key] of source.matchAll(/^\s*"(@astryx\.[^"]+)":/gm)) {
+        if (!(key in english)) throw new Error(`${component}/${file}: ${key} is not in locales/en.json`);
+        keys.add(key);
+      }
+      components[name] = [...keys].sort();
+    }
+  }
+  const locales = {};
+  for (const file of fs.readdirSync(path.join(core, 'locales')).sort()) {
+    const tag = path.basename(file, '.json');
+    if (!file.endsWith('.json') || tag === 'en') continue;
+    const entries = JSON.parse(fs.readFileSync(path.join(core, 'locales', file), 'utf8'));
+    const messages = {};
+    for (const key of Object.keys(entries).sort()) {
+      if (!(key in english)) throw new Error(`locales/${file}: ${key} is not in locales/en.json`);
+      const message = entries[key].defaultMessage;
+      if (message !== english[key]) messages[key] = message;
+    }
+    locales[tag] = messages;
+  }
+  return {english, components, locales};
 }
 
 // Each warning starts with its theme and mode ("butter light: ..."); the

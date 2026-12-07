@@ -1,0 +1,1871 @@
+{
+  "component": "Table",
+  "cases": [
+    {
+      "name": "default",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ]
+      }
+    },
+    {
+      "name": "density-compact",
+      "width": 480,
+      "props": {
+        "density": "compact",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ]
+      }
+    },
+    {
+      "name": "density-spacious",
+      "width": 480,
+      "props": {
+        "density": "spacious",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ]
+      }
+    },
+    {
+      "name": "dividers-columns",
+      "width": 480,
+      "props": {
+        "dividers": "columns",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ]
+      }
+    },
+    {
+      "name": "dividers-grid",
+      "width": 480,
+      "props": {
+        "dividers": "grid",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ]
+      }
+    },
+    {
+      "name": "dividers-none",
+      "width": 480,
+      "props": {
+        "dividers": "none",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ]
+      }
+    },
+    {
+      "name": "striped",
+      "width": 480,
+      "props": {
+        "isStriped": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"},
+          {"name": "Donald Knuth", "role": "Author", "team": "Algorithms"}
+        ]
+      }
+    },
+    {
+      "name": "column-widths-align",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "id", "header": "ID", "width": {"type": "pixel", "value": 64}, "align": "center"},
+          {"key": "item", "header": "Item", "width": {"type": "proportional", "value": 2, "minWidth": 120}},
+          {"key": "qty", "header": "Qty", "width": {"type": "pixel", "value": 72}, "align": "end"},
+          {"key": "total", "header": "Total", "width": {"type": "proportional", "value": 1, "minWidth": 100}, "align": "end"}
+        ],
+        "data": [
+          {"id": "01", "item": "Ceramic mug", "qty": 2, "total": "$24.00"},
+          {"id": "02", "item": "Linen towel", "qty": 1, "total": "$18.50"},
+          {"id": "03", "item": "Cast iron kettle", "qty": 1, "total": "$89.00"}
+        ]
+      }
+    },
+    {
+      "name": "vertical-align-top",
+      "width": 360,
+      "props": {
+        "verticalAlign": "top",
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 100}},
+          {"key": "notes", "header": "Notes", "width": {"type": "proportional", "value": 1, "minWidth": 120}}
+        ],
+        "data": [
+          {"name": "Alpha", "notes": "Longer note that wraps across multiple lines inside the column"},
+          {"name": "Beta", "notes": "Short note"}
+        ]
+      }
+    },
+    {
+      "name": "vertical-align-bottom",
+      "width": 360,
+      "props": {
+        "verticalAlign": "bottom",
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 100}},
+          {"key": "notes", "header": "Notes", "width": {"type": "proportional", "value": 1, "minWidth": 120}}
+        ],
+        "data": [
+          {"name": "Alpha", "notes": "Longer note that wraps across multiple lines inside the column"},
+          {"name": "Beta", "notes": "Short note"}
+        ]
+      }
+    },
+    {
+      "name": "text-overflow-truncate",
+      "width": 320,
+      "props": {
+        "textOverflow": "truncate",
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 100}},
+          {"key": "notes", "header": "Description", "width": {"type": "proportional", "value": 1, "minWidth": 120}}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "notes": "Very long description that should truncate cleanly with an ellipsis"},
+          {"name": "Alan Turing", "notes": "Short"}
+        ]
+      }
+    },
+    {
+      "name": "empty-default",
+      "width": 400,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": []
+      }
+    },
+    {
+      "name": "empty-hidden",
+      "width": 400,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [],
+        "emptyState": false
+      }
+    },
+    {
+      "name": "empty-custom",
+      "width": 400,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [],
+        "emptyState": {"component": "Text", "props": {"color": "secondary"}, "children": "Nothing matches your filter"}
+      }
+    },
+    {
+      "name": "children-mode",
+      "width": 400,
+      "props": {
+        "dividers": "grid"
+      },
+      "children": [
+        {
+          "component": "TableHeader",
+          "children": [
+            {
+              "component": "TableRow",
+              "props": {"isHeaderRow": true},
+              "children": [
+                {"component": "TableHeaderCell", "children": "Metric"},
+                {"component": "TableHeaderCell", "children": "Q1"},
+                {"component": "TableHeaderCell", "children": "Q2"}
+              ]
+            }
+          ]
+        },
+        {
+          "component": "TableBody",
+          "children": [
+            {
+              "component": "TableRow",
+              "children": [
+                {"component": "TableCell", "children": "Revenue"},
+                {"component": "TableCell", "children": "$120k"},
+                {"component": "TableCell", "children": "$145k"}
+              ]
+            },
+            {
+              "component": "TableRow",
+              "children": [
+                {"component": "TableCell", "children": "Costs"},
+                {"component": "TableCell", "children": "$80k"},
+                {"component": "TableCell", "children": "$88k"}
+              ]
+            }
+          ]
+        },
+        {
+          "component": "TableFooter",
+          "children": [
+            {
+              "component": "TableRow",
+              "children": [
+                {"component": "TableCell", "children": "Net"},
+                {"component": "TableCell", "children": "$40k"},
+                {"component": "TableCell", "children": "$57k"}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hover",
+      "width": 400,
+      "state": "hover",
+      "props": {
+        "hasHover": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer"},
+          {"name": "Alan Turing", "role": "Researcher"}
+        ]
+      }
+    },
+    {
+      "name": "sortable",
+      "width": 400,
+      "props": {
+        "idKey": "id",
+        "columns": [
+          {"key": "name", "header": "Name", "sortable": true},
+          {"key": "role", "header": "Role", "sortable": true}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher"}
+        ],
+        "plugins": {
+          "sortable": {
+            "sort": [{"sortKey": "name", "direction": "ascending"}]
+          }
+        }
+      }
+    },
+    {
+      "name": "selectable",
+      "width": 400,
+      "props": {
+        "idKey": "id",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher"}
+        ],
+        "plugins": {
+          "selection": {
+            "selectedKeys": ["ada"]
+          }
+        }
+      }
+    },
+    {
+      "name": "row-expansion",
+      "width": 400,
+      "props": {
+        "idKey": "id",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [
+          {
+            "id": "ada",
+            "name": "Ada Lovelace",
+            "role": "Engineer",
+            "detail": "Published the first algorithm for early computing."
+          },
+          {
+            "id": "alan",
+            "name": "Alan Turing",
+            "role": "Researcher",
+            "detail": "Formalized computation and decidability."
+          }
+        ],
+        "plugins": {
+          "rowExpansion": {
+            "expandedKeys": ["ada"]
+          }
+        }
+      }
+    },
+    {
+      "name": "row-expansion-hover",
+      "width": 400,
+      "state": "hover",
+      "pointer": [20, 65],
+      "props": {
+        "idKey": "id",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [
+          {
+            "id": "ada",
+            "name": "Ada Lovelace",
+            "role": "Engineer",
+            "detail": "Published the first algorithm for early computing."
+          },
+          {
+            "id": "alan",
+            "name": "Alan Turing",
+            "role": "Researcher",
+            "detail": "Formalized computation and decidability."
+          }
+        ],
+        "plugins": {
+          "rowExpansion": {
+            "expandedKeys": []
+          }
+        }
+      }
+    },
+    {
+      "name": "row-status",
+      "width": 400,
+      "props": {
+        "idKey": "id",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [
+          {"id": "1", "name": "Ada", "role": "Engineer", "status": "success"},
+          {"id": "2", "name": "Alan", "role": "Researcher", "status": "warning"},
+          {"id": "3", "name": "Grace", "role": "Architect", "status": "error"},
+          {"id": "4", "name": "Donald", "role": "Author", "status": "info"},
+          {"id": "5", "name": "Barbara", "role": "Lead", "status": "accent"},
+          {"id": "6", "name": "Ken", "role": "Systems", "status": "neutral"}
+        ],
+        "plugins": {
+          "rowStatus": {}
+        }
+      }
+    },
+    {
+      "name": "row-index",
+      "width": 400,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer"},
+          {"name": "Alan Turing", "role": "Researcher"}
+        ],
+        "rowIndexStart": 10,
+        "rowCount": 200
+      }
+    },
+    {
+      "name": "children-col-span",
+      "width": 400,
+      "children": [
+        {
+          "component": "TableHeader",
+          "children": [
+            {
+              "component": "TableRow",
+              "props": {"isHeaderRow": true},
+              "children": [
+                {"component": "TableHeaderCell", "props": {"colSpan": 2}, "children": "Quarter"},
+                {"component": "TableHeaderCell", "children": "Total"}
+              ]
+            }
+          ]
+        },
+        {
+          "component": "TableBody",
+          "children": [
+            {
+              "component": "TableRow",
+              "children": [
+                {"component": "TableCell", "children": "$120k"},
+                {"component": "TableCell", "children": "$145k"},
+                {"component": "TableCell", "children": "$265k"}
+              ]
+            },
+            {
+              "component": "TableRow",
+              "children": [
+                {"component": "TableCell", "props": {"colSpan": 2}, "children": "Spread over two quarters"},
+                {"component": "TableCell", "children": "$90k"}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "column-settings",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "plugins": {"columnSettings": {"activeColumnKeys": ["team", "name"]}}
+      }
+    },
+    {
+      "name": "grouped",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "plugins": {"groupedRows": {"groupBy": "team"}}
+      }
+    },
+    {
+      "name": "grouped-collapsed",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "plugins": {"groupedRows": {"groupBy": "team", "collapsedGroups": ["Foundations"]}}
+      }
+    },
+    {
+      "name": "grouped-collapsed-first",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "dividers": "none",
+        "plugins": {"groupedRows": {"groupBy": "team", "collapsedGroups": ["Core"]}}
+      }
+    },
+    {
+      "name": "grouped-order",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "isStriped": true,
+        "plugins": {"groupedRows": {"groupBy": "team", "groupOrder": ["Foundations"]}}
+      }
+    },
+    {
+      "name": "grouped-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [12,58],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "hasHover": true,
+        "plugins": {"groupedRows": {"groupBy": "team"}}
+      }
+    },
+    {
+      "name": "grouped-selection",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"},
+          {
+            "id": "edsger",
+            "name": "Edsger Dijkstra",
+            "role": "Researcher",
+            "team": "Foundations"
+          }
+        ],
+        "plugins": {"selection": {"selectedKeys": ["ada"]}, "groupedRows": {"groupBy": "team"}}
+      }
+    },
+    {
+      "name": "tree",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src"]}}
+      }
+    },
+    {
+      "name": "tree-nested",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src", "components"]}}
+      }
+    },
+    {
+      "name": "tree-indent-lg",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src", "components"], "indent": "lg"}}
+      }
+    },
+    {
+      "name": "tree-indent-sm-compact",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "density": "compact",
+        "plugins": {"tree": {"expandedIds": ["src", "components"], "indent": "sm"}}
+      }
+    },
+    {
+      "name": "tree-expand-all",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src"], "hasExpandAllControl": true}}
+      }
+    },
+    {
+      "name": "tree-all-expanded",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "isStriped": true,
+        "plugins": {"tree": {"expandedIds": ["src", "components", "docs"], "hasExpandAllControl": true}}
+      }
+    },
+    {
+      "name": "tree-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [24,53],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src"]}}
+      }
+    },
+    {
+      "name": "tree-pressed",
+      "width": 480,
+      "state": "pressed",
+      "pointer": [24,53],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src"]}}
+      }
+    },
+    {
+      "name": "tree-focus",
+      "width": 480,
+      "state": "focus",
+      "fuzzy": {"pixels": 4, "maxDelta": 48, "rect": [34, 46, 34, 28], "reason": "In themes with a narrow gap the expander's focus ring touches the label's first glyph, so ring pixels read as the label's ink and move with GPUI's accepted baseline shift"},
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {"tree": {"expandedIds": ["src"]}}
+      }
+    },
+    {
+      "name": "tree-focus-compact",
+      "width": 480,
+      "state": "focus",
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "density": "compact",
+        "plugins": {"tree": {"expandedIds": ["src"]}}
+      }
+    },
+    {
+      "name": "tree-column",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "plugins": {
+          "tree": {"expandedIds": ["docs"], "treeColumnKey": "kind"},
+          "selection": {"selectedKeys": ["readme"]}
+        }
+      }
+    },
+    {
+      "name": "tree-row-click",
+      "width": 480,
+      "state": "hover",
+      "pointer": [300,53],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "kind", "header": "Kind"},
+          {"key": "size", "header": "Size", "align": "end"}
+        ],
+        "data": [
+          {
+            "id": "src",
+            "name": "src",
+            "kind": "Folder",
+            "size": "4 items",
+            "children": [
+              {
+                "id": "components",
+                "name": "components",
+                "kind": "Folder",
+                "size": "2 items",
+                "children": [
+                  {"id": "button", "name": "Button.tsx", "kind": "TSX", "size": "3 KB"},
+                  {"id": "table", "name": "Table.tsx", "kind": "TSX", "size": "12 KB"}
+                ]
+              },
+              {"id": "index", "name": "index.ts", "kind": "TS", "size": "1 KB"}
+            ]
+          },
+          {
+            "id": "docs",
+            "name": "docs",
+            "kind": "Folder",
+            "size": "1 item",
+            "children": [{"id": "readme", "name": "README.md", "kind": "Markdown", "size": "2 KB"}]
+          },
+          {"id": "package", "name": "package.json", "kind": "JSON", "size": "1 KB"}
+        ],
+        "hasHover": true,
+        "plugins": {"tree": {"expandedIds": ["src"], "hasRowClickExpansion": true}}
+      }
+    },
+    {
+      "name": "load-more",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"infiniteScroll": {"hasMore": true}}
+      }
+    },
+    {
+      "name": "load-more-loading",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"infiniteScroll": {"hasMore": true, "isLoading": true}}
+      }
+    },
+    {
+      "name": "load-more-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [240, 80],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [],
+        "emptyState": false,
+        "plugins": {"infiniteScroll": {"hasMore": true}}
+      }
+    },
+    {
+      "name": "load-more-pressed",
+      "width": 480,
+      "state": "pressed",
+      "reducedMotion": true,
+      "pointer": [240, 80],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [],
+        "emptyState": false,
+        "plugins": {"infiniteScroll": {"hasMore": true}}
+      }
+    },
+    {
+      "name": "load-more-focus",
+      "width": 480,
+      "state": "focus",
+      "fuzzy": {"pixels": 120, "maxDelta": 64, "rect": [186, 157, 108, 46], "reason": "Chrome antialiases the curved ends of the focus ring and the button's border softer than GPUI; the button centers under the rows, so in Chrome it sits at a fractional pixel (its label's width is fractional) and in stone-dark the ring's ends outgrow the undeclared budget"},
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"infiniteScroll": {"hasMore": true}}
+      }
+    },
+    {
+      "name": "load-more-empty-loading",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [],
+        "plugins": {"infiniteScroll": {"hasMore": true, "isLoading": true}}
+      }
+    },
+    {
+      "name": "load-more-exhausted",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"infiniteScroll": {"hasMore": false}}
+      }
+    },
+    {
+      "name": "load-more-compact-striped",
+      "width": 480,
+      "props": {
+        "density": "compact",
+        "isStriped": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"infiniteScroll": {"hasMore": true}}
+      }
+    },
+    {
+      "name": "load-more-grouped",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"id": "ada", "name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"id": "alan", "name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"id": "grace", "name": "Grace Hopper", "role": "Architect", "team": "Core"}
+        ],
+        "plugins": {"groupedRows": {"groupBy": "team"}, "infiniteScroll": {"hasMore": true}}
+      }
+    },
+    {
+      "name": "resize-widths",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {"columnWidths": {"name": 220}, "minWidth": 80, "maxWidth": 400}}
+      }
+    },
+    {
+      "name": "resize-header-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [80, 16],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {}}
+      }
+    },
+    {
+      "name": "resize-handle-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [157, 16],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {}}
+      }
+    },
+    {
+      "name": "resize-pressed",
+      "width": 480,
+      "state": "pressed",
+      "pointer": [157, 16],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {"minWidth": 150}}
+      }
+    },
+    {
+      "name": "resize-dividers-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [80, 16],
+      "props": {
+        "dividers": "grid",
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {}}
+      }
+    },
+    {
+      "name": "resize-compact-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [80, 16],
+      "props": {
+        "density": "compact",
+        "isStriped": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {"columnWidths": {"name": 140}}}
+      }
+    },
+    {
+      "name": "resize-pixel-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [80, 16],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 180}},
+          {"key": "role", "header": "Role", "resizable": false},
+          {"key": "team", "header": "Team", "width": {"type": "pixel", "value": 140}}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"columnResize": {}}
+      }
+    },
+    {
+      "name": "resize-selection-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [200, 16],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"selection": {"selectedKeys": []}, "columnResize": {}}
+      }
+    },
+    {
+      "name": "sticky-start-striped",
+      "width": 480,
+      "props": {
+        "isStriped": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"stickyColumns": {"startKeys": ["name"]}}
+      }
+    },
+    {
+      "name": "sticky-end-overflow",
+      "width": 360,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 160}},
+          {"key": "role", "header": "Role", "width": {"type": "pixel", "value": 140}},
+          {"key": "team", "header": "Team", "width": {"type": "pixel", "value": 140}},
+          {"key": "office", "header": "Office", "width": {"type": "pixel", "value": 120}}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core", "office": "London"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations", "office": "Bletchley"}
+        ],
+        "plugins": {"stickyColumns": {"endKeys": ["office"]}}
+      }
+    },
+    {
+      "name": "sticky-both-overflow",
+      "width": 360,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 130}},
+          {"key": "role", "header": "Role", "width": {"type": "pixel", "value": 140}},
+          {"key": "team", "header": "Team", "width": {"type": "pixel", "value": 140}},
+          {"key": "office", "header": "Office", "width": {"type": "pixel", "value": 110}}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core", "office": "London"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations", "office": "Bletchley"}
+        ],
+        "plugins": {"selection": {"selectedKeys": ["Alan Turing"]}, "stickyColumns": {"startKeys": ["name"], "endKeys": ["office"]}},
+        "idKey": "name"
+      }
+    },
+    {
+      "name": "sticky-overflow-grid-striped",
+      "width": 360,
+      "props": {
+        "dividers": "grid",
+        "isStriped": true,
+        "density": "compact",
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 140}},
+          {"key": "role", "header": "Role", "width": {"type": "pixel", "value": 140}},
+          {"key": "team", "header": "Team", "width": {"type": "pixel", "value": 140}},
+          {"key": "office", "header": "Office", "width": {"type": "pixel", "value": 110}}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core", "office": "London"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations", "office": "Bletchley"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers", "office": "Arlington"}
+        ],
+        "plugins": {"stickyColumns": {"startKeys": ["name"], "endKeys": ["office"]}}
+      }
+    },    {
+      "name": "sticky-hover",
+      "width": 480,
+      "state": "hover",
+      "pointer": [60, 70],
+      "props": {
+        "hasHover": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"stickyColumns": {"startKeys": ["name"], "endKeys": ["team"]}}
+      }
+    },
+    {
+      "name": "pagination",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 2, "totalItems": 30, "pageSize": 3}}
+      }
+    },
+    {
+      "name": "pagination-above-count-start",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 1, "totalItems": 30, "pageSize": 3, "variant": "count", "position": "above", "align": "start"}}
+      }
+    },
+    {
+      "name": "pagination-both-compact-end",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 2, "totalPages": 4, "variant": "compact", "position": "both", "align": "end"}}
+      }
+    },
+    {
+      "name": "pagination-dots-sm",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 3, "totalPages": 5, "variant": "dots", "size": "sm"}}
+      }
+    },
+    {
+      "name": "pagination-cursor",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 2, "hasMore": true, "variant": "none"}}
+      }
+    },
+    {
+      "name": "pagination-single-page",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 1, "totalItems": 3}}
+      }
+    },
+    {
+      "name": "pagination-position-none",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 1, "totalItems": 30, "pageSize": 3, "position": "none"}}
+      }
+    },
+    {
+      "name": "pagination-page-size",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 1, "totalItems": 30, "pageSize": 3, "pageSizeOptions": [3, 10, 25], "label": "People pages"}}
+      }
+    },
+    {
+      "name": "pagination-compact-striped",
+      "width": 480,
+      "props": {
+        "density": "compact",
+        "isStriped": true,
+        "columns": [
+          {"key": "name", "header": "Name"},
+          {"key": "role", "header": "Role"},
+          {"key": "team", "header": "Team"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"},
+          {"name": "Grace Hopper", "role": "Architect", "team": "Compilers"}
+        ],
+        "plugins": {"pagination": {"page": 10, "totalItems": 30, "pageSize": 3, "size": "sm"}}
+      }
+    },
+    {
+      "name": "filter-popover",
+      "width": 560,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Customer", "filter": "name"},
+          {"key": "amount", "header": "Amount", "align": "end", "filter": "amount"},
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "amount": "1,500", "status": "Paid", "region": "EMEA"},
+          {"name": "Alan Turing", "amount": "320", "status": "Pending", "region": "EMEA"},
+          {"name": "Grace Hopper", "amount": "2,750", "status": "Paid", "region": "Americas"}
+        ],
+        "plugins": {"filtering": {"filters": {"status": "paid"}, "fields": {
+          "name": {"type": "string"},
+          "amount": {"type": "integer", "minValue": 0},
+          "status": {"type": "enum", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}]}
+        }}}
+      }
+    },
+    {
+      "name": "filter-popover-hover",
+      "width": 560,
+      "state": "hover",
+      "pointer": [40, 20],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Customer", "filter": "name"},
+          {"key": "amount", "header": "Amount", "align": "end", "filter": "amount"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "amount": "1,500", "region": "EMEA"},
+          {"name": "Alan Turing", "amount": "320", "region": "EMEA"}
+        ],
+        "plugins": {"filtering": {"fields": {
+          "name": {"type": "string"},
+          "amount": {"type": "integer"}
+        }}}
+      }
+    },
+    {
+      "name": "filter-popover-sorted",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Customer", "sortable": true, "filter": "name"},
+          {"key": "amount", "header": "Amount", "align": "end", "sortable": true, "filter": "amount"},
+          {"key": "region", "header": "Region", "sortable": true}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "amount": "1,500", "region": "EMEA"},
+          {"name": "Alan Turing", "amount": "320", "region": "EMEA"}
+        ],
+        "plugins": {
+          "sortable": {"sort": [{"sortKey": "name", "direction": "ascending"}]},
+          "filtering": {"filters": {"amount": 300}, "fields": {
+            "name": {"type": "string"},
+            "amount": {"type": "float"}
+          }}
+        }
+      }
+    },
+    {
+      "name": "filter-popover-open-text",
+      "width": 480,
+      "overlay": true,
+      "state": "focus",
+      "keys": ["Enter"],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Customer", "filter": "name"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "region": "EMEA"},
+          {"name": "Alan Turing", "region": "EMEA"}
+        ],
+        "plugins": {"filtering": {"filters": {"name": "Ada"}, "fields": {"name": {"type": "string"}}}}
+      }
+    },
+    {
+      "name": "filter-popover-open-number",
+      "width": 480,
+      "overlay": true,
+      "state": "focus",
+      "keys": ["Enter"],
+      "props": {
+        "columns": [
+          {"key": "amount", "header": "Amount", "filter": "amount"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"amount": "1500", "region": "EMEA"},
+          {"amount": "320", "region": "EMEA"}
+        ],
+        "plugins": {"filtering": {"filters": {"amount": 1500}, "fields": {"amount": {"type": "integer", "minValue": 0, "maxValue": 10000}}}}
+      }
+    },
+    {
+      "name": "filter-popover-open-choice",
+      "width": 480,
+      "overlay": true,
+      "state": "focus",
+      "keys": ["Enter"],
+      "props": {
+        "columns": [
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"status": "Paid", "region": "EMEA"},
+          {"status": "Pending", "region": "EMEA"}
+        ],
+        "plugins": {"filtering": {"filters": {"status": "pending"}, "fields": {
+          "status": {"type": "enum", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}]}
+        }}}
+      }
+    },
+    {
+      "name": "filter-inline",
+      "width": 640,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Customer", "filter": "name"},
+          {"key": "amount", "header": "Amount", "align": "end", "filter": "amount"},
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "amount": "1,500", "status": "Paid", "region": "EMEA"},
+          {"name": "Grace Hopper", "amount": "2,750", "status": "Paid", "region": "Americas"}
+        ],
+        "plugins": {"filtering": {"variant": "inline", "filters": {"name": "Ada", "amount": 1500, "status": "paid"}, "fields": {
+          "name": {"type": "string"},
+          "amount": {"type": "integer"},
+          "status": {"type": "enum", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}]}
+        }}}
+      }
+    },
+    {
+      "name": "filter-inline-empty",
+      "width": 640,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Customer", "filter": "name"},
+          {"key": "amount", "header": "Amount", "align": "end", "filter": "amount"},
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region", "width": {"type": "pixel", "value": 120}}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "amount": "1,500", "status": "Paid", "region": "EMEA"},
+          {"name": "Grace Hopper", "amount": "2,750", "status": "Paid", "region": "Americas"}
+        ],
+        "plugins": {"filtering": {"variant": "inline", "fields": {
+          "name": {"type": "string"},
+          "amount": {"type": "integer"},
+          "status": {"type": "enum", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}]}
+        }}}
+      }
+    },
+    {
+      "name": "filter-inline-compact",
+      "width": 560,
+      "props": {
+        "density": "compact",
+        "columns": [
+          {"key": "name", "header": "Customer", "filter": "name"},
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "status": "Paid", "region": "EMEA"},
+          {"name": "Grace Hopper", "status": "Paid", "region": "Americas"}
+        ],
+        "plugins": {"filtering": {"variant": "inline-compact", "filters": {"status": "paid"}, "fields": {
+          "name": {"type": "string"},
+          "status": {"type": "enum", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}]}
+        }}}
+      }
+    }
+  ]
+}

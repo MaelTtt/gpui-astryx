@@ -1,0 +1,245 @@
+{
+  "component": "Slider",
+  "cases": [
+    {
+      "name": "single",
+      "props": {
+        "label": "Volume",
+        "value": 50,
+        "width": 240,
+        "valueDisplay": "none"
+      }
+    },
+    {
+      "name": "value-text",
+      "props": {
+        "label": "Volume",
+        "value": 65,
+        "width": 240,
+        "valueDisplay": "text"
+      }
+    },
+    {
+      "name": "range",
+      "props": {
+        "label": "Price range",
+        "value": [25, 75],
+        "width": 240,
+        "valueDisplay": "text"
+      }
+    },
+    {
+      "name": "at-min",
+      "props": {
+        "label": "Minimum",
+        "value": 0,
+        "width": 240,
+        "valueDisplay": "none"
+      }
+    },
+    {
+      "name": "at-max",
+      "props": {
+        "label": "Maximum",
+        "value": 100,
+        "width": 240,
+        "valueDisplay": "none"
+      }
+    },
+    {
+      "name": "marks",
+      "props": {
+        "label": "Quality",
+        "value": 50,
+        "width": 240,
+        "valueDisplay": "none",
+        "marks": [
+          {"value": 0, "label": "0%"},
+          {"value": 50, "label": "50%"},
+          {"value": 100, "label": "100%"}
+        ]
+      }
+    },
+    {
+      "name": "marks-range",
+      "props": {
+        "label": "Steps",
+        "value": [25, 75],
+        "width": 240,
+        "valueDisplay": "none",
+        "marks": [
+          {"value": 0},
+          {"value": 25},
+          {"value": 50},
+          {"value": 75},
+          {"value": 100}
+        ]
+      }
+    },
+    {
+      "name": "vertical",
+      "props": {
+        "label": "Gain",
+        "value": 40,
+        "orientation": "vertical",
+        "valueDisplay": "text"
+      }
+    },
+    {
+      "name": "vertical-marks",
+      "props": {
+        "label": "Level",
+        "value": 60,
+        "orientation": "vertical",
+        "width": 80,
+        "valueDisplay": "none",
+        "marks": [
+          {"value": 0, "label": "Low"},
+          {"value": 50, "label": "Mid"},
+          {"value": 100, "label": "High"}
+        ]
+      }
+    },
+    {
+      "name": "vertical-range",
+      "props": {
+        "label": "Band",
+        "value": [20, 80],
+        "orientation": "vertical",
+        "valueDisplay": "none"
+      }
+    },
+    {
+      "name": "disabled",
+      "props": {
+        "label": "Locked",
+        "value": 50,
+        "isDisabled": true,
+        "width": 240,
+        "valueDisplay": "text"
+      }
+    },
+    {
+      "name": "disabled-range",
+      "props": {
+        "label": "Locked range",
+        "value": [20, 70],
+        "isDisabled": true,
+        "width": 240,
+        "valueDisplay": "none"
+      }
+    },
+    {
+      "name": "description-status",
+      "props": {
+        "label": "Threshold",
+        "description": "Alert triggers above this level",
+        "isOptional": true,
+        "status": {"type": "error", "message": "Must be under 80"},
+        "value": 85,
+        "width": 240,
+        "valueDisplay": "text"
+      }
+    },
+    {
+      "name": "required-success",
+      "props": {
+        "label": "Budget",
+        "isRequired": true,
+        "status": {"type": "success", "message": "Within budget"},
+        "value": 40,
+        "width": 240,
+        "valueDisplay": "none"
+      }
+    },
+    {
+      "name": "label-hidden",
+      "props": {
+        "label": "Volume",
+        "isLabelHidden": true,
+        "value": 50,
+        "width": 240,
+        "valueDisplay": "none"
+      }
+    },
+    {
+      "name": "hover",
+      "props": {
+        "label": "Volume",
+        "isLabelHidden": true,
+        "value": 50,
+        "width": 200,
+        "valueDisplay": "none"
+      },
+      "state": "hover"
+    },
+    {
+      "name": "pressed",
+      "props": {
+        "label": "Volume",
+        "isLabelHidden": true,
+        "value": 50,
+        "width": 200,
+        "valueDisplay": "none"
+      },
+      "state": "pressed"
+    },
+    {
+      "name": "focus",
+      "props": {
+        "label": "Volume",
+        "isLabelHidden": true,
+        "value": 50,
+        "width": 200,
+        "valueDisplay": "none"
+      },
+      "state": "focus"
+    },
+    {
+      "name": "value-tooltip",
+      "overlay": true,
+      "at": [40, 80],
+      "props": {
+        "label": "Volume",
+        "isLabelHidden": true,
+        "value": 50,
+        "width": 200,
+        "valueDisplay": "tooltip"
+      },
+      "state": "focus"
+    },
+    {
+      "name": "custom-range",
+      "props": {
+        "label": "Temperature",
+        "value": 30,
+        "min": 10,
+        "max": 50,
+        "step": 5,
+        "width": 240,
+        "valueDisplay": "text"
+      }
+    },
+    {
+      "name": "range-min-steps",
+      "props": {
+        "label": "Hours",
+        "value": [20, 30],
+        "step": 5,
+        "minStepsBetweenThumbs": 2,
+        "width": 240,
+        "valueDisplay": "text"
+      }
+    },
+    {
+      "name": "disabled-message",
+      "props": {
+        "label": "Volume",
+        "value": 40,
+        "isDisabled": true,
+        "disabledMessage": "Muted by the system",
+        "width": 240
+      }
+    }
+  ]
+}

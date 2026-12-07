@@ -1,20 +1,23 @@
-use std::{rc::Rc, time::Instant};
+use std::{cell::Cell, rc::Rc};
 
 use astryx_tokens::Component;
 use gpui::{
-    Anchor, AnyElement, App, Bounds, ElementId, Focusable as _, InteractiveElement as _,
-    IntoElement, ParentElement as _, Pixels, Point, RenderOnce, StatefulInteractiveElement as _,
-    Styled as _, Window, canvas, div, point, prelude::FluentBuilder as _, px, size,
+    Anchor, AnyElement, App, Bounds, ElementId, Entity, FocusHandle, Focusable as _,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString,
+    Size, StatefulInteractiveElement as _, Styled as _, Window, base::LayoutDirection, canvas, div,
+    point, prelude::FluentBuilder as _, px, relative,
 };
 
 use super::{
-    drop_shadows,
+    Button, ButtonVariant, drop_shadows,
     focus::{ControlFocus, is_focus_visible},
     padding_box,
+    tooltip::entrance,
 };
 use crate::{
     components::astryx_values,
-    container,
+    fade,
+    i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
@@ -33,9 +36,8 @@ pub enum PopoverPlacement {
 /// Where a [`Popover`] lines up along its trigger's side.
 ///
 /// Above or below the trigger, `Start` lines up the starting edges, `Center`
-/// the centers and `End` the ending edges. Beside the trigger (`Start` and
-/// `End` placements) the popover is always centered on it: GPUI Kit's popup
-/// anchors have no corner beside a trigger.
+/// the centers and `End` the ending edges; beside it, `Start` lines up the
+/// tops and `End` the bottoms.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum PopoverAlignment {
     #[default]
@@ -49,8 +51,9 @@ astryx_values!(PopoverAlignment { Start => "start", Center => "center", End => "
 
 /// The popup corner GPUI Kit places at the trigger: the corner of the
 /// popover that touches the trigger's side, written left to right (the popup
-/// mirrors it for right-to-left layouts).
-fn anchor(placement: PopoverPlacement, alignment: PopoverAlignment) -> Anchor {
+/// mirrors it for right-to-left layouts). It places a layer until the layer
+/// has been measured, after which [`place`] pins it.
+pub(crate) fn anchor(placement: PopoverPlacement, alignment: PopoverAlignment) -> Anchor {
     use PopoverAlignment as A;
     use PopoverPlacement as P;
     match (placement, alignment) {
@@ -65,53 +68,344 @@ fn anchor(placement: PopoverPlacement, alignment: PopoverAlignment) -> Anchor {
     }
 }
 
-type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
-
-/// An open popover's entrance, kept while its content renders.
-struct Entrance {
-    started: Instant,
-    /// Where the surface starts, from its resting place: a step toward the
-    /// trigger, once the surface has been laid out beside it.
-    step: Option<Point<Pixels>>,
+/// The direction of a layer's entrance step, toward its trigger on each
+/// axis, mirrored in right-to-left layouts.
+pub(crate) fn toward(placement: PopoverPlacement, cx: &App) -> (f32, f32) {
+    let rtl = LayoutDirection::global(cx).is_rtl();
+    match placement {
+        PopoverPlacement::Below => (0.0, -1.0),
+        PopoverPlacement::Above => (0.0, 1.0),
+        PopoverPlacement::End if !rtl => (-1.0, 0.0),
+        PopoverPlacement::Start if rtl => (-1.0, 0.0),
+        PopoverPlacement::End | PopoverPlacement::Start => (1.0, 0.0),
+    }
 }
 
-/// The step toward `trigger` a surface laid out at `surface` slides in
-/// from, as Astryx's `layerEntranceSide`: on the axis along which the two
-/// centers are furthest apart in half their joint size (the vertical one on
-/// a tie), no further than `step` nor than the room between them, so it
-/// never starts over the trigger. A surface over the trigger's center takes
-/// no step.
-fn entrance_step(surface: Bounds<Pixels>, trigger: Bounds<Pixels>, step: Pixels) -> Point<Pixels> {
-    let none = point(px(0.0), px(0.0));
-    let (s, t) = (surface.center(), trigger.center());
-    let covers = t.x > surface.left()
-        && t.x < surface.right()
-        && t.y > surface.top()
-        && t.y < surface.bottom();
-    if covers || surface.size.width <= px(0.0) || surface.size.height <= px(0.0) {
-        return none;
+/// The trigger's bounds and the layer's size, as last painted: what places
+/// an anchored layer in the next frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct LayerGeometry {
+    pub(crate) trigger: Option<Bounds<Pixels>>,
+    pub(crate) size: Option<Size<Pixels>>,
+}
+
+/// Where an anchored layer goes this frame.
+#[derive(Clone)]
+pub(crate) struct Placed {
+    /// The bounds the layer is pinned to, once it has been measured: GPUI
+    /// Kit clamps its popup into a boundary, so a boundary of the layer's
+    /// own size places it exactly.
+    pub(crate) boundary: Option<Bounds<Pixels>>,
+    /// The side the layer lands on, after any flip.
+    pub(crate) side: PopoverPlacement,
+    pub(crate) geometry: Entity<LayerGeometry>,
+}
+
+impl Placed {
+    /// The trigger's width from the last frame (zero before it is painted).
+    pub(crate) fn trigger_width(&self, cx: &App) -> Pixels {
+        self.geometry
+            .read(cx)
+            .trigger
+            .map_or(px(0.0), |bounds| bounds.size.width)
     }
-    let apart_x = (s.x - t.x) / ((surface.size.width + trigger.size.width) / 2.0);
-    let apart_y = (s.y - t.y) / ((surface.size.height + trigger.size.height) / 2.0);
-    if apart_y.abs() >= apart_x.abs() {
-        let below = apart_y > 0.0;
-        let gap = if below {
-            surface.top() - trigger.bottom()
-        } else {
-            trigger.top() - surface.bottom()
-        };
-        let reach = step.min(gap.max(px(0.0)));
-        point(px(0.0), if below { -reach } else { reach })
-    } else {
-        let right = apart_x > 0.0;
-        let gap = if right {
-            surface.left() - trigger.right()
-        } else {
-            trigger.left() - surface.right()
-        };
-        let reach = step.min(gap.max(px(0.0)));
-        point(if right { -reach } else { reach }, px(0.0))
+
+    /// Notes the trigger's bounds: fill the trigger with it. A move while
+    /// the layer is open asks for another frame, to follow it.
+    pub(crate) fn measure_trigger(&self, open: bool) -> impl IntoElement + use<> {
+        let geometry = self.geometry.clone();
+        canvas(
+            move |bounds, window, cx| {
+                let moved = geometry.update(cx, |geometry, _| {
+                    geometry.trigger.replace(bounds) != Some(bounds)
+                });
+                if moved && open {
+                    window.request_animation_frame();
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
     }
+
+    /// Notes the layer's size: fill the layer's surface with it.
+    pub(crate) fn measure_layer(&self) -> impl IntoElement + use<> {
+        let geometry = self.geometry.clone();
+        canvas(
+            move |bounds, window, cx| {
+                let resized = geometry.update(cx, |geometry, _| {
+                    geometry.size.replace(bounds.size) != Some(bounds.size)
+                });
+                if resized {
+                    window.request_animation_frame();
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+    }
+}
+
+/// Places the layer keyed by `id` as Astryx's anchored layers
+/// (`Layer/useLayer.tsx`), from the last frame's geometry: `gap` from the
+/// trigger, `--spacing-4` from each window edge.
+pub(crate) fn place(
+    id: &ElementId,
+    placement: PopoverPlacement,
+    alignment: PopoverAlignment,
+    gap: f32,
+    window: &mut Window,
+    cx: &mut App,
+) -> Placed {
+    let geometry = window.use_keyed_state((id.clone(), "layer-geometry"), cx, |_, _| {
+        LayerGeometry::default()
+    });
+    let measured = *geometry.read(cx);
+    let (boundary, side) = match (measured.trigger, measured.size) {
+        (Some(trigger), Some(size)) => {
+            let (bounds, side) = resolve(
+                Layer {
+                    trigger,
+                    size,
+                    viewport: window.viewport_size(),
+                    gap: px(gap),
+                    gutter: px(cx.tokens().space.s4),
+                    rtl: LayoutDirection::global(cx).is_rtl(),
+                },
+                placement,
+                alignment,
+            );
+            (Some(bounds), side)
+        }
+        _ => (None, placement),
+    };
+    Placed {
+        boundary,
+        side,
+        geometry,
+    }
+}
+
+/// What a layer is placed from.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Layer {
+    pub(crate) trigger: Bounds<Pixels>,
+    pub(crate) size: Size<Pixels>,
+    pub(crate) viewport: Size<Pixels>,
+    pub(crate) gap: Pixels,
+    pub(crate) gutter: Pixels,
+    pub(crate) rtl: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Side {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+/// A physical alignment: `Start` is the left or top edge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Edge {
+    Start,
+    Center,
+    End,
+}
+
+impl Side {
+    fn opposite(self) -> Self {
+        match self {
+            Side::Top => Side::Bottom,
+            Side::Bottom => Side::Top,
+            Side::Left => Side::Right,
+            Side::Right => Side::Left,
+        }
+    }
+
+    fn vertical(self) -> bool {
+        matches!(self, Side::Top | Side::Bottom)
+    }
+}
+
+impl Edge {
+    fn flipped(self) -> Self {
+        match self {
+            Edge::Start => Edge::End,
+            Edge::Center => Edge::Center,
+            Edge::End => Edge::Start,
+        }
+    }
+}
+
+/// The layer's position along one axis, and whether its margin box fits.
+fn along(edge: Edge, start: f32, end: f32, size: f32, extent: f32, gutter: f32) -> (f32, bool) {
+    match edge {
+        // The aligned edge meets the trigger's, held off the window edge by
+        // the gutter; the far edge keeps the gutter as its margin.
+        Edge::Start => {
+            let at = start.max(gutter);
+            (at, at + size + gutter <= extent)
+        }
+        Edge::End => {
+            let at = end.min(extent - gutter) - size;
+            (at, at >= gutter)
+        }
+        // `anchor-center`: centered, shifted the least that keeps the gutters.
+        Edge::Center => {
+            let at = ((start + end - size) / 2.0)
+                .min(extent - gutter - size)
+                .max(gutter);
+            (at, size <= extent - 2.0 * gutter)
+        }
+    }
+}
+
+/// The layer's bounds on `side`, aligned to `edge`, and whether they fit.
+fn option(layer: &Layer, side: Side, edge: Edge) -> (Bounds<Pixels>, bool) {
+    let f = f32::from;
+    let (t, size, gap, gutter) = (layer.trigger, layer.size, f(layer.gap), f(layer.gutter));
+    let (vw, vh) = (f(layer.viewport.width), f(layer.viewport.height));
+    let (w, h) = (f(size.width), f(size.height));
+    let (x, y, fits) = match side {
+        Side::Top | Side::Bottom => {
+            let (x, fits_x) = along(edge, f(t.left()), f(t.right()), w, vw, gutter);
+            let (y, fits_y) = if side == Side::Bottom {
+                let y = f(t.bottom()) + gap;
+                (y, y + h + gutter <= vh)
+            } else {
+                let y = f(t.top()) - gap - h;
+                (y, y >= gutter)
+            };
+            (x, y, fits_x && fits_y)
+        }
+        Side::Left | Side::Right => {
+            let (y, fits_y) = along(edge, f(t.top()), f(t.bottom()), h, vh, gutter);
+            let (x, fits_x) = if side == Side::Right {
+                let x = f(t.right()) + gap;
+                (x, x + w + gutter <= vw)
+            } else {
+                let x = f(t.left()) - gap - w;
+                (x, x >= gutter)
+            };
+            (x, y, fits_x && fits_y)
+        }
+    };
+    (Bounds::new(point(px(x), px(y)), size), fits)
+}
+
+/// Resolves a layer's bounds and the side it lands on, trying Astryx's
+/// options in its order (`getPositionTryFallbacks`): as asked, flipped
+/// across the block axis, the inline axis, both, then slid along its side
+/// and the opposite one (centered on the trigger, kept off the edges).
+/// When none fits, the layer stays as asked and shifts into the window.
+pub(crate) fn resolve(
+    layer: Layer,
+    placement: PopoverPlacement,
+    alignment: PopoverAlignment,
+) -> (Bounds<Pixels>, PopoverPlacement) {
+    let side = match placement {
+        PopoverPlacement::Above => Side::Top,
+        PopoverPlacement::Below => Side::Bottom,
+        PopoverPlacement::Start if layer.rtl => Side::Right,
+        PopoverPlacement::Start => Side::Left,
+        PopoverPlacement::End if layer.rtl => Side::Left,
+        PopoverPlacement::End => Side::Right,
+    };
+    let edge = match alignment {
+        PopoverAlignment::Center => Edge::Center,
+        // Inline alignment mirrors in right-to-left layouts; block does not.
+        PopoverAlignment::Start if layer.rtl && side.vertical() => Edge::End,
+        PopoverAlignment::Start => Edge::Start,
+        PopoverAlignment::End if layer.rtl && side.vertical() => Edge::Start,
+        PopoverAlignment::End => Edge::End,
+    };
+    let flip_block = |(side, edge): (Side, Edge)| {
+        if side.vertical() {
+            (side.opposite(), edge)
+        } else {
+            (side, edge.flipped())
+        }
+    };
+    let flip_inline = |(side, edge): (Side, Edge)| {
+        if side.vertical() {
+            (side, edge.flipped())
+        } else {
+            (side.opposite(), edge)
+        }
+    };
+    let asked = (side, edge);
+    let options = [
+        asked,
+        flip_block(asked),
+        flip_inline(asked),
+        flip_inline(flip_block(asked)),
+        (side, Edge::Center),
+        (side.opposite(), Edge::Center),
+    ];
+    let landed = options
+        .into_iter()
+        .find_map(|(side, edge)| {
+            let (bounds, fits) = option(&layer, side, edge);
+            fits.then_some((bounds, side))
+        })
+        .unwrap_or_else(|| {
+            let (mut bounds, _) = option(&layer, side, edge);
+            let gutter = layer.gutter;
+            let room = layer.viewport - layer.size;
+            bounds.origin.x = bounds.origin.x.min(room.width - gutter).max(gutter);
+            bounds.origin.y = bounds.origin.y.min(room.height - gutter).max(gutter);
+            (bounds, side)
+        });
+    let placement = match landed.1 {
+        Side::Top => PopoverPlacement::Above,
+        Side::Bottom => PopoverPlacement::Below,
+        Side::Left if layer.rtl => PopoverPlacement::End,
+        Side::Left => PopoverPlacement::Start,
+        Side::Right if layer.rtl => PopoverPlacement::Start,
+        Side::Right => PopoverPlacement::End,
+    };
+    (landed.0, placement)
+}
+type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+
+/// The frames after opening that may move focus into the content: the
+/// content renders from the frame after the trigger is measured.
+const FOCUS_IN_FRAMES: u8 = 2;
+
+/// Moves focus from the popover's surface to the content's first tab stop,
+/// as Astryx's popover does when it opens: never to the close button that
+/// shows only while focused, and with no tab stop in the content the
+/// surface keeps focus. A control that took focus itself keeps it.
+fn focus_first_tab_stop(
+    surface: FocusHandle,
+    close_wrapper: Option<FocusHandle>,
+    tries: Rc<Cell<u8>>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    window.defer(cx, move |window, cx| {
+        if !surface.is_focused(window) {
+            return;
+        }
+        window.focus_next(cx);
+        let entered = !surface.is_focused(window)
+            && surface.contains_focused(window, cx)
+            && !close_wrapper
+                .as_ref()
+                .is_some_and(|wrapper| wrapper.contains_focused(window, cx));
+        if entered {
+            tries.set(FOCUS_IN_FRAMES);
+        } else {
+            window.focus(&surface, cx);
+        }
+    });
 }
 
 /// Content that opens over the page next to its trigger, as Astryx's
@@ -124,10 +418,9 @@ fn entrance_step(surface: Bounds<Pixels>, trigger: Bounds<Pixels>, step: Pixels)
 /// [`open`](Self::open) the popover is controlled: it shows what `open`
 /// says, and [`on_open_change`](Self::on_open_change) reports each request.
 /// Opening moves focus into the content and closing gives it back
-/// (`gpui-base`'s `Popover`).
-///
-/// The surface is no taller or wider than the window less the spacing
-/// scale's step 4 on each side; longer content scrolls inside it.
+/// (`gpui-base`'s `Popover`). After the content, Tab reaches a close
+/// button that shows below the surface only while it has focus, for
+/// keyboard and screen reader users.
 #[derive(IntoElement)]
 pub struct Popover {
     id: ElementId,
@@ -140,6 +433,8 @@ pub struct Popover {
     width: Option<Pixels>,
     padding: Option<f32>,
     light_dismiss: bool,
+    close_button: bool,
+    close_button_label: Option<SharedString>,
 }
 
 impl Popover {
@@ -155,6 +450,8 @@ impl Popover {
             width: None,
             padding: None,
             light_dismiss: true,
+            close_button: true,
+            close_button_label: None,
         }
     }
 
@@ -196,8 +493,8 @@ impl Popover {
     }
 
     /// A fixed width, which may be narrower than the trigger. Without it the
-    /// popover is at least as wide as the trigger. Either way it is no wider
-    /// than the window less the spacing scale's step 4 on each side.
+    /// popover is at least as wide as the trigger. Either way it keeps the
+    /// spacing scale's step 4 from each window edge.
     #[must_use]
     pub fn width(mut self, width: impl Into<Pixels>) -> Self {
         self.width = Some(width.into());
@@ -218,103 +515,141 @@ impl Popover {
         self.light_dismiss = light_dismiss;
         self
     }
+
+    /// Whether Tab past the content reaches the close button that shows
+    /// only while focused (on by default).
+    #[must_use]
+    pub fn has_close_button(mut self, close_button: bool) -> Self {
+        self.close_button = close_button;
+        self
+    }
+
+    /// The close button's label, already translated; Astryx's
+    /// `@astryx.popover.close`, "Close popover", by default (see
+    /// [`crate::i18n`]).
+    #[must_use]
+    pub fn close_button_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.close_button_label = Some(label.into());
+        self
+    }
 }
 
 impl RenderOnce for Popover {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        // The trigger's bounds from the last frame. The popup shows its
-        // content from the frame after it measures the trigger, so they are
-        // known by then.
-        let trigger_bounds =
-            window.use_keyed_state((self.id.clone(), "trigger-bounds"), cx, |_, _| {
-                Bounds::<Pixels>::default()
-            });
-        let measure = trigger_bounds.clone();
-        let trigger_at = *trigger_bounds.read(cx);
-        let min_width = trigger_at.size.width;
-        let entrance_id = ElementId::Name(format!("{}-entrance", self.id).into());
+        let gap = cx.tokens().space.s1;
+        let placed = place(&self.id, self.placement, self.alignment, gap, window, cx);
+        // The trigger's width from the last frame. The popup shows its
+        // content from the frame after it measures the trigger, so the
+        // width is known by then.
+        let min_width = placed.trigger_width(cx);
         let trigger = self.trigger;
         let content = self.content;
         let (width, padding) = (self.width, self.padding);
-        let scroll_id = ElementId::Name(format!("{}-scroll", self.id).into());
-        // Astryx keeps a layer `--spacing-4` from the viewport edges.
-        let gutter = px(cx.tokens().space.s4);
-        let viewport = window.viewport_size();
-        let boundary = Bounds::new(
-            point(gutter, gutter),
-            size(
-                (viewport.width - gutter * 2.0).max(px(0.0)),
-                (viewport.height - gutter * 2.0).max(px(0.0)),
-            ),
+        let close_label = self.close_button.then(|| {
+            self.close_button_label
+                .unwrap_or_else(|| translate(cx, "@astryx.popover.close", &[]))
+        });
+        let close_id = ElementId::NamedChild(std::sync::Arc::new(self.id.clone()), "close".into());
+        // Whether the popover was open in the last frame: the entrance plays
+        // again on each open, so it resets while the popover is closed.
+        let was_open = window
+            .use_keyed_state((self.id.clone(), "open"), cx, |_, _| {
+                Rc::new(Cell::new(false))
+            })
+            .read(cx)
+            .clone();
+        let entrance_id = self.id.clone();
+        if !was_open.get() {
+            entrance(entrance_id.clone(), false, gap, window, cx);
+        }
+        // How many frames since opening tried to move focus to the content's
+        // first tab stop; reset while the popover is closed.
+        let focus_tries = window
+            .use_keyed_state((self.id.clone(), "focus-in"), cx, |_, _| {
+                Rc::new(Cell::new(0u8))
+            })
+            .read(cx)
+            .clone();
+        let toward = toward(placed.side, cx);
+        let content_height_id = ElementId::NamedChild(
+            std::sync::Arc::new(self.id.clone()),
+            "content-height".into(),
         );
         gpui::base::Popover::new(self.id)
             .anchor(anchor(self.placement, self.alignment))
-            .offset(px(cx.tokens().space.s1))
-            .boundary(boundary)
+            .offset(px(gap))
+            .when_some(placed.boundary, gpui::base::Popover::boundary)
             .overlay_closable(self.light_dismiss)
             .when_some(self.open, gpui::base::Popover::open)
             .when_some(self.on_open_change, |popover, handler| {
                 popover.on_open_change(move |open, window, cx| handler(open, window, cx))
             })
-            .trigger_with(move |_, _, _| {
-                div()
-                    .relative()
-                    .flex()
-                    .child(trigger)
-                    .child(
-                        canvas(
-                            move |bounds, _, cx| {
-                                measure.update(cx, |at, _| *at = bounds);
-                            },
-                            |_, _, _, _| {},
-                        )
-                        .absolute()
-                        .size_full(),
-                    )
-                    .into_any_element()
+            .trigger_with({
+                let placed = placed.clone();
+                let focus_tries = focus_tries.clone();
+                move |open, _, _| {
+                    was_open.set(open);
+                    if !open {
+                        focus_tries.set(0);
+                    }
+                    div()
+                        .relative()
+                        .flex()
+                        .child(trigger)
+                        .child(placed.measure_trigger(open))
+                        .into_any_element()
+                }
             })
             .content(move |state, window, cx| {
-                // Astryx's layer entrance on a fine pointer: the surface
-                // fades in and slides a step in from its trigger's side over
-                // `--duration-fast-max` on `--ease-standard`, and appears at
-                // once under reduced motion. Its scale from 0.95 is left out:
-                // GPUI cannot scale an element. The state lives while the
-                // content renders, so each opening plays it again.
-                let now = cx.background_executor().now();
-                let entrance = window.use_keyed_state(entrance_id.clone(), cx, |_, _| Entrance {
-                    started: now,
-                    step: None,
+                // Keyed state is scoped to the element it is read in, so the
+                // close wrapper's handle is read here, where it is tracked.
+                let close_wrapper = close_label.is_some().then(|| {
+                    window
+                        .use_keyed_state(close_id.clone(), cx, |_, cx| cx.focus_handle())
+                        .read(cx)
+                        .clone()
                 });
-                let (shown, step) = {
-                    let t = cx.tokens();
-                    let duration = t.motion.duration.fast_max.as_secs_f32();
-                    let e = entrance.read(cx);
-                    let p = if cx.reduce_motion() || duration <= 0.0 {
-                        1.0
-                    } else {
-                        ((now - e.started).as_secs_f32() / duration).min(1.0)
-                    };
-                    (t.motion.ease.standard.ease(p), e.step)
-                };
-                if shown < 1.0 {
-                    window.request_animation_frame();
+                if focus_tries.get() < FOCUS_IN_FRAMES {
+                    focus_tries.set(focus_tries.get() + 1);
+                    focus_first_tab_stop(
+                        state.focus_handle(cx),
+                        close_wrapper.clone(),
+                        focus_tries.clone(),
+                        window,
+                        cx,
+                    );
                 }
-                // Until the surface has been laid out it is transparent, so
-                // where it starts does not show.
-                let offset = step.map_or(point(px(0.0), px(0.0)), |s| s * (1.0 - shown));
-                let reach = px(cx.tokens().space.s2);
-                let measure_surface = canvas(
-                    move |bounds, _, cx| {
-                        entrance.update(cx, |e, _| {
-                            if e.step.is_none() && trigger_at.size.width > px(0.0) {
-                                e.step = Some(entrance_step(bounds, trigger_at, reach));
-                            }
-                        });
-                    },
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .size_full();
+                let close = close_label
+                    .clone()
+                    .zip(close_wrapper)
+                    .map(|(label, wrapper)| {
+                        let popover = cx.entity();
+                        let shown = wrapper.contains_focused(window, cx);
+                        // Astryx's visually hidden wrapper, which shows the
+                        // button centered under the surface once it holds focus.
+                        // Clipped to nothing rather than made invisible, which
+                        // would take the button out of the Tab order.
+                        div()
+                            .track_focus(&wrapper)
+                            .absolute()
+                            .left_0()
+                            .map(|this| {
+                                if shown {
+                                    this.right_0().top(relative(1.0)).flex().justify_center()
+                                } else {
+                                    this.top_0().size_0().overflow_hidden()
+                                }
+                            })
+                            .child(
+                                Button::new((close_id.clone(), "button"), label)
+                                    .variant(ButtonVariant::Secondary)
+                                    .on_click(move |_, window, cx| {
+                                        popover.update(cx, |state, cx| state.dismiss(window, cx));
+                                        window.refresh();
+                                    }),
+                            )
+                    });
+                let entering = entrance(entrance_id, true, gap, window, cx);
                 let t = cx.tokens();
                 let radius = t.radius.container;
                 let handle = state.focus_handle(cx);
@@ -325,21 +660,63 @@ impl RenderOnce for Popover {
                 // Astryx keeps a layer `--spacing-4` from the viewport edges.
                 let viewport = window.viewport_size();
                 let room = viewport.width - px(2.0 * t.space.s4);
-                let headroom = (viewport.height - px(2.0 * t.space.s4)).max(px(0.0));
+                let padding = px(padding.unwrap_or(t.space.s3));
+                let cap = viewport.height - px(2.0 * t.space.s4);
+                // The content's own height from the last frame: content
+                // taller than the capped surface scrolls. Only then is it
+                // clipped, which would cut the focus rings of its controls.
+                let content_height = window
+                    .use_keyed_state(content_height_id, cx, |_, _| Rc::new(Cell::new(px(0.0))))
+                    .read(cx)
+                    .clone();
+                let scrolls = content_height.get() > cap - padding * 2.0;
+                // Astryx's surface scrolls with its padding, inside the shadow.
+                let content = div()
+                    .id("scroll")
+                    .flex()
+                    .flex_col()
+                    .min_h_0()
+                    .p(padding)
+                    .when(scrolls, |this| this.overflow_y_scroll())
+                    .child(
+                        div()
+                            .relative()
+                            .flex()
+                            .flex_none()
+                            .flex_col()
+                            .children(content.map(|content| {
+                                fade::publish_backdrop(t.color.background_popover, content, cx)
+                            }))
+                            .child(
+                                canvas(
+                                    move |bounds, window, _| {
+                                        let height = bounds.size.height;
+                                        if content_height.replace(height) != height {
+                                            window.request_animation_frame();
+                                        }
+                                    },
+                                    |_, _, _, _| {},
+                                )
+                                .absolute()
+                                .size_full(),
+                            ),
+                    );
                 let (inset, outset): (Vec<_>, Vec<_>) = shadows(t.shadow.low)
                     .into_iter()
                     .partition(|shadow| shadow.inset);
                 let surface = div()
                     .relative()
-                    .left(offset.x)
-                    .top(offset.y)
-                    .when(shown < 1.0, |this| this.opacity(shown))
+                    .left(px(toward.0 * entering.step))
+                    .top(px(toward.1 * entering.step))
+                    .when(entering.opacity < 1.0, |this| {
+                        this.opacity(entering.opacity)
+                    })
                     .flex()
                     .flex_col()
                     .rounded(px(radius))
                     .bg(t.color.background_popover.hsla())
                     .max_w(room)
-                    .max_h(headroom)
+                    .max_h(cap)
                     .map(|this| match width {
                         Some(width) => this.w(width.min(room)),
                         None => this.min_w(min_width.min(room)),
@@ -351,23 +728,10 @@ impl RenderOnce for Popover {
                     .when(!inset.is_empty(), |this| {
                         this.child(padding_box(0.0, [radius; 4]).shadow(inset))
                     })
-                    // The scroll area sits inside the surface so the drop
-                    // shadow and the focus ring outside it are not clipped.
-                    .child(
-                        div()
-                            .id(scroll_id.clone())
-                            .flex()
-                            .flex_col()
-                            .min_h_0()
-                            .overflow_scroll()
-                            .p(px(padding.unwrap_or(t.space.s3)))
-                            .children(content.map(|content| {
-                                let surface = t.color.background_popover.hsla();
-                                container::publish_surface(surface, content)
-                            })),
-                    )
+                    .child(content)
+                    .child(placed.measure_layer())
                     .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
-                    .when(step.is_none(), |this| this.child(measure_surface));
+                    .children(close);
                 // Themes recolor text inside the surface (`astryx-popover`).
                 scope(scoped_tokens(t, Component::Popover, &[], cx), surface)
             })
@@ -388,7 +752,9 @@ mod tests {
             .on_open_change(|_, _, _| {})
             .width(px(240.0))
             .padding(8.0)
-            .light_dismiss(false);
+            .light_dismiss(false)
+            .has_close_button(false)
+            .close_button_label("Close");
         assert!(popover.content.is_some());
         assert_eq!(popover.placement, PopoverPlacement::Above);
         assert_eq!(popover.alignment, PopoverAlignment::End);
@@ -396,33 +762,8 @@ mod tests {
         assert!(popover.on_open_change.is_some());
         assert_eq!(popover.width, Some(px(240.0)));
         assert_eq!(popover.padding, Some(8.0));
-        assert!(!popover.light_dismiss);
-    }
-
-    #[test]
-    fn entrance_steps_toward_the_trigger_no_further_than_the_gap() {
-        let at =
-            |x: f32, y: f32, w: f32, h: f32| Bounds::new(point(px(x), px(y)), size(px(w), px(h)));
-        let trigger = at(100.0, 100.0, 80.0, 32.0);
-        let step = px(8.0);
-        let cases = [
-            // Below with a 4px gap: up, by the gap.
-            (at(100.0, 136.0, 200.0, 60.0), point(px(0.0), px(-4.0))),
-            // Above with room to spare: down, by the step.
-            (at(100.0, 20.0, 200.0, 60.0), point(px(0.0), px(8.0))),
-            // Beside it, at the end and at the start.
-            (at(184.0, 80.0, 120.0, 60.0), point(px(-4.0), px(0.0))),
-            (at(-30.0, 80.0, 120.0, 60.0), point(px(8.0), px(0.0))),
-            // Overlapping it: no room, no step.
-            (at(120.0, 120.0, 200.0, 60.0), point(px(0.0), px(0.0))),
-        ];
-        for (surface, expected) in cases {
-            assert_eq!(
-                entrance_step(surface, trigger, step),
-                expected,
-                "{surface:?}"
-            );
-        }
+        assert!(!popover.light_dismiss && !popover.close_button);
+        assert_eq!(popover.close_button_label.as_deref(), Some("Close"));
     }
 
     #[test]
@@ -448,5 +789,115 @@ mod tests {
                 "{placement:?} {alignment:?}"
             );
         }
+    }
+    fn layer(trigger: (f32, f32, f32, f32), size: (f32, f32)) -> Layer {
+        Layer {
+            trigger: Bounds::new(
+                point(px(trigger.0), px(trigger.1)),
+                Size::new(px(trigger.2), px(trigger.3)),
+            ),
+            size: Size::new(px(size.0), px(size.1)),
+            viewport: Size::new(px(1000.0), px(800.0)),
+            gap: px(4.0),
+            gutter: px(16.0),
+            rtl: false,
+        }
+    }
+
+    fn origin(bounds: Bounds<Pixels>) -> (f32, f32) {
+        (f32::from(bounds.origin.x), f32::from(bounds.origin.y))
+    }
+
+    #[test]
+    fn a_layer_lands_as_asked_where_it_fits() {
+        use PopoverAlignment as A;
+        use PopoverPlacement as P;
+        // A 100x40 trigger at (200, 300), a 160x80 layer.
+        let l = layer((200.0, 300.0, 100.0, 40.0), (160.0, 80.0));
+        let cases = [
+            (P::Below, A::Start, (200.0, 344.0)),
+            (P::Below, A::Center, (170.0, 344.0)),
+            (P::Below, A::End, (140.0, 344.0)),
+            (P::Above, A::Start, (200.0, 216.0)),
+            (P::End, A::Start, (304.0, 300.0)),
+            (P::End, A::Center, (304.0, 280.0)),
+            (P::End, A::End, (304.0, 260.0)),
+            (P::Start, A::Start, (36.0, 300.0)),
+        ];
+        for (placement, alignment, expected) in cases {
+            let (bounds, side) = resolve(l, placement, alignment);
+            assert_eq!(origin(bounds), expected, "{placement:?} {alignment:?}");
+            assert_eq!(side, placement, "{placement:?} {alignment:?}");
+        }
+    }
+
+    #[test]
+    fn a_layer_flips_where_it_does_not_fit() {
+        use PopoverAlignment as A;
+        use PopoverPlacement as P;
+        // Near the bottom, below flips above.
+        let (bounds, side) = resolve(
+            layer((200.0, 700.0, 100.0, 40.0), (160.0, 80.0)),
+            P::Below,
+            A::Start,
+        );
+        assert_eq!((origin(bounds), side), ((200.0, 616.0), P::Above));
+        // Near the right edge, start alignment flips to end.
+        let (bounds, side) = resolve(
+            layer((900.0, 300.0, 80.0, 40.0), (160.0, 80.0)),
+            P::Below,
+            A::Start,
+        );
+        assert_eq!((origin(bounds), side), ((820.0, 344.0), P::Below));
+        // Near the right edge, end placement flips to start.
+        let (bounds, side) = resolve(
+            layer((880.0, 300.0, 80.0, 40.0), (160.0, 80.0)),
+            P::End,
+            A::Center,
+        );
+        assert_eq!((origin(bounds), side), ((716.0, 280.0), P::Start));
+    }
+
+    #[test]
+    fn a_layer_too_wide_for_either_alignment_slides_off_the_edges() {
+        // 700 wide: neither start (at 400) nor end (ending at 500) fits.
+        let (bounds, side) = resolve(
+            layer((400.0, 300.0, 100.0, 40.0), (700.0, 80.0)),
+            PopoverPlacement::Below,
+            PopoverAlignment::Start,
+        );
+        assert_eq!(
+            (origin(bounds), side),
+            ((100.0, 344.0), PopoverPlacement::Below)
+        );
+    }
+
+    #[test]
+    fn a_layer_fitting_nowhere_stays_as_asked_inside_the_gutters() {
+        // 600 tall: fits neither above nor below a trigger at 400.
+        let (bounds, side) = resolve(
+            layer((200.0, 400.0, 100.0, 40.0), (160.0, 600.0)),
+            PopoverPlacement::Below,
+            PopoverAlignment::Start,
+        );
+        assert_eq!(
+            (origin(bounds), side),
+            ((200.0, 184.0), PopoverPlacement::Below)
+        );
+    }
+
+    #[test]
+    fn right_to_left_mirrors_the_inline_side_and_alignment() {
+        let rtl = Layer {
+            rtl: true,
+            ..layer((200.0, 300.0, 100.0, 40.0), (160.0, 80.0))
+        };
+        let (bounds, _) = resolve(rtl, PopoverPlacement::Below, PopoverAlignment::Start);
+        assert_eq!(origin(bounds), (140.0, 344.0));
+        let (bounds, side) = resolve(rtl, PopoverPlacement::End, PopoverAlignment::Start);
+        assert_eq!(
+            (origin(bounds), side),
+            ((36.0, 300.0), PopoverPlacement::End)
+        );
     }
 }

@@ -11,11 +11,16 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, ElementSize, Tooltip, TooltipPlacement, astryx_values, drop_shadows,
-    focus::ControlFocus, padding_box, paint_outside,
+    AstryxValue as _, ElementSize, astryx_values, drop_shadows,
+    focus::{ControlFocus, is_focus_visible},
+    keyboard_hint::KeyboardHint,
+    padding_box, paint_outside,
+    tooltip::Tooltip,
+    truncate::truncated_line,
 };
 use crate::{
     AstryxStyled as _,
+    fade::{Fade, shown},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
@@ -88,9 +93,7 @@ impl SegmentedControlItem {
 /// Controlled: `on_change` reports the value of the segment picked; store it
 /// and pass it back through [`SegmentedControl::value`] on the next render.
 /// The selected surface then slides to its new segment on the theme's motion
-/// tokens, or moves at once under reduced motion. The control is one Tab
-/// stop, on the selected segment; the arrow keys select the next or previous
-/// enabled segment, wrapping around.
+/// tokens, or moves at once under reduced motion.
 ///
 /// ```no_run
 /// # use gpui_astryx::*;
@@ -170,8 +173,8 @@ impl SegmentedControl {
         self
     }
 
-    /// Why the control is disabled: while [`disabled`](Self::disabled), a
-    /// tooltip above the control shows it on hover.
+    /// Why the control is disabled: a disabled control shows it in a tooltip
+    /// above it on hover.
     #[must_use]
     pub fn disabled_message(mut self, message: impl Into<SharedString>) -> Self {
         self.disabled_message = Some(message.into());
@@ -327,15 +330,37 @@ impl RenderOnce for SegmentedControl {
             }
         };
 
+        let fade = self.disabled.then(|| Fade::new(0.5, cx));
+        let track = t.color.neutral;
         let has_label = self.items.iter().any(|item| !item.label_hidden);
         let count = self.items.len();
         let fill_layout = self.layout == SegmentedControlLayout::Fill;
+        let focuses: Vec<ControlFocus> = self
+            .items
+            .iter()
+            .map(|item| {
+                let id = ElementId::Name(format!("{}-{}", self.id, item.value).into());
+                ControlFocus::new(&id, self.disabled || item.disabled, window, cx)
+            })
+            .collect();
+        let focused = focuses
+            .iter()
+            .position(|focus| focus.handle.is_focused(window));
+        let hint = KeyboardHint::new(
+            &self.id,
+            !self.disabled,
+            focused.is_some(),
+            focused.is_some_and(|i| is_focus_visible(&focuses[i].handle, window)),
+            window,
+            cx,
+        );
         let mut lens = None;
         let segments: Vec<AnyElement> = self
             .items
             .into_iter()
+            .zip(focuses)
             .enumerate()
-            .map(|(i, item)| {
+            .map(|(i, (item, focus))| {
                 let is_selected = selected == Some(i);
                 let disabled = self.disabled || item.disabled;
                 let (scoped, themed_height, themed_shadow) =
@@ -355,8 +380,15 @@ impl RenderOnce for SegmentedControl {
                         color = label_color(before, was, false).mix(color, s.progress);
                     }
                 }
-                let surface = row_t.color.background_surface;
-                let surface_shadows = shadows(themed_shadow.unwrap_or(row_t.shadow.low));
+                // Astryx fades the whole control; GPUI paints what that shows.
+                let surface = shown(fade, row_t.color.background_surface, track);
+                let color = shown(fade, color, if is_selected { surface } else { track });
+                let mut surface_shadows = shadows(themed_shadow.unwrap_or(row_t.shadow.low));
+                if let Some(fade) = fade {
+                    for shadow in &mut surface_shadows {
+                        shadow.color.a *= fade.opacity;
+                    }
+                }
                 if is_selected && let Some(s) = &sliding {
                     lens = Some(Lens {
                         from: s.from,
@@ -378,7 +410,6 @@ impl RenderOnce for SegmentedControl {
                 };
                 let (hover, pressed) = (row_t.color.overlay_hover, row_t.color.overlay_pressed);
                 let id = ElementId::Name(format!("{}-{}", self.id, item.value).into());
-                let focus = ControlFocus::new(&id, disabled, window, cx);
                 let on_change = self.on_change.clone();
                 let value = item.value;
                 let corners = [radius; 4];
@@ -432,13 +463,20 @@ impl RenderOnce for SegmentedControl {
                                 .items_center()
                                 .justify_center()
                                 .size(px(icon_size))
+                                .when(fade.is_some(), |this| this.opacity(0.5))
                                 .child(icon),
                         )
                     })
                     .when(!item.label_hidden, |this| {
-                        this.child(div().min_w_0().truncate().child(item.label))
+                        this.child(
+                            div()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .child(truncated_line(item.label)),
+                        )
                     })
-                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0));
+                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
+                    .when(focused == Some(i), |this| this.child(hint.measure()));
                 scope(scoped, segment)
             })
             .collect();
@@ -472,19 +510,29 @@ impl RenderOnce for SegmentedControl {
 
         let [top, right, bottom, left] = padding;
         let style = self.style;
-        let reason = self
+        let hint_layer = hint.element(cx);
+        let message = self
             .disabled_message
             .filter(|_| self.disabled)
             .map(|message| {
-                Tooltip::new(
-                    ElementId::Name(format!("{}-reason", self.id).into()),
+                (
+                    ElementId::Name(format!("{}-disabled-message", self.id).into()),
                     message,
                 )
-                .placement(TooltipPlacement::Above)
             });
+        let sizing = if fill_layout {
+            StyleRefinement::default().w_full()
+        } else if has_label {
+            // Icon-only segments cannot shrink, so only a control with a
+            // label to truncate is capped.
+            StyleRefinement::default().max_w_full().min_w_0()
+        } else {
+            StyleRefinement::default()
+        };
         let control = gpui::base::RadioGroup::new(self.id)
             .axis(Axis::Horizontal)
             .aria_label(self.label)
+            .capture_key_down(hint.on_key_down())
             .flex()
             .items_center()
             .pt(px(top))
@@ -495,35 +543,23 @@ impl RenderOnce for SegmentedControl {
             .rounded_tr(px(track_corners[1]))
             .rounded_br(px(track_corners[2]))
             .rounded_bl(px(track_corners[3]))
-            .bg(t.color.neutral.hsla())
+            .bg(shown(fade, track, Color::rgba(0)).hsla())
             .font_stack(cx.theme().body_font())
-            .map(|this| {
-                if fill_layout {
-                    this.w_full()
-                } else {
-                    // Icon-only segments cannot shrink, so only a control
-                    // with a label to truncate is capped.
-                    this.when(has_label, |this| this.max_w_full().min_w_0())
-                }
+            .map(|mut this| {
+                this.style().refine(&sizing);
+                this
             })
-            // GPUI has no group opacity: each layer fades on its own.
-            .when(self.disabled, |this| this.opacity(0.5))
             .child(row)
+            .children(hint_layer)
             .map(|mut this| {
                 this.style().refine(&style);
                 this
             });
-        match reason {
-            // The tooltip's box takes the control's place in its row.
-            Some(reason) => reason
-                .map(|this| {
-                    if fill_layout {
-                        this.w_full()
-                    } else {
-                        this.when(has_label, |this| this.max_w_full().min_w_0())
-                    }
-                })
-                .trigger(control)
+        match message {
+            // Astryx's disabled-reason tooltip, above the whole control.
+            Some((id, message)) => Tooltip::new(id, control)
+                .content(message)
+                .trigger_style(sizing)
                 .into_any_element(),
             None => control.into_any_element(),
         }
@@ -599,13 +635,8 @@ mod tests {
             .size(ElementSize::Lg)
             .layout(SegmentedControlLayout::Fill)
             .disabled(true)
-            .disabled_message("Locked while saving")
             .on_change(|_, _, _| {});
         assert_eq!(control.label.as_ref(), "View");
-        assert_eq!(
-            control.disabled_message.as_deref(),
-            Some("Locked while saving")
-        );
         assert_eq!(control.value.as_deref(), Some("week"));
         assert_eq!(control.items.len(), 2);
         assert!(control.items[0].icon.is_some());

@@ -3,62 +3,108 @@
   "cases": [
     {
       "name": "closed",
-      "props": {"content": "Saves a copy"},
-      "children": {"component": "Button", "props": {"label": "Save"}}
+      "props": {"content": "Helpful tooltip text"},
+      "children": {"component": "Button", "props": {"label": "Hover me", "variant": "secondary"}}
     },
     {
-      "name": "closed-text",
-      "props": {"content": "Counts as one unit", "hasHoverIndication": false},
-      "children": "Task"
+      "name": "text-trigger",
+      "props": {"content": "Helpful tooltip text"},
+      "children": "Hover for details"
     },
     {
-      "name": "above",
+      "name": "text-trigger-plain",
+      "props": {"content": "Helpful tooltip text", "hasHoverIndication": false},
+      "children": "No underline"
+    },
+    {
+      "name": "text-trigger-focus",
+      "state": "focus",
+      "keys": ["Escape"],
+      "props": {"content": "Helpful tooltip text"},
+      "children": "Focus me"
+    },
+    {
+      "name": "focus-opens",
+      "state": "focus",
       "overlay": true,
-      "at": [200, 200],
-      "props": {"isOpen": true, "content": "Saves a copy"},
-      "children": {"component": "Button", "props": {"label": "Save"}}
+      "at": [120, 100],
+      "props": {"content": "Helpful tooltip text"},
+      "children": {"component": "Button", "props": {"label": "Focus me", "variant": "secondary"}}
+    },
+    {
+      "name": "focus-never",
+      "state": "focus",
+      "props": {"content": "Helpful tooltip text", "focusTrigger": "never"},
+      "children": {"component": "Button", "props": {"label": "Focus me", "variant": "secondary"}}
+    },
+    {
+      "name": "open",
+      "overlay": true,
+      "at": [120, 100],
+      "props": {"isOpen": true, "content": "Helpful tooltip text"},
+      "children": {"component": "Button", "props": {"label": "Hover me", "variant": "secondary"}}
     },
     {
       "name": "below",
       "overlay": true,
-      "at": [200, 200],
-      "props": {"isOpen": true, "placement": "below", "content": "Saves a copy"},
-      "children": {"component": "Button", "props": {"label": "Save"}}
-    },
-    {
-      "name": "start",
-      "overlay": true,
-      "at": [200, 200],
-      "props": {"isOpen": true, "placement": "start", "content": "Saves a copy"},
-      "children": {"component": "Button", "props": {"label": "Save"}}
+      "props": {"isOpen": true, "placement": "below", "content": "Below the trigger"},
+      "children": {"component": "Button", "props": {"label": "Trigger"}}
     },
     {
       "name": "end",
       "overlay": true,
-      "at": [200, 200],
-      "props": {"isOpen": true, "placement": "end", "alignment": "center", "content": "Saves a copy"},
-      "children": {"component": "Button", "props": {"label": "Save"}}
+      "at": [24, 100],
+      "props": {"isOpen": true, "placement": "end", "content": "Beside the end"},
+      "children": {"component": "Button", "props": {"label": "Trigger"}}
+    },
+    {
+      "name": "start",
+      "overlay": true,
+      "at": [300, 100],
+      "props": {"isOpen": true, "placement": "start", "content": "Beside the start"},
+      "children": {"component": "Button", "props": {"label": "Trigger"}}
+    },
+    {
+      "name": "above-start",
+      "overlay": true,
+      "at": [24, 100],
+      "props": {"isOpen": true, "alignment": "start", "content": "Lined up at the start"},
+      "children": {"component": "Button", "props": {"label": "Trigger", "variant": "primary"}}
+    },
+    {
+      "name": "above-end",
+      "overlay": true,
+      "at": [300, 100],
+      "props": {"isOpen": true, "alignment": "end", "content": "Lined up at the end"},
+      "children": {"component": "Button", "props": {"label": "Trigger", "variant": "primary"}}
+    },
+    {
+      "name": "end-start",
+      "overlay": true,
+      "at": [24, 100],
+      "props": {"isOpen": true, "placement": "end", "alignment": "start", "content": "Beside, from the top"},
+      "children": {"component": "Card", "props": {"width": 160}, "children": {"component": "Text", "children": "Taller trigger card"}}
     },
     {
       "name": "wraps",
       "overlay": true,
-      "at": [200, 200],
-      "props": {"isOpen": true, "content": "Saves a copy of the document to your drafts, where you can pick it up again later from any device."},
-      "children": {"component": "Card", "props": {"width": 200}, "children": {"component": "Text", "children": "Trigger card"}}
-    },
-    {
-      "name": "text-trigger",
-      "overlay": true,
-      "at": [200, 200],
-      "props": {"isOpen": true, "placement": "end", "content": "Counts as one unit", "hasHoverIndication": false},
-      "children": "Task"
+      "at": [200, 140],
+      "props": {"isOpen": true, "content": "Hints wrap at the maximum width: this one is long enough to continue on a second line."},
+      "children": {"component": "Button", "props": {"label": "Long hint"}}
     },
     {
       "name": "flips-below",
       "overlay": true,
-      "at": [200, 24],
+      "at": [120, 24],
       "props": {"isOpen": true, "content": "No room above"},
-      "children": {"component": "Button", "props": {"label": "Save"}}
+      "children": {"component": "Button", "props": {"label": "Trigger"}}
+    },
+    {
+      "name": "text-open",
+      "overlay": true,
+      "at": [120, 100],
+      "props": {"isOpen": true, "content": "Explains the term"},
+      "children": "Hover for details"
     }
   ]
 }

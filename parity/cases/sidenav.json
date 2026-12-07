@@ -1,0 +1,342 @@
+{
+  "component": "SideNav",
+  "cases": [
+    {
+      "name": "basic",
+      "props": {
+        "style": {"height": 360},
+        "header": {"component": "SideNavHeading", "props": {"heading": "Workspace"}}
+      },
+      "children": [
+        {
+          "component": "SideNavSection",
+          "props": {"title": "Main"},
+          "children": [
+            {"component": "SideNavItem", "props": {"label": "Dashboard", "isSelected": true}},
+            {"component": "SideNavItem", "props": {"label": "Projects"}},
+            {"component": "SideNavItem", "props": {"label": "Archived", "isDisabled": true}}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "zones",
+      "props": {
+        "style": {"height": 420},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "heading": "Astryx",
+            "superheading": "Suite",
+            "subheading": "Design System",
+            "headerEndContent": {"component": "Badge", "props": {"label": "Pro"}}
+          }
+        },
+        "topContent": {"component": "Button", "props": {"label": "Create new", "variant": "primary"}},
+        "footer": {"component": "Text", "props": {"color": "secondary", "display": "block"}, "children": "v0.7.17"},
+        "footerIcons": {"component": "IconButton", "props": {"label": "Help", "icon": "?", "variant": "ghost"}}
+      },
+      "children": [
+        {
+          "component": "SideNavSection",
+          "props": {
+            "title": "Navigation",
+            "subtitle": "Core pages",
+            "endContent": {"component": "Badge", "props": {"label": "3"}}
+          },
+          "children": [
+            {"component": "SideNavItem", "props": {"label": "Overview", "isSelected": true}},
+            {"component": "SideNavItem", "props": {"label": "Analytics", "endContent": {"component": "Badge", "props": {"label": "New"}}}}
+          ]
+        },
+        {
+          "component": "SideNavSection",
+          "props": {"title": "Hidden title", "isHeaderHidden": true},
+          "children": [
+            {"component": "SideNavItem", "props": {"label": "Settings"}}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sizes-and-actions",
+      "props": {
+        "style": {"height": 320}
+      },
+      "children": [
+        {
+          "component": "SideNavSection",
+          "props": {"title": "Sizes"},
+          "children": [
+            {"component": "SideNavItem", "props": {"label": "Small", "size": "sm"}},
+            {"component": "SideNavItem", "props": {"label": "Medium", "size": "md", "isSelected": true}},
+            {"component": "SideNavItem", "props": {"label": "Large", "size": "lg"}},
+            {
+              "component": "SideNavItem",
+              "props": {
+                "label": "With action",
+                "actions": {"component": "IconButton", "props": {"label": "More", "icon": "+", "variant": "ghost"}}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "icons",
+      "props": {
+        "style": {"height": 300}
+      },
+      "children": [
+        {
+          "component": "SideNavSection",
+          "props": {"title": "With icons"},
+          "children": [
+            {"component": "SideNavItem", "props": {"label": "Search", "icon": "search", "isSelected": true}},
+            {"component": "SideNavItem", "props": {"label": "Info", "icon": "info"}},
+            {"component": "SideNavItem", "props": {"label": "Done", "icon": "check", "isDisabled": true}}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nested",
+      "props": {
+        "style": {"height": 380}
+      },
+      "children": [
+        {
+          "component": "SideNavSection",
+          "props": {"title": "Hierarchy"},
+          "children": [
+            {
+              "component": "SideNavItem",
+              "props": {"label": "Settings"},
+              "children": [
+                {"component": "SideNavItem", "props": {"label": "General", "isSelected": true}},
+                {
+                  "component": "SideNavItem",
+                  "props": {"label": "Security"},
+                  "children": [
+                    {"component": "SideNavItem", "props": {"label": "Keys"}}
+                  ]
+                }
+              ]
+            },
+            {
+              "component": "SideNavItem",
+              "props": {"label": "Collapsed group", "collapsible": {"defaultIsCollapsed": true}},
+              "children": [
+                {"component": "SideNavItem", "props": {"label": "Hidden child"}}
+              ]
+            },
+            {
+              "component": "SideNavItem",
+              "props": {"label": "Split action", "href": "/projects", "collapsible": true},
+              "children": [
+                {"component": "SideNavItem", "props": {"label": "Alpha"}}
+              ]
+            },
+            {
+              "component": "SideNavItem",
+              "props": {"label": "Static group", "collapsible": false},
+              "children": [
+                {"component": "SideNavItem", "props": {"label": "Always shown"}}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "collapsible-expanded",
+      "props": {
+        "style": {"height": 320},
+        "collapsible": true,
+        "header": {"component": "SideNavHeading", "props": {"heading": "App", "icon": {"component": "Text", "children": "A"}}},
+        "footerIcons": {"component": "IconButton", "props": {"label": "Help", "icon": "?", "variant": "ghost"}}
+      },
+      "children": [
+        {
+          "component": "SideNavSection",
+          "props": {"title": "Main"},
+          "children": [
+            {"component": "SideNavItem", "props": {"label": "Search", "icon": "search", "isSelected": true}},
+            {"component": "SideNavItem", "props": {"label": "Info", "icon": "info"}},
+            {"component": "SideNavItem", "props": {"label": "No icon"}}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "collapsible-collapsed",
+      "props": {
+        "style": {"height": 320},
+        "collapsible": {"defaultIsCollapsed": true},
+        "header": {"component": "SideNavHeading", "props": {"heading": "App", "icon": {"component": "Text", "children": "A"}}},
+        "footerIcons": {"component": "IconButton", "props": {"label": "Help", "icon": "?", "variant": "ghost"}}
+      },
+      "children": [
+        {
+          "component": "SideNavSection",
+          "props": {"title": "Main"},
+          "children": [
+            {"component": "SideNavItem", "props": {"label": "Search", "icon": "search", "isSelected": true}},
+            {"component": "SideNavItem", "props": {"label": "Info", "icon": "info"}},
+            {"component": "SideNavItem", "props": {"label": "No icon"}}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "collapsible-custom-button",
+      "props": {
+        "style": {"height": 300},
+        "collapsible": {"hasButton": false},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "heading": "Custom",
+            "headerEndContent": {"component": "SideNavCollapseButton", "props": {"size": "sm"}}
+          }
+        }
+      },
+      "children": [
+        {
+          "component": "SideNavSection",
+          "props": {"title": "Main"},
+          "children": [
+            {"component": "SideNavItem", "props": {"label": "Overview", "isSelected": true}}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "heading-links",
+      "props": {
+        "style": {"height": 260},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "heading": "Product",
+            "headingHref": "/product",
+            "superheading": "Suite",
+            "superheadingHref": "/suite",
+            "subheading": "Team",
+            "subheadingHref": "/team"
+          }
+        }
+      },
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "href": "/"}}
+      ]
+    },
+    {
+      "name": "heading-menu",
+      "props": {
+        "style": {"height": 260},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "heading": "Workspace",
+            "menu": {"component": "Text", "children": "Menu items"}
+          }
+        }
+      },
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Home"}}
+      ]
+    },
+    {
+      "name": "resizable",
+      "props": {
+        "style": {"height": 260},
+        "resizable": {"defaultWidth": 220},
+        "header": {"component": "SideNavHeading", "props": {"heading": "Resizable"}}
+      },
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Dashboard", "isSelected": true}},
+        {"component": "SideNavItem", "props": {"label": "Reports"}}
+      ]
+    },
+    {
+      "name": "hover",
+      "state": "hover",
+      "props": {"style": {"height": 112}},
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Dashboard"}},
+        {"component": "SideNavItem", "props": {"label": "Projects"}},
+        {"component": "SideNavItem", "props": {"label": "Settings"}}
+      ]
+    },
+    {
+      "name": "hover-selected",
+      "state": "hover",
+      "props": {"style": {"height": 112}},
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Dashboard"}},
+        {"component": "SideNavItem", "props": {"label": "Projects", "isSelected": true}},
+        {"component": "SideNavItem", "props": {"label": "Settings"}}
+      ]
+    },
+    {
+      "name": "pressed",
+      "state": "pressed",
+      "props": {"style": {"height": 112}},
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Dashboard"}},
+        {"component": "SideNavItem", "props": {"label": "Projects"}},
+        {"component": "SideNavItem", "props": {"label": "Settings"}}
+      ]
+    },
+    {
+      "name": "focus",
+      "state": "focus",
+      "props": {"style": {"height": 112}},
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Dashboard"}},
+        {"component": "SideNavItem", "props": {"label": "Projects"}},
+        {"component": "SideNavItem", "props": {"label": "Settings"}}
+      ]
+    },
+    {
+      "name": "selected-icon-click",
+      "props": {
+        "style": {"height": 240}
+      },
+      "children": [
+        {
+          "component": "SideNavSection",
+          "props": {"title": "Main"},
+          "children": [
+            {"component": "SideNavItem", "props": {"label": "Search", "icon": "search", "selectedIcon": "info", "isSelected": true}},
+            {"component": "SideNavItem", "props": {"label": "Refresh", "icon": "info", "onClick": true}}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "collapse-button-custom",
+      "props": {
+        "style": {"height": 240},
+        "collapsible": {"hasButton": false},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "heading": "Custom",
+            "headerEndContent": {"component": "SideNavCollapseButton", "props": {"label": "Fold the sidebar", "collapsible": {"isCollapsed": false}}, "children": {"component": "Text", "children": "«"}}
+          }
+        }
+      },
+      "children": [
+        {
+          "component": "SideNavSection",
+          "props": {"title": "Main"},
+          "children": [
+            {"component": "SideNavItem", "props": {"label": "Overview", "isSelected": true}}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -3,46 +3,11 @@
 
 use astryx_tokens::{Color, ColorTokens};
 use gpui::{
-    App, Div, Hsla, InteractiveElement as _, ParentElement as _, Rgba, SharedString,
+    Div, InteractiveElement as _, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
-use crate::{
-    container,
-    theme::{ActiveTheme as _, ColorExt as _},
-};
-
-/// `color` at half its alpha: what `opacity: 0.5` on a box makes of the
-/// one layer it paints.
-pub(crate) fn half(color: Color) -> Hsla {
-    let mut color = color.hsla();
-    color.a *= 0.5;
-    color
-}
-
-/// The opaque color a mark (a switch's thumb, a radio's dot, a checkmark)
-/// shows on a disabled control. Astryx fades the whole control with
-/// `opacity: 0.5`, which composites the mark over its fill first and fades
-/// the result over what lies under the control. GPUI has no group opacity
-/// and would fade the mark over the faded fill instead, so the fill sits at
-/// [`half`] its alpha beside the mark, and the mark paints opaque in the
-/// color the browser composites over the surface under the control (the
-/// page, a `Card` or a `Popover`).
-pub(crate) fn faded_mark(mark: Color, fill: Color, cx: &App) -> Hsla {
-    let under = container::surface(cx).map_or(cx.tokens().color.background_body, color_of);
-    mark.over(fill.over(under)).mix(under, 0.5).hsla()
-}
-
-fn color_of(color: Hsla) -> Color {
-    let Rgba { r, g, b, a } = color.into();
-    let byte = |v: f32| (v * 255.0).round().clamp(0.0, 255.0) as u8;
-    Color {
-        r: byte(r),
-        g: byte(g),
-        b: byte(b),
-        a: byte(a),
-    }
-}
+use crate::{fade::Fade, theme::ColorExt as _};
 
 /// An indicator's fill and border, and both under the pointer, from
 /// `CheckboxIndicator.tsx` and `RadioIndicator.tsx`: the accent when filled
@@ -55,11 +20,6 @@ pub(crate) struct IndicatorColors {
 }
 
 impl IndicatorColors {
-    /// The fill under the mark.
-    pub(crate) fn fill(&self) -> Color {
-        self.fill
-    }
-
     pub(crate) fn new(filled: bool, disabled: bool, c: &ColorTokens) -> Self {
         let (fill, border, fill_hover, border_hover) = if filled {
             let hover = c.accent.mix(c.tint_hover, 0.15);
@@ -88,17 +48,15 @@ impl IndicatorColors {
     /// Paints the fill and border on `this`, a box with a `border_width`
     /// border and `radius` corners, hovered with `group`.
     ///
-    /// A disabled indicator fades to half. Astryx fades the whole box with
+    /// A disabled indicator is `fade`d. Astryx fades the whole box with
     /// `opacity: 0.5`, but GPUI fades each quad on its own, which would let
     /// the fill show through the faded border. Painting the fill inside the
-    /// border, and the border already blended over the fill, gives what the
-    /// browser composites. Each sits at [`half`] its alpha rather than under
-    /// an `opacity`, which would fade the mark inside too (see
-    /// [`faded_mark`]).
+    /// border, and the border already blended over the fill, each as the
+    /// faded group shows them, gives what the browser composites.
     pub(crate) fn paint(
         &self,
         this: Div,
-        disabled: bool,
+        fade: Option<Fade>,
         radius: f32,
         border_width: f32,
         group: SharedString,
@@ -109,17 +67,18 @@ impl IndicatorColors {
             fill_hover,
             border_hover,
         } = *self;
-        if disabled {
-            this.border_color(half(border.over(fill))).child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .bottom_0()
-                    .rounded(px((radius - border_width).max(0.0)))
-                    .bg(half(fill)),
-            )
+        if let Some(fade) = fade {
+            this.border_color(fade.color(border.over(fill)).hsla())
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .bottom_0()
+                        .rounded(px((radius - border_width).max(0.0)))
+                        .bg(fade.color(fill).hsla()),
+                )
         } else {
             this.border_color(border.hsla())
                 .bg(fill.hsla())

@@ -1,0 +1,127 @@
+{
+  "component": "Toolbar",
+  "cases": [
+    {"name": "default", "props": {"label": "Editing", "style": {"width": 360},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},
+        {"component": "Button", "props": {"label": "Copy", "variant": "ghost"}}
+      ],
+      "endContent": {"component": "Button", "props": {"label": "Settings", "variant": "ghost"}}}},
+    {"name": "secondary", "props": {"label": "Editing", "style": {"width": 360},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Cut", "variant": "secondary"}},
+        {"component": "Button", "props": {"label": "Copy", "variant": "secondary"}}
+      ],
+      "endContent": {"component": "Button", "props": {"label": "Save", "variant": "primary"}}}},
+    {"name": "edge-mixed", "props": {"label": "Editing", "style": {"width": 360},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Undo", "variant": "secondary"}},
+        {"component": "Button", "props": {"label": "Redo", "variant": "ghost"}}
+      ],
+      "endContent": [
+        {"component": "Button", "props": {"label": "Help", "variant": "ghost"}},
+        {"component": "Button", "props": {"label": "Save", "variant": "primary"}}
+      ]}},
+    {"name": "icon-only", "props": {"label": "Formatting", "style": {"width": 280},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Search", "icon": "search", "isIconOnly": true, "variant": "ghost"}},
+        {"component": "Button", "props": {"label": "Info", "icon": "info", "isIconOnly": true, "variant": "ghost"}}
+      ],
+      "endContent": {"component": "Button", "props": {"label": "Done", "icon": "check", "isIconOnly": true, "variant": "ghost"}}}},
+    {"name": "center", "props": {"label": "Document", "style": {"width": 400},
+      "startContent": {"component": "Button", "props": {"label": "Back", "variant": "ghost"}},
+      "centerContent": {"component": "Text", "props": {"type": "label"}, "children": "Draft"},
+      "endContent": {"component": "Button", "props": {"label": "Publish", "variant": "primary"}}}},
+    {"name": "center-uneven", "props": {"label": "Document", "style": {"width": 440},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Bold", "variant": "secondary"}},
+        {"component": "Button", "props": {"label": "Italic", "variant": "secondary"}},
+        {"component": "Button", "props": {"label": "Link", "variant": "secondary"}}
+      ],
+      "centerContent": {"component": "Text", "props": {"type": "label"}, "children": "Notes"},
+      "endContent": {"component": "Button", "props": {"label": "Share", "variant": "ghost"}}}},
+    {"name": "center-only", "props": {"label": "Title", "style": {"width": 320},
+      "centerContent": {"component": "Text", "props": {"type": "label"}, "children": "Centered title"}}},
+    {"name": "start-only", "props": {"label": "Filters", "style": {"width": 320},
+      "startContent": [
+        {"component": "Button", "props": {"label": "All", "variant": "secondary"}},
+        {"component": "Button", "props": {"label": "Mine", "variant": "ghost"}}
+      ]}},
+    {"name": "end-only", "props": {"label": "Actions", "style": {"width": 320},
+      "endContent": [
+        {"component": "Button", "props": {"label": "Cancel", "variant": "secondary"}},
+        {"component": "Button", "props": {"label": "Save", "variant": "primary"}}
+      ]}},
+    {"name": "size-sm", "props": {"label": "Editing", "size": "sm", "style": {"width": 320},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},
+        {"component": "Button", "props": {"label": "Copy", "variant": "secondary"}}
+      ],
+      "endContent": {"component": "Button", "props": {"label": "Done", "variant": "primary"}}}},
+    {"name": "size-lg", "props": {"label": "Editing", "size": "lg", "style": {"width": 320},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},
+        {"component": "Button", "props": {"label": "Copy", "variant": "secondary"}}
+      ],
+      "endContent": {"component": "Button", "props": {"label": "Done", "variant": "primary", "size": "sm"}}}},
+    {"name": "section", "props": {"label": "Editing", "variant": "section", "style": {"width": 320},
+      "startContent": {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},
+      "endContent": {"component": "Button", "props": {"label": "Save", "variant": "secondary"}}}},
+    {"name": "muted-dividers", "props": {"label": "Editing", "variant": "muted", "dividers": ["top", "bottom"], "style": {"width": 320},
+      "startContent": {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},
+      "endContent": {"component": "Button", "props": {"label": "Save", "variant": "secondary"}}}},
+    {"name": "dividers-inline", "props": {"label": "Editing", "dividers": ["start", "end", "bottom"], "style": {"width": 320},
+      "startContent": {"component": "Text", "props": {"type": "label"}, "children": "Inbox"},
+      "endContent": {"component": "Button", "props": {"label": "Refresh", "variant": "ghost"}}}},
+    {"name": "gap", "props": {"label": "Editing", "gap": 3, "style": {"width": 360},
+      "startContent": [
+        {"component": "Button", "props": {"label": "One", "variant": "secondary"}},
+        {"component": "Button", "props": {"label": "Two", "variant": "secondary"}}
+      ],
+      "endContent": [
+        {"component": "Button", "props": {"label": "Three", "variant": "secondary"}},
+        {"component": "Button", "props": {"label": "Four", "variant": "secondary"}}
+      ]}},
+    {"name": "gap-none", "props": {"label": "Editing", "gap": 0, "style": {"width": 320},
+      "startContent": [
+        {"component": "Button", "props": {"label": "One", "variant": "secondary"}},
+        {"component": "Button", "props": {"label": "Two", "variant": "secondary"}}
+      ]}},
+    {"name": "vertical", "props": {"label": "Tools", "orientation": "vertical", "style": {"width": 200},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Select", "variant": "ghost"}},
+        {"component": "Button", "props": {"label": "Draw", "variant": "ghost"}}
+      ],
+      "endContent": {"component": "Button", "props": {"label": "Erase", "variant": "secondary"}}}},
+    {"name": "wrap", "props": {"label": "Editing", "style": {"width": 220},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Bold", "variant": "secondary"}},
+        {"component": "Button", "props": {"label": "Italic", "variant": "secondary"}}
+      ],
+      "endContent": {"component": "Button", "props": {"label": "Publish", "variant": "primary"}}}},
+    {"name": "wrap-ghost-end", "props": {"label": "Editing", "style": {"width": 220},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Bold", "variant": "ghost"}},
+        {"component": "Button", "props": {"label": "Italic", "variant": "secondary"}}
+      ],
+      "endContent": [
+        {"component": "Text", "props": {"type": "label"}, "children": "Saved"},
+        {"component": "Button", "props": {"label": "Undo", "variant": "ghost"}}
+      ]}},
+    {"name": "hover", "state": "hover", "pointer": [30, 24], "props": {"label": "Editing", "style": {"width": 320},
+      "startContent": {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},
+      "endContent": {"component": "Button", "props": {"label": "Save", "variant": "secondary"}}}},
+    {"name": "focus", "state": "focus", "keys": ["Escape"], "props": {"label": "Editing", "style": {"width": 320},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},
+        {"component": "Button", "props": {"label": "Copy", "variant": "ghost"}}
+      ],
+      "endContent": {"component": "Button", "props": {"label": "Save", "variant": "secondary"}}}},
+    {"name": "focus-arrow", "state": "focus", "keys": ["Escape", "ArrowRight", "ArrowRight"], "props": {"label": "Editing", "style": {"width": 320},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},
+        {"component": "Button", "props": {"label": "Copy", "variant": "ghost"}}
+      ],
+      "endContent": {"component": "Button", "props": {"label": "Save", "variant": "secondary"}}}}
+  ]
+}

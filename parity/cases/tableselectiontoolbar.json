@@ -1,0 +1,25 @@
+{
+  "component": "TableSelectionToolbar",
+  "cases": [
+    {"name": "default", "props": {"clearLabel": "Clear selection", "selection": {"selectedCount": 3}, "style": {"width": 400}}},
+    {"name": "actions", "props": {"clearLabel": "Clear selection", "selection": {"selectedCount": 12}, "style": {"width": 440},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Archive", "variant": "ghost"}},
+        {"component": "Button", "props": {"label": "Delete", "variant": "secondary"}}
+      ]}},
+    {"name": "center", "props": {"clearLabel": "Clear selection", "selection": {"selectedCount": 2}, "style": {"width": 480},
+      "startContent": {"component": "Button", "props": {"label": "Export", "variant": "ghost"}},
+      "centerContent": {"component": "Text", "props": {"type": "label"}, "children": "Orders"}}},
+    {"name": "md", "props": {"clearLabel": "Clear selection", "selection": {"selectedCount": 1}, "size": "md", "style": {"width": 400}}},
+    {"name": "lg", "props": {"clearLabel": "Clear selection", "selection": {"selectedCount": 1}, "size": "lg", "style": {"width": 440}}},
+    {"name": "transparent", "props": {"clearLabel": "Clear selection", "selection": {"selectedCount": 4}, "variant": "transparent", "style": {"width": 400}}},
+    {"name": "section", "props": {"clearLabel": "Clear selection", "selection": {"selectedCount": 4}, "variant": "section", "style": {"width": 400}}},
+    {"name": "labels", "props": {"selection": {"selectedCount": 1500}, "style": {"width": 400},
+      "label": "Order actions", "clearLabel": "Clear", "renderSelectionLabel": "{count} orders"}},
+    {"name": "count-format", "props": {"clearLabel": "Clear selection", "selection": {"selectedCount": 1500}, "style": {"width": 400}}},
+    {"name": "dividers", "props": {"clearLabel": "Clear selection", "selection": {"selectedCount": 3}, "dividers": ["top", "bottom"], "style": {"width": 400}}},
+    {"name": "clear-hover", "state": "hover", "pointer": [140, 22], "props": {"clearLabel": "Clear selection", "selection": {"selectedCount": 3}, "style": {"width": 400}}},
+    {"name": "clear-pressed", "state": "pressed", "reducedMotion": true, "pointer": [140, 22], "props": {"clearLabel": "Clear selection", "selection": {"selectedCount": 3}, "style": {"width": 400}}},
+    {"name": "empty", "props": {"clearLabel": "Clear selection", "selection": {"selectedCount": 0}, "style": {"width": 400}}}
+  ]
+}

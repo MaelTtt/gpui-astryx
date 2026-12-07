@@ -69,8 +69,10 @@ pub(crate) fn run(args: &Args) -> Result<()> {
             .current_dir(&root),
     )?;
     install_node_tools(&root)?;
+    let browsers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4));
     if component != "all" {
-        return parity_one(&root, component, args, &combos, 4, &mut |line| {
+        snapshot(&root, &component.to_lowercase())?;
+        return parity_one(&root, component, args, &combos, browsers, &mut |line| {
             println!("{line}");
         });
     }
@@ -83,11 +85,15 @@ pub(crate) fn run(args: &Args) -> Result<()> {
         })
         .collect();
     names.sort();
+    for name in &names {
+        snapshot(&root, name)?;
+    }
     // Each component is one Chrome and one GPUI process at a time; a few
     // side by side keep every core busy without starving any of them.
     let workers = std::thread::available_parallelism()
         .map_or(2, |n| (n.get() / 3).clamp(1, 4))
         .min(names.len());
+    let browsers = (browsers / workers).max(1);
     let queue = Mutex::new(names.iter());
     let failed = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
@@ -99,8 +105,9 @@ pub(crate) fn run(args: &Args) -> Result<()> {
                         break;
                     };
                     let mut log = Vec::new();
-                    let result =
-                        parity_one(&root, name, args, &combos, 2, &mut |line| log.push(line));
+                    let result = parity_one(&root, name, args, &combos, browsers, &mut |line| {
+                        log.push(line);
+                    });
                     // A component's output stays together.
                     let mut out = std::io::stdout().lock();
                     for line in &log {
@@ -135,11 +142,8 @@ fn parity_one(
     log: &mut dyn FnMut(String),
 ) -> Result<()> {
     let name = component.to_lowercase();
-    let cases = root.join("parity/cases").join(format!("{name}.json"));
-    if !cases.exists() {
-        return Err(format!("no cases at {}", cases.display()).into());
-    }
     let out = root.join("target/parity").join(&name);
+    let cases = out.join("cases.json");
 
     let combo_dir = |combo: &str| out.join(combo.replace(':', "-"));
     let mut stale = Vec::new();
@@ -200,6 +204,17 @@ fn parity_one(
         Some(1) => Err(format!("{component} does not match Astryx yet").into()),
         _ => Err(format!("astryx-parity failed with {}", output.status).into()),
     }
+}
+
+/// Copies `parity/cases/<name>.json` to `target/parity/<name>/cases.json`,
+/// which both sides read: a case file edited during a run does not reach
+/// one side and not the other, or a parity binary built before the edit.
+fn snapshot(root: &Path, name: &str) -> Result<()> {
+    let from = root.join("parity/cases").join(format!("{name}.json"));
+    let out = root.join("target/parity").join(name);
+    fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    fs::copy(&from, out.join("cases.json")).map_err(|e| format!("{}: {e}", from.display()))?;
+    Ok(())
 }
 
 fn log_output(output: &std::process::Output, log: &mut dyn FnMut(String)) {

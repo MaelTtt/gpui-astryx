@@ -6,22 +6,36 @@ extern crate gpui_kit as gpui;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
-    time::Duration,
 };
 
 use gpui_astryx::{
-    ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Badge, BadgeVariant, Banner,
-    BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ColorExt as _, Context,
-    ControlSize, Divider, DividerVariant, Elevation, Heading, InputStatus, InteractiveElement as _,
-    IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, List, ListItem, ListStyle,
-    Modifiers, ParentElement as _, Popover, ProgressBar, ProgressBarMark, ProgressBarVariant,
-    RadioList, RadioListItem, Render, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, SharedString, Spinner, SpinnerSize, Styled as _, Switch, Tab, TabList,
-    TabListOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip,
-    VisualTestContext, Window,
+    ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Avatar, AvatarGroup,
+    AvatarGroupOverflow, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge, BadgeVariant,
+    Banner, BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem,
+    Collapsible, CollapsibleGroup, CollapsibleGroupType, ColorExt as _, ColumnWidth, Context,
+    ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, Divider, DividerVariant,
+    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
+    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, Heading, IconButton,
+    InputStatus, InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent,
+    Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List,
+    ListItem, ListStyle, Modifiers, MouseButton, NumberInput, Pagination, PaginationVariant,
+    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
+    Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
+    SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _, StatusDot,
+    StatusDotVariant, Styled as _, Switch, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
+    Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
+    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
+    TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Toolbar, Tooltip,
+    VStack, VisualTestContext, Window,
     base::Root,
-    div, point, px,
-    tokens::{Color, Mode, Tokens, themes},
+    div, paginate, point,
+    prelude::FluentBuilder as _,
+    px,
+    tokens::{Mode, themes},
 };
 /// One control at the window's top-left corner.
 struct Harness {
@@ -125,6 +139,467 @@ fn disabled_button_ignores_clicks(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_loading_button_ignores_activation_and_shows_a_spinner(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let loading = Rc::new(Cell::new(true));
+    let cx = mount(cx, {
+        let (clicks, loading) = (clicks.clone(), loading.clone());
+        move || {
+            let clicks = clicks.clone();
+            Button::new("save", "Save")
+                .loading(loading.get())
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .into_any_element()
+        }
+    });
+    let rings = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            window.rendered_scene().paths.len()
+        })
+    };
+    // The spinner's track and arc.
+    assert_eq!(rings(cx), 2);
+
+    click(cx, 10.0, 10.0);
+    press(cx, "space");
+    assert_eq!(clicks.get(), 0, "a busy button does not activate");
+
+    loading.set(false);
+    assert_eq!(rings(cx), 0);
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 1);
+}
+
+#[gpui::test]
+fn a_click_action_loads_until_it_finishes(cx: &mut TestAppContext) {
+    let runs = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let runs = runs.clone();
+        move || {
+            let runs = runs.clone();
+            Button::new("save", "Save")
+                .click_action(move |_, window, cx| {
+                    runs.set(runs.get() + 1);
+                    let timer = cx
+                        .background_executor()
+                        .timer(std::time::Duration::from_millis(1000));
+                    window.spawn(cx, async move |_| timer.await)
+                })
+                .into_any_element()
+        }
+    });
+    let spinner = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            !window.rendered_scene().paths.is_empty()
+        })
+    };
+    click(cx, 10.0, 10.0);
+    assert_eq!(runs.get(), 1);
+    // The spinner waits `--duration-medium-min`, so a quick action shows none.
+    wait(cx, 50);
+    assert!(!spinner(cx), "the spinner is held back");
+    wait(cx, 400);
+    assert!(spinner(cx), "then it shows");
+    // A fire-once action ignores presses while it runs.
+    click(cx, 10.0, 10.0);
+    press(cx, "space");
+    assert_eq!(runs.get(), 1);
+    wait(cx, 1000);
+    assert!(!spinner(cx), "done, it stops loading");
+    click(cx, 10.0, 10.0);
+    assert_eq!(runs.get(), 2);
+}
+
+#[gpui::test]
+fn an_interruptible_button_takes_presses_while_loading(cx: &mut TestAppContext) {
+    let runs = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let runs = runs.clone();
+        move || {
+            let runs = runs.clone();
+            Button::new("toggle", "Toggle")
+                .interruptible(true)
+                .click_action(move |_, window, cx| {
+                    runs.set(runs.get() + 1);
+                    let timer = cx
+                        .background_executor()
+                        .timer(std::time::Duration::from_millis(1000));
+                    window.spawn(cx, async move |_| timer.await)
+                })
+                .into_any_element()
+        }
+    });
+    click(cx, 10.0, 10.0);
+    wait(cx, 500);
+    click(cx, 10.0, 10.0);
+    assert_eq!(runs.get(), 2);
+}
+
+#[gpui::test]
+fn icon_button_clicks_like_a_button(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let clicks = clicks.clone();
+            IconButton::new("add", "Add", "+")
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .into_any_element()
+        }
+    });
+
+    click(cx, 10.0, 10.0);
+    press(cx, "enter");
+    assert_eq!(clicks.get(), 2);
+}
+
+#[gpui::test]
+fn a_button_tooltip_shows_on_hover_and_keyboard_focus(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        Button::new("save", "Save")
+            .tooltip("Saves the draft")
+            .into_any_element()
+    });
+    assert!(tooltip_surface(cx).is_none());
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "the pointer rested on it");
+    hover(cx, 290.0, 290.0);
+    wait(cx, 150);
+    assert!(tooltip_surface(cx).is_none(), "the pointer left");
+
+    activate(cx);
+    press(cx, "tab");
+    // Well under the hover delay: it is fading in.
+    wait(cx, 50);
+    assert!(
+        tooltip_surface(cx).is_some(),
+        "keyboard focus shows it at once"
+    );
+}
+
+#[gpui::test]
+fn a_link_button_opens_its_href_unless_disabled(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let disabled = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let (clicks, disabled) = (clicks.clone(), disabled.clone());
+        move || {
+            let clicks = clicks.clone();
+            let page = if disabled.get() { "other" } else { "docs" };
+            Button::new("docs", "Docs")
+                .href(format!("https://example.com/{page}"))
+                .disabled(disabled.get())
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .into_any_element()
+        }
+    });
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 1, "its own handler runs too");
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
+
+    disabled.set(true);
+    click(cx, 10.0, 10.0);
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://example.com/docs"),
+        "a disabled one opens nothing"
+    );
+}
+
+#[gpui::test]
+fn avatar_clicks_by_pointer_and_keyboard(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let clicks = clicks.clone();
+            Avatar::new("jane")
+                .name("Jane Doe")
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .into_any_element()
+        }
+    });
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 1);
+    press(cx, "space");
+    press(cx, "enter");
+    assert_eq!(clicks.get(), 3);
+}
+
+#[gpui::test]
+fn a_link_avatar_opens_its_href(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        Avatar::new("jane")
+            .name("Jane Doe")
+            .href("https://example.com/jane")
+            .into_any_element()
+    });
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/jane"));
+}
+
+#[gpui::test]
+fn an_avatar_shows_its_name_on_hover_and_keyboard_focus(cx: &mut TestAppContext) {
+    let tooltip = Rc::new(Cell::new(true));
+    let cx = mount_in_root(cx, {
+        let tooltip = tooltip.clone();
+        move || {
+            Avatar::new("jane")
+                .name("Jane Doe")
+                .has_tooltip(tooltip.get())
+                .into_any_element()
+        }
+    });
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "the pointer rested on it");
+    hover(cx, 290.0, 290.0);
+    wait(cx, 150);
+    assert!(tooltip_surface(cx).is_none(), "the pointer left");
+
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 50);
+    assert!(tooltip_surface(cx).is_some(), "keyboard focus shows it");
+    assert!(!focus_ring_quads(cx).is_empty(), "with a focus ring");
+
+    tooltip.set(false);
+    press(cx, "escape");
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_none(), "without a tooltip");
+}
+
+#[gpui::test]
+fn an_avatar_group_sizes_and_overlaps_its_faces(cx: &mut TestAppContext) {
+    let clicked = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let clicked = clicked.clone();
+        move || {
+            let clicked = clicked.clone();
+            AvatarGroup::new("team")
+                .size(AvatarSize::Lg)
+                .child(Avatar::new("ada").name("Ada Lovelace").size(AvatarSize::Xl))
+                .child(Avatar::new("grace").name("Grace Hopper"))
+                .overflow(
+                    AvatarGroupOverflow::new("more", 4912)
+                        .on_click(move |_, _, _| clicked.set(true)),
+                )
+                .into_any_element()
+        }
+    });
+    let rings = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let surface = cx.tokens().color.background_surface.hsla();
+        let scale = window.scale_factor();
+        let mut rings: Vec<(f32, f32, f32)> = window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter(|q| q.border_color == surface && q.border_widths.left.0 > 0.0)
+            .map(|q| {
+                (
+                    q.bounds.origin.x.0 / scale,
+                    q.bounds.size.width.0 / scale,
+                    q.bounds.size.height.0 / scale,
+                )
+            })
+            .collect();
+        rings.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // A bordered quad may be painted in pieces with the same bounds.
+        rings.dedup();
+        rings
+    });
+    // Two 48px faces and the overflow, each in a 2px ring, overlapping by 12.
+    assert_eq!(rings.len(), 3, "{rings:?}");
+    for (_, _, height) in &rings {
+        assert_eq!(*height, 52.0, "the group's size wins: {rings:?}");
+    }
+    assert_eq!(rings[0].1, 52.0);
+    assert_eq!(rings[1].0 - rings[0].0, 40.0, "faces overlap by a quarter");
+    assert_eq!(rings[2].0 - rings[1].0, 40.0);
+    assert!(
+        rings[2].1 > 52.0,
+        "a long count grows into a pill: {rings:?}"
+    );
+
+    let x = rings[2].0 + rings[2].1 / 2.0;
+    click(cx, x, 26.0);
+    assert!(clicked.get(), "the overflow is a button");
+}
+#[gpui::test]
+fn an_interactive_avatar_group_moves_focus_with_the_arrow_keys(cx: &mut TestAppContext) {
+    let clicks = Rc::new(RefCell::new(Vec::<&str>::new()));
+    let cx = mount_in_root(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let click = |name: &'static str| {
+                let clicks = clicks.clone();
+                move |_: &gpui::ClickEvent, _: &mut Window, _: &mut gpui::App| {
+                    clicks.borrow_mut().push(name)
+                }
+            };
+            AvatarGroup::new("team")
+                .child(
+                    Avatar::new("ada")
+                        .name("Ada Lovelace")
+                        .on_click(click("ada")),
+                )
+                .child(
+                    Avatar::new("grace")
+                        .name("Grace Hopper")
+                        .on_click(click("grace")),
+                )
+                .overflow(AvatarGroupOverflow::new("more", 3).on_click(click("more")))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 50);
+    assert!(
+        tooltip_surface(cx).is_some(),
+        "keyboard focus shows the name"
+    );
+    press(cx, "enter");
+    press(cx, "right");
+    press(cx, "enter");
+    press(cx, "right");
+    press(cx, "enter");
+    press(cx, "right");
+    press(cx, "enter");
+    assert_eq!(
+        *clicks.borrow(),
+        ["ada", "grace", "more", "ada"],
+        "arrows wrap"
+    );
+}
+#[gpui::test]
+fn toolbar_arrows_move_across_its_lanes(cx: &mut TestAppContext) {
+    let clicks = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let button = |name: &'static str| {
+                let clicks = clicks.clone();
+                Button::new(name, name)
+                    .variant(ButtonVariant::Ghost)
+                    .on_click(move |_, _, _| clicks.borrow_mut().push(name))
+            };
+            Toolbar::new("editing", "Editing")
+                .start(button("cut"))
+                .start(button("copy"))
+                .end(button("save"))
+                .into_any_element()
+        }
+    });
+    press(cx, "tab");
+    for key in ["right", "right", "right", "left"] {
+        press(cx, "enter");
+        press(cx, key);
+    }
+    press(cx, "enter");
+    assert_eq!(
+        *clicks.borrow(),
+        ["cut", "copy", "save", "cut", "save"],
+        "arrows cross from the start lane to the end lane and wrap"
+    );
+}
+
+#[gpui::test]
+fn the_selection_toolbar_clears_and_hides_without_a_selection(cx: &mut TestAppContext) {
+    let selected = Rc::new(Cell::new(3usize));
+    let cx = mount_in_root(cx, {
+        let selected = selected.clone();
+        move || {
+            div()
+                .w(px(400.0))
+                .child(
+                    TableSelectionToolbar::new("bulk", selected.get())
+                        .start(Button::new("archive", "Archive"))
+                        .on_clear({
+                            let selected = selected.clone();
+                            move |_, _, _| selected.set(0)
+                        }),
+                )
+                .into_any_element()
+        }
+    });
+    let painted = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            window.rendered_scene().quads.len()
+        })
+    };
+    let shown = painted(cx);
+    // Tab reaches Archive, Right the clear button.
+    press(cx, "tab");
+    press(cx, "right");
+    press(cx, "enter");
+    assert_eq!(selected.get(), 0, "the clear button clears the selection");
+    let hidden = painted(cx);
+    assert!(
+        hidden < shown,
+        "nothing paints without a selection ({hidden} vs {shown})"
+    );
+}
+
+/// The status dot's quad: the one bordered in the surface color.
+fn status_dot(cx: &mut VisualTestContext) -> gpui::Quad {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let surface = cx.tokens().color.background_surface.hsla();
+        *window
+            .rendered_scene()
+            .quads
+            .iter()
+            .find(|q| q.border_color == surface && q.border_widths != Default::default())
+            .expect("a status dot")
+    })
+}
+
+#[gpui::test]
+fn the_status_dot_follows_the_avatar_size_and_theme(cx: &mut TestAppContext) {
+    let size = Rc::new(Cell::new(AvatarSize::Md));
+    let cx = mount(cx, {
+        let size = size.clone();
+        move || {
+            Avatar::new("jane")
+                .name("Jane Doe")
+                .size(size.get())
+                .status(AvatarStatusDot::new().variant(AvatarStatusDotVariant::Error))
+                .into_any_element()
+        }
+    });
+    let scale = cx.update(|window, _| window.scale_factor());
+    let side = |q: gpui::Quad| q.bounds.size.width.0 / scale;
+
+    let dot = status_dot(cx);
+    assert_eq!((side(dot), dot.border_widths.top.0 / scale), (10.0, 1.0));
+    size.set(AvatarSize::Xl);
+    let dot = status_dot(cx);
+    assert_eq!((side(dot), dot.border_widths.top.0 / scale), (32.0, 4.0));
+    assert_eq!(dot.corner_radii.top_left.0 / scale, 16.0, "round");
+
+    // y2k's full radius is 0: its dots, like its circles, are square.
+    let rounded = cx.update(|window, cx| {
+        Theme::set_theme(&themes::Y2K, cx);
+        window.draw(cx).clear(cx);
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .any(|q| q.corner_radii.top_left.0 > 0.0)
+    });
+    assert!(!rounded);
+}
+#[gpui::test]
 fn banner_reports_toggle_and_dismiss(cx: &mut TestAppContext) {
     let open = Rc::new(Cell::new(false));
     let dismissed = Rc::new(Cell::new(0));
@@ -155,6 +630,145 @@ fn banner_reports_toggle_and_dismiss(cx: &mut TestAppContext) {
     assert!(!open.get());
 }
 
+#[gpui::test]
+fn banner_opens_its_content_itself_unless_controlled(cx: &mut TestAppContext) {
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let reports = reports.clone();
+        move || {
+            let reports = reports.clone();
+            Banner::new("banner", BannerStatus::Info, "Notes")
+                .on_open_change(move |next, _, _| reports.borrow_mut().push(*next))
+                .child(Text::new("Details"))
+                .into_any_element()
+        }
+    });
+    let card = cx.update(|_, cx| cx.tokens().color.background_card.hsla());
+    assert!(!paints(cx, card), "it starts closed");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(paints(cx, card), "the toggle opens it");
+    press(cx, "enter");
+    assert!(!paints(cx, card));
+    assert_eq!(*reports.borrow(), [true, false]);
+}
+
+#[gpui::test]
+fn a_dismissed_banner_hides_and_hands_focus_back(cx: &mut TestAppContext) {
+    let before = Rc::new(Cell::new(0));
+    let dismissed = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let (before, dismissed) = (before.clone(), dismissed.clone());
+        move || {
+            let (before, dismissed) = (before.clone(), dismissed.clone());
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    Button::new("before", "Before")
+                        .on_click(move |_, _, _| before.set(before.get() + 1)),
+                )
+                .child(
+                    Banner::new("banner", BannerStatus::Error, "Failed")
+                        .dismissable(true)
+                        .on_dismiss(move |_, _, _| dismissed.set(dismissed.get() + 1)),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    let fill = cx.update(|_, cx| cx.tokens().color.error_muted.hsla());
+    assert!(paints(cx, fill));
+
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(dismissed.get(), 1);
+    assert!(!paints(cx, fill), "it hides itself");
+    press(cx, "enter");
+    assert_eq!(before.get(), 1, "focus is back on the button it came from");
+}
+
+#[gpui::test]
+fn banner_controls_show_their_tooltips_on_focus(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        Banner::new("banner", BannerStatus::Error, "Failed")
+            .dismissable(true)
+            .child(Text::new("Details"))
+            .into_any_element()
+    });
+    activate(cx);
+    let fast_max = cx.update(|_, cx| cx.tokens().motion.duration.fast_max.as_millis() as u64);
+    let settle = |cx: &mut VisualTestContext| {
+        wait(cx, fast_max);
+        tooltip_surface(cx)
+    };
+    assert!(settle(cx).is_none());
+
+    press(cx, "tab");
+    assert!(settle(cx).is_some(), "the toggle's tooltip shows");
+    press(cx, "escape");
+    assert!(settle(cx).is_none());
+    press(cx, "tab");
+    assert!(settle(cx).is_some(), "the dismiss button's tooltip shows");
+}
+
+#[cfg(not(target_os = "macos"))]
+#[gpui::test]
+fn built_in_text_follows_the_apps_translator(cx: &mut TestAppContext) {
+    let cx = mount(cx, || Kbd::new("ctrl").into_any_element());
+    let cap_width = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let neutral = gpui::Background::from(cx.tokens().color.neutral.hsla());
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .find(|q| q.background == neutral)
+                .map(|q| q.bounds.size.width.0 / window.scale_factor())
+                .expect("a key cap")
+        })
+    };
+    let ctrl = cap_width(cx);
+    cx.update(|_, cx| {
+        gpui_astryx::i18n::set_translator(cx, |message, _| {
+            (message.key == "@astryx.kbd.key.controlShort").then(|| "Steuerung".into())
+        });
+    });
+    let steuerung = cap_width(cx);
+    assert!(steuerung > ctrl + 20.0, "{ctrl} to {steuerung}");
+}
+
+#[cfg(not(target_os = "macos"))]
+#[gpui::test]
+fn built_in_text_follows_the_locale(cx: &mut TestAppContext) {
+    let cx = mount(cx, || Kbd::new("ctrl").into_any_element());
+    let cap_width = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let neutral = gpui::Background::from(cx.tokens().color.neutral.hsla());
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .find(|q| q.background == neutral)
+                .map(|q| q.bounds.size.width.0 / window.scale_factor())
+                .expect("a key cap")
+        })
+    };
+    cx.update(|_, cx| {
+        gpui_astryx::i18n::set_translator(cx, |message, _| {
+            (message.key == "@astryx.kbd.key.controlShort" && message.locale == "de-DE")
+                .then(|| "Steuerung".into())
+        });
+    });
+    let ctrl = cap_width(cx);
+    // Setting the locale redraws, and the translator sees it.
+    cx.update(|_, cx| gpui_astryx::i18n::set_locale(cx, "de-DE"));
+    let steuerung = cap_width(cx);
+    assert!(steuerung > ctrl + 20.0, "{ctrl} to {steuerung}");
+}
 #[gpui::test]
 fn switch_reports_the_next_value(cx: &mut TestAppContext) {
     let checked = Rc::new(Cell::new(false));
@@ -267,57 +881,23 @@ fn radio_list_reports_the_picked_value(cx: &mut TestAppContext) {
     click(cx, 8.0, 76.0);
     assert_eq!(changes.get(), 1);
 
-    // The group is one tab stop, entered on the selected radio. The arrow
-    // keys move to the next enabled radio, wrapping past the disabled one,
-    // and pick it.
+    // The group is one tab stop, entered on the checked radio; the arrow
+    // keys move and pick, skipping the disabled option and wrapping.
     cx.update(|window, cx| {
         window.blur(cx);
         window.focus_next(cx);
     });
+    press(cx, "space");
+    assert_eq!(
+        changes.get(),
+        1,
+        "Space on the checked radio reports nothing"
+    );
     press(cx, "down");
     assert_eq!(&*value.borrow(), "email");
     press(cx, "up");
     assert_eq!(&*value.borrow(), "sms");
-    press(cx, "right");
-    assert_eq!(&*value.borrow(), "email");
-    assert_eq!(changes.get(), 4);
-}
-
-#[gpui::test]
-fn radio_list_is_one_tab_stop(cx: &mut TestAppContext) {
-    let picked = Rc::new(RefCell::new(None::<SharedString>));
-    let clicks = Rc::new(Cell::new(0));
-    let cx = mount(cx, {
-        let (picked, clicks) = (picked.clone(), clicks.clone());
-        move || {
-            let (picked, clicks) = (picked.clone(), clicks.clone());
-            div()
-                .child(
-                    RadioList::new("contact", "Contact")
-                        .label_hidden(true)
-                        .value("sms")
-                        .item(RadioListItem::new("email", "Email"))
-                        .item(RadioListItem::new("sms", "SMS"))
-                        .item(RadioListItem::new("push", "Push"))
-                        .on_change(move |value, _, _| *picked.borrow_mut() = Some(value.clone())),
-                )
-                .child(
-                    Button::new("after", "After")
-                        .on_click(move |_, _, _| clicks.set(clicks.get() + 1)),
-                )
-                .into_any_element()
-        }
-    });
-
-    // Tab lands on the selected radio: Space there picks nothing new.
-    cx.update(|window, cx| window.focus_next(cx));
-    press(cx, "space");
-    assert_eq!(*picked.borrow(), None);
-    // The next Tab leaves the group for the button after it.
-    cx.update(|window, cx| window.focus_next(cx));
-    press(cx, "enter");
-    assert_eq!(clicks.get(), 1);
-    assert_eq!(*picked.borrow(), None);
+    assert_eq!(changes.get(), 3);
 }
 
 /// A fill-layout segmented control across the 300px harness: Day, Week,
@@ -358,9 +938,8 @@ fn segmented_control_reports_the_picked_value(cx: &mut TestAppContext) {
     click(cx, 250.0, 16.0);
     assert_eq!(changes.get(), 1);
 
-    // The control is one tab stop, entered on the selected segment. The
-    // arrow keys move to the next enabled segment, skipping the disabled
-    // one and wrapping, and pick it.
+    // The group is one tab stop, entered on the selected segment; the arrow
+    // keys move and pick, skipping the disabled segment and wrapping.
     cx.update(|window, cx| {
         window.blur(cx);
         window.focus_next(cx);
@@ -467,6 +1046,98 @@ fn tab_list(
     }
 }
 
+/// A tab list whose value lives in `value`: Home, then a "More" menu with
+/// Settings and Billing. Reports every pick to `picks`.
+fn tab_menu_list(
+    value: &Rc<RefCell<SharedString>>,
+    picks: &Rc<RefCell<Vec<SharedString>>>,
+) -> impl Fn() -> AnyElement + 'static {
+    let (value, picks) = (value.clone(), picks.clone());
+    move || {
+        let (store, picks) = (value.clone(), picks.clone());
+        TabList::new("sections")
+            .value(value.borrow().clone())
+            .tab(Tab::new("home", "Home"))
+            .menu(
+                TabMenu::new("More")
+                    .option(TabMenuOption::new("settings", "Settings"))
+                    .option(TabMenuOption::new("billing", "Billing")),
+            )
+            .on_change(move |picked, _, _| {
+                *store.borrow_mut() = picked.clone();
+                picks.borrow_mut().push(picked.clone());
+            })
+            .into_any_element()
+    }
+}
+
+/// Whether a surface in the popover background taller than a line of text
+/// shows, once any entrance has run: an open menu's, not the keyboard
+/// hint's.
+fn menu_surface_shown(cx: &mut VisualTestContext) -> bool {
+    wait(cx, 500);
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let background = cx.tokens().color.background_popover.hsla();
+        let tall = gpui::ScaledPixels(64.0 * window.scale_factor());
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .any(|q| q.background == background.into() && q.bounds.size.height > tall)
+    })
+}
+
+#[gpui::test]
+fn a_tab_menu_picks_its_options_and_gives_focus_back(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("home")));
+    let picks = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, tab_menu_list(&value, &picks));
+    assert!(!menu_surface_shown(cx));
+
+    // A click opens it with focus on the first option, which Enter picks.
+    click(cx, 100.0, 16.0);
+    settle(cx);
+    assert!(menu_surface_shown(cx), "a click opens the menu");
+    press_settled(cx, "enter");
+    assert_eq!(*picks.borrow(), ["settings"]);
+    assert!(!menu_surface_shown(cx), "picking closes it");
+
+    // Holding the selection, the trigger is the list's stop; Enter opens it.
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.focus_next(cx);
+    });
+    press_settled(cx, "enter");
+    assert!(menu_surface_shown(cx));
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(&*value.borrow(), "billing");
+    // Focus came back to the trigger: Enter opens it again, Escape closes.
+    press_settled(cx, "enter");
+    assert!(menu_surface_shown(cx), "focus went back to the trigger");
+    press_settled(cx, "escape");
+    assert!(!menu_surface_shown(cx));
+    // Tab closes it too.
+    press_settled(cx, "enter");
+    press_settled(cx, "tab");
+    assert!(!menu_surface_shown(cx));
+    // Still on the trigger, Left reaches Home.
+    press_settled(cx, "left");
+    press_settled(cx, "enter");
+    assert_eq!(*picks.borrow(), ["settings", "billing", "home"]);
+
+    // A press outside closes it; a click on the trigger toggles it.
+    click(cx, 100.0, 16.0);
+    settle(cx);
+    assert!(menu_surface_shown(cx));
+    click(cx, 600.0, 500.0);
+    assert!(!menu_surface_shown(cx), "a press outside closes it");
+    click(cx, 100.0, 16.0);
+    settle(cx);
+    click(cx, 100.0, 16.0);
+    assert!(!menu_surface_shown(cx), "the trigger toggles it closed");
+}
 /// The quads with a border in the focus outline color: the focus ring's.
 fn focus_ring_quads(cx: &mut VisualTestContext) -> Vec<gpui::Bounds<gpui::ScaledPixels>> {
     cx.update(|window, cx| {
@@ -563,177 +1234,138 @@ fn tab_indicator_fades_to_the_picked_tab(cx: &mut TestAppContext) {
     assert!(after[0].0 > rest[0].0, "under Activity: {after:?}");
 }
 
-/// The selected tab's underline, where it shows: its left and right edge,
-/// in window pixels.
-fn indicator_span(cx: &mut VisualTestContext) -> Option<(f32, f32)> {
+/// A 200px tab list of eight tabs that scrolls, with `value` selected.
+fn scrolling_tab_list(value: &'static str) -> impl Fn() -> AnyElement + 'static {
+    move || {
+        let tabs = [
+            "Overview",
+            "Activity",
+            "Members",
+            "Settings",
+            "Billing",
+            "Integrations",
+            "Security",
+            "Notifications",
+        ];
+        div()
+            .w(px(200.0))
+            .child(tabs.into_iter().fold(
+                TabList::new("sections").value(value.to_lowercase()),
+                |list, label| list.tab(Tab::new(label.to_lowercase(), label)),
+            ))
+            .into_any_element()
+    }
+}
+
+/// Where the selected tab's underline starts, and the scroll arrows shown,
+/// as the x of each: quads in the popover background, element-sized.
+fn strip_at(cx: &mut VisualTestContext) -> (Option<f32>, Vec<f32>) {
     cx.update(|window, cx| {
         window.draw(cx).clear(cx);
-        let accent = cx.tokens().color.accent.hsla();
         let scale = window.scale_factor();
-        window
-            .rendered_scene()
-            .quads
+        let accent = cx.tokens().color.accent.hsla();
+        let popover = cx.tokens().color.background_popover.hsla();
+        let quads = &window.rendered_scene().quads;
+        let underline = quads
             .iter()
             .find(|q| {
-                q.background.as_solid().is_some_and(|c| {
-                    (q.bounds.size.height.0 - 2.0 * scale).abs() < 0.01
-                        && (c.h - accent.h).abs() < 0.01
-                        && c.a > 0.99
-                })
+                q.background.as_solid().is_some_and(|c| c == accent)
+                    && (q.bounds.size.height.0 - 2.0 * scale).abs() < 0.01
             })
-            .map(|q| {
-                let q = q.bounds.intersect(&q.content_mask.bounds);
-                (
-                    q.origin.x.0 / scale,
-                    (q.origin.x.0 + q.size.width.0) / scale,
-                )
-            })
-    })
-}
-
-/// The scroll arrows' chevrons' centers, left to right: paths in the
-/// arrow's color, or its hover color under the pointer.
-fn scroll_arrows(cx: &mut VisualTestContext) -> Vec<(f32, f32)> {
-    cx.update(|window, cx| {
-        window.draw(cx).clear(cx);
-        let c = &cx.tokens().color;
-        let inks = [c.text_secondary, c.text_primary].map(|c| gpui::Background::from(c.hsla()));
-        let scale = window.scale_factor();
-        let mut found: Vec<(f32, f32)> = window
-            .rendered_scene()
-            .paths
+            .map(|q| q.bounds.origin.x.0 / scale);
+        let mut arrows: Vec<f32> = quads
             .iter()
-            .filter_map(|path| {
-                let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
-                path.append_to(&mut paints, &mut curves, &mut tiles);
-                paints.first().filter(|p| inks.contains(&p.color)).map(|p| {
-                    let b = p.bounds;
-                    (
-                        (b.origin.x.0 + b.size.width.0 / 2.0) / scale,
-                        (b.origin.y.0 + b.size.height.0 / 2.0) / scale,
-                    )
-                })
+            .filter(|q| {
+                q.background.as_solid() == Some(popover)
+                    && (q.bounds.size.width.0 - 32.0 * scale).abs() < 0.01
             })
+            .map(|q| q.bounds.origin.x.0 / scale)
             .collect();
-        found.sort_by(|a, b| a.0.total_cmp(&b.0));
-        found.dedup_by(|a, b| (a.0 - b.0).abs() < 1.0);
-        found
+        arrows.dedup();
+        (underline, arrows)
     })
 }
 
 #[gpui::test]
-fn scrolling_tab_list_reveals_the_selection_and_pages_with_its_arrows(cx: &mut TestAppContext) {
-    let picks = Rc::new(RefCell::new(Vec::<SharedString>::new()));
-    let reported = picks.clone();
-    let cx = mount(cx, move || {
-        let picks = reported.clone();
-        let labels = [
-            "Overview", "Activity", "Members", "Settings", "Billing", "Reports", "Archive",
-        ];
-        // In a row, as on a page, so the list shrinks to the window.
-        let list = labels
-            .iter()
-            .fold(TabList::new("wide").value("archive"), |list, label| {
-                list.tab(Tab::new(label.to_lowercase(), *label))
-            })
-            .overflow(TabListOverflow::Scroll)
-            .on_change(move |picked, _, _| picks.borrow_mut().push(picked.clone()));
-        div().flex().w(px(300.0)).child(list).into_any_element()
-    });
-    cx.run_until_parked();
+fn a_scrolling_tab_list_shows_the_selected_tab_and_scrolls_by_its_arrows(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, scrolling_tab_list("Notifications"));
+    // The last tab is scrolled into view, past the end fade, so only the
+    // start arrow shows.
+    let (underline, arrows) = strip_at(cx);
+    let revealed = underline.expect("the selected tab's underline");
+    assert!(revealed > 32.0 && revealed < 200.0 - 32.0, "{revealed}");
+    assert_eq!(arrows, [0.0], "only the start arrow");
 
-    // The last tab is selected: the strip arrives scrolled to show it, with
-    // an arrow over the start edge only.
-    let shown = indicator_span(cx).expect("the selected tab shows");
-    assert!(shown.0 > 0.0 && shown.1 <= 300.0, "{shown:?}");
-    let arrows = scroll_arrows(cx);
-    assert_eq!(arrows.len(), 1, "{arrows:?}");
-    assert!(arrows[0].0 < 50.0, "{arrows:?}");
-    let (start, end) = (arrows[0], (300.0 - arrows[0].0, arrows[0].1));
+    // An arrow press scrolls most of the strip's width (160px), smoothly.
+    click(cx, 16.0, 16.0);
+    wait(cx, 20);
+    let (moving, _) = strip_at(cx);
+    let moving = moving.expect("still in view early on");
+    assert!(
+        moving > revealed + 1.0 && moving < revealed + 100.0,
+        "{moving}"
+    );
+    wait(cx, 500);
+    let (paged, arrows) = strip_at(cx);
+    assert_eq!(paged, None, "scrolled out of view");
+    assert_eq!(arrows, [0.0, 168.0], "both edges overflow");
 
-    // Under reduced motion a press scrolls a page at once, and picks
-    // nothing: a page toward the start leaves an arrow over each edge, and
-    // one back toward the end shows the tab where it was.
+    // Under reduced motion it scrolls at once.
     cx.update(|_, cx| cx.set_reduce_motion(true));
-    click(cx, start.0, start.1);
-    assert_ne!(indicator_span(cx), Some(shown));
-    let arrows = scroll_arrows(cx);
-    assert_eq!(arrows.len(), 2, "{arrows:?}");
-    assert!((arrows[1].0 - end.0).abs() < 1.0, "{arrows:?}");
-    click(cx, end.0, end.1);
-    assert_eq!(indicator_span(cx), Some(shown));
-    assert_eq!(scroll_arrows(cx).len(), 1);
+    click(cx, 184.0, 16.0);
+    let (back, _) = strip_at(cx);
+    assert_eq!(back, Some(revealed));
 
-    // Otherwise it glides a page, there and back.
-    cx.update(|_, cx| cx.set_reduce_motion(false));
-    click(cx, start.0, start.1);
-    cx.executor().advance_clock(Duration::from_millis(600));
-    cx.run_until_parked();
-    assert_eq!(scroll_arrows(cx).len(), 2);
-    click(cx, end.0, end.1);
-    cx.executor().advance_clock(Duration::from_millis(60));
-    assert_ne!(indicator_span(cx), Some(shown), "still on its way");
-    assert_eq!(scroll_arrows(cx).len(), 2);
-    cx.executor().advance_clock(Duration::from_millis(600));
-    cx.run_until_parked();
-    assert_eq!(indicator_span(cx), Some(shown));
-    assert_eq!(scroll_arrows(cx).len(), 1);
-    assert!(picks.borrow().is_empty());
-
-    // A theme whose font moves the selected tab shows it again.
+    // A tab taking focus scrolls into view: Home reaches the first tab and
+    // the strip back to its start.
     cx.update(|window, cx| {
-        Theme::set_theme(&themes::GOTHIC, cx);
-        window.refresh();
+        window.blur(cx);
+        window.focus_next(cx);
     });
-    cx.run_until_parked();
-    // Gothic's wider labels push the last tab past the end it was scrolled
-    // to; the strip follows it there.
-    let (_, right) = indicator_span(cx).expect("the selected tab shows");
-    assert!(right <= 300.0, "{right}");
-    assert_eq!(scroll_arrows(cx).len(), 1, "scrolled to the end");
+    press(cx, "home");
+    let (_, arrows) = strip_at(cx);
+    assert_eq!(arrows, [168.0], "only the end arrow");
 }
 
 #[gpui::test]
-fn scrolling_tab_list_keeps_its_scroll_when_the_page_moves(cx: &mut TestAppContext) {
-    let top = Rc::new(Cell::new(0.0f32));
-    let at = top.clone();
-    let cx = mount(cx, move || {
-        let list = [
-            "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight",
-        ]
-        .iter()
-        .fold(TabList::new("moving").value("eight"), |list, label| {
-            list.tab(Tab::new(label.to_lowercase(), *label))
-        })
-        .overflow(TabListOverflow::Scroll);
+fn a_tab_list_scrolls_a_newly_selected_tab_into_view(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new("Overview"));
+    let cx = mount(cx, {
+        let value = value.clone();
+        move || scrolling_tab_list(*value.borrow())()
+    });
+    let (underline, arrows) = strip_at(cx);
+    assert_eq!(underline, Some(12.0));
+    assert_eq!(arrows, [168.0]);
+
+    *value.borrow_mut() = "Security";
+    cx.update(|window, _| window.refresh());
+    // Once the underline has faded in under Security.
+    wait(cx, 500);
+    let (underline, _) = strip_at(cx);
+    let shown = underline.unwrap();
+    assert!(shown > 32.0 && shown < 200.0 - 32.0, "{shown}");
+}
+
+#[gpui::test]
+fn a_visible_overflow_tab_list_does_not_scroll(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
         div()
-            .flex()
-            .w(px(300.0))
-            .mt(px(at.get()))
-            .child(list)
+            .w(px(200.0))
+            .child(
+                TabList::new("sections")
+                    .overflow(TabListOverflow::Visible)
+                    .value("security")
+                    .tab(Tab::new("overview", "Overview"))
+                    .tab(Tab::new("activity", "Activity"))
+                    .tab(Tab::new("members", "Members"))
+                    .tab(Tab::new("security", "Security")),
+            )
             .into_any_element()
     });
-    cx.run_until_parked();
-    // Paged away from the selection, then the page moves under it.
-    let start = scroll_arrows(cx)[0];
-    cx.update(|_, cx| cx.set_reduce_motion(true));
-    click(cx, start.0, start.1);
-    let paged = scroll_arrows(cx);
-    assert!(
-        paged.iter().any(|a| a.0 > 150.0),
-        "an arrow toward the selection: {paged:?}"
-    );
-    top.set(40.0);
-    cx.update(|window, _| window.refresh());
-    cx.run_until_parked();
-    let moved = scroll_arrows(cx);
-    assert_eq!(moved.len(), paged.len(), "still paged away: {moved:?}");
-    for (m, p) in moved.iter().zip(&paged) {
-        assert!(
-            (m.0 - p.0).abs() < 0.5 && (m.1 - p.1 - 40.0).abs() < 0.5,
-            "{moved:?}"
-        );
-    }
+    let (underline, arrows) = strip_at(cx);
+    assert!(underline.unwrap() > 200.0, "spills out: {underline:?}");
+    assert!(arrows.is_empty());
 }
 /// A text input whose value lives in `value`; `accept` decides whether an
 /// edit is stored. Reports every edit to `reported`.
@@ -856,75 +1488,296 @@ fn text_input_reports_enter_unless_disabled(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn text_fields_report_focus_and_blur(cx: &mut TestAppContext) {
-    for area in [false, true] {
-        let events = Rc::new(RefCell::new(Vec::<&str>::new()));
-        let cx = mount(cx, {
-            let events = events.clone();
-            move || {
-                let (focus, blur) = (events.clone(), events.clone());
-                let on_focus = move |_: &mut Window, _: &mut gpui_astryx::App| {
-                    focus.borrow_mut().push("focus");
-                };
-                let on_blur = move |_: &mut Window, _: &mut gpui_astryx::App| {
-                    blur.borrow_mut().push("blur");
-                };
-                if area {
-                    TextArea::new("bio", "Bio")
-                        .on_focus(on_focus)
-                        .on_blur(on_blur)
-                        .into_any_element()
-                } else {
-                    TextInput::new("name", "Name")
-                        .on_focus(on_focus)
-                        .on_blur(on_blur)
-                        .into_any_element()
-                }
-            }
-        });
+fn the_clear_button_empties_a_text_input_and_focuses_it(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("Ada")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        text_input(&value, &reported, true, |input| {
+            input.width(px(320.0)).has_clear(true)
+        }),
+    );
 
-        // Focus events reach an active window only.
-        cx.update(|window, _| window.activate_window());
+    // The 20px button ends at the field's inline padding.
+    click(cx, 297.0, FIELD.1);
+    assert_eq!(*reported.borrow(), [""]);
+    assert_eq!(&*value.borrow(), "");
+    // The field took focus, so typing goes into it.
+    cx.simulate_input("G");
+    assert_eq!(&*value.borrow(), "G");
+}
+
+#[gpui::test]
+fn a_read_only_text_input_has_no_clear_button(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("Ada")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        text_input(&value, &reported, true, |input| {
+            input.width(px(320.0)).has_clear(true).read_only(true)
+        }),
+    );
+    click(cx, 297.0, FIELD.1);
+    assert!(reported.borrow().is_empty());
+}
+
+#[gpui::test]
+fn a_disabled_text_input_shows_its_message_on_hover(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        TextInput::new("name", "Name")
+            .value("Ada")
+            .disabled(true)
+            .disabled_message("Only editors can rename")
+            .into_any_element()
+    });
+    hover(cx, FIELD.0, FIELD.1);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "the message shows on hover");
+}
+
+/// A number input whose value lives in `value`; every report goes to
+/// `reported`.
+fn number_input(
+    value: &Rc<Cell<Option<f64>>>,
+    reported: &Rc<RefCell<Vec<Option<f64>>>>,
+    configure: impl Fn(NumberInput) -> NumberInput + 'static,
+) -> impl Fn() -> AnyElement + 'static {
+    let (value, reported) = (value.clone(), reported.clone());
+    move || {
+        let (store, reported) = (value.clone(), reported.clone());
+        configure(
+            NumberInput::new("quantity", "Quantity")
+                .width(px(240.0))
+                .value(value.get())
+                .on_change(move |next, _, _| {
+                    reported.borrow_mut().push(*next);
+                    store.set(*next);
+                }),
+        )
+        .into_any_element()
+    }
+}
+
+// The 16px stepper column ends at the field's right border; the increment
+// fills its top half, the decrement its bottom half.
+const INCREMENT: (f32, f32) = (231.0, 36.0);
+const DECREMENT: (f32, f32) = (231.0, 52.0);
+
+fn draw(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+#[gpui::test]
+fn a_number_input_commits_its_draft_on_enter_and_blur(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        number_input(&value, &reported, |input| input.max(100.0)),
+    );
+    activate(cx);
+
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "end");
+    press(cx, "backspace");
+    cx.simulate_input("12");
+    draw(cx);
+    assert!(reported.borrow().is_empty(), "typing only drafts");
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [Some(12.0)]);
+
+    // Past the range, a draft commits as the bound.
+    cx.simulate_input("00");
+    draw(cx);
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.draw(cx).clear(cx);
+    });
+    assert_eq!(*reported.borrow(), [Some(12.0), Some(100.0)]);
+}
+
+#[gpui::test]
+fn a_number_input_keeps_text_that_is_no_number_and_says_so(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let errors = Rc::new(RefCell::new(Vec::<Option<String>>::new()));
+    let cx = mount(
+        cx,
+        number_input(&value, &reported, {
+            let errors = errors.clone();
+            move |input| {
+                let errors = errors.clone();
+                input.on_entry_error_change(move |error, _, _| {
+                    errors
+                        .borrow_mut()
+                        .push(error.as_ref().map(|e| e.kind().to_owned()));
+                })
+            }
+        }),
+    );
+    activate(cx);
+
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "end");
+    cx.simulate_input("x");
+    draw(cx);
+    assert!(errors.borrow().is_empty(), "no rejection while typing");
+    press(cx, "enter");
+    assert_eq!(*errors.borrow(), [Some("unreadable".to_owned())]);
+    assert!(reported.borrow().is_empty());
+
+    // Valid again, the rejection ends; Enter commits.
+    press(cx, "backspace");
+    assert_eq!(*errors.borrow(), [Some("unreadable".to_owned()), None]);
+    cx.simulate_input("1");
+    draw(cx);
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [Some(51.0)]);
+}
+
+#[gpui::test]
+fn number_input_keys_step_on_the_grid(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        number_input(&value, &reported, |input| input.min(0.0).max(8.0).step(2.0)),
+    );
+    activate(cx);
+
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "up");
+    press(cx, "up");
+    press(cx, "up");
+    press(cx, "down");
+    // 5 lands on 6 of the grid from 0, then 8, the bound, holds.
+    assert_eq!(*reported.borrow(), [Some(6.0), Some(8.0), Some(6.0)]);
+}
+
+#[gpui::test]
+fn disabled_and_read_only_number_inputs_do_not_step(cx: &mut TestAppContext) {
+    for read_only in [false, true] {
+        let value = Rc::new(Cell::new(Some(5.0)));
+        let reported = Rc::new(RefCell::new(Vec::new()));
+        let cx = mount(
+            cx,
+            number_input(&value, &reported, move |input| {
+                input
+                    .disabled(!read_only)
+                    .read_only(read_only)
+                    .has_number_steppers(true)
+            }),
+        );
+        activate(cx);
         click(cx, FIELD.0, FIELD.1);
-        assert_eq!(*events.borrow(), ["focus"], "area: {area}");
-        cx.update(|window, cx| window.blur(cx));
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-        assert_eq!(*events.borrow(), ["focus", "blur"], "area: {area}");
+        press(cx, "up");
+        click(cx, INCREMENT.0, INCREMENT.1);
+        assert!(reported.borrow().is_empty(), "read only: {read_only}");
     }
 }
 
 #[gpui::test]
-fn text_fields_auto_focus_on_mount_only(cx: &mut TestAppContext) {
-    for area in [false, true] {
-        let value = Rc::new(RefCell::new(SharedString::default()));
-        let reported = Rc::new(RefCell::new(Vec::new()));
-        let cx = if area {
-            mount(
-                cx,
-                text_area(&value, &reported, true, |a| a.auto_focus(true)),
-            )
-        } else {
-            mount(
-                cx,
-                text_input(&value, &reported, true, |i| i.auto_focus(true)),
-            )
-        };
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-
-        cx.simulate_input("a");
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-        assert_eq!(&*value.borrow(), "a", "area: {area}");
-
-        // Later renders leave focus where the user put it.
-        cx.update(|window, cx| window.blur(cx));
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.simulate_input("b");
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-        assert_eq!(&*value.borrow(), "a", "area: {area}");
-    }
+fn the_wheel_steps_a_focused_number_input(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, number_input(&value, &reported, |input| input));
+    activate(cx);
+    let wheel = |cx: &mut VisualTestContext, dy: f32| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(FIELD.0), px(FIELD.1)),
+            delta: ScrollDelta::Pixels(point(px(0.0), px(dy))),
+            ..Default::default()
+        });
+        draw(cx);
+    };
+    wheel(cx, 10.0);
+    assert!(reported.borrow().is_empty(), "only a focused field steps");
+    click(cx, FIELD.0, FIELD.1);
+    wheel(cx, 10.0);
+    wheel(cx, -10.0);
+    wheel(cx, -10.0);
+    assert_eq!(*reported.borrow(), [Some(6.0), Some(5.0), Some(4.0)]);
 }
 
+#[gpui::test]
+fn number_steppers_step_and_a_hold_commits_once_on_release(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        number_input(&value, &reported, |input| {
+            input.max(9.0).has_number_steppers(true)
+        }),
+    );
+    activate(cx);
+
+    click(cx, INCREMENT.0, INCREMENT.1);
+    click(cx, DECREMENT.0, DECREMENT.1);
+    assert_eq!(*reported.borrow(), [Some(6.0), Some(5.0)]);
+
+    // Held, it repeats after 500ms, then every 250ms and faster, into a
+    // draft of its own; the release commits where it got to.
+    let at = point(px(INCREMENT.0), px(INCREMENT.1));
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+    draw(cx);
+    wait(cx, 500);
+    wait(cx, 250);
+    draw(cx);
+    assert_eq!(reported.borrow().len(), 2, "a hold commits nothing yet");
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    draw(cx);
+    assert_eq!(*reported.borrow(), [Some(6.0), Some(5.0), Some(7.0)]);
+
+    // A held stepper stops at the bound.
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+    draw(cx);
+    wait(cx, 5000);
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    draw(cx);
+    assert_eq!(reported.borrow().last(), Some(&Some(9.0)));
+    // At the bound, the increment does nothing.
+    let count = reported.borrow().len();
+    click(cx, INCREMENT.0, INCREMENT.1);
+    assert_eq!(reported.borrow().len(), count);
+}
+
+#[gpui::test]
+fn the_clear_button_empties_a_number_input(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        number_input(&value, &reported, |input| input.has_clear(true)),
+    );
+    // The 20px button ends at the field's inline padding.
+    click(cx, 217.0, FIELD.1);
+    assert_eq!(*reported.borrow(), [None]);
+    // The field took focus, so a typed number commits on Enter.
+    cx.simulate_input("3");
+    draw(cx);
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [None, Some(3.0)]);
+}
+
+#[gpui::test]
+fn a_number_input_shows_its_format_at_rest(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        number_input(&value, &reported, |input| {
+            input.format_value(|v| format!("{v} items").into())
+        }),
+    );
+    activate(cx);
+    // Focused, the plain number is what Enter commits after an edit.
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "end");
+    cx.simulate_input("0");
+    draw(cx);
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [Some(50.0)]);
+}
 /// Moves the caret to the end of a multi-line field.
 const TO_END: &str = if cfg!(target_os = "macos") {
     "cmd-down"
@@ -955,6 +1808,88 @@ fn text_area(
         )
         .into_any_element()
     }
+}
+
+#[gpui::test]
+fn a_new_keyboard_trait_keeps_the_text_and_focus(cx: &mut TestAppContext) {
+    // gpui-base fixes the traits when it builds an engine, so the field
+    // builds a new one for them.
+    let hint = Rc::new(Cell::new(EnterKeyHint::Search));
+    let value = Rc::new(RefCell::new(SharedString::from("Ad")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        text_input(&value, &reported, true, {
+            let hint = hint.clone();
+            move |input| input.enter_key_hint(hint.get())
+        }),
+    );
+    click(cx, FIELD.0, FIELD.1);
+    hint.set(EnterKeyHint::Send);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "end");
+    cx.simulate_input("a");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*value.borrow(), "Ada");
+}
+
+#[gpui::test]
+fn an_autofocused_field_takes_focus_once(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("Ad")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        text_input(&value, &reported, true, |input| input.autofocus(true)),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "end");
+    cx.simulate_input("a");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*value.borrow(), "Ada", "typing reaches the field");
+
+    cx.update(|window, cx| window.blur(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_input("m");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*value.borrow(), "Ada", "it does not take focus back");
+}
+
+#[gpui::test]
+fn text_area_reports_focus_blur_and_paste(cx: &mut TestAppContext) {
+    let events = Rc::new(RefCell::new(Vec::<String>::new()));
+    let value = Rc::new(RefCell::new(SharedString::from("Ad")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        text_area(&value, &reported, true, {
+            let events = events.clone();
+            move |area| {
+                let (focus, blur, paste) = (events.clone(), events.clone(), events.clone());
+                area.on_focus(move |_, _| focus.borrow_mut().push("focus".into()))
+                    .on_blur(move |_, _| blur.borrow_mut().push("blur".into()))
+                    .on_paste(move |text, _, _| paste.borrow_mut().push(format!("paste {text}")))
+            }
+        }),
+    );
+    activate(cx);
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "end");
+    cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("a".into())));
+    press(
+        cx,
+        if cfg!(target_os = "macos") {
+            "cmd-v"
+        } else {
+            "ctrl-v"
+        },
+    );
+    assert_eq!(&*value.borrow(), "Ada", "the paste goes ahead");
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.draw(cx).clear(cx);
+    });
+    assert_eq!(*events.borrow(), ["focus", "paste a", "blur"]);
 }
 
 #[gpui::test]
@@ -1100,10 +2035,147 @@ fn indeterminate_progress_bar_animates_and_respects_reduced_motion(cx: &mut Test
         "under reduced motion the fill spans the track: {reduced:?}"
     );
 }
+#[gpui::test]
+fn status_dot_pulses_unless_motion_is_reduced_and_explains_itself_on_hover(
+    cx: &mut TestAppContext,
+) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .p(px(20.0))
+            .child(
+                StatusDot::new("live", StatusDotVariant::Success, "Live")
+                    .pulsing(true)
+                    .tooltip("Streaming now"),
+            )
+            .into_any_element()
+    });
+    // The dot's opacity: its 8-pixel quad's alpha.
+    let alpha = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .find(|q| (q.bounds.size.width.0 / scale - 8.0).abs() < 0.01)
+                .and_then(|q| q.background.as_solid())
+                .map(|c| c.a)
+                .expect("the dot paints")
+        })
+    };
+    let rest = alpha(cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(1000));
+    let mid = alpha(cx);
+    assert!(
+        rest - mid > 0.4,
+        "a second in, the pulse dims it to half: {rest} -> {mid}"
+    );
 
-/// The narrowest painted box as tall as a progress track: the fill, or the
-/// track when nothing is filled.
-fn progress_fill_width(cx: &mut VisualTestContext) -> f32 {
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    assert!((alpha(cx) - rest).abs() < 1e-4, "reduced motion holds it");
+
+    assert!(tooltip_surface(cx).is_none());
+    hover(cx, 24.0, 24.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "the tooltip shows on hover");
+}
+
+#[gpui::test]
+fn skeleton_pulses_after_its_delay_unless_motion_is_reduced(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        Skeleton::new("line")
+            .width(px(200.0))
+            .height(px(20.0))
+            .index(2)
+            .into_any_element()
+    });
+    let alpha = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            let skeleton = cx.tokens().color.skeleton.hsla().a;
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .find(|q| (q.bounds.size.width.0 / scale - 200.0).abs() < 0.01)
+                .and_then(|q| q.background.as_solid())
+                .map(|c| c.a / skeleton)
+                .expect("the skeleton paints")
+        })
+    };
+    assert!((alpha(cx) - 0.25).abs() < 1e-3, "it rests at a quarter");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(1150));
+    assert!(
+        (alpha(cx) - 0.25).abs() < 1e-3,
+        "index 2 waits 1.2 s before pulsing"
+    );
+    let period = cx.update(|_, cx| cx.tokens().motion.duration.medium_max);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(50) + period / 2);
+    assert!(
+        (alpha(cx) - 0.625).abs() < 1e-3,
+        "half way up it is at the sixth step"
+    );
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    assert!((alpha(cx) - 0.25).abs() < 1e-3, "reduced motion holds it");
+}
+
+#[gpui::test]
+fn stack_spaces_its_children_and_scrolls_what_overflows(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        let block = |width: f32| {
+            StackItem::new().child(div().w(px(width)).h(px(30.0)).bg(gpui_astryx::red()))
+        };
+        VStack::new()
+            .gap(SpacingStep::S2)
+            .padding(SpacingStep::S1)
+            .h(px(90.0))
+            .scrollable("blocks")
+            .children([51.0, 52.0, 53.0].map(block))
+            .into_any_element()
+    });
+    let tops = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            [51.0, 52.0, 53.0].map(|width: f32| {
+                window
+                    .rendered_scene()
+                    .quads
+                    .iter()
+                    .find(|q| (q.bounds.size.width.0 / scale - width).abs() < 0.01)
+                    .map(|q| q.bounds.origin.y.0 / scale)
+                    .expect("each block paints")
+            })
+        })
+    };
+    let (gap, padding) = cx.update(|_, cx| (cx.tokens().space.s2, cx.tokens().space.s1));
+    let before = tops(cx);
+    assert!(
+        (before[1] - before[0] - (30.0 + gap)).abs() < 0.01,
+        "a gap apart"
+    );
+    assert!((before[2] - before[1] - (30.0 + gap)).abs() < 0.01);
+    let origin = before[0] - padding;
+    cx.simulate_event(ScrollEvent {
+        position: point(px(20.0), px(origin + 45.0)),
+        delta: ScrollDelta::Pixels(point(px(0.0), px(-20.0))),
+        ..Default::default()
+    });
+    let after = tops(cx);
+    for (b, a) in before.iter().zip(after) {
+        assert!(
+            (b - a - 20.0).abs() < 0.01,
+            "the overflow scrolls: {before:?} -> {after:?}"
+        );
+    }
+}
+/// Whether the `width`-wide marker block paints.
+fn shows_block(cx: &mut VisualTestContext, width: f32) -> bool {
     cx.update(|window, cx| {
         window.draw(cx).clear(cx);
         let scale = window.scale_factor();
@@ -1111,111 +2183,165 @@ fn progress_fill_width(cx: &mut VisualTestContext) -> f32 {
             .rendered_scene()
             .quads
             .iter()
-            .filter(|q| (q.bounds.size.height.0 - 8.0 * scale).abs() < 0.01)
-            .map(|q| q.bounds.size.width.0 / scale)
-            .fold(f32::INFINITY, f32::min)
+            .any(|q| (q.bounds.size.width.0 / scale - width).abs() < 0.01)
     })
 }
 
+fn marker(width: f32) -> impl IntoElement {
+    div().w(px(width)).h(px(10.0)).bg(gpui_astryx::red())
+}
+
 #[gpui::test]
-fn progress_bar_eases_to_a_new_value_and_respects_reduced_motion(cx: &mut TestAppContext) {
-    let value = Rc::new(Cell::new(20.0));
-    let cx = mount(cx, {
-        let value = value.clone();
+fn collapsible_toggles_its_content_unless_disabled(cx: &mut TestAppContext) {
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let disabled = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let (reports, disabled) = (reports.clone(), disabled.clone());
         move || {
-            ProgressBar::new("upload", "Upload")
-                .value(value.get())
-                .label_hidden(true)
+            let reports = reports.clone();
+            Collapsible::new("shipping", "Shipping")
+                .disabled(disabled.get())
+                .on_open_change(move |open, _, _| reports.borrow_mut().push(*open))
+                .child(marker(41.0))
                 .into_any_element()
         }
     });
-    // The first value lands at once.
-    assert!((progress_fill_width(cx) - 60.0).abs() < 0.01);
-
-    value.set(80.0);
+    assert!(shows_block(cx, 41.0), "it starts open");
+    click(cx, 10.0, 10.0);
+    assert!(!shows_block(cx, 41.0), "a click on the trigger closes it");
+    press(cx, "tab");
+    press(cx, "enter");
     assert!(
-        (progress_fill_width(cx) - 60.0).abs() < 0.01,
-        "it starts where it was"
+        shows_block(cx, 41.0),
+        "Enter on the focused trigger opens it"
     );
-    cx.executor()
-        .advance_clock(std::time::Duration::from_millis(120));
-    let moving = progress_fill_width(cx);
-    assert!(moving > 61.0 && moving < 239.0, "between values: {moving}");
-    // A change mid-way turns back from where the fill is.
-    value.set(20.0);
-    assert!((progress_fill_width(cx) - moving).abs() < 0.5);
-    cx.executor()
-        .advance_clock(std::time::Duration::from_millis(1000));
-    assert!((progress_fill_width(cx) - 60.0).abs() < 0.01, "at rest");
+    assert_eq!(*reports.borrow(), [false, true]);
 
-    cx.update(|_, cx| cx.set_reduce_motion(true));
-    value.set(80.0);
-    assert!(
-        (progress_fill_width(cx) - 240.0).abs() < 0.01,
-        "moved at once"
+    disabled.set(true);
+    click(cx, 10.0, 10.0);
+    assert!(shows_block(cx, 41.0), "a disabled trigger does nothing");
+    assert_eq!(reports.borrow().len(), 2);
+}
+
+#[gpui::test]
+fn controlled_collapsible_only_reports(cx: &mut TestAppContext) {
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, {
+        let reports = reports.clone();
+        move || {
+            let reports = reports.clone();
+            Collapsible::new("shipping", "Shipping")
+                .open(false)
+                .on_open_change(move |open, _, _| reports.borrow_mut().push(*open))
+                .child(marker(41.0))
+                .into_any_element()
+        }
+    });
+    assert!(!shows_block(cx, 41.0));
+    click(cx, 10.0, 10.0);
+    assert!(!shows_block(cx, 41.0), "the caller keeps it closed");
+    assert_eq!(*reports.borrow(), [true]);
+}
+
+fn faq(
+    kind: CollapsibleGroupType,
+    reports: &Rc<RefCell<Vec<Vec<SharedString>>>>,
+) -> impl Fn() -> AnyElement + 'static {
+    let reports = reports.clone();
+    move || {
+        let reports = reports.clone();
+        CollapsibleGroup::new("faq")
+            .kind(kind)
+            .default_value([SharedString::from("a")])
+            .on_change(move |open, _, _| reports.borrow_mut().push(open.to_vec()))
+            .child(
+                Collapsible::new("a", "Shipping")
+                    .value("a")
+                    .child(marker(41.0)),
+            )
+            .child(
+                Collapsible::new("b", "Returns")
+                    .value("b")
+                    .child(marker(42.0)),
+            )
+            .child(Collapsible::new("c", "Warranty").child(marker(43.0)))
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn a_single_collapsible_group_keeps_one_item_open(cx: &mut TestAppContext) {
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, faq(CollapsibleGroupType::Single, &reports));
+    assert!(shows_block(cx, 41.0) && !shows_block(cx, 42.0));
+    assert!(shows_block(cx, 43.0), "an unvalued item opens on its own");
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(!shows_block(cx, 41.0), "opening one closes the other");
+    assert!(shows_block(cx, 42.0) && shows_block(cx, 43.0));
+    press(cx, "enter");
+    assert!(!shows_block(cx, 42.0), "the open one closes again");
+    assert_eq!(
+        *reports.borrow(),
+        [vec![SharedString::from("b")], Vec::new()]
     );
 }
 
 #[gpui::test]
-fn progress_bar_marks_take_color_from_what_they_sit_on_and_take_focus(cx: &mut TestAppContext) {
-    let cx = mount_in_root(cx, || {
-        ProgressBar::new("upload", "Upload")
-            .value(50.0)
-            .label_hidden(true)
-            .mark(ProgressBarMark::new(25.0, "Goal"))
-            .mark(ProgressBarMark::new(75.0, "Stretch"))
-            .into_any_element()
+fn a_multiple_collapsible_group_opens_items_together(cx: &mut TestAppContext) {
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, faq(CollapsibleGroupType::Multiple, &reports));
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(shows_block(cx, 41.0) && shows_block(cx, 42.0));
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(!shows_block(cx, 43.0), "the unvalued item toggles alone");
+    assert!(shows_block(cx, 41.0) && shows_block(cx, 42.0));
+    assert_eq!(
+        *reports.borrow(),
+        [vec![SharedString::from("a"), SharedString::from("b")]]
+    );
+}
+#[gpui::test]
+fn link_opens_its_url_runs_its_action_and_underlines_on_hover(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let disabled = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let (clicks, disabled) = (clicks.clone(), disabled.clone());
+        move || {
+            let clicks = clicks.clone();
+            Link::new("docs", "Documentation")
+                .href("https://example.com/docs")
+                .disabled(disabled.get())
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .into_any_element()
+        }
     });
-    let marks = cx.update(|window, cx| {
-        window.draw(cx).clear(cx);
-        let scale = window.scale_factor();
-        window
-            .rendered_scene()
-            .quads
-            .iter()
-            .filter(|q| {
-                (q.bounds.size.width.0 - 2.0 * scale).abs() < 0.01
-                    && (q.bounds.size.height.0 - 8.0 * scale).abs() < 0.01
-            })
-            .map(|q| (q.bounds.center().x.0 / scale, q.background))
-            .collect::<Vec<_>>()
-    });
-    let (on_fill, on_track) = cx.update(|_, cx| {
-        let t = cx.tokens();
-        (
-            gpui::Background::from(t.color.on_accent.hsla()),
-            gpui::Background::from(t.color.text_primary.hsla()),
-        )
-    });
-    assert_eq!(marks, [(75.0, on_fill), (225.0, on_track)]);
-
-    // Each mark is a tab stop, centered on its value. The scene draws a
-    // square ring as tiles in the ring color, which share its bounds; the
-    // accent fill shares the color but not the size.
-    let ring_center = |cx: &mut VisualTestContext| {
+    let underlines = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
-            let ring = cx.tokens().focus.outline_color.hsla();
-            let mut rings = window
-                .rendered_scene()
-                .quads
-                .iter()
-                .filter(|q| {
-                    q.background == gpui::Background::from(ring)
-                        && q.bounds.size.width.0 < 20.0 * window.scale_factor()
-                })
-                .map(|q| q.bounds.center().x.0 / window.scale_factor())
-                .collect::<Vec<_>>();
-            rings.dedup();
-            assert_eq!(rings.len(), 1, "{rings:?}");
-            rings[0]
+            window.rendered_scene().underlines.len()
         })
     };
-    press(cx, "tab");
-    assert!((ring_center(cx) - 75.0).abs() < 0.01);
-    press(cx, "tab");
-    assert!((ring_center(cx) - 225.0).abs() < 0.01);
+    hover(cx, 290.0, 290.0);
+    assert_eq!(underlines(cx), 0, "no underline at rest");
+    hover(cx, 10.0, 10.0);
+    assert_eq!(underlines(cx), 1, "one underline on hover");
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 1);
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
+
+    disabled.set(true);
+    hover(cx, 12.0, 10.0);
+    assert_eq!(underlines(cx), 0, "a disabled link does not underline");
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 1, "nor run its action");
 }
+
 /// A popover whose content records each frame it paints in.
 fn popover(
     painted: &Rc<Cell<bool>>,
@@ -1281,6 +2407,64 @@ fn popover_without_light_dismiss_stays_open_on_outside_clicks(cx: &mut TestAppCo
     assert!(!popover_shown(cx, &painted));
 }
 
+/// The tops of an open popover's surface and of a secondary Button below
+/// the trigger (the close button; the trigger is one too).
+fn popover_and_close_button_tops(cx: &mut VisualTestContext) -> (Option<f32>, Option<f32>) {
+    let surface = layer_surface(cx, |t| t.color.background_popover).map(|(_, y)| y);
+    let button = cx.update(|window, cx| {
+        let fill = cx.tokens().color.neutral.hsla();
+        window.rendered_scene().quads.iter().find_map(|q| {
+            let y = q.bounds.origin.y.0 / window.scale_factor();
+            (q.background.as_solid() == Some(fill) && y > 0.0).then_some(y)
+        })
+    });
+    (surface, button)
+}
+
+/// Opens a popover by pointer and presses Tab once, returning the tops of
+/// its surface and of the close button by then.
+fn tab_into_popover<'a>(
+    cx: &'a mut TestAppContext,
+    painted: &Rc<Cell<bool>>,
+    close_button: bool,
+) -> (&'a mut VisualTestContext, Option<f32>, Option<f32>) {
+    let cx = mount_in_root(
+        cx,
+        popover(painted, move |popover| {
+            popover.has_close_button(close_button)
+        }),
+    );
+    activate(cx);
+    click(cx, 10.0, 10.0);
+    let fast_max = cx.update(|_, cx| cx.tokens().motion.duration.fast_max.as_millis() as u64);
+    wait(cx, fast_max);
+    let (surface, button) = popover_and_close_button_tops(cx);
+    assert!(surface.is_some(), "it opens");
+    assert_eq!(button, None, "the close button hides until focused");
+    press(cx, "tab");
+    let (surface, button) = popover_and_close_button_tops(cx);
+    (cx, surface, button)
+}
+
+#[gpui::test]
+fn tab_past_the_popover_content_reaches_a_close_button(cx: &mut TestAppContext) {
+    let painted = Rc::new(Cell::new(false));
+    let (cx, surface, button) = tab_into_popover(cx, &painted, true);
+    let (Some(surface), Some(button)) = (surface, button) else {
+        panic!("Tab shows the close button");
+    };
+    assert!(button > surface, "it shows below the surface");
+    press(cx, "enter");
+    assert!(!popover_shown(cx, &painted), "it closes the popover");
+}
+
+#[gpui::test]
+fn a_popover_can_leave_out_its_close_button(cx: &mut TestAppContext) {
+    let painted = Rc::new(Cell::new(false));
+    let (_, _, button) = tab_into_popover(cx, &painted, false);
+    assert_eq!(button, None);
+}
+
 #[gpui::test]
 fn controlled_popover_reports_requests(cx: &mut TestAppContext) {
     let open = Rc::new(Cell::new(false));
@@ -1310,247 +2494,1022 @@ fn controlled_popover_reports_requests(cx: &mut TestAppContext) {
     assert!(popover_shown(cx, &painted));
 }
 
-/// The popover surface's top and its alpha, while it paints.
-fn popover_surface(cx: &mut VisualTestContext) -> Option<(f32, f32)> {
+/// A dialog whose open state is `open`, reporting each request to close it
+/// into `requests`, with a header close button when `close_button`.
+fn dialog(
+    open: &Rc<Cell<bool>>,
+    requests: &Rc<RefCell<Vec<bool>>>,
+    purpose: DialogPurpose,
+    close_button: bool,
+) -> impl Fn() -> AnyElement + 'static {
+    let (open, requests) = (open.clone(), requests.clone());
+    move || {
+        let report = {
+            let (open, requests) = (open.clone(), requests.clone());
+            move |next: &bool, _: &mut Window, _: &mut gpui_astryx::App| {
+                requests.borrow_mut().push(*next);
+                open.set(*next);
+            }
+        };
+        let header = DialogHeader::new("header", "Delete file?");
+        let header = if close_button {
+            header.on_open_change(report.clone())
+        } else {
+            header
+        };
+        let opener = Button::new("opener", "Open").on_click({
+            let open = open.clone();
+            move |_, _, _| open.set(true)
+        });
+        div()
+            .child(opener)
+            .child(
+                Dialog::new("dialog")
+                    .open(open.get())
+                    .purpose(purpose)
+                    .on_open_change(report)
+                    .header(header)
+                    .child(Text::new("The file moves to the trash.")),
+            )
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn dialog_dismissal_follows_its_purpose(cx: &mut TestAppContext) {
+    for (purpose, escape, backdrop) in [
+        (DialogPurpose::Info, true, true),
+        (DialogPurpose::Form, true, false),
+        (DialogPurpose::Required, false, false),
+    ] {
+        let open = Rc::new(Cell::new(true));
+        let requests = Rc::new(RefCell::new(Vec::new()));
+        let cx = mount_in_root(cx, dialog(&open, &requests, purpose, false));
+        activate(cx);
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        press(cx, "escape");
+        assert_eq!(open.get(), !escape, "{purpose:?}: Escape");
+        open.set(true);
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        click(cx, 2.0, 299.0);
+        assert_eq!(
+            open.get(),
+            !backdrop,
+            "{purpose:?}: a click on the backdrop"
+        );
+        open.set(true);
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        press(cx, "enter");
+        assert!(open.get(), "{purpose:?}: Enter does not close a dialog");
+        let expected: Vec<bool> = [escape, backdrop]
+            .into_iter()
+            .filter(|&closed| closed)
+            .map(|_| false)
+            .collect();
+        assert_eq!(*requests.borrow(), expected, "{purpose:?}");
+    }
+}
+
+#[gpui::test]
+fn a_dialog_traps_focus_and_gives_it_back(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, dialog(&open, &requests, DialogPurpose::Info, true));
+    activate(cx);
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(open.get(), "the focused opener opens it");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // Focus moved into the dialog; Tab stays inside, on its close button.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "space");
+    assert!(!open.get(), "the header's close button closes it");
+    assert_eq!(*requests.borrow(), [false]);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "enter");
+    assert!(open.get(), "focus went back to the opener");
+}
+
+/// The top edge of the quad painted in exactly `color`.
+fn quad_top(cx: &mut VisualTestContext, color: gpui_astryx::Hsla) -> Option<f32> {
     cx.update(|window, cx| {
         window.draw(cx).clear(cx);
         let scale = window.scale_factor();
-        let popover = cx.tokens().color.background_popover.hsla();
-        window.rendered_scene().quads.iter().find_map(|q| {
-            let c = q.background.as_solid()?;
-            (q.bounds.size.width.0 / scale > 100.0
-                && (c.h, c.s, c.l) == (popover.h, popover.s, popover.l)
-                && c.a > 0.0)
-                .then(|| (q.bounds.origin.y.0 / scale, c.a / popover.a))
-        })
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .find(|q| q.background.as_solid() == Some(color))
+            .map(|q| q.bounds.origin.y.0 / scale)
     })
 }
 
 #[gpui::test]
-fn popover_fades_and_slides_in_from_its_trigger(cx: &mut TestAppContext) {
-    let open = Rc::new(Cell::new(false));
-    let shown = open.clone();
+fn layout_content_scrolls_under_a_fixed_header(cx: &mut TestAppContext) {
+    let (in_header, in_content) = (gpui_astryx::blue(), gpui_astryx::red());
     let cx = mount(cx, move || {
-        Popover::new("entering", Button::new("trigger", "Details"))
-            .open(shown.get())
-            .content(div().w(px(200.0)).h(px(40.0)))
-            .into_any_element()
-    });
-    let entering = |cx: &mut VisualTestContext| {
-        // The popup shows its content from its second frame; the first one
-        // the surface paints in is transparent.
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-        cx.executor().advance_clock(Duration::from_millis(40));
-        popover_surface(cx)
-    };
-
-    open.set(true);
-    let (top, alpha) = entering(cx).expect("the surface paints");
-    assert!(alpha < 0.9, "fading in: {alpha}");
-    cx.executor().advance_clock(Duration::from_secs(1));
-    let (rest, alpha) = popover_surface(cx).expect("the surface paints");
-    assert!((alpha - 1.0).abs() < 1e-3, "{alpha}");
-    // Below its trigger, so it starts a little up, toward it.
-    assert!(top < rest && rest - top <= 4.0 + 0.01, "{top} -> {rest}");
-
-    // Each opening plays it again; under reduced motion it appears at once.
-    open.set(false);
-    cx.update(|window, cx| window.draw(cx).clear(cx));
-    cx.update(|window, cx| window.draw(cx).clear(cx));
-    open.set(true);
-    assert!(entering(cx).expect("the surface paints").1 < 0.9);
-    open.set(false);
-    cx.update(|window, cx| window.draw(cx).clear(cx));
-    cx.update(|window, cx| window.draw(cx).clear(cx));
-    cx.update(|_, cx| cx.set_reduce_motion(true));
-    open.set(true);
-    assert_eq!(entering(cx), Some((rest, 1.0)));
-}
-
-#[gpui::test]
-fn disabled_switch_thumb_shows_as_the_whole_switch_faded_over_its_surface(cx: &mut TestAppContext) {
-    let cx = mount(cx, || {
-        div()
-            .flex()
-            .flex_col()
+        Card::new()
+            .h(px(160.0))
             .child(
-                Switch::new("page", "On the page")
-                    .checked(true)
-                    .disabled(true),
-            )
-            .child(
-                Card::new().variant(CardVariant::Muted).child(
-                    Switch::new("card", "On a card")
-                        .checked(true)
-                        .disabled(true),
-                ),
-            )
-            .into_any_element()
-    });
-    cx.update(|window, cx| window.draw(cx).clear(cx));
-    let (thumbs, track, page, card, surface) = cx.update(|window, cx| {
-        window.draw(cx).clear(cx);
-        let scale = window.scale_factor();
-        let c = &cx.tokens().color;
-        // A checked medium switch's thumb is 20px square.
-        let mut thumbs = window
-            .rendered_scene()
-            .quads
-            .iter()
-            .filter(|q| (q.bounds.size.width.0 / scale - 20.0).abs() < 0.01)
-            .filter_map(|q| Some((q.bounds.origin.y.0, q.background.as_solid()?)))
-            .collect::<Vec<_>>();
-        thumbs.sort_by(|a, b| a.0.total_cmp(&b.0));
-        thumbs.dedup_by(|a, b| a.0 == b.0);
-        (
-            thumbs.into_iter().map(|(_, c)| c).collect::<Vec<_>>(),
-            c.accent,
-            c.background_body,
-            c.background_muted.over(c.background_body),
-            c.background_surface,
-        )
-    });
-    // Astryx fades the whole switch by half: the thumb over the track, then
-    // that over what is under the switch.
-    let faded = |under: Color| surface.over(track.over(under)).mix(under, 0.5).hsla();
-    assert_eq!(thumbs.len(), 2, "{thumbs:?}");
-    for (thumb, under) in thumbs.iter().zip([page, card]) {
-        let (got, want) = (gpui::Rgba::from(*thumb), gpui::Rgba::from(faded(under)));
-        assert_eq!(got.a, 1.0, "the thumb is opaque: {got:?}");
-        for (g, w) in [(got.r, want.r), (got.g, want.g), (got.b, want.b)] {
-            assert!((g - w).abs() <= 1.5 / 255.0, "{got:?} vs {want:?}");
-        }
-    }
-    assert_ne!(thumbs[0], thumbs[1], "each follows the surface under it");
-}
-#[gpui::test]
-fn popover_keeps_a_gutter_from_the_window_edges(cx: &mut TestAppContext) {
-    let cx = mount(cx, || {
-        Popover::new("wide", Button::new("trigger", "Details"))
-            .open(true)
-            .content(div().w(px(260.0)).h(px(20.0)))
-            .into_any_element()
-    });
-    cx.update(|window, cx| window.draw(cx).clear(cx));
-    // At rest, past its entrance.
-    cx.executor().advance_clock(Duration::from_secs(1));
-    let (surface, gutter, viewport) = cx.update(|window, cx| {
-        window.draw(cx).clear(cx);
-        let scale = window.scale_factor();
-        let popover = gpui::Background::from(cx.tokens().color.background_popover.hsla());
-        let surface = window
-            .rendered_scene()
-            .quads
-            .iter()
-            .filter(|q| q.background == popover)
-            .map(|q| {
-                (
-                    q.bounds.origin.x.0 / scale,
-                    (q.bounds.origin.x.0 + q.bounds.size.width.0) / scale,
-                )
-            })
-            .collect::<Vec<_>>();
-        (
-            surface,
-            cx.tokens().space.s4,
-            f32::from(window.viewport_size().width),
-        )
-    });
-    assert!(!surface.is_empty());
-    for (left, right) in surface {
-        // Centered under the trigger it would start left of the window.
-        assert!(left >= gutter - 0.01, "{left} inside {gutter}");
-        assert!(
-            right <= viewport - gutter + 0.01,
-            "{right} inside {viewport}"
-        );
-    }
-}
-
-#[gpui::test]
-fn tall_popover_fits_the_window_and_scrolls(cx: &mut TestAppContext) {
-    let marker = gpui_astryx::red();
-    let cx = mount(cx, move || {
-        Popover::new("tall", Button::new("trigger", "Details"))
-            .open(true)
-            .content(
-                div()
-                    .flex()
-                    .flex_col()
-                    .child(div().h(px(20.0)).bg(marker))
-                    .child(div().h(px(5000.0))),
-            )
-            .into_any_element()
-    });
-    cx.update(|window, cx| window.draw(cx).clear(cx));
-    cx.executor().advance_clock(Duration::from_secs(1));
-    let find = |cx: &mut VisualTestContext| {
-        cx.update(|window, cx| {
-            window.draw(cx).clear(cx);
-            let scale = window.scale_factor();
-            let scene = window.rendered_scene();
-            let popover = gpui::Background::from(cx.tokens().color.background_popover.hsla());
-            let surface = scene
-                .quads
-                .iter()
-                .find(|q| q.background == popover)
-                .map(|q| {
-                    (
-                        q.bounds.origin.y.0 / scale,
-                        (q.bounds.origin.y.0 + q.bounds.size.height.0) / scale,
+                Layout::new()
+                    .header(
+                        LayoutHeader::new()
+                            .has_divider(true)
+                            .child(div().size(px(10.0)).bg(in_header)),
                     )
-                })
-                .expect("the surface paints");
-            let marker = scene
-                .quads
-                .iter()
-                .find(|q| q.background == gpui::Background::from(marker))
-                .map(|q| q.bounds.origin.y.0 / scale);
-            (
-                surface,
-                marker,
-                cx.tokens().space.s4,
-                f32::from(window.viewport_size().height),
+                    .content(
+                        LayoutContent::new().child(
+                            div()
+                                .h(px(400.0))
+                                .child(div().size(px(10.0)).bg(in_content)),
+                        ),
+                    ),
             )
-        })
-    };
-    let ((top, bottom), before, gutter, viewport) = find(cx);
-    assert!(top >= gutter - 0.01, "{top} inside {gutter}");
-    assert!(
-        bottom <= viewport - gutter + 0.01,
-        "{bottom} below {viewport} less {gutter}"
-    );
-    let before = before.expect("the top of the content shows");
-
-    cx.simulate_event(gpui::ScrollEvent {
-        position: point(px(40.0), px(top + 40.0)),
-        delta: gpui::ScrollDelta::Pixels(point(px(0.0), px(-200.0))),
+            .into_any_element()
+    });
+    let header = quad_top(cx, in_header).expect("header painted");
+    let content = quad_top(cx, in_content).expect("content painted");
+    assert!(content > header);
+    cx.simulate_event(ScrollEvent {
+        position: point(px(100.0), px(120.0)),
+        delta: ScrollDelta::Pixels(point(px(0.0), px(-10.0))),
         ..Default::default()
     });
-    let (_, after, _, _) = find(cx);
-    // Scrolled 200 pixels, the marker is above the surface and clipped.
-    assert!(
-        after.is_none_or(|after| after < before - 100.0),
-        "{after:?} did not scroll from {before}"
+    assert_eq!(quad_top(cx, in_header), Some(header), "the header stays");
+    assert_eq!(
+        quad_top(cx, in_content),
+        Some(content - 10.0),
+        "the content scrolls"
     );
 }
 
-/// Whether the window paints a tooltip surface.
-fn tooltip_shown(cx: &mut VisualTestContext) -> bool {
-    cx.run_until_parked();
+/// Where the dialog's surface is painted, at whatever opacity: the last quad
+/// in its color, since the dialog paints above the page.
+fn dialog_surface(cx: &mut VisualTestContext) -> Option<(f32, f32)> {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
     cx.update(|window, cx| {
         window.draw(cx).clear(cx);
-        window.draw(cx).clear(cx);
-        let surface = gpui::Background::from(cx.tokens().color.background_inverted.hsla());
+        let surface = cx.tokens().color.background_surface.hsla();
         let scale = window.scale_factor();
-        // Focus rings can share the color; they paint as thin tiles.
-        window.rendered_scene().quads.iter().any(|q| {
-            q.background == surface
-                && q.bounds.size.width.0 / scale > 10.0
-                && q.bounds.size.height.0 / scale > 10.0
+        window.rendered_scene().quads.iter().rev().find_map(|q| {
+            let color = q.background.as_solid()?;
+            let same = (color.h - surface.h).abs() < 1e-4
+                && (color.s - surface.s).abs() < 1e-4
+                && (color.l - surface.l).abs() < 1e-4;
+            same.then(|| (q.bounds.origin.x.0 / scale, q.bounds.origin.y.0 / scale))
         })
     })
+}
+
+/// The dialog's surface a moment after it opens and once it settles.
+fn dialog_entrance(cx: &mut VisualTestContext) -> ((f32, f32), (f32, f32)) {
+    let medium_max = cx.update(|_, cx| cx.tokens().motion.duration.medium_max.as_millis() as u64);
+    wait(cx, 10);
+    let start = dialog_surface(cx).expect("open");
+    wait(cx, medium_max);
+    let end = dialog_surface(cx).expect("open");
+    (start, end)
+}
+
+#[gpui::test]
+fn a_dialog_slides_in_from_the_control_that_opened_it(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, dialog(&open, &requests, DialogPurpose::Info, false));
+    activate(cx);
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(open.get());
+    // The opener sits at the window's top-left corner, so the dialog comes
+    // from up and left of its place, at most 16px away (`getDialogDirection`).
+    let ((x0, y0), (x1, y1)) = dialog_entrance(cx);
+    assert!(
+        x0 < x1 && y0 < y1,
+        "from the opener: ({x0}, {y0}) to ({x1}, {y1})"
+    );
+    assert!(((x1 - x0).powi(2) + (y1 - y0).powi(2)).sqrt() <= 16.5);
+}
+
+#[gpui::test]
+fn a_dialog_without_an_opener_rises_from_below(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, dialog(&open, &requests, DialogPurpose::Info, false));
+    activate(cx);
+    // Keyboard input with nothing focused: no control and no pointer opened it.
+    press(cx, "escape");
+    open.set(true);
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    let ((x0, y0), (x1, y1)) = dialog_entrance(cx);
+    assert_eq!(x0, x1);
+    assert!(y0 > y1 && y0 - y1 <= 16.5, "from below: {y0} to {y1}");
+}
+
+#[gpui::test]
+fn a_positioned_dialog_rests_at_its_offsets(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        Dialog::new("dialog")
+            .open(true)
+            .width(px(200.0))
+            .position(DialogPosition {
+                top: Some(px(40.0)),
+                end: Some(px(32.0)),
+                ..DialogPosition::default()
+            })
+            .child(Text::new("Saved."))
+            .into_any_element()
+    });
+    let (_, end) = dialog_entrance(cx);
+    let width = cx.update(|window, _| f32::from(window.viewport_size().width));
+    assert_eq!(end, (width - 32.0 - 200.0, 40.0));
+}
+
+#[gpui::test]
+fn an_inline_dialog_draws_in_place_and_is_no_modal(cx: &mut TestAppContext) {
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let requests = requests.clone();
+        move || {
+            let requests = requests.clone();
+            div()
+                .pt(px(50.0))
+                .child(
+                    Dialog::new("dialog")
+                        .open(true)
+                        .inline(true)
+                        .on_open_change(move |open, _, _| requests.borrow_mut().push(*open))
+                        .child(Text::new("A preview.")),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    // No entrance: it is in place on the first frame.
+    assert_eq!(dialog_surface(cx), Some((0.0, 50.0)));
+    let focused = cx.update(|window, cx| window.focused(cx).is_some());
+    assert!(!focused, "it takes no focus");
+    press(cx, "escape");
+    click(cx, 600.0, 400.0);
+    assert!(requests.borrow().is_empty(), "nothing dismisses it");
+}
+
+#[gpui::test]
+fn a_dialog_opened_by_the_pointer_comes_from_it(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let open = open.clone();
+        move || {
+            let on_click = open.clone();
+            div()
+                .id("page")
+                .size_full()
+                .on_click(move |_, _, _| on_click.set(true))
+                .child(
+                    Dialog::new("dialog")
+                        .open(open.get())
+                        .child(Text::new("Saved.")),
+                )
+                .into_any_element()
+        }
+    });
+    // The page is the window's top-left 300px, so a click at its far
+    // corner is still up and left of the window's center.
+    click(cx, 290.0, 290.0);
+    assert!(open.get());
+    let ((x0, y0), (x1, y1)) = dialog_entrance(cx);
+    assert!(
+        x0 < x1 && y0 < y1,
+        "from the pointer: ({x0}, {y0}) to ({x1}, {y1})"
+    );
+    // Along the line from the pointer to the window's center (the start is
+    // a frame into the entrance, and the offset is rounded to pixels).
+    let viewport = cx.update(|window, _| window.viewport_size());
+    let (dx, dy) = (
+        f32::from(viewport.width) / 2.0 - 290.0,
+        f32::from(viewport.height) / 2.0 - 290.0,
+    );
+    let (along, expected) = ((x1 - x0) / (y1 - y0), dx / dy);
+    assert!(
+        (along / expected - 1.0).abs() < 0.1,
+        "along the line from the pointer to the center: {along} for {expected}"
+    );
+}
+/// A dropdown menu logging each chosen row into `chosen` and each open
+/// request into `opened`: Edit, Duplicate (disabled), Archive, Delete, a
+/// checkbox row and two radio rows.
+fn dropdown(
+    chosen: &Rc<RefCell<Vec<String>>>,
+    opened: &Rc<RefCell<Vec<bool>>>,
+) -> impl Fn() -> AnyElement + 'static {
+    let (chosen, opened) = (chosen.clone(), opened.clone());
+    move || {
+        let item = |label: &'static str| {
+            let chosen = chosen.clone();
+            DropdownMenuItem::new(label)
+                .on_click(move |_, _, _| chosen.borrow_mut().push(label.into()))
+        };
+        let (on_check, on_view, opened) = (chosen.clone(), chosen.clone(), opened.clone());
+        DropdownMenu::new("actions")
+            .button(Button::new("actions-button", "Actions"))
+            .on_open_change(move |open, _, _| opened.borrow_mut().push(*open))
+            .child(item("Edit"))
+            .child(item("Duplicate").disabled(true))
+            .child(item("Archive"))
+            .child(item("Delete").variant(DropdownMenuItemVariant::Destructive))
+            .child(DropdownMenuDivider::new())
+            .child(
+                DropdownMenuCheckboxItem::new("Owner").on_change(move |checked, _, _| {
+                    on_check.borrow_mut().push(format!("owner {checked}"))
+                }),
+            )
+            .child(
+                DropdownMenuRadioGroup::new("View")
+                    .value("grid")
+                    .on_change(move |value, _, _| {
+                        on_view.borrow_mut().push(format!("view {value}"))
+                    })
+                    .child(DropdownMenuRadioItem::new("grid", "Grid"))
+                    .child(DropdownMenuRadioItem::new("list", "List")),
+            )
+            .into_any_element()
+    }
+}
+
+/// Draws twice: a popup shows its content from the frame after it opens.
+fn settle(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+fn press_settled(cx: &mut VisualTestContext, key: &str) {
+    press(cx, key);
+    settle(cx);
+}
+
+#[gpui::test]
+fn dropdown_menu_moves_between_rows_by_keyboard(cx: &mut TestAppContext) {
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, dropdown(&chosen, &opened));
+    activate(cx);
+    press(cx, "tab");
+    // Down opens the menu on its first row; Enter chooses it and closes.
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*chosen.borrow(), ["Edit"]);
+    assert_eq!(*opened.borrow(), [true, false]);
+    // Focus went back to the button: Enter opens again on the first row,
+    // and Down passes over the disabled row.
+    press_settled(cx, "enter");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(chosen.borrow().last().unwrap(), "Archive");
+    // Up opens on the last row; Down wraps around to the first.
+    press_settled(cx, "up");
+    press_settled(cx, "enter");
+    assert_eq!(chosen.borrow().last().unwrap(), "view list");
+    press_settled(cx, "up");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(chosen.borrow().last().unwrap(), "Edit");
+    // End and Home jump; typing jumps to a row by its label.
+    press_settled(cx, "down");
+    press_settled(cx, "end");
+    press_settled(cx, "home");
+    press_settled(cx, "d");
+    press_settled(cx, "enter");
+    assert_eq!(chosen.borrow().last().unwrap(), "Delete");
+}
+
+#[gpui::test]
+fn dropdown_menu_closes_on_escape_and_tab_and_keeps_toggles_open(cx: &mut TestAppContext) {
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, dropdown(&chosen, &opened));
+    activate(cx);
+    press(cx, "tab");
+    press_settled(cx, "down");
+    press_settled(cx, "escape");
+    assert_eq!(*opened.borrow(), [true, false], "Escape closes it");
+    press_settled(cx, "down");
+    press_settled(cx, "tab");
+    assert_eq!(
+        *opened.borrow(),
+        [true, false, true, false],
+        "Tab closes it"
+    );
+    assert!(chosen.borrow().is_empty());
+    // A checkbox row toggles and leaves the menu open.
+    press_settled(cx, "down");
+    press_settled(cx, "o");
+    press_settled(cx, "space");
+    assert_eq!(*chosen.borrow(), ["owner true"]);
+    assert_eq!(
+        opened.borrow().last(),
+        Some(&true),
+        "a toggle keeps it open"
+    );
+    press_settled(cx, "escape");
+    assert_eq!(opened.borrow().last(), Some(&false));
+}
+
+#[gpui::test]
+fn dropdown_menu_rows_follow_the_pointer(cx: &mut TestAppContext) {
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, dropdown(&chosen, &opened));
+    click(cx, 10.0, 10.0);
+    settle(cx);
+    assert_eq!(*opened.borrow(), [true], "a click on the button opens it");
+    // Wait out the entrance, which slides the menu into place.
+    wait(cx, 500);
+    settle(cx);
+    let (first, second) = cx.update(|_, cx| {
+        let t = cx.tokens();
+        // The button, the gap, the menu's padding, then 32px rows 2px apart.
+        let top = t.size.element_md + t.space.s1 + t.space.s1;
+        let row = t.space.s1_5 * 2.0 + t.text.body.size * t.text.body.leading;
+        (
+            top + row / 2.0,
+            top + row + t.space.s0_5 + row * 1.5 + t.space.s0_5,
+        )
+    });
+    // The disabled second row takes no click.
+    click(cx, 30.0, (first + second) / 2.0 + 1.0);
+    settle(cx);
+    assert!(chosen.borrow().is_empty(), "{:?}", chosen.borrow());
+    click(cx, 30.0, first);
+    settle(cx);
+    assert_eq!(*chosen.borrow(), ["Edit"]);
+    assert_eq!(*opened.borrow(), [true, false], "choosing a row closes it");
+}
+
+/// A menu of Edit, Share (a sub-menu of Email and Link) and Delete, logging
+/// chosen rows into `log`, the menu's open requests into `opened` and the
+/// sub-menu's into `sub`.
+fn submenu_dropdown(
+    log: &Rc<RefCell<Vec<String>>>,
+    opened: &Rc<RefCell<Vec<bool>>>,
+    sub: &Rc<RefCell<Vec<bool>>>,
+    presentation: DropdownMenuSubMenuPresentation,
+) -> impl Fn() -> AnyElement + 'static {
+    let (log, opened, sub) = (log.clone(), opened.clone(), sub.clone());
+    move || {
+        let item = |label: &'static str| {
+            let log = log.clone();
+            DropdownMenuItem::new(label)
+                .on_click(move |_, _, _| log.borrow_mut().push(label.into()))
+        };
+        let (opened, sub) = (opened.clone(), sub.clone());
+        DropdownMenu::new("actions")
+            .button(Button::new("actions-button", "Actions"))
+            .on_open_change(move |open, _, _| opened.borrow_mut().push(*open))
+            .child(item("Edit"))
+            .child(
+                DropdownMenuSubMenu::new("Share")
+                    .presentation(presentation)
+                    .delay(std::time::Duration::ZERO)
+                    .on_open_change(move |open, _, _| sub.borrow_mut().push(*open))
+                    .child(item("Email"))
+                    .child(item("Link")),
+            )
+            .child(item("Delete"))
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn a_submenu_flies_out_by_keyboard(cx: &mut TestAppContext) {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let sub = Rc::new(RefCell::new(Vec::new()));
+    let flyout = DropdownMenuSubMenuPresentation::Flyout;
+    let cx = mount_in_root(cx, submenu_dropdown(&log, &opened, &sub, flyout));
+    activate(cx);
+    press(cx, "tab");
+    // Right on the sub-menu's row opens it on its first row; choosing a row
+    // in it closes the whole menu.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "right");
+    assert_eq!(*sub.borrow(), [true]);
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["Email"]);
+    assert_eq!(*opened.borrow(), [true, false]);
+    assert_eq!(*sub.borrow(), [true, false]);
+    // Enter opens it too; Left closes it alone, back on its row.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    press_settled(cx, "down");
+    press_settled(cx, "left");
+    assert_eq!(*sub.borrow(), [true, false, true, false]);
+    assert_eq!(opened.borrow().last(), Some(&true));
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["Email"], "Enter on the row opened it again");
+    // Escape closes the flyout alone; typing picks a row in the flyout.
+    press_settled(cx, "escape");
+    assert_eq!(opened.borrow().last(), Some(&true));
+    press_settled(cx, "right");
+    press_settled(cx, "l");
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["Email", "Link"]);
+    assert_eq!(opened.borrow().last(), Some(&false));
+    // Tab in a flyout closes every level.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "right");
+    press_settled(cx, "tab");
+    assert_eq!(opened.borrow().last(), Some(&false));
+    assert_eq!(sub.borrow().last(), Some(&false));
+}
+
+#[gpui::test]
+fn a_drill_in_submenu_replaces_the_rows(cx: &mut TestAppContext) {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let sub = Rc::new(RefCell::new(Vec::new()));
+    let drill = DropdownMenuSubMenuPresentation::DrillIn;
+    let cx = mount_in_root(cx, submenu_dropdown(&log, &opened, &sub, drill));
+    activate(cx);
+    press(cx, "tab");
+    // The view lands on its first row after Back.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "right");
+    assert_eq!(*sub.borrow(), [true]);
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["Link"]);
+    assert_eq!(*opened.borrow(), [true, false]);
+    assert_eq!(*sub.borrow(), [true, false]);
+    // Left goes back to the row it came from.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    press_settled(cx, "left");
+    assert_eq!(*sub.borrow(), [true, false, true, false]);
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["Link", "Delete"]);
+    // The Back row and Escape go back too.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "right");
+    press_settled(cx, "up");
+    press_settled(cx, "enter");
+    assert_eq!(sub.borrow().last(), Some(&false));
+    assert_eq!(opened.borrow().last(), Some(&true));
+    press_settled(cx, "enter");
+    press_settled(cx, "escape");
+    assert_eq!(opened.borrow().last(), Some(&true), "Escape left the view");
+    press_settled(cx, "escape");
+    assert_eq!(opened.borrow().last(), Some(&false));
+}
+
+#[gpui::test]
+fn a_submenu_opens_on_hover_and_closes_when_the_pointer_leaves(cx: &mut TestAppContext) {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let sub = Rc::new(RefCell::new(Vec::new()));
+    let flyout = DropdownMenuSubMenuPresentation::Flyout;
+    let cx = mount(cx, submenu_dropdown(&log, &opened, &sub, flyout));
+    click(cx, 10.0, 10.0);
+    settle(cx);
+    wait(cx, 500);
+    settle(cx);
+    let (first, second) = cx.update(|_, cx| {
+        let t = cx.tokens();
+        let top = t.size.element_md + t.space.s1 + t.space.s1;
+        let row = t.space.s1_5 * 2.0 + t.text.body.size * t.text.body.leading;
+        (top + row / 2.0, top + row + t.space.s0_5 + row / 2.0)
+    });
+    hover(cx, 30.0, second);
+    settle(cx);
+    assert_eq!(*sub.borrow(), [true], "hovering its row opens it");
+    // A pointer that stops where it left the row may still be heading for
+    // the flyout; its next move, away from it, lets the delay run out.
+    hover(cx, 30.0, first);
+    wait(cx, 300);
+    settle(cx);
+    assert_eq!(*sub.borrow(), [true], "still on its way to the flyout");
+    hover(cx, 20.0, first);
+    wait(cx, 300);
+    settle(cx);
+    assert_eq!(
+        *sub.borrow(),
+        [true, false],
+        "leaving for another row closes it"
+    );
+    // Right after a close the row ignores the pointer, until it leaves.
+    hover(cx, 30.0, second);
+    settle(cx);
+    assert_eq!(*sub.borrow(), [true, false], "the reopen guard holds");
+    hover(cx, 30.0, first);
+    hover(cx, 30.0, second);
+    settle(cx);
+    assert_eq!(*sub.borrow(), [true, false, true]);
+    // The click that follows a hover-open pins the flyout.
+    click(cx, 30.0, second);
+    settle(cx);
+    hover(cx, 30.0, first);
+    hover(cx, 20.0, first);
+    wait(cx, 300);
+    settle(cx);
+    assert_eq!(*sub.borrow(), [true, false, true], "a click pins it");
+    assert!(log.borrow().is_empty());
+    assert_eq!(*opened.borrow(), [true]);
+}
+
+#[gpui::test]
+fn a_dropdown_menu_reports_trigger_clicks_and_tabs_through_its_regions(cx: &mut TestAppContext) {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let (log, clicks) = (log.clone(), clicks.clone());
+        move || {
+            let button = |label: &'static str| {
+                let log = log.clone();
+                Button::new(label, label).on_click(move |_, _, _| log.borrow_mut().push(label))
+            };
+            let clicks = clicks.clone();
+            DropdownMenu::new("actions")
+                .button(Button::new("actions-button", "Actions"))
+                .on_click(move |_, _| clicks.set(clicks.get() + 1))
+                .header(button("header"))
+                .footer(button("footer"))
+                .child(DropdownMenuItem::new("Edit"))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    press(cx, "tab");
+    press_settled(cx, "enter");
+    assert_eq!(clicks.get(), 1, "Enter on the trigger");
+    // Tab walks the header, the menu and the footer, wrapping around.
+    press_settled(cx, "tab");
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["footer"]);
+    press_settled(cx, "tab");
+    press_settled(cx, "enter");
+    assert_eq!(*log.borrow(), ["footer", "header"]);
+    press_settled(cx, "escape");
+    assert_eq!(clicks.get(), 1, "a dismissal is no trigger click");
+    click(cx, 10.0, 10.0);
+    settle(cx);
+    assert_eq!(clicks.get(), 2, "a press that opens it");
+    click(cx, 10.0, 10.0);
+    settle(cx);
+    assert_eq!(clicks.get(), 3, "and one that closes it");
+}
+
+#[gpui::test]
+fn selector_opens_navigates_and_picks_by_keyboard(cx: &mut TestAppContext) {
+    let value: Rc<RefCell<Option<SharedString>>> = Rc::new(RefCell::new(Some("apple".into())));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let (value, opened) = (value.clone(), opened.clone());
+        move || {
+            let (on_pick, on_clear, on_open) = (value.clone(), value.clone(), opened.clone());
+            Selector::new("fruit", "Fruit")
+                .width(px(220.0))
+                .when_some(value.borrow().clone(), Selector::value)
+                .has_clear(true)
+                .options([
+                    SelectorEntry::Option(SelectorOption::new("apple", "Apple")),
+                    SelectorEntry::Option(SelectorOption::new("pear", "Pear").disabled(true)),
+                    SelectorEntry::Option(SelectorOption::new("banana", "Banana")),
+                    SelectorEntry::Option(SelectorOption::new("orange", "Orange")),
+                ])
+                .on_change(move |next, _, _| *on_pick.borrow_mut() = Some(next.clone()))
+                .on_clear(move |_, _, _| *on_clear.borrow_mut() = None)
+                .on_open_change(move |open, _, _| on_open.borrow_mut().push(*open))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    press(cx, "tab");
+    // Down opens on the selected option (Apple); another Down skips disabled Pear to Banana.
+    press_settled(cx, "down");
+    assert_eq!(*opened.borrow(), [true]);
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(value.borrow().as_deref(), Some("banana"));
+    assert_eq!(*opened.borrow(), [true, false]);
+
+    // Escape closes without changing the selection.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "escape");
+    assert_eq!(value.borrow().as_deref(), Some("banana"));
+    assert_eq!(opened.borrow().last(), Some(&false));
+
+    // Typeahead on a closed trigger picks directly.
+    press_settled(cx, "o");
+    assert_eq!(value.borrow().as_deref(), Some("orange"));
+
+    // Backspace on a closed clearable trigger clears the value.
+    press_settled(cx, "backspace");
+    assert_eq!(*value.borrow(), None);
+
+    // Up on an empty selection opens on the last enabled option (Orange).
+    press_settled(cx, "up");
+    press_settled(cx, "enter");
+    assert_eq!(value.borrow().as_deref(), Some("orange"));
+}
+
+#[gpui::test]
+fn selector_search_filters_and_disabled_or_readonly_stay_closed(cx: &mut TestAppContext) {
+    let value: Rc<RefCell<Option<SharedString>>> = Rc::new(RefCell::new(None));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let (value, opened) = (value.clone(), opened.clone());
+        move || {
+            let (on_pick, on_open) = (value.clone(), opened.clone());
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    Selector::new("searchable", "Fruit")
+                        .width(px(260.0))
+                        .has_search(true)
+                        .when_some(value.borrow().clone(), Selector::value)
+                        .options(["Apple", "Banana", "Blueberry", "Cherry"])
+                        .on_change(move |next, _, _| *on_pick.borrow_mut() = Some(next.clone()))
+                        .on_open_change(move |open, _, _| on_open.borrow_mut().push(*open)),
+                )
+                .child(
+                    Selector::new("readonly", "Plan")
+                        .width(px(260.0))
+                        .read_only(true)
+                        .value("Team")
+                        .options(["Starter", "Team"])
+                        .on_open_change({
+                            let on_open = opened.clone();
+                            move |open, _, _| on_open.borrow_mut().push(*open)
+                        }),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    press(cx, "tab");
+    // Typing while closed seeds search and opens the popup.
+    press_settled(cx, "c");
+    assert_eq!(*opened.borrow(), [true]);
+    // ArrowDown highlights the only filtered match ("Cherry") and Enter picks it.
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(value.borrow().as_deref(), Some("Cherry"));
+    assert_eq!(*opened.borrow(), [true, false]);
+
+    // Move to the read-only selector: Down must not open it.
+    press(cx, "tab");
+    press_settled(cx, "down");
+    assert_eq!(*opened.borrow(), [true, false]);
+}
+
+#[gpui::test]
+fn side_nav_collapse_toggles_between_expanded_and_rail(cx: &mut TestAppContext) {
+    let nav_width: Rc<Cell<f32>> = Rc::new(Cell::new(0.0));
+    let toggle_center: Rc<Cell<Option<gpui::Point<gpui::Pixels>>>> = Rc::new(Cell::new(None));
+    let iconless_painted: Rc<Cell<bool>> = Rc::new(Cell::new(false));
+    let events: Rc<RefCell<Vec<bool>>> = Rc::new(RefCell::new(Vec::new()));
+
+    let cx = mount_in_root(cx, {
+        let (nav_width, toggle_center, iconless_painted, events) = (
+            nav_width.clone(),
+            toggle_center.clone(),
+            iconless_painted.clone(),
+            events.clone(),
+        );
+        move || {
+            let (w_cell, t_cell, iconless_cell, ev_ref) = (
+                nav_width.clone(),
+                toggle_center.clone(),
+                iconless_painted.clone(),
+                events.clone(),
+            );
+            div()
+                .flex()
+                .items_start()
+                .child(
+                    div()
+                        .relative()
+                        .h(px(260.0))
+                        .child(
+                            SideNav::new("test-nav")
+                                .collapsible(true)
+                                .on_collapsed_change(move |next, _, _| {
+                                    ev_ref.borrow_mut().push(*next);
+                                })
+                                .header(
+                                    SideNavHeading::new("head", "App").header_end_content(
+                                        div()
+                                            .relative()
+                                            .child(
+                                                SideNavCollapseButton::new("custom-toggle")
+                                                    .size(ElementSize::Sm),
+                                            )
+                                            .child(
+                                                gpui_astryx::canvas(
+                                                    move |bounds, _, _| {
+                                                        t_cell.set(Some(bounds.center()));
+                                                    },
+                                                    |_, _, _, _| {},
+                                                )
+                                                .absolute()
+                                                .inset_0(),
+                                            ),
+                                    ),
+                                )
+                                .has_collapse_button(false)
+                                .child(
+                                    SideNavSection::new("Main")
+                                        .child(
+                                            SideNavItem::new("with-icon", "Search")
+                                                .icon_named("search")
+                                                .selected(true),
+                                        )
+                                        .child(
+                                            SideNavItem::new("no-icon", "Plain").end_content(
+                                                gpui_astryx::canvas(
+                                                    move |_, _, _| iconless_cell.set(true),
+                                                    |_, _, _, _| {},
+                                                )
+                                                .size(px(4.0)),
+                                            ),
+                                        ),
+                                ),
+                        )
+                        .child(
+                            gpui_astryx::canvas(
+                                move |bounds, _, _| w_cell.set(f32::from(bounds.size.width)),
+                                |_, _, _, _| {},
+                            )
+                            .absolute()
+                            .size_full(),
+                        ),
+                )
+                .into_any_element()
+        }
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(nav_width.get(), 260.0, "starts expanded at 260px");
+    assert!(
+        iconless_painted.get(),
+        "iconless item renders while expanded"
+    );
+
+    let btn = toggle_center.get().expect("collapse button measured");
+    click(cx, f32::from(btn.x), f32::from(btn.y));
+    settle(cx);
+    iconless_painted.set(false);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    let rail_width = cx.update(|_, cx| cx.tokens().space.s12);
+    assert_eq!(*events.borrow(), [true], "clicked toggle at {btn:?}");
+    assert_eq!(nav_width.get(), rail_width, "collapses to spacing-12 rail");
+    assert!(
+        !iconless_painted.get(),
+        "items without an icon are omitted in collapsed rail"
+    );
+}
+
+#[gpui::test]
+fn side_nav_nested_items_toggle_and_split_action_separates_clicks(cx: &mut TestAppContext) {
+    let parent_clicks: Rc<Cell<usize>> = Rc::new(Cell::new(0));
+    let child_painted: Rc<Cell<bool>> = Rc::new(Cell::new(false));
+    let row_bounds: Rc<Cell<Option<gpui::Bounds<gpui::Pixels>>>> = Rc::new(Cell::new(None));
+
+    let cx = mount_in_root(cx, {
+        let (parent_clicks, child_painted, row_bounds) = (
+            parent_clicks.clone(),
+            child_painted.clone(),
+            row_bounds.clone(),
+        );
+        move || {
+            let (p_clicks, c_paint, r_bounds) = (
+                parent_clicks.clone(),
+                child_painted.clone(),
+                row_bounds.clone(),
+            );
+            div()
+                .flex()
+                .items_start()
+                .child(
+                    SideNav::new("nested-nav").h(px(240.0)).child(
+                        div()
+                            .relative()
+                            .child(
+                                SideNavItem::new("group", "Projects")
+                                    .collapsible(true)
+                                    .default_collapsed(true)
+                                    .on_click(move |_, _, _| {
+                                        p_clicks.set(p_clicks.get() + 1);
+                                    })
+                                    .child(
+                                        SideNavItem::new("sub", "Alpha").end_content(
+                                            gpui_astryx::canvas(
+                                                move |_, _, _| c_paint.set(true),
+                                                |_, _, _, _| {},
+                                            )
+                                            .size(px(4.0)),
+                                        ),
+                                    ),
+                            )
+                            .child(
+                                gpui_astryx::canvas(
+                                    move |bounds, _, _| r_bounds.set(Some(bounds)),
+                                    |_, _, _, _| {},
+                                )
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .right_0()
+                                .h(px(32.0)),
+                            ),
+                    ),
+                )
+                .into_any_element()
+        }
+    });
+
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(!child_painted.get(), "starts collapsed");
+
+    let bounds = row_bounds.get().expect("row measured");
+    let mid_y = f32::from(bounds.center().y);
+    // Click primary area (left side): fires on_click, stays collapsed.
+    click(cx, f32::from(bounds.left()) + 24.0, mid_y);
+    settle(cx);
+    assert_eq!(parent_clicks.get(), 1);
+    assert!(!child_painted.get(), "primary click does not toggle");
+
+    // Click independent chevron button at trailing edge: expands without firing on_click.
+    click(cx, f32::from(bounds.right()) - 18.0, mid_y);
+    settle(cx);
+    assert_eq!(
+        parent_clicks.get(),
+        1,
+        "chevron click does not fire primary on_click"
+    );
+    assert!(child_painted.get(), "chevron click expands nested child");
+
+    // Clicking chevron again collapses it back.
+    click(cx, f32::from(bounds.right()) - 18.0, mid_y);
+    settle(cx);
+    child_painted.set(false);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        !child_painted.get(),
+        "second chevron click collapses nested child"
+    );
+}
+/// Where a tooltip's content painted in the last frame, if it showed.
+type Shown = Rc<Cell<Option<gpui::Point<gpui::Pixels>>>>;
+
+/// A tooltip whose content records where it paints.
+fn tooltip(
+    shown: &Shown,
+    trigger: impl Fn() -> Tooltip + 'static,
+    configure: impl Fn(Tooltip) -> Tooltip + 'static,
+) -> impl Fn() -> AnyElement + 'static {
+    let shown = shown.clone();
+    move || {
+        let shown = shown.clone();
+        configure(
+            trigger().content(
+                div().size(px(40.0)).child(
+                    gpui_astryx::canvas(
+                        move |bounds, _, _| shown.set(Some(bounds.center())),
+                        |_, _, _, _| {},
+                    )
+                    .size_full(),
+                ),
+            ),
+        )
+        .into_any_element()
+    }
+}
+
+fn button_tooltip() -> Tooltip {
+    Tooltip::new("hint", Button::new("trigger", "Save"))
+}
+
+/// Where the tooltip's content shows, if it does. Like a popover, it shows
+/// from the frame after it opens, so this draws twice.
+fn tooltip_shown(cx: &mut VisualTestContext, shown: &Shown) -> Option<(f32, f32)> {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    shown.set(None);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    shown.get().map(|p| (f32::from(p.x), f32::from(p.y)))
 }
 
 fn hover(cx: &mut VisualTestContext, x: f32, y: f32) {
@@ -1558,230 +3517,224 @@ fn hover(cx: &mut VisualTestContext, x: f32, y: f32) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
 }
 
-#[gpui::test]
-fn tooltip_shows_on_hover_after_its_delay(cx: &mut TestAppContext) {
-    let cx = mount_in_root(cx, || {
-        div()
-            .pt(px(60.0))
-            .child(Tooltip::new("hint", "Saves a copy").trigger(Button::new("save", "Save")))
-            .into_any_element()
-    });
-    hover(cx, 10.0, 70.0);
-    cx.executor().advance_clock(Duration::from_millis(150));
-    assert!(!tooltip_shown(cx), "not before the 200 ms delay");
-    cx.executor().advance_clock(Duration::from_millis(60));
-    assert!(tooltip_shown(cx));
-
-    hover(cx, 280.0, 280.0);
-    cx.executor().advance_clock(Duration::from_millis(150));
-    assert!(!tooltip_shown(cx), "gone after the grace period");
-}
-
-#[gpui::test]
-fn tooltip_shows_on_keyboard_focus_and_escape_hides_it(cx: &mut TestAppContext) {
-    let requests = Rc::new(RefCell::new(Vec::new()));
-    let cx = mount_in_root(cx, {
-        let requests = requests.clone();
-        move || {
-            let requests = requests.clone();
-            div()
-                .pt(px(60.0))
-                .child(
-                    Tooltip::new("hint", "Saves a copy")
-                        .delay(Duration::ZERO)
-                        .on_open_change(move |open, _, _| requests.borrow_mut().push(*open))
-                        .trigger(Button::new("save", "Save")),
-                )
-                .into_any_element()
-        }
-    });
-    cx.update(|window, _| window.activate_window());
-    press(cx, "tab");
-    assert!(tooltip_shown(cx));
-    press(cx, "escape");
-    assert!(!tooltip_shown(cx));
-    assert_eq!(*requests.borrow(), [true, false]);
-
-    // A press closes it until the pointer leaves, and the focus it gives
-    // the button does not show it again.
-    cx.update(|window, cx| window.blur(cx));
-    hover(cx, 10.0, 70.0);
-    assert!(tooltip_shown(cx));
-    click(cx, 10.0, 70.0);
-    assert!(!tooltip_shown(cx));
-    hover(cx, 12.0, 72.0);
-    assert!(!tooltip_shown(cx));
-    hover(cx, 280.0, 280.0);
-    hover(cx, 10.0, 70.0);
-    assert!(tooltip_shown(cx));
-}
-
-#[gpui::test]
-fn controlled_tooltip_shows_what_open_says(cx: &mut TestAppContext) {
-    let open = Rc::new(Cell::new(true));
-    let cx = mount_in_root(cx, {
-        let open = open.clone();
-        move || {
-            div()
-                .pt(px(60.0))
-                .child(
-                    Tooltip::new("hint", "Explained")
-                        .open(open.get())
-                        .text("Term"),
-                )
-                .into_any_element()
-        }
-    });
-    assert!(tooltip_shown(cx), "at once, without the delay");
-    open.set(false);
-    cx.update(|window, cx| window.draw(cx).clear(cx));
-    cx.executor().advance_clock(Duration::from_millis(150));
-    assert!(!tooltip_shown(cx));
-}
-
-#[gpui::test]
-fn button_tooltip_shows_on_hover(cx: &mut TestAppContext) {
-    let cx = mount_in_root(cx, || {
-        div()
-            .pt(px(60.0))
-            .child(Button::new("save", "Save").tooltip("Saves a copy"))
-            .into_any_element()
-    });
-    assert!(!tooltip_shown(cx));
-    hover(cx, 10.0, 70.0);
-    cx.executor().advance_clock(Duration::from_millis(250));
-    assert!(tooltip_shown(cx));
-}
-
-#[gpui::test]
-fn progress_bar_mark_shows_its_label_on_keyboard_focus(cx: &mut TestAppContext) {
-    let cx = mount_in_root(cx, || {
-        div()
-            .pt(px(60.0))
-            .w(px(300.0))
-            .child(
-                ProgressBar::new("upload", "Upload")
-                    .value(30.0)
-                    .mark(ProgressBarMark::new(80.0, "Goal")),
-            )
-            .into_any_element()
-    });
-    cx.update(|window, _| window.activate_window());
-    assert!(!tooltip_shown(cx));
-    press(cx, "tab");
-    cx.executor().advance_clock(Duration::from_millis(250));
-    assert!(tooltip_shown(cx));
-}
-
-#[gpui::test]
-fn disabled_segmented_control_explains_itself_on_hover(cx: &mut TestAppContext) {
-    let disabled = Rc::new(Cell::new(false));
-    let cx = mount_in_root(cx, {
-        let disabled = disabled.clone();
-        move || {
-            div()
-                .pt(px(60.0))
-                .child(
-                    SegmentedControl::new("view", "View")
-                        .value("day")
-                        .item(SegmentedControlItem::new("day", "Day"))
-                        .item(SegmentedControlItem::new("week", "Week"))
-                        .disabled(disabled.get())
-                        .disabled_message("Locked while saving"),
-                )
-                .into_any_element()
-        }
-    });
-    hover(cx, 20.0, 75.0);
-    cx.executor().advance_clock(Duration::from_millis(250));
-    assert!(!tooltip_shown(cx), "only while disabled");
-
-    disabled.set(true);
-    hover(cx, 280.0, 280.0);
-    hover(cx, 20.0, 75.0);
-    cx.executor().advance_clock(Duration::from_millis(250));
-    assert!(tooltip_shown(cx));
-}
-
-/// The center of the first icon painted in `color`.
-fn icon_center(cx: &mut VisualTestContext, color: impl Fn(&Tokens) -> Color) -> (f32, f32) {
+/// GPUI reports focus moves only in the active window, which a test window
+/// is not until asked.
+fn activate(cx: &mut VisualTestContext) {
     cx.update(|window, cx| {
+        window.activate_window();
         window.draw(cx).clear(cx);
-        let paint = gpui::Background::from(color(cx.tokens()).hsla());
-        let scale = window.scale_factor();
-        let b = window
-            .rendered_scene()
-            .paths
-            .iter()
-            .find_map(|path| {
-                let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
-                path.append_to(&mut paints, &mut curves, &mut tiles);
-                paints
-                    .first()
-                    .filter(|p| p.color == paint)
-                    .map(|p| p.bounds)
-            })
-            .expect("the icon paints");
-        (
-            (b.origin.x.0 + b.size.width.0 / 2.0) / scale,
-            (b.origin.y.0 + b.size.height.0 / 2.0) / scale,
-        )
-    })
+    });
+}
+
+fn wait(cx: &mut VisualTestContext, ms: u64) {
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(ms));
+    cx.run_until_parked();
 }
 
 #[gpui::test]
-fn label_tooltip_previews_on_hover_and_pins_on_press(cx: &mut TestAppContext) {
+fn a_tooltip_can_ignore_focus(cx: &mut TestAppContext) {
     let cx = mount_in_root(cx, || {
-        div()
-            .p(px(60.0))
-            .child(
-                TextInput::new("name", "Name")
-                    .label_tooltip("Shown on your profile")
-                    .width(px(240.0)),
-            )
+        Tooltip::new("tip", Button::new("go", "Go"))
+            .content("Helpful tooltip text")
+            .focus_trigger(gpui_astryx::TooltipFocusTrigger::Never)
             .into_any_element()
     });
-    let (x, y) = icon_center(cx, |t| t.color.icon_secondary);
-    assert!(!tooltip_shown(cx));
-    hover(cx, x, y);
-    cx.executor().advance_clock(Duration::from_millis(250));
-    assert!(tooltip_shown(cx), "a hover previews it");
-    hover(cx, 290.0, 290.0);
-    cx.executor().advance_clock(Duration::from_millis(150));
-    assert!(!tooltip_shown(cx), "a preview ends with the hover");
-
-    // A press pins it past the hover; a second press closes it.
-    hover(cx, x, y);
-    click(cx, x, y);
-    hover(cx, 290.0, 290.0);
-    cx.executor().advance_clock(Duration::from_millis(150));
-    assert!(tooltip_shown(cx), "pinned");
-    hover(cx, x, y);
-    click(cx, x, y);
-    assert!(!tooltip_shown(cx), "a second press closes it");
-
-    // Escape and a press outside end the pin too.
-    hover(cx, 290.0, 290.0);
-    hover(cx, x, y);
-    click(cx, x, y);
-    assert!(tooltip_shown(cx));
-    press(cx, "escape");
-    assert!(!tooltip_shown(cx), "Escape closes it");
-    click(cx, x, y);
-    assert!(tooltip_shown(cx));
-    hover(cx, 290.0, 290.0);
-    click(cx, 290.0, 290.0);
-    cx.executor().advance_clock(Duration::from_millis(150));
-    assert!(!tooltip_shown(cx), "a press outside closes it");
-
-    // So does focus leaving.
-    hover(cx, x, y);
-    click(cx, x, y);
-    hover(cx, 290.0, 290.0);
-    assert!(tooltip_shown(cx));
+    activate(cx);
     press(cx, "tab");
-    cx.executor().advance_clock(Duration::from_millis(150));
-    assert!(!tooltip_shown(cx), "focus leaving closes it");
+    wait(cx, 250);
+    assert!(
+        tooltip_surface(cx).is_none(),
+        "keyboard focus does not open it"
+    );
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "hover still does");
+}
+#[gpui::test]
+fn tooltip_shows_after_the_pointer_rests_and_hides_when_it_leaves(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let cx = mount(cx, tooltip(&shown, button_tooltip, |tooltip| tooltip));
+    assert!(tooltip_shown(cx, &shown).is_none());
+
+    hover(cx, 10.0, 10.0);
+    wait(cx, 100);
+    assert!(
+        tooltip_shown(cx, &shown).is_none(),
+        "it waits for the delay"
+    );
+    wait(cx, 150);
+    assert!(tooltip_shown(cx, &shown).is_some(), "200 ms on, it shows");
+
+    hover(cx, 290.0, 290.0);
+    wait(cx, 50);
+    assert!(
+        tooltip_shown(cx, &shown).is_some(),
+        "the pointer has a moment to reach the tooltip"
+    );
+    wait(cx, 100);
+    assert!(tooltip_shown(cx, &shown).is_none(), "then it hides");
+}
+
+#[gpui::test]
+fn tooltip_stays_while_the_pointer_is_over_it(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let cx = mount(cx, tooltip(&shown, button_tooltip, |tooltip| tooltip));
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    let (x, y) = tooltip_shown(cx, &shown).expect("shown");
+
+    hover(cx, x, y);
+    wait(cx, 500);
+    assert!(tooltip_shown(cx, &shown).is_some());
+
+    hover(cx, 290.0, 290.0);
+    wait(cx, 150);
+    assert!(tooltip_shown(cx, &shown).is_none());
+}
+
+#[gpui::test]
+fn pressing_the_trigger_hides_its_tooltip(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount(
+        cx,
+        tooltip(
+            &shown,
+            {
+                let clicks = clicks.clone();
+                move || {
+                    let clicks = clicks.clone();
+                    Tooltip::new(
+                        "hint",
+                        Button::new("trigger", "Save")
+                            .on_click(move |_, _, _| clicks.set(clicks.get() + 1)),
+                    )
+                }
+            },
+            |tooltip| tooltip,
+        ),
+    );
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    assert!(tooltip_shown(cx, &shown).is_some());
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 1, "the trigger still takes the click");
+    assert!(tooltip_shown(cx, &shown).is_none());
+}
+
+#[gpui::test]
+fn text_tooltip_shows_on_keyboard_focus_and_takes_escape(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let escapes = Rc::new(Cell::new(0));
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let build = tooltip(&shown, || Tooltip::text("hint", "Latency"), {
+        let changes = changes.clone();
+        move |tooltip| {
+            let changes = changes.clone();
+            tooltip.on_open_change(move |open, _, _| changes.borrow_mut().push(*open))
+        }
+    });
+    let cx = mount_in_root(cx, {
+        let escapes = escapes.clone();
+        move || {
+            let escapes = escapes.clone();
+            div()
+                .on_key_down(move |event, _, _| {
+                    if event.keystroke.key == "escape" {
+                        escapes.set(escapes.get() + 1);
+                    }
+                })
+                .child(build())
+                .into_any_element()
+        }
+    });
+
+    activate(cx);
+    press(cx, "tab");
+    assert!(
+        tooltip_shown(cx, &shown).is_some(),
+        "Tab focuses the text and shows its tooltip at once"
+    );
+    press(cx, "escape");
+    assert!(tooltip_shown(cx, &shown).is_none(), "Escape hides it");
+    assert_eq!(escapes.get(), 0, "and goes no further");
+    press(cx, "escape");
+    assert_eq!(escapes.get(), 1, "a hidden tooltip lets Escape through");
+    assert_eq!(*changes.borrow(), [true, false]);
+}
+
+#[gpui::test]
+fn tooltip_ignores_focus_from_a_click(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let cx = mount(
+        cx,
+        tooltip(
+            &shown,
+            || Tooltip::text("hint", "Latency"),
+            |tooltip| tooltip,
+        ),
+    );
+    activate(cx);
+    click(cx, 10.0, 10.0);
+    assert!(cx.update(|window, cx| window.focused(cx).is_some()));
+    assert!(
+        tooltip_shown(cx, &shown).is_none(),
+        "focus that is not visible shows nothing"
+    );
+}
+
+#[gpui::test]
+fn controlled_tooltip_reports_requests(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let shown = Shown::default();
+    let cx = mount_in_root(
+        cx,
+        tooltip(&shown, || Tooltip::text("hint", "Latency"), {
+            let (open, requests) = (open.clone(), requests.clone());
+            move |tooltip| {
+                let requests = requests.clone();
+                tooltip
+                    .open(open.get())
+                    .on_open_change(move |next, _, _| requests.borrow_mut().push(*next))
+            }
+        }),
+    );
+
+    activate(cx);
+    press(cx, "tab");
+    assert_eq!(*requests.borrow(), [true]);
+    assert!(
+        tooltip_shown(cx, &shown).is_none(),
+        "it shows what `open` says"
+    );
+
+    open.set(true);
+    assert!(tooltip_shown(cx, &shown).is_some());
+    press(cx, "escape");
+    assert_eq!(*requests.borrow(), [true, false]);
+    assert!(tooltip_shown(cx, &shown).is_some());
+
+    hover(cx, 290.0, 290.0);
+    wait(cx, 500);
+    assert!(
+        tooltip_shown(cx, &shown).is_some(),
+        "leaving changes nothing"
+    );
+}
+
+#[gpui::test]
+fn disabled_tooltip_does_not_open(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let cx = mount(
+        cx,
+        tooltip(&shown, button_tooltip, |tooltip| tooltip.enabled(false)),
+    );
+    hover(cx, 10.0, 10.0);
+    wait(cx, 500);
+    assert!(tooltip_shown(cx, &shown).is_none());
 }
 
 #[gpui::test]
@@ -1816,6 +3769,125 @@ fn list_rows_click_by_pointer_and_keyboard(cx: &mut TestAppContext) {
     press(cx, "enter");
     press(cx, "space");
     assert_eq!(*picks.borrow(), ["a", "a", "a"]);
+}
+
+/// A reorderable list of `order`'s rows, 240 wide, which applies each move
+/// it reports.
+fn mount_groceries<'a>(
+    cx: &'a mut TestAppContext,
+    order: &Rc<RefCell<Vec<&'static str>>>,
+) -> &'a mut VisualTestContext {
+    let order = order.clone();
+    mount_in_root(cx, move || {
+        let moves = order.clone();
+        let reorderable = Reorderable::new(move |step, window, _| {
+            let mut rows = moves.borrow_mut();
+            let at = rows.iter().position(|r| *r == step.key.as_ref()).unwrap();
+            let row = rows.remove(at);
+            rows.insert(step.to, row);
+            window.refresh();
+        });
+        div()
+            .w(px(240.0))
+            .child(
+                List::new("groceries").reorderable(reorderable).items(
+                    order
+                        .borrow()
+                        .iter()
+                        .map(|&key| ListItem::new(key, key).item_key(key)),
+                ),
+            )
+            .into_any_element()
+    })
+}
+
+/// Rows are 36 tall; each handle's center sits 14 in from the end.
+const HANDLE_X: f32 = 226.0;
+fn row_center(index: usize) -> f32 {
+    18.0 + 36.0 * index as f32
+}
+
+#[gpui::test]
+fn list_rows_move_in_reorder_mode(cx: &mut TestAppContext) {
+    let order = Rc::new(RefCell::new(vec!["milk", "eggs", "bread"]));
+    let cx = mount_groceries(cx, &order);
+    activate(cx);
+
+    // Tab reaches the first row's handle; arrows do nothing until Enter
+    // turns reorder mode on.
+    cx.update(|window, cx| window.focus_next(cx));
+    press(cx, "down");
+    assert_eq!(*order.borrow(), ["milk", "eggs", "bread"]);
+    press(cx, "enter");
+    press(cx, "down");
+    assert_eq!(*order.borrow(), ["eggs", "milk", "bread"]);
+    press(cx, "down");
+    assert_eq!(*order.borrow(), ["eggs", "bread", "milk"]);
+    // Past the end there is nowhere to go.
+    press(cx, "down");
+    assert_eq!(*order.borrow(), ["eggs", "bread", "milk"]);
+    press(cx, "up");
+    assert_eq!(*order.borrow(), ["eggs", "milk", "bread"]);
+
+    // Escape ends the mode; the arrows stop moving the row.
+    press(cx, "escape");
+    press(cx, "up");
+    assert_eq!(*order.borrow(), ["eggs", "milk", "bread"]);
+
+    // A click on a handle turns the mode on too.
+    click(cx, HANDLE_X, row_center(2));
+    press(cx, "up");
+    assert_eq!(*order.borrow(), ["eggs", "bread", "milk"]);
+}
+
+#[gpui::test]
+fn list_rows_drag_by_their_handle(cx: &mut TestAppContext) {
+    let order = Rc::new(RefCell::new(vec!["milk", "eggs", "bread"]));
+    let cx = mount_groceries(cx, &order);
+    let drag = |cx: &mut VisualTestContext, from: f32, to: f32| {
+        let left = Some(MouseButton::Left);
+        cx.simulate_mouse_down(
+            point(px(HANDLE_X), px(from)),
+            MouseButton::Left,
+            Modifiers::default(),
+        );
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        for y in [from + 2.0, from + (to - from) / 2.0, to] {
+            cx.simulate_mouse_move(point(px(HANDLE_X), px(y)), left, Modifiers::default());
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        }
+    };
+    let drop = |cx: &mut VisualTestContext, at: f32| {
+        cx.simulate_mouse_up(
+            point(px(HANDLE_X), px(at)),
+            MouseButton::Left,
+            Modifiers::default(),
+        );
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    };
+
+    // The first row, dragged past the last row's center, lands last.
+    drag(cx, row_center(0), row_center(2) + 6.0);
+    assert_eq!(
+        *order.borrow(),
+        ["milk", "eggs", "bread"],
+        "nothing moves before the drop"
+    );
+    drop(cx, row_center(2) + 6.0);
+    assert_eq!(*order.borrow(), ["eggs", "bread", "milk"]);
+
+    // Escape cancels a drag: the drop then moves nothing.
+    drag(cx, row_center(2), row_center(0));
+    press(cx, "escape");
+    drop(cx, row_center(0));
+    assert_eq!(*order.borrow(), ["eggs", "bread", "milk"]);
+
+    // A drag does not turn reorder mode on.
+    drag(cx, row_center(1), row_center(0) - 6.0);
+    drop(cx, row_center(0) - 6.0);
+    assert_eq!(*order.borrow(), ["bread", "eggs", "milk"]);
+    press(cx, "down");
+    assert_eq!(*order.borrow(), ["bread", "eggs", "milk"]);
 }
 
 #[gpui::test]
@@ -1856,6 +3928,10 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .variant(ButtonVariant::Primary)
                     .elevation(Elevation::High),
             )
+            .child(Button::new("busy", "Saving").loading(true).disabled(true))
+            .child(IconButton::new("i", "Add", "+").tooltip("Add an item"))
+            .child(Spinner::new("sp").size(SpinnerSize::Xl).label("Loading"))
+            .child(Spinner::new("sq").shade(SpinnerShade::Inherit))
             .child(Badge::new("New").variant(BadgeVariant::Success))
             .child(
                 Banner::new("n", BannerStatus::Warning, "Heads up")
@@ -1872,8 +3948,36 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .variant(CardVariant::Muted)
                     .child(Divider::horizontal().label("or")),
             )
+            .child(
+                Card::new().child(
+                    Layout::new()
+                        .header(
+                            LayoutHeader::new()
+                                .has_divider(true)
+                                .child(Heading::new(4, "Files")),
+                        )
+                        .start(
+                            LayoutPanel::new()
+                                .width(px(80.0))
+                                .has_divider(true)
+                                .child("Nav"),
+                        )
+                        .content(LayoutContent::new().child("Body"))
+                        .footer(LayoutFooter::new().has_divider(true).child("Done")),
+                ),
+            )
             .child(Divider::vertical().variant(DividerVariant::Strong))
             .child(Switch::new("s", "On").checked(true).size(ControlSize::Sm))
+            .child(
+                Slider::new("sl", "Volume")
+                    .value((25.0, 75.0))
+                    .value_display(SliderValueDisplay::Text)
+                    .marks([
+                        SliderMark::new(0.0).label("0"),
+                        SliderMark::new(100.0).label("100"),
+                    ])
+                    .width(px(200.0)),
+            )
             .child(Checkbox::new("c", "On").checked(true))
             .child(Checkbox::new("m", "Some").indeterminate(true))
             .child(
@@ -1889,13 +3993,7 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .value_label(true)
                     .variant(ProgressBarVariant::Warning),
             )
-            .child(
-                ProgressBar::new("q", "Canceled")
-                    .value(30.0)
-                    .disabled(true)
-                    .mark(ProgressBarMark::new(20.0, "Goal"))
-                    .mark(ProgressBarMark::new(60.0, "Stretch")),
-            )
+            .child(ProgressBar::new("q", "Canceled").value(30.0).disabled(true))
             .child(
                 SegmentedControl::new("v", "View")
                     .value("a")
@@ -1933,12 +4031,35 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .status(InputStatus::error("Wrong")),
             )
             .child(
+                NumberInput::new("n", "Seats")
+                    .value(4.0)
+                    .units("seats")
+                    .has_clear(true)
+                    .has_number_steppers(true)
+                    .status(InputStatus::error("Too many")),
+            )
+            .child(
                 TextArea::new("w", "Bio")
                     .value("Ada")
                     .max_length(2)
                     .status(InputStatus::warning("Too long")),
             )
             .child(TextArea::new("x", "Notes").disabled(true).rows(1))
+            .child(
+                SideNav::new("sn")
+                    .collapsible(true)
+                    .h(px(160.0))
+                    .header(SideNavHeading::new("sn-h", "App"))
+                    .child(
+                        SideNavSection::new("Main")
+                            .child(
+                                SideNavItem::new("sn-1", "Home")
+                                    .icon_named("search")
+                                    .selected(true),
+                            )
+                            .child(SideNavItem::new("sn-2", "Disabled").disabled(true)),
+                    ),
+            )
             .child(
                 Popover::new("o", Button::new("o-trigger", "Open"))
                     .open(true)
@@ -1961,6 +4082,28 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                             .end_content(Badge::new("2")),
                     ),
             )
+            .child(
+                Table::new("tbl")
+                    .striped(true)
+                    .hover(true)
+                    .selectable(true)
+                    .expandable(true)
+                    .columns([
+                        TableColumn::new("name", "Name").sortable(true),
+                        TableColumn::new("role", "Role").width(ColumnWidth::pixel(100.0)),
+                    ])
+                    .sort([TableSortEntry::ascending("name")])
+                    .rows([
+                        TableRow::new("r1")
+                            .selected(true)
+                            .expanded(true)
+                            .status(TableRowStatus::Success)
+                            .detail(Text::new("Expanded detail"))
+                            .cells([TableCell::text("Ada"), TableCell::text("Engineer")]),
+                        TableRow::new("r2")
+                            .cells([TableCell::text("Alan"), TableCell::text("Researcher")]),
+                    ]),
+            )
             .into_any_element()
     });
 
@@ -1975,109 +4118,2039 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
     }
 }
 
-/// The bounds of the first path painted in `color`, if any, in pixels.
-fn path_bounds(
-    cx: &mut VisualTestContext,
-    color: impl Fn(&Tokens) -> Color,
-) -> Option<(f32, f32, f32, f32)> {
+/// Whether a quad painted exactly `color`.
+fn paints(cx: &mut VisualTestContext, color: gpui_astryx::Hsla) -> bool {
     cx.update(|window, cx| {
         window.draw(cx).clear(cx);
-        let paint = gpui::Background::from(color(cx.tokens()).hsla());
+        let color = gpui::Background::from(color);
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .any(|q| q.background == color)
+    })
+}
+
+#[gpui::test]
+fn a_disabled_switch_paints_its_thumb_as_the_faded_group_shows(cx: &mut TestAppContext) {
+    // Astryx fades the whole switch, so its thumb covers the track and
+    // shows half-way to what lies behind the switch: the page, or the
+    // background of the Card it is in.
+    let cx = mount(cx, || {
+        div()
+            .flex()
+            .child(Switch::new("page", "On the page").disabled(true))
+            .child(
+                Card::new()
+                    .variant(CardVariant::Blue)
+                    .child(Switch::new("card", "In a card").disabled(true)),
+            )
+            .into_any_element()
+    });
+    let (on_page, in_card, unfaded) = cx.update(|_, cx| {
+        let c = &cx.tokens().color;
+        let thumb = c.background_surface;
+        let card = c.background_blue.over(c.background_body);
+        (
+            c.background_body.mix(thumb, 0.5).hsla(),
+            card.mix(thumb, 0.5).hsla(),
+            thumb.hsla(),
+        )
+    });
+    assert!(paints(cx, on_page), "the thumb on the page");
+    assert!(paints(cx, in_card), "the thumb in the card");
+    assert!(!paints(cx, unfaded), "no thumb is left unfaded");
+}
+
+#[gpui::test]
+fn progress_bar_marks_read_on_what_they_sit_on_and_show_their_labels(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        ProgressBar::new("raise", "Fundraiser")
+            .value(70.0)
+            .mark(50.0, "Halfway")
+            .mark(90.0, "Goal")
+            .into_any_element()
+    });
+    // Each mark-sized quad's left edge and color.
+    let marks = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            let c = &cx.tokens().color;
+            let (on_fill, on_track) = (
+                gpui::Background::from(c.on_accent.hsla()),
+                gpui::Background::from(c.text_primary.hsla()),
+            );
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .filter(|q| {
+                    (q.bounds.size.width.0 / scale - 2.0).abs() < 0.01
+                        && (q.bounds.size.height.0 / scale - 8.0).abs() < 0.01
+                })
+                .map(|q| {
+                    let place = if q.background == on_fill {
+                        "fill"
+                    } else if q.background == on_track {
+                        "track"
+                    } else {
+                        "other"
+                    };
+                    (q.bounds.origin.x.0 / scale, place)
+                })
+                .collect::<Vec<_>>()
+        })
+    };
+    // The bar is 300px wide: marks center on 150 and 270.
+    assert_eq!(marks(cx), [(149.0, "fill"), (269.0, "track")]);
+
+    // The inverted surface, fading in or not, and bigger than a mark, which
+    // may share its color.
+    let label_shown = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let surface = cx.tokens().color.background_inverted.hsla();
+            window.rendered_scene().quads.iter().any(|q| {
+                q.background
+                    .as_solid()
+                    .is_some_and(|c| (c.h, c.s, c.l) == (surface.h, surface.s, surface.l))
+                    && q.bounds.size.height.0 > 12.0 * window.scale_factor()
+            })
+        })
+    };
+    assert!(!label_shown(cx));
+    let y = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
         let scale = window.scale_factor();
-        window.rendered_scene().paths.iter().find_map(|path| {
-            let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
-            path.append_to(&mut paints, &mut curves, &mut tiles);
-            paints.first().filter(|p| p.color == paint).map(|p| {
-                let b = p.bounds;
+        let muted = gpui::Background::from(cx.tokens().color.background_muted.hsla());
+        let track = window
+            .rendered_scene()
+            .quads
+            .iter()
+            .find(|q| q.background == muted)
+            .map(|q| q.bounds)
+            .expect("the track");
+        (track.origin.y.0 + track.size.height.0 / 2.0) / scale
+    });
+    hover(cx, 270.0, y);
+    wait(cx, 250);
+    assert!(label_shown(cx), "the pointer rested on a mark");
+    hover(cx, 20.0, 290.0);
+    wait(cx, 150);
+    assert!(!label_shown(cx), "the pointer left");
+
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 50);
+    assert!(label_shown(cx), "keyboard focus shows the label");
+    // A square outline paints as plain strips of the ring's color, each the
+    // ring's bounds clipped to its edge, taller than the track and its fill:
+    // where they are centered.
+    let ring = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            let color = gpui::Background::from(cx.tokens().focus.outline_color.hsla());
+            let mut lefts: Vec<f32> = window
+                .rendered_scene()
+                .quads
+                .iter()
+                .filter(|q| q.background == color && q.bounds.size.height.0 / scale > 8.0)
+                .map(|q| q.bounds.center().x.0 / scale)
+                .collect();
+            lefts.dedup();
+            lefts
+        })
+    };
+    assert_eq!(ring(cx), [150.0], "the focused mark shows its outline");
+    press(cx, "tab");
+    wait(cx, 50);
+    assert_eq!(ring(cx), [270.0], "Tab moves on to the next mark");
+}
+#[gpui::test]
+fn progress_bar_fill_eases_to_a_new_value(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(20.0));
+    let cx = mount(cx, {
+        let value = value.clone();
+        move || {
+            ProgressBar::new("upload", "Upload")
+                .value(value.get())
+                .into_any_element()
+        }
+    });
+    // The fill's share of the track: the accent quad's width over the
+    // track's.
+    let share = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let c = &cx.tokens().color;
+            let width = |color: gpui_astryx::Hsla| {
+                let color = gpui::Background::from(color);
+                window
+                    .rendered_scene()
+                    .quads
+                    .iter()
+                    .filter(|q| q.background == color)
+                    .map(|q| q.bounds.size.width.0)
+                    .fold(0.0_f32, f32::max)
+            };
+            width(c.accent.hsla()) / width(c.background_muted.hsla())
+        })
+    };
+    assert!((share(cx) - 0.2).abs() < 0.01, "{}", share(cx));
+
+    value.set(80.0);
+    let start = share(cx);
+    assert!(
+        (start - 0.2).abs() < 0.01,
+        "the fill starts where it was: {start}"
+    );
+    let medium = cx.update(|_, cx| cx.tokens().motion.duration.medium.as_millis() as u64);
+    wait(cx, medium / 2);
+    let midway = share(cx);
+    assert!(
+        midway > 0.25 && midway < 0.8,
+        "the fill is on its way: {midway}"
+    );
+    wait(cx, medium);
+    assert!((share(cx) - 0.8).abs() < 0.01, "{}", share(cx));
+
+    // Under reduced motion a new value lands at once.
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    value.set(40.0);
+    assert!((share(cx) - 0.4).abs() < 0.01, "{}", share(cx));
+}
+
+/// The opacity and top edge of the layer surface painted in `color`, at
+/// whatever alpha. A layer shows from the frame after it opens, so this
+/// draws twice.
+fn layer_surface(
+    cx: &mut VisualTestContext,
+    color: impl Fn(&gpui_astryx::tokens::Tokens) -> gpui_astryx::tokens::Color,
+) -> Option<(f32, f32)> {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let surface = color(cx.tokens()).hsla();
+        window.rendered_scene().quads.iter().find_map(|q| {
+            let color = q.background.as_solid()?;
+            let same = (color.h - surface.h).abs() < 1e-4
+                && (color.s - surface.s).abs() < 1e-4
+                && (color.l - surface.l).abs() < 1e-4;
+            same.then(|| {
                 (
-                    b.origin.x.0 / scale,
-                    b.origin.y.0 / scale,
-                    b.size.width.0 / scale,
-                    b.size.height.0 / scale,
+                    color.a / surface.a,
+                    q.bounds.origin.y.0 / window.scale_factor(),
                 )
             })
         })
     })
 }
 
-fn same_place(a: (f32, f32, f32, f32), b: (f32, f32, f32, f32)) -> bool {
-    [(a.0, b.0), (a.1, b.1), (a.2, b.2), (a.3, b.3)]
-        .iter()
-        .all(|(x, y)| (x - y).abs() < 0.05)
+fn tooltip_surface(cx: &mut VisualTestContext) -> Option<(f32, f32)> {
+    layer_surface(cx, |t| t.color.background_inverted)
+}
+
+/// The keyboard hint's surface below a control at the window's top: its
+/// opacity and its top, once it shows. The page and a selected segment
+/// share the popover's color, so only a quad below the control counts.
+fn keyboard_hint(cx: &mut VisualTestContext) -> Option<(f32, f32)> {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let surface = cx.tokens().color.background_popover.hsla();
+        let scale = window.scale_factor();
+        // The scene may split a rounded quad into tiles; the topmost is the
+        // surface's edge.
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter_map(|q| {
+                let color = q.background.as_solid()?;
+                let top = q.bounds.origin.y.0 / scale;
+                let same = (color.h - surface.h).abs() < 1e-4
+                    && (color.s - surface.s).abs() < 1e-4
+                    && (color.l - surface.l).abs() < 1e-4;
+                (same && top > 34.0 && q.bounds.size.height.0 / scale < 60.0)
+                    .then(|| (color.a / surface.a, top))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    })
 }
 
 #[gpui::test]
-fn spinner_turns_and_slows_under_reduced_motion(cx: &mut TestAppContext) {
+fn a_segmented_control_shows_its_keyboard_hint_once(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("week")));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, segmented(&value, &changes, false));
+    activate(cx);
+    assert!(keyboard_hint(cx).is_none());
+
+    // Tab into the group: the hint fades in below the focused segment.
+    press(cx, "tab");
+    wait(cx, 200);
+    let (opacity, top) = keyboard_hint(cx).expect("the hint shows on keyboard entry");
+    // The segment is the control's height less the track's 2px padding.
+    let below = cx.update(|_, cx| cx.tokens().size.element_md - 2.0 + cx.tokens().space.s2);
+    assert_eq!(opacity, 1.0);
+    assert!((top - below).abs() < 0.01, "below the segment: {top}");
+
+    // The first arrow key moves on as ever and dismisses the hint.
+    press(cx, "left");
+    assert_eq!(&*value.borrow(), "day");
+    wait(cx, 200);
+    assert!(keyboard_hint(cx).is_none(), "an arrow key dismisses it");
+
+    // Once dismissed, it does not come back for this control.
+    cx.update(|window, cx| window.blur(cx));
+    press(cx, "tab");
+    wait(cx, 200);
+    assert!(keyboard_hint(cx).is_none());
+}
+
+#[gpui::test]
+fn escape_dismisses_the_keyboard_hint_and_leaves_focus(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("week")));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, segmented(&value, &changes, false));
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 200);
+    assert!(keyboard_hint(cx).is_some());
+    press(cx, "escape");
+    wait(cx, 200);
+    assert!(keyboard_hint(cx).is_none());
+    press(cx, "right");
+    assert_eq!(&*value.borrow(), "day", "focus stayed in the group");
+}
+
+#[gpui::test]
+fn a_disabled_segmented_control_shows_its_message_on_hover(cx: &mut TestAppContext) {
     let cx = mount(cx, || {
-        Spinner::new("busy")
-            .size(SpinnerSize::Xl)
+        SegmentedControl::new("view", "View")
+            .value("day")
+            .disabled(true)
+            .disabled_message("Views load after sign-in")
+            .item(SegmentedControlItem::new("day", "Day"))
+            .item(SegmentedControlItem::new("week", "Week"))
             .into_any_element()
     });
-    let arc =
-        |cx: &mut VisualTestContext| path_bounds(cx, |t| t.color.accent).expect("the arc paints");
-    let turn = cx.update(|_, cx| cx.tokens().motion.duration.slow_min);
-
-    let start = arc(cx);
-    cx.executor().advance_clock(turn / 4);
-    let quarter = arc(cx);
-    assert!(!same_place(start, quarter), "{start:?} {quarter:?}");
-    cx.executor().advance_clock(turn * 3 / 4);
-    assert!(same_place(start, arc(cx)), "a whole turn comes back");
-
-    // Under reduced motion a turn takes three seconds.
-    cx.update(|_, cx| cx.set_reduce_motion(true));
-    let start = arc(cx);
-    cx.executor().advance_clock(turn);
-    assert!(!same_place(start, arc(cx)), "it still turns");
-    cx.executor().advance_clock(Duration::from_secs(3) - turn);
-    assert!(same_place(start, arc(cx)), "one turn in three seconds");
+    hover(cx, 20.0, 16.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "the message shows on hover");
 }
 
 #[gpui::test]
-fn clear_button_empties_the_field_and_keeps_focus(cx: &mut TestAppContext) {
-    let value = Rc::new(RefCell::new(SharedString::from("Ada")));
+fn an_enabled_segmented_control_shows_no_disabled_message(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        SegmentedControl::new("view", "View")
+            .value("day")
+            .disabled_message("Views load after sign-in")
+            .item(SegmentedControlItem::new("day", "Day"))
+            .item(SegmentedControlItem::new("week", "Week"))
+            .into_any_element()
+    });
+    hover(cx, 20.0, 16.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_none());
+}
+#[gpui::test]
+fn a_pointer_focus_shows_no_keyboard_hint(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("week")));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, segmented(&value, &changes, false));
+    activate(cx);
+    click(cx, 50.0, 16.0);
+    wait(cx, 200);
+    assert!(keyboard_hint(cx).is_none());
+}
+
+#[gpui::test]
+fn a_tab_list_shows_its_keyboard_hint_on_keyboard_entry(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("activity")));
+    let picks = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, tab_list(&value, &picks));
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 200);
+    assert!(
+        keyboard_hint(cx).is_some(),
+        "the hint shows on keyboard entry"
+    );
+    // Leaving the list dismisses it.
+    cx.update(|window, cx| window.blur(cx));
+    wait(cx, 200);
+    assert!(keyboard_hint(cx).is_none());
+}
+
+#[gpui::test]
+fn popover_fades_and_slides_in_each_time_it_opens(cx: &mut TestAppContext) {
+    let painted = Rc::new(Cell::new(false));
+    let cx = mount(cx, popover(&painted, |popover| popover));
+    let fast_max = cx.update(|_, cx| cx.tokens().motion.duration.fast_max.as_millis() as u64);
+    let step = cx.update(|_, cx| cx.tokens().space.s1);
+    let surface = |cx: &mut VisualTestContext| layer_surface(cx, |t| t.color.background_popover);
+    for _ in 0..2 {
+        click(cx, 10.0, 10.0);
+        wait(cx, 10);
+        let (opacity, start) = surface(cx).expect("open");
+        assert!(opacity > 0.0 && opacity < 0.5, "it starts faded: {opacity}");
+        wait(cx, fast_max);
+        let (opacity, end) = surface(cx).expect("open");
+        assert_eq!(opacity, 1.0);
+        assert!(
+            end > start && end - start <= step + 0.01,
+            "below its trigger, it slides down: {start} to {end}"
+        );
+        press(cx, "escape");
+        assert!(surface(cx).is_none());
+    }
+}
+
+#[gpui::test]
+fn a_popover_flips_above_a_trigger_near_the_window_bottom(cx: &mut TestAppContext) {
+    let painted = Rc::new(Cell::new(false));
+    let build = popover(&painted, |popover| popover);
+    let cx = mount(cx, move || {
+        div().pt(px(250.0)).child(build()).into_any_element()
+    });
+    cx.simulate_resize(gpui_astryx::size(px(300.0), px(300.0)));
+    click(cx, 10.0, 260.0);
+    let fast_max = cx.update(|_, cx| cx.tokens().motion.duration.fast_max.as_millis() as u64);
+    wait(cx, fast_max);
+    let (_, top) = layer_surface(cx, |t| t.color.background_popover).expect("open");
+    // Its 40px content and padding fit above the trigger, not below it.
+    assert!(top + 40.0 < 250.0, "it opens above its trigger: {top}");
+}
+
+#[gpui::test]
+fn tooltip_fades_and_slides_in_unless_motion_is_reduced(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let cx = mount(cx, tooltip(&shown, button_tooltip, |tooltip| tooltip));
+    let fast_max = cx.update(|_, cx| cx.tokens().motion.duration.fast_max.as_millis() as u64);
+    hover(cx, 10.0, 10.0);
+    wait(cx, 200);
+    // It shows fully transparent, which paints nothing, so look a moment on.
+    assert!(tooltip_surface(cx).is_none());
+    wait(cx, 10);
+    let (opacity, start) = tooltip_surface(cx).expect("shown");
+    assert!(opacity > 0.0 && opacity < 0.5, "it starts faded: {opacity}");
+    wait(cx, fast_max);
+    let (opacity, end) = tooltip_surface(cx).expect("shown");
+    assert_eq!(opacity, 1.0);
+    // The button sits at the window's top, so the tooltip flips below it
+    // and slides down, away from it, by the room to the trigger
+    // (`--spacing-1`, less than a `--spacing-2` step).
+    let step = cx.update(|_, cx| cx.tokens().space.s1);
+    assert!(
+        end > start && end - start <= step + 0.01,
+        "it slides away from the trigger: {start} to {end}"
+    );
+
+    hover(cx, 290.0, 290.0);
+    wait(cx, 500);
+    assert!(tooltip_surface(cx).is_none());
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    hover(cx, 10.0, 10.0);
+    wait(cx, 200);
+    assert_eq!(
+        tooltip_surface(cx),
+        Some((1.0, end)),
+        "under reduced motion it appears in place at once"
+    );
+}
+#[gpui::test]
+fn slider_steps_with_keyboard_and_reports_change_and_end(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(50.0_f32));
+    let changes = Rc::new(RefCell::new(Vec::<SliderValue>::new()));
+    let ends = Rc::new(RefCell::new(Vec::<SliderValue>::new()));
+    let cx = mount_in_root(cx, {
+        let value = value.clone();
+        let changes = changes.clone();
+        let ends = ends.clone();
+        move || {
+            let v = value.clone();
+            let c = changes.clone();
+            let e = ends.clone();
+            Slider::new("vol", "Volume")
+                .value(value.get())
+                .min(0.0)
+                .max(100.0)
+                .step(5.0)
+                .width(px(200.0))
+                .on_change(move |next, _, _| {
+                    v.set(next.end());
+                    c.borrow_mut().push(*next);
+                })
+                .on_change_end(move |next, _, _| {
+                    e.borrow_mut().push(*next);
+                })
+                .into_any_element()
+        }
+    });
+
+    press(cx, "tab");
+    press(cx, "right");
+    assert_eq!(value.get(), 55.0);
+    press(cx, "left");
+    assert_eq!(value.get(), 50.0);
+    press(cx, "pageup");
+    assert_eq!(value.get(), 100.0);
+    press(cx, "home");
+    assert_eq!(value.get(), 0.0);
+    press(cx, "end");
+    assert_eq!(value.get(), 100.0);
+
+    assert_eq!(
+        *changes.borrow(),
+        vec![
+            SliderValue::Single(55.0),
+            SliderValue::Single(50.0),
+            SliderValue::Single(100.0),
+            SliderValue::Single(0.0),
+            SliderValue::Single(100.0),
+        ]
+    );
+    assert_eq!(*ends.borrow(), *changes.borrow());
+}
+
+#[gpui::test]
+fn range_slider_steps_each_thumb_and_enforces_min_steps_between_thumbs(cx: &mut TestAppContext) {
+    let range = Rc::new(Cell::new((30.0_f32, 50.0_f32)));
+    let cx = mount_in_root(cx, {
+        let range = range.clone();
+        move || {
+            let r = range.clone();
+            Slider::new("price", "Price")
+                .value(range.get())
+                .min(0.0)
+                .max(100.0)
+                .step(5.0)
+                .min_steps_between_thumbs(2)
+                .width(px(200.0))
+                .on_change(move |next, _, _| {
+                    r.set((next.start(), next.end()));
+                })
+                .into_any_element()
+        }
+    });
+
+    // First Tab lands on the minimum (start) thumb.
+    press(cx, "tab");
+    press(cx, "right");
+    assert_eq!(range.get(), (35.0, 50.0));
+    press(cx, "right");
+    assert_eq!(range.get(), (40.0, 50.0));
+    // Further right is blocked by min_steps_between_thumbs = 2 (gap = 10).
+    press(cx, "right");
+    assert_eq!(range.get(), (40.0, 50.0));
+
+    // Second Tab moves to the maximum (end) thumb.
+    press(cx, "tab");
+    press(cx, "left");
+    assert_eq!(range.get(), (40.0, 50.0), "end thumb stops at min gap");
+    press(cx, "right");
+    assert_eq!(range.get(), (40.0, 55.0));
+}
+
+#[gpui::test]
+fn slider_value_tooltip_opens_on_focus_and_closes_on_escape(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .pt(px(80.0))
+            .child(
+                Slider::new("tip-slider", "Level")
+                    .value(42.0)
+                    .width(px(200.0)),
+            )
+            .into_any_element()
+    });
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    assert!(tooltip_surface(cx).is_none());
+
+    press(cx, "tab");
+    // Draw once more so Tooltip paints after measuring its trigger bounds.
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        tooltip_surface(cx).is_some(),
+        "value tooltip opens when thumb receives keyboard focus"
+    );
+
+    press(cx, "escape");
+    assert!(
+        tooltip_surface(cx).is_none(),
+        "Escape dismisses the focused value tooltip"
+    );
+}
+
+#[gpui::test]
+fn disabled_slider_refuses_keys_and_shows_disabled_message_on_focus(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(50.0_f32));
+    let cx = mount_in_root(cx, {
+        let value = value.clone();
+        move || {
+            let v = value.clone();
+            div()
+                .pt(px(80.0))
+                .child(
+                    Slider::new("locked", "Locked")
+                        .value(value.get())
+                        .disabled(true)
+                        .disabled_message("Locked while sharing")
+                        .width(px(200.0))
+                        .on_change(move |next, _, _| v.set(next.end())),
+                )
+                .into_any_element()
+        }
+    });
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+
+    press(cx, "tab");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        tooltip_surface(cx).is_some(),
+        "disabled_message tooltip opens on keyboard focus"
+    );
+
+    press(cx, "right");
+    assert_eq!(value.get(), 50.0, "disabled slider ignores arrow keys");
+}
+#[gpui::test]
+fn table_sort_header_cycles_and_supports_shift_multi_sort(cx: &mut TestAppContext) {
+    let sort = Rc::new(RefCell::new(Vec::<TableSortEntry>::new()));
+    let cx = mount_in_root(cx, {
+        let sort = sort.clone();
+        move || {
+            let current = sort.borrow().clone();
+            let s = sort.clone();
+            div()
+                .w(px(300.0))
+                .child(
+                    Table::new("sort-tbl")
+                        .columns([
+                            TableColumn::new("name", "Name")
+                                .width(ColumnWidth::pixel(150.0))
+                                .sortable(true),
+                            TableColumn::new("role", "Role")
+                                .width(ColumnWidth::pixel(150.0))
+                                .sortable(true),
+                        ])
+                        .sort(current)
+                        .multi_sort(true)
+                        .on_sort_change(move |next, _, _| {
+                            *s.borrow_mut() = next.to_vec();
+                        })
+                        .rows([TableRow::new("r1")
+                            .cells([TableCell::text("Ada"), TableCell::text("Engineer")])]),
+                )
+                .into_any_element()
+        }
+    });
+
+    // Clicking the first sortable header cycles: none -> ascending -> descending -> none.
+    click(cx, 40.0, 18.0);
+    assert_eq!(
+        *sort.borrow(),
+        vec![TableSortEntry::ascending("name")],
+        "first click sorts ascending"
+    );
+
+    click(cx, 40.0, 18.0);
+    assert_eq!(
+        *sort.borrow(),
+        vec![TableSortEntry::descending("name")],
+        "second click flips to descending"
+    );
+
+    // Shift-clicking the second sortable header appends a secondary sort key.
+    cx.simulate_mouse_move(point(px(200.0), px(18.0)), None, Modifiers::shift());
+    cx.simulate_mouse_down(
+        point(px(200.0), px(18.0)),
+        MouseButton::Left,
+        Modifiers::shift(),
+    );
+    cx.simulate_mouse_up(
+        point(px(200.0), px(18.0)),
+        MouseButton::Left,
+        Modifiers::shift(),
+    );
+    cx.run_until_parked();
+    assert_eq!(
+        *sort.borrow(),
+        vec![
+            TableSortEntry::descending("name"),
+            TableSortEntry::ascending("role"),
+        ],
+        "shift-click adds a secondary sort entry"
+    );
+
+    // Plain click on "name" clears multi-sort and transitions descending -> unsorted.
+    click(cx, 40.0, 18.0);
+    assert!(
+        sort.borrow().is_empty(),
+        "third click clears sort when allow_unsorted"
+    );
+
+    // Headers are tab stops: the click focused "name", so Tab reaches
+    // "role", and Enter steps its cycle once.
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(*sort.borrow(), vec![TableSortEntry::ascending("role")]);
+}
+
+#[gpui::test]
+fn table_selection_checkboxes_report_row_and_select_all_changes(cx: &mut TestAppContext) {
+    let selected = Rc::new(RefCell::new(Vec::<SharedString>::new()));
+    let cx = mount_in_root(cx, {
+        let selected = selected.clone();
+        move || {
+            let sel_now = selected.borrow().clone();
+            let s_row = selected.clone();
+            let s_all = selected.clone();
+            div()
+                .w(px(320.0))
+                .child(
+                    Table::new("sel-tbl")
+                        .selectable(true)
+                        .columns([TableColumn::new("name", "Name")])
+                        .on_select_row(move |(key, next), _, _| {
+                            let mut v = s_row.borrow_mut();
+                            if *next {
+                                if !v.contains(key) {
+                                    v.push(key.clone());
+                                }
+                            } else {
+                                v.retain(|k| k != key);
+                            }
+                        })
+                        .on_select_all(move |next_all, _, _| {
+                            let mut v = s_all.borrow_mut();
+                            if *next_all {
+                                *v = vec!["r1".into(), "r2".into()];
+                            } else {
+                                v.clear();
+                            }
+                        })
+                        .rows([
+                            TableRow::new("r1")
+                                .selected(sel_now.iter().any(|k| k == "r1"))
+                                .cells([TableCell::text("Ada")]),
+                            TableRow::new("r2")
+                                .selected(sel_now.iter().any(|k| k == "r2"))
+                                .cells([TableCell::text("Alan")]),
+                        ]),
+                )
+                .into_any_element()
+        }
+    });
+
+    // First body row's checkbox sits inside the leading 36px selection column (y ~ 55px).
+    click(cx, 18.0, 55.0);
+    assert_eq!(*selected.borrow(), vec![SharedString::from("r1")]);
+
+    // Header select-all checkbox sits at (18, 18) and selects every row.
+    click(cx, 18.0, 18.0);
+    assert_eq!(
+        *selected.borrow(),
+        vec![SharedString::from("r1"), SharedString::from("r2")]
+    );
+
+    // Clicking select-all again when all rows are selected clears selection.
+    click(cx, 18.0, 18.0);
+    assert!(selected.borrow().is_empty());
+}
+
+#[gpui::test]
+fn table_expansion_toggle_reports_expand_and_shows_detail(cx: &mut TestAppContext) {
+    let expanded = Rc::new(Cell::new(false));
+    let detail_painted = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let expanded = expanded.clone();
+        let detail_painted = detail_painted.clone();
+        move || {
+            let exp = expanded.clone();
+            let painted = detail_painted.clone();
+            let is_exp = expanded.get();
+            div()
+                .w(px(320.0))
+                .child(
+                    Table::new("exp-tbl")
+                        .expandable(true)
+                        .columns([TableColumn::new("name", "Name")])
+                        .on_toggle_expand(move |(_key, next), _, _| {
+                            exp.set(*next);
+                        })
+                        .rows([TableRow::new("r1")
+                            .expanded(is_exp)
+                            .detail(
+                                div()
+                                    .on_children_prepainted(move |_, _, _| painted.set(true))
+                                    .child(Text::new("Row detail body")),
+                            )
+                            .cells([TableCell::text("Ada")])]),
+                )
+                .into_any_element()
+        }
+    });
+
+    assert!(!expanded.get());
+    assert!(!detail_painted.get(), "detail is hidden while collapsed");
+
+    // Expansion chevron button sits in the leading 40px column on row 1 (y ~ 55px).
+    click(cx, 20.0, 55.0);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(expanded.get(), "clicking chevron toggles row expanded");
+    assert!(detail_painted.get(), "detail panel renders once expanded");
+}
+
+#[gpui::test]
+fn table_group_headings_collapse_by_click_and_keyboard(cx: &mut TestAppContext) {
+    let collapsed = Rc::new(RefCell::new(Vec::<SharedString>::new()));
+    let painted = Rc::new(Cell::new(0_usize));
+    let cx = mount_in_root(cx, {
+        let collapsed = collapsed.clone();
+        let painted = painted.clone();
+        move || {
+            painted.set(0);
+            let toggle = collapsed.clone();
+            let row = |key: &'static str, team: &'static str| {
+                let painted = painted.clone();
+                TableRow::new(key).group(team).cell(TableCell::new(
+                    div()
+                        .on_children_prepainted(move |_, _, _| painted.set(painted.get() + 1))
+                        .child(key),
+                ))
+            };
+            div()
+                .w(px(300.0))
+                .child(
+                    Table::new("grouped-tbl")
+                        .columns([TableColumn::new("name", "Name")])
+                        .rows([
+                            row("ada", "Core"),
+                            row("alan", "Research"),
+                            row("grace", "Core"),
+                        ])
+                        .collapsed_groups(collapsed.borrow().clone())
+                        .on_toggle_group(move |group, window, _| {
+                            let mut groups = toggle.borrow_mut();
+                            match groups.iter().position(|g| g == group) {
+                                Some(i) => {
+                                    groups.remove(i);
+                                }
+                                None => groups.push(group.clone()),
+                            }
+                            window.refresh();
+                        }),
+                )
+                .into_any_element()
+        }
+    });
+    assert_eq!(painted.get(), 3);
+
+    // The first heading ("Core") sits under the column header; a click
+    // anywhere on it collapses the group.
+    click(cx, 200.0, 55.0);
+    assert_eq!(*collapsed.borrow(), ["Core"]);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(painted.get(), 1, "only the Research row shows");
+
+    // Its chevron is the first stop; Enter opens the group again.
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(collapsed.borrow().is_empty());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(painted.get(), 3);
+}
+#[gpui::test]
+fn table_tree_rows_expand_by_expander_keyboard_row_click_and_expand_all(cx: &mut TestAppContext) {
+    let expanded = Rc::new(RefCell::new(Vec::<SharedString>::new()));
+    let painted = Rc::new(RefCell::new(Vec::<&'static str>::new()));
+    let cx = mount_in_root(cx, {
+        let expanded = expanded.clone();
+        let painted = painted.clone();
+        move || {
+            painted.borrow_mut().clear();
+            let row = |key: &'static str| {
+                let painted = painted.clone();
+                TableRow::new(key).cell(TableCell::new(
+                    div()
+                        .on_children_prepainted(move |_, _, _| painted.borrow_mut().push(key))
+                        .child(key),
+                ))
+            };
+            let (toggle, all) = (expanded.clone(), expanded.clone());
+            div()
+                .w(px(300.0))
+                .child(
+                    Table::new("tree-tbl")
+                        .columns([TableColumn::new("name", "Name")])
+                        .rows([
+                            row("src").sub_rows([row("lib"), row("main")]),
+                            row("docs").sub_rows([row("guide")]),
+                        ])
+                        .expanded_tree_rows(expanded.borrow().clone())
+                        .tree_row_click(true)
+                        .on_toggle_tree_row(move |(key, open), window, _| {
+                            let mut keys = toggle.borrow_mut();
+                            keys.retain(|k| k != key);
+                            if *open {
+                                keys.push(key.clone());
+                            }
+                            window.refresh();
+                        })
+                        .on_expand_all_tree_rows(move |next, window, _| {
+                            *all.borrow_mut() = next.to_vec();
+                            window.refresh();
+                        }),
+                )
+                .into_any_element()
+        }
+    });
+    let shown = |painted: &Rc<RefCell<Vec<&'static str>>>| painted.borrow().clone();
+    assert_eq!(shown(&painted), ["src", "docs"]);
+
+    // The first row's expander sits at the cell's start (y ~ 61).
+    click(cx, 24.0, 61.0);
+    assert_eq!(*expanded.borrow(), ["src"]);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(shown(&painted), ["src", "lib", "main", "docs"]);
+
+    // A click anywhere else on an expandable row toggles it too.
+    click(cx, 250.0, 61.0);
+    assert!(expanded.borrow().is_empty());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    // The click focused the first expander; the header's expand-all toggle
+    // is the stop before it, and Enter there opens every expandable row.
+    press(cx, "shift-tab");
+    press(cx, "enter");
+    assert_eq!(*expanded.borrow(), ["src", "docs"]);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(shown(&painted), ["src", "lib", "main", "docs", "guide"]);
+    press(cx, "enter");
+    assert!(expanded.borrow().is_empty());
+}
+/// A table of `rows` offering "Load more" while fewer than four show; each
+/// press appends two rows and counts in `loads`.
+fn load_more_table(
+    rows: &Rc<RefCell<Vec<String>>>,
+    loads: &Rc<Cell<usize>>,
+    loading: bool,
+    grouped: bool,
+) -> AnyElement {
+    let (rows_out, loads) = (rows.clone(), loads.clone());
+    let shown = rows.borrow().clone();
+    div()
+        .w(px(300.0))
+        .child(
+            Table::new("load-tbl")
+                .columns([TableColumn::new("name", "Name")])
+                .rows(shown.iter().map(|key| {
+                    let row = TableRow::new(key.clone()).cell(key.clone());
+                    if grouped { row.group("all") } else { row }
+                }))
+                .has_more(shown.len() < 4)
+                .loading_more(loading)
+                .on_load_more(move |_, window, _| {
+                    loads.set(loads.get() + 1);
+                    let mut rows = rows_out.borrow_mut();
+                    let next = rows.len();
+                    rows.extend([format!("row {next}"), format!("row {}", next + 1)]);
+                    window.refresh();
+                }),
+        )
+        .into_any_element()
+}
+
+#[gpui::test]
+fn table_load_more_appends_a_batch_until_exhausted(cx: &mut TestAppContext) {
+    let rows = Rc::new(RefCell::new(vec!["row 0".to_owned(), "row 1".to_owned()]));
+    let loads = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let (rows, loads) = (rows.clone(), loads.clone());
+        move || load_more_table(&rows, &loads, false, false)
+    });
+    // The button is the table's only tab stop.
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(loads.get(), 1);
+    assert_eq!(rows.borrow().len(), 4);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // Four rows: no more to load, so the button is gone.
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(loads.get(), 1);
+}
+
+#[gpui::test]
+fn table_load_more_waits_while_loading(cx: &mut TestAppContext) {
+    let rows = Rc::new(RefCell::new(vec!["row 0".to_owned()]));
+    let loads = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let loads = loads.clone();
+        move || load_more_table(&rows, &loads, true, false)
+    });
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(loads.get(), 0);
+}
+
+#[gpui::test]
+fn table_load_more_is_not_offered_for_grouped_rows(cx: &mut TestAppContext) {
+    let rows = Rc::new(RefCell::new(vec!["row 0".to_owned()]));
+    let loads = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let loads = loads.clone();
+        move || load_more_table(&rows, &loads, false, true)
+    });
+    // The group header's chevron is the first tab stop; the next would be
+    // the button, were it offered.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(loads.get(), 0);
+}
+
+/// A 300px table of three flexible columns whose widths the app keeps,
+/// merging each resize it reports.
+fn resize_table(
+    widths: &Rc<RefCell<Vec<(SharedString, f32)>>>,
+    reports: &Rc<RefCell<Vec<Vec<(SharedString, f32)>>>>,
+) -> AnyElement {
+    let (kept, reports) = (widths.clone(), reports.clone());
+    div()
+        .w(px(300.0))
+        .child(
+            Table::new("resize-tbl")
+                .columns([
+                    TableColumn::new("a", "A"),
+                    TableColumn::new("b", "B"),
+                    TableColumn::new("c", "C"),
+                ])
+                .rows([TableRow::new("r").cells(["1", "2", "3"])])
+                .column_widths(widths.borrow().clone())
+                .on_column_resize_end(move |updates, window, _| {
+                    reports.borrow_mut().push(updates.to_vec());
+                    let mut kept = kept.borrow_mut();
+                    for (key, width) in updates {
+                        match kept.iter_mut().find(|(k, _)| k == key) {
+                            Some(entry) => entry.1 = *width,
+                            None => kept.push((key.clone(), *width)),
+                        }
+                    }
+                    window.refresh();
+                }),
+        )
+        .into_any_element()
+}
+
+fn widths_of(widths: &Rc<RefCell<Vec<(SharedString, f32)>>>) -> Vec<(String, f32)> {
+    let mut out: Vec<(String, f32)> = widths
+        .borrow()
+        .iter()
+        .map(|(k, w)| (k.to_string(), w.round()))
+        .collect();
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
+#[gpui::test]
+fn table_column_resize_keys_trade_width_with_the_next_column(cx: &mut TestAppContext) {
+    let widths = Rc::new(RefCell::new(Vec::new()));
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let (widths, reports) = (widths.clone(), reports.clone());
+        move || resize_table(&widths, &reports)
+    });
+    let ab = |a: f32, b: f32| vec![("a".to_owned(), a), ("b".to_owned(), b)];
+    // The first separator is A's; a proportional column hands the resize
+    // to B, and the last column, C, is never reported.
+    press(cx, "tab");
+    press(cx, "right");
+    assert_eq!(widths_of(&widths), ab(110.0, 90.0));
+    // Shift takes 50px, but B stops at its 60px floor.
+    press(cx, "shift-right");
+    assert_eq!(widths_of(&widths), ab(140.0, 60.0));
+    // Home takes A to its floor.
+    press(cx, "home");
+    assert_eq!(widths_of(&widths), ab(60.0, 140.0));
+    // Unbounded, End does nothing; nor do keys a separator does not own.
+    let count = reports.borrow().len();
+    press(cx, "end");
+    press(cx, "ctrl-right");
+    press(cx, "up");
+    assert_eq!(reports.borrow().len(), count);
+}
+
+#[gpui::test]
+fn table_column_resize_has_no_handle_on_the_last_flexible_column(cx: &mut TestAppContext) {
+    let widths = Rc::new(RefCell::new(Vec::new()));
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let widths = widths.clone();
+        move || resize_table(&widths, &reports)
+    });
+    // Two separators, A's and B's: the Tab after B's comes back to A's.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "left");
+    assert_eq!(
+        widths_of(&widths),
+        vec![("a".to_owned(), 100.0), ("b".to_owned(), 90.0)]
+    );
+    press(cx, "tab");
+    press(cx, "left");
+    assert_eq!(
+        widths_of(&widths),
+        vec![("a".to_owned(), 90.0), ("b".to_owned(), 100.0)]
+    );
+}
+
+#[gpui::test]
+fn table_column_resize_drags_and_reports_on_release(cx: &mut TestAppContext) {
+    let widths = Rc::new(RefCell::new(Vec::new()));
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let (widths, reports) = (widths.clone(), reports.clone());
+        move || resize_table(&widths, &reports)
+    });
+    let left = Some(MouseButton::Left);
+    let draw = |cx: &mut VisualTestContext| cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    // A's 8px strip ends on the boundary at x = 100; it reaches down the
+    // whole table, so a body row's height down grabs it too.
+    cx.simulate_mouse_move(point(px(97.0), px(50.0)), None, Modifiers::default());
+    draw(cx);
+    cx.simulate_mouse_down(
+        point(px(97.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    draw(cx);
+    cx.simulate_mouse_move(point(px(127.0), px(50.0)), left, Modifiers::default());
+    draw(cx);
+    // Nothing is reported until the release.
+    assert!(reports.borrow().is_empty());
+    cx.simulate_mouse_move(point(px(400.0), px(50.0)), left, Modifiers::default());
+    draw(cx);
+    cx.simulate_mouse_up(
+        point(px(137.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    draw(cx);
+    assert_eq!(reports.borrow().len(), 1);
+    assert_eq!(
+        widths_of(&widths),
+        vec![("a".to_owned(), 140.0), ("b".to_owned(), 60.0)]
+    );
+
+    // Moving after the release changes nothing.
+    cx.simulate_mouse_move(point(px(50.0), px(50.0)), None, Modifiers::default());
+    draw(cx);
+    assert_eq!(reports.borrow().len(), 1);
+}
+
+/// The farthest right edge painted, in logical pixels.
+fn painted_right_edge(cx: &mut VisualTestContext) -> f32 {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .map(|q| (q.bounds.origin.x.0 + q.bounds.size.width.0) / scale)
+            .fold(0.0, f32::max)
+    })
+}
+
+#[gpui::test]
+fn table_column_resize_leaves_a_non_resizable_column_its_width(cx: &mut TestAppContext) {
+    // A 300px table: A and C resize, B does not. A and B start at 100px
+    // and C flexes to the 100px left. Astryx's computeColumnWidths leaves
+    // B out of its sum, so a drag hands B's width to C; this port measures
+    // B's track and keeps it out of the remainder.
+    let widths = Rc::new(RefCell::new(Vec::new()));
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let reports_out = reports.clone();
+    let cx = mount_in_root(cx, move || {
+        let kept_widths = widths.borrow().clone();
+        let (widths, reports) = (widths.clone(), reports.clone());
+        div()
+            .w(px(300.0))
+            .child(
+                Table::new("resize-fixed-tbl")
+                    .columns([
+                        TableColumn::new("a", "A").width(ColumnWidth::pixel(100.0)),
+                        TableColumn::new("b", "B")
+                            .width(ColumnWidth::pixel(100.0))
+                            .resizable(false),
+                        TableColumn::new("c", "C"),
+                    ])
+                    .rows([TableRow::new("r").cells(["1", "2", "3"])])
+                    .column_widths(kept_widths)
+                    .on_column_resize_end(move |updates, window, _| {
+                        reports.borrow_mut().push(updates.to_vec());
+                        let mut kept = widths.borrow_mut();
+                        for (key, width) in updates {
+                            match kept.iter_mut().find(|(k, _)| k == key) {
+                                Some(entry) => entry.1 = *width,
+                                None => kept.push((key.clone(), *width)),
+                            }
+                        }
+                        window.refresh();
+                    }),
+            )
+            .into_any_element()
+    });
+    let left = Some(MouseButton::Left);
+
+    // Nothing paints past the table's 300px.
+    assert!((painted_right_edge(cx) - 300.0).abs() <= 1.0);
+
+    // Drag A's boundary 40px right.
+    cx.simulate_mouse_down(
+        point(px(97.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.simulate_mouse_move(point(px(137.0), px(50.0)), left, Modifiers::default());
+    // A ends at 140px and C takes the 60px left after B's 100px, so the
+    // rows still end at 300px; Astryx's sum would give C 160px and push
+    // them 100px past the table.
+    assert!((painted_right_edge(cx) - 300.0).abs() <= 1.0);
+
+    // The release reports A only; C fills the rest and is never reported.
+    cx.simulate_mouse_up(
+        point(px(137.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        reports_out.borrow().as_slice(),
+        [vec![("a".into(), 140.0)]].as_slice()
+    );
+    assert!((painted_right_edge(cx) - 300.0).abs() <= 1.0);
+}
+/// The lowest bottom edge painted under the harness's page, in logical
+/// pixels.
+fn painted_bottom_edge(cx: &mut VisualTestContext) -> f32 {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .skip(1)
+            .map(|q| (q.bounds.origin.y.0 + q.bounds.size.height.0) / scale)
+            .fold(0.0, f32::max)
+    })
+}
+
+#[gpui::test]
+fn pressing_a_resize_handle_keeps_a_proportional_fixed_column(cx: &mut TestAppContext) {
+    // The gallery's shape: four proportional columns, the third not
+    // resizable. Pressing the second one's handle freezes the resizable
+    // columns; the third keeps its share, so no cell wraps and the rows
+    // keep their height.
+    let cx = mount_in_root(cx, move || {
+        div()
+            .w(px(300.0))
+            .child(
+                Table::new("resize-share-tbl")
+                    .columns([
+                        TableColumn::new("a", "A").width(ColumnWidth::proportional_min(1.0, 50.0)),
+                        TableColumn::new("b", "B").width(ColumnWidth::proportional_min(1.0, 50.0)),
+                        TableColumn::new("c", "Region")
+                            .width(ColumnWidth::proportional_min(1.0, 50.0))
+                            .resizable(false),
+                        TableColumn::new("d", "D").width(ColumnWidth::proportional_min(1.0, 50.0)),
+                    ])
+                    .rows([TableRow::new("r").cells(["1", "2", "iad", "4"])])
+                    .on_column_resize_end(|_, _, _| {}),
+            )
+            .into_any_element()
+    });
+    let before = painted_bottom_edge(cx);
+    cx.simulate_mouse_down(
+        point(px(147.0), px(10.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    let pressed = painted_bottom_edge(cx);
+    assert!(
+        (pressed - before).abs() <= 1.0,
+        "rows grew from {before} to {pressed} on press"
+    );
+}
+
+/// Where a pinned table paints its pinned cells' opaque bases (their left
+/// edges, deduplicated) and its edge shadows (the gradient strips' left
+/// edges), relative to the window.
+fn sticky_paint(cx: &mut VisualTestContext) -> (Vec<f32>, Vec<f32>) {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let base = cx.tokens().color.background_card.hsla();
+        let scene = window.rendered_scene();
+        let mut bases: Vec<f32> = scene
+            .quads
+            .iter()
+            .filter(|q| {
+                q.background.as_solid() == Some(base)
+                    && (q.bounds.size.width.0 / scale - 100.0).abs() < 0.5
+            })
+            .map(|q| (q.bounds.origin.x.0 / scale).round())
+            .collect();
+        bases.sort_by(f32::total_cmp);
+        bases.dedup();
+        let mut shadows: Vec<f32> = scene
+            .quads
+            .iter()
+            .filter(|q| q.background.as_solid().is_none())
+            .map(|q| (q.bounds.origin.x.0 / scale).round())
+            .collect();
+        shadows.sort_by(f32::total_cmp);
+        shadows.dedup();
+        (bases, shadows)
+    })
+}
+
+#[gpui::test]
+fn table_sticky_columns_stay_at_the_edges_while_scrolling(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .w(px(200.0))
+            .child(
+                Table::new("sticky-tbl")
+                    .columns(
+                        ["a", "b", "c", "d"]
+                            .map(|key| TableColumn::new(key, key).width(ColumnWidth::pixel(100.0))),
+                    )
+                    .rows([TableRow::new("r").cells(["1", "2", "3", "4"])])
+                    .sticky_start_columns(["a"])
+                    .sticky_end_columns(["d"]),
+            )
+            .into_any_element()
+    });
+    let settle = |cx: &mut VisualTestContext| {
+        // Past the shadows' 150ms fade.
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        sticky_paint(cx)
+    };
+    let scroll = |cx: &mut VisualTestContext, dx: f32| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(100.0), px(20.0)),
+            delta: ScrollDelta::Pixels(point(px(dx), px(0.0))),
+            ..Default::default()
+        });
+    };
+
+    // At rest the end run is pinned over hidden columns; only its shadow
+    // shows, on the scrolled side of its edge.
+    assert_eq!(sticky_paint(cx), (vec![0.0, 100.0], vec![94.0]));
+
+    // Scrolled partway, both runs keep to the edges and both cast shadows.
+    scroll(cx, -50.0);
+    assert_eq!(settle(cx), (vec![0.0, 100.0], vec![94.0, 100.0]));
+
+    // At the end nothing hides past the end edge: its shadow fades out.
+    scroll(cx, -500.0);
+    assert_eq!(settle(cx), (vec![0.0, 100.0], vec![100.0]));
+
+    // Back at the start, the start shadow goes too.
+    scroll(cx, 500.0);
+    assert_eq!(settle(cx), (vec![0.0, 100.0], vec![94.0]));
+}
+
+#[gpui::test]
+fn table_inside_card_clips_bottom_row_to_card_inner_radii(cx: &mut TestAppContext) {
+    let expanded = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let expanded = expanded.clone();
+        move || {
+            let is_exp = expanded.get();
+            div()
+                .w(px(300.0))
+                .child(
+                    Card::new().child(
+                        Table::new("card-bleed-tbl")
+                            .selectable(true)
+                            .expandable(true)
+                            .columns([TableColumn::new("name", "Name")])
+                            .rows([
+                                TableRow::new("r1").cells([TableCell::text("Ada")]),
+                                TableRow::new("r2")
+                                    .selected(true)
+                                    .expanded(is_exp)
+                                    .detail(Text::new("Detail"))
+                                    .cells([TableCell::text("Grace")]),
+                            ]),
+                    ),
+                )
+                .into_any_element()
+        }
+    });
+
+    // Selected last row sits inside the Card's border and inherits its inner bottom radii.
+    let (scale, card_bounds, card_bw, card_rad, row_quad) = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let t = cx.tokens();
+        let card_rad = t.radius.container;
+        let card_bw = t.size.border_width;
+        let scene = window.rendered_scene();
+        let card = scene
+            .quads
+            .iter()
+            .find(|q| {
+                (q.corner_radii.bottom_left.0 / scale - card_rad).abs() < 0.5
+                    && q.border_widths.bottom.0 > 0.0
+            })
+            .expect("card border quad");
+        let row = scene
+            .quads
+            .iter()
+            .filter(|q| {
+                q.bounds.size.width.0 / scale > 200.0
+                    && q.bounds.bottom().0 <= card.bounds.bottom().0
+                    && q.bounds.top().0 > card.bounds.top().0
+                    && q.border_widths.bottom.0 == 0.0
+            })
+            .max_by(|a, b| a.bounds.bottom().0.total_cmp(&b.bounds.bottom().0))
+            .expect("selected last row fill quad");
+        (scale, card.bounds, card_bw, card_rad, *row)
+    });
+
+    let inner_rad = (card_rad - card_bw).max(0.0);
+    assert!(
+        row_quad.bounds.left().0 / scale >= card_bounds.left().0 / scale + card_bw - 0.1,
+        "row fill must stay inside card's left border"
+    );
+    assert!(
+        row_quad.bounds.right().0 / scale <= card_bounds.right().0 / scale - card_bw + 0.1,
+        "row fill must stay inside card's right border"
+    );
+    assert!(
+        row_quad.bounds.bottom().0 / scale <= card_bounds.bottom().0 / scale - card_bw + 0.1,
+        "row fill must stay inside card's bottom border"
+    );
+    assert!(
+        (row_quad.corner_radii.bottom_left.0 / scale - inner_rad).abs() < 0.5
+            && (row_quad.corner_radii.bottom_right.0 / scale - inner_rad).abs() < 0.5,
+        "last row fill should round to card inner radius ({inner_rad}), got {:?}",
+        row_quad.corner_radii
+    );
+
+    // Expanding the last row moves the bottom edge to the detail panel, so the
+    // selected row above it drops its bottom rounding and the card grows below it.
+    expanded.set(true);
+    let (expanded_card_bottom, row_after) = cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let scene = window.rendered_scene();
+        let card = scene
+            .quads
+            .iter()
+            .find(|q| {
+                (q.corner_radii.bottom_left.0 / scale - card_rad).abs() < 0.5
+                    && q.border_widths.bottom.0 > 0.0
+            })
+            .expect("expanded card border quad");
+        let row = scene
+            .quads
+            .iter()
+            .filter(|q| {
+                q.bounds.size.width.0 / scale > 200.0
+                    && q.bounds.top().0 > card.bounds.top().0
+                    && q.bounds.bottom().0 < card.bounds.bottom().0
+                    && q.border_widths.bottom.0 == 0.0
+            })
+            .max_by(|a, b| a.bounds.bottom().0.total_cmp(&b.bounds.bottom().0))
+            .expect("expanded selected row quad");
+        (card.bounds.bottom().0 / scale, *row)
+    });
+    assert!(
+        expanded_card_bottom > card_bounds.bottom().0 / scale + 20.0,
+        "card should grow for the expanded detail panel"
+    );
+    assert!(
+        row_after.corner_radii.bottom_left.0 == 0.0 && row_after.corner_radii.bottom_right.0 == 0.0,
+        "expanded row above detail should have square bottom corners, got {:?}",
+        row_after.corner_radii
+    );
+}
+
+#[gpui::test]
+fn an_overflowing_layout_content_settles(cx: &mut TestAppContext) {
+    // The content redraws once when it starts to overflow, to name its
+    // scroll region, and then stays drawn.
+    let renders = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let renders = renders.clone();
+        move || {
+            renders.set(renders.get() + 1);
+            div()
+                .h(px(100.0))
+                .child(
+                    Layout::new()
+                        .content(LayoutContent::new().child(div().h(px(400.0))))
+                        .end(LayoutPanel::new().width(px(80.0)).label("Details")),
+                )
+                .into_any_element()
+        }
+    });
+    wait(cx, 50);
+    let settled = renders.get();
+    wait(cx, 50);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(
+        renders.get() <= settled + 1,
+        "{} > {settled} + 1",
+        renders.get()
+    );
+}
+
+/// A resizable start panel holding a button, its handle (with a divider)
+/// and the rest of a 300px window. The panel starts 100px wide.
+fn mount_resizable<'a>(
+    cx: &'a mut TestAppContext,
+    state: &Rc<Cell<ResizableState>>,
+    collapsible: bool,
+) -> &'a mut VisualTestContext {
+    let state = state.clone();
+    mount_in_root(cx, move || {
+        let kept = state.clone();
+        let region = Resizable::new("side", state.get())
+            .min_size(60.0)
+            .max_size(200.0)
+            .collapsible(collapsible)
+            .on_change(move |next, window, _| {
+                kept.set(*next);
+                window.refresh();
+            });
+        div()
+            .flex()
+            .size_full()
+            .child(
+                LayoutPanel::new()
+                    .resizable(&region)
+                    .child(Button::new("inside", "Inside")),
+            )
+            .child(ResizeHandle::new(&region).has_divider(true))
+            .child(div().flex_1())
+            .into_any_element()
+    })
+}
+
+#[gpui::test]
+fn resize_handle_steps_with_keyboard_and_collapses(cx: &mut TestAppContext) {
+    let state = Rc::new(Cell::new(ResizableState::new(100.0)));
+    let cx = mount_resizable(cx, &state, true);
+    let size = |state: &Rc<Cell<ResizableState>>| state.get().size;
+
+    // The button inside the panel, then the handle.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "right");
+    assert_eq!(size(&state), 110.0);
+    press(cx, "shift-right");
+    assert_eq!(size(&state), 160.0);
+    press(cx, "left");
+    assert_eq!(size(&state), 150.0);
+    press(cx, "end");
+    assert_eq!(size(&state), 200.0);
+    press(cx, "home");
+    assert_eq!(size(&state), 60.0);
+
+    // Enter collapses and keeps the size; Enter again opens it.
+    press(cx, "enter");
+    assert_eq!(state.get(), ResizableState::new(60.0).collapsed(true));
+    press(cx, "enter");
+    assert_eq!(state.get(), ResizableState::new(60.0));
+
+    // Below the collapsed size, a step down collapses; the growing arrow
+    // opens it one step past the minimum.
+    press(cx, "shift-left");
+    assert!(state.get().collapsed);
+    press(cx, "left");
+    assert!(state.get().collapsed);
+    press(cx, "right");
+    assert_eq!(state.get(), ResizableState::new(70.0));
+}
+
+#[gpui::test]
+fn resize_handle_ignores_keys_it_does_not_own(cx: &mut TestAppContext) {
+    let state = Rc::new(Cell::new(ResizableState::new(100.0)));
+    let cx = mount_resizable(cx, &state, false);
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "ctrl-right");
+    press(cx, "enter");
+    press(cx, "shift-left");
+    press(cx, "shift-left");
+    // Not collapsible: Enter does nothing and the pane stops at its minimum.
+    assert_eq!(state.get(), ResizableState::new(60.0));
+}
+
+#[gpui::test]
+fn resize_handle_drags_and_collapses_on_release(cx: &mut TestAppContext) {
+    let state = Rc::new(Cell::new(ResizableState::new(100.0)));
+    let cx = mount_resizable(cx, &state, true);
+    let left = Some(MouseButton::Left);
+    let draw = |cx: &mut VisualTestContext| cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    // Grabbed a few pixels off the line, inside the grab zone.
+    cx.simulate_mouse_down(
+        point(px(104.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    draw(cx);
+    cx.simulate_mouse_move(point(px(144.0), px(50.0)), left, Modifiers::default());
+    draw(cx);
+    assert_eq!(state.get(), ResizableState::new(140.0));
+    // Mid-drag, an open pane stops at its minimum instead of collapsing.
+    cx.simulate_mouse_move(point(px(24.0), px(50.0)), left, Modifiers::default());
+    draw(cx);
+    assert_eq!(state.get(), ResizableState::new(60.0));
+    // Released short of the collapsed size, it collapses and keeps the size
+    // it had when the drag began.
+    cx.simulate_mouse_up(
+        point(px(24.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    draw(cx);
+    assert_eq!(state.get(), ResizableState::new(100.0).collapsed(true));
+
+    // Moving after the release changes nothing.
+    cx.simulate_mouse_move(point(px(150.0), px(50.0)), None, Modifiers::default());
+    draw(cx);
+    assert!(state.get().collapsed);
+}
+
+#[gpui::test]
+fn resize_handle_toggles_on_double_click(cx: &mut TestAppContext) {
+    let state = Rc::new(Cell::new(ResizableState::new(100.0)));
+    let cx = mount_resizable(cx, &state, true);
+    cx.simulate_click(point(px(100.0), px(50.0)), Modifiers::default());
+    cx.simulate_event(gpui_astryx::MouseDownEvent {
+        button: MouseButton::Left,
+        position: point(px(100.0), px(50.0)),
+        modifiers: Modifiers::default(),
+        click_count: 2,
+        first_mouse: false,
+    });
+    cx.simulate_mouse_up(
+        point(px(100.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(state.get(), ResizableState::new(100.0).collapsed(true));
+}
+
+#[gpui::test]
+fn a_collapsing_panel_hands_focus_to_its_handle(cx: &mut TestAppContext) {
+    let state = Rc::new(Cell::new(ResizableState::new(100.0)));
+    let cx = mount_resizable(cx, &state, true);
+    // Focus on the button inside the panel, then the app collapses it.
+    press(cx, "tab");
+    state.set(ResizableState::new(100.0).collapsed(true));
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // The handle has focus: Enter opens the panel again.
+    press(cx, "enter");
+    assert_eq!(state.get(), ResizableState::new(100.0));
+}
+
+/// A pagination across the 300px harness whose page lives in `page`; each
+/// page asked for is pushed to `reported`.
+fn pagination(
+    page: &Rc<Cell<usize>>,
+    reported: &Rc<RefCell<Vec<usize>>>,
+    configure: impl Fn(Pagination) -> Pagination + 'static,
+) -> impl Fn() -> AnyElement + 'static {
+    let (page, reported) = (page.clone(), reported.clone());
+    move || {
+        let (store, reported) = (page.clone(), reported.clone());
+        configure(
+            Pagination::new("pages", page.get()).on_change(move |next, _, _| {
+                reported.borrow_mut().push(*next);
+                store.set(*next);
+            }),
+        )
+        .into_any_element()
+    }
+}
+
+// With five pages of md buttons 32px tall and 4px apart: previous, the
+// pages (each about 31px wide), then next.
+const PAGE_Y: f32 = 16.0;
+const PREVIOUS_X: f32 = 16.0;
+fn page_x(n: usize) -> f32 {
+    36.0 + (n - 1) as f32 * 35.0 + 15.0
+}
+const NEXT_X: f32 = 227.0;
+
+#[gpui::test]
+fn pagination_pages_go_to_the_page_clicked(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(1));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, pagination(&page, &reported, |p| p.total_pages(5)));
+
+    // Previous is disabled on the first page.
+    click(cx, PREVIOUS_X, PAGE_Y);
+    assert!(reported.borrow().is_empty());
+    click(cx, page_x(3), PAGE_Y);
+    assert_eq!(*reported.borrow(), [3]);
+    click(cx, NEXT_X, PAGE_Y);
+    click(cx, NEXT_X, PAGE_Y);
+    assert_eq!(*reported.borrow(), [3, 4, 5]);
+    // Next is disabled on the last page; previous goes back.
+    click(cx, NEXT_X, PAGE_Y);
+    click(cx, PREVIOUS_X, PAGE_Y);
+    assert_eq!(*reported.borrow(), [3, 4, 5, 4]);
+}
+
+#[gpui::test]
+fn pagination_steps_stop_at_the_ends(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(2));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    // Only previous and next, side by side.
+    let cx = mount(
+        cx,
+        pagination(&page, &reported, |p| {
+            p.total_pages(9).step(4).variant(PaginationVariant::None)
+        }),
+    );
+    click(cx, 52.0, PAGE_Y);
+    click(cx, 52.0, PAGE_Y);
+    assert_eq!(*reported.borrow(), [6, 9], "the second step stops at 9");
+    click(cx, PREVIOUS_X, PAGE_Y);
+    click(cx, PREVIOUS_X, PAGE_Y);
+    assert_eq!(*reported.borrow(), [6, 9, 5, 1], "and back at 1");
+}
+
+#[gpui::test]
+fn a_disabled_pagination_reports_nothing(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(2));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        pagination(&page, &reported, |p| p.total_pages(5).disabled(true)),
+    );
+    click(cx, PREVIOUS_X, PAGE_Y);
+    click(cx, page_x(4), PAGE_Y);
+    click(cx, NEXT_X, PAGE_Y);
+    assert!(reported.borrow().is_empty());
+}
+
+#[gpui::test]
+fn pagination_dots_follow_the_arrow_keys(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(2));
     let reported = Rc::new(RefCell::new(Vec::new()));
     let cx = mount_in_root(
         cx,
-        text_input(&value, &reported, true, |input| {
-            input.clear_button(true).loading(true)
+        pagination(&page, &reported, |p| {
+            p.total_pages(4).variant(PaginationVariant::Dots)
         }),
     );
-    let cross = |cx: &mut VisualTestContext| path_bounds(cx, |t| t.color.icon_secondary);
-    // The spinner shows while loading.
-    assert!(path_bounds(cx, |t| t.color.accent).is_some());
-
-    let (x, y, w, h) = cross(cx).expect("the clear button shows with text");
-    click(cx, x + w / 2.0, y + h / 2.0);
-    assert_eq!(*reported.borrow(), [""]);
-    assert_eq!(&*value.borrow(), "");
-    assert!(cross(cx).is_none(), "no clear button on an empty field");
-
-    // Focus is back in the field.
-    cx.simulate_input("G");
-    cx.update(|window, cx| window.draw(cx).clear(cx));
-    assert_eq!(&*value.borrow(), "G");
+    activate(cx);
+    // Previous is the first stop on page 2; the dots are one stop after it,
+    // entered on the current page.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "right");
+    assert_eq!(*reported.borrow(), [3]);
+    press(cx, "right");
+    press(cx, "right");
+    assert_eq!(*reported.borrow(), [3, 4, 1], "wraps past the last dot");
+    press(cx, "left");
+    assert_eq!(*reported.borrow(), [3, 4, 1, 4]);
 }
 
 #[gpui::test]
-fn disabled_and_read_only_fields_have_no_clear_button(cx: &mut TestAppContext) {
-    for read_only in [false, true] {
-        let value = Rc::new(RefCell::new(SharedString::from("Ada")));
-        let reported = Rc::new(RefCell::new(Vec::new()));
-        let cx = mount_in_root(
-            cx,
-            text_input(&value, &reported, true, move |input| {
-                input
-                    .clear_button(true)
-                    .disabled(!read_only)
-                    .read_only(read_only)
-            }),
-        );
-        assert!(
-            path_bounds(cx, |t| t.color.icon_secondary).is_none(),
-            "read only: {read_only}"
-        );
+fn the_pagination_page_box_goes_to_the_page_typed(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(1));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(
+        cx,
+        pagination(&page, &reported, |p| {
+            p.total_pages(12).variant(PaginationVariant::Input)
+        }),
+    );
+    activate(cx);
+    // First and previous are disabled on page 1: Tab lands in the box.
+    press(cx, "tab");
+    press(cx, "end");
+    press(cx, "backspace");
+    cx.simulate_input("7");
+    draw(cx);
+    assert!(reported.borrow().is_empty(), "typing only drafts");
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [7]);
+    // Past the last page, the entry lands on it.
+    press(cx, "end");
+    press(cx, "backspace");
+    cx.simulate_input("40");
+    draw(cx);
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [7, 12]);
+}
+
+#[gpui::test]
+fn choosing_a_page_size_goes_back_to_page_one(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(3));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let sizes = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let sizes = sizes.clone();
+        pagination(&page, &reported, move |p| {
+            let sizes = sizes.clone();
+            p.total_items(240)
+                .page_size(10)
+                .page_size_options([10, 25, 50])
+                .variant(PaginationVariant::None)
+                .on_page_size_change(move |size, _, _| sizes.borrow_mut().push(*size))
+        })
+    });
+    activate(cx);
+    // The selector comes first; typeahead on its closed trigger picks.
+    press(cx, "tab");
+    press_settled(cx, "5");
+    assert_eq!(*sizes.borrow(), [50]);
+    assert_eq!(*reported.borrow(), [1]);
+}
+
+#[gpui::test]
+fn pagination_with_no_items_draws_no_controls(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(2));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, pagination(&page, &reported, |p| p.total_items(0)));
+    // Where previous would be.
+    click(cx, PREVIOUS_X, PAGE_Y);
+    assert!(reported.borrow().is_empty());
+}
+
+const PEOPLE: [&str; 5] = ["Ada", "Alan", "Grace", "Edsger", "Barbara"];
+
+/// A table of [`PEOPLE`], `per_page` a page, with its pagination at
+/// `position`, then a button that counts its presses in `after`.
+fn paged_table(
+    page: &Rc<Cell<usize>>,
+    reported: &Rc<RefCell<Vec<usize>>>,
+    after: &Rc<Cell<usize>>,
+    per_page: usize,
+    position: TablePaginationPosition,
+) -> impl Fn() -> AnyElement + 'static {
+    let (page, reported, after) = (page.clone(), reported.clone(), after.clone());
+    move || {
+        let (store, reported, after) = (page.clone(), reported.clone(), after.clone());
+        div()
+            .w(px(300.0))
+            .child(
+                Table::new("people")
+                    .columns([TableColumn::new("name", "Name")])
+                    .rows(
+                        paginate(&PEOPLE, page.get(), per_page)
+                            .iter()
+                            .map(|name| TableRow::new(*name).cell(*name)),
+                    )
+                    .pagination(
+                        TablePagination::new(page.get())
+                            .total_items(PEOPLE.len())
+                            .page_size(per_page)
+                            .position(position)
+                            .on_change(move |next, window, _| {
+                                reported.borrow_mut().push(*next);
+                                store.set(*next);
+                                window.refresh();
+                            }),
+                    ),
+            )
+            .child(
+                Button::new("after", "After").on_click(move |_, _, _| after.set(after.get() + 1)),
+            )
+            .into_any_element()
     }
+}
+
+#[gpui::test]
+fn table_pagination_moves_through_the_pages(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(1));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let after = Rc::new(Cell::new(0));
+    let cx = mount_in_root(
+        cx,
+        paged_table(&page, &reported, &after, 2, TablePaginationPosition::Below),
+    );
+    // Previous is disabled on page 1: the pages 1 to 3, then next.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [3]);
+    assert_eq!(paginate(&PEOPLE, page.get(), 2), ["Barbara"]);
+    // Next is disabled on the last page, so Tab leaves the controls.
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(after.get(), 1);
+    assert_eq!(*reported.borrow(), [3]);
+}
+
+#[gpui::test]
+fn table_pagination_draws_on_both_sides(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(1));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let after = Rc::new(Cell::new(0));
+    let cx = mount_in_root(
+        cx,
+        paged_table(&page, &reported, &after, 2, TablePaginationPosition::Both),
+    );
+    // Above: pages 1 to 3 and next; then the same below.
+    for _ in 0..4 {
+        press(cx, "tab");
+    }
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [2]);
+    // Page 2 enables previous on both sides: 5 stops each. Focus stays on
+    // the upper next; four more stops reach the lower page 3.
+    for _ in 0..4 {
+        press(cx, "tab");
+    }
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [2, 3]);
+    assert_eq!(after.get(), 0);
+}
+
+#[gpui::test]
+fn table_pagination_hides_on_a_single_page(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(1));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let after = Rc::new(Cell::new(0));
+    let cx = mount_in_root(
+        cx,
+        paged_table(&page, &reported, &after, 5, TablePaginationPosition::Below),
+    );
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(after.get(), 1);
+    assert!(reported.borrow().is_empty());
+}
+
+type FilterReports = Rc<RefCell<Vec<(SharedString, Option<TableFilterValue>)>>>;
+
+/// A table of orders whose one column filters with `filter`, placed by
+/// `variant`, reporting each change into `reported` and keeping it.
+fn filtered_table(
+    filter: TableFilter,
+    variant: TableFilterVariant,
+    reported: &FilterReports,
+) -> impl Fn() -> AnyElement + 'static {
+    let values = Rc::new(RefCell::new(Vec::<(SharedString, TableFilterValue)>::new()));
+    let reported = reported.clone();
+    move || {
+        let (values_out, reported) = (values.clone(), reported.clone());
+        div()
+            .w(px(300.0))
+            .child(
+                Table::new("orders")
+                    .filter_variant(variant)
+                    .filters(values.borrow().clone())
+                    .on_filter_change(move |(key, next), window, _| {
+                        reported.borrow_mut().push((key.clone(), next.clone()));
+                        let mut values = values_out.borrow_mut();
+                        values.retain(|(k, _)| k != key);
+                        if let Some(next) = next {
+                            values.push((key.clone(), next.clone()));
+                        }
+                        window.refresh();
+                    })
+                    .columns([TableColumn::new("name", "Customer").filter(filter.clone())])
+                    .rows([TableRow::new("ada").cell("Ada Lovelace")]),
+            )
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn table_popover_filter_drafts_until_apply(cx: &mut TestAppContext) {
+    let reported = FilterReports::default();
+    let cx = mount_in_root(
+        cx,
+        filtered_table(TableFilter::text(), TableFilterVariant::Popover, &reported),
+    );
+    activate(cx);
+    // The funnel opens the popover, and focus enters its field.
+    press(cx, "tab");
+    press(cx, "enter");
+    cx.run_until_parked();
+    draw(cx);
+    cx.simulate_input("Ada");
+    draw(cx);
+    assert!(reported.borrow().is_empty(), "the popover only drafts");
+    // Reset, then Apply.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(
+        *reported.borrow(),
+        [("name".into(), Some(TableFilterValue::from("Ada")))]
+    );
+
+    // Reopened, Reset clears the filter.
+    press(cx, "tab");
+    press(cx, "enter");
+    cx.run_until_parked();
+    draw(cx);
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(reported.borrow().last(), Some(&("name".into(), None)));
+}
+
+#[gpui::test]
+fn table_inline_number_filter_applies_as_it_is_typed(cx: &mut TestAppContext) {
+    let reported = FilterReports::default();
+    let cx = mount_in_root(
+        cx,
+        filtered_table(
+            TableFilter::integer().min(0.0),
+            TableFilterVariant::Inline,
+            &reported,
+        ),
+    );
+    activate(cx);
+    press(cx, "tab");
+    cx.simulate_input("12");
+    draw(cx);
+    assert_eq!(
+        reported.borrow().last(),
+        Some(&("name".into(), Some(TableFilterValue::Number(12.0))))
+    );
+    // An empty draft is no number yet; it clears the filter on commit.
+    press(cx, "backspace");
+    press(cx, "backspace");
+    assert_eq!(
+        reported.borrow().last(),
+        Some(&("name".into(), Some(TableFilterValue::Number(1.0))))
+    );
+    press(cx, "enter");
+    assert_eq!(reported.borrow().last(), Some(&("name".into(), None)));
 }
 
 /// The bordered boxes, top to bottom, as (x, y, width, height) in logical
@@ -2110,7 +6183,7 @@ fn field_frames(cx: &mut VisualTestContext) -> Vec<(f32, f32, f32, f32)> {
 
 /// Drag a text area's grip, inside its frame's bottom-right corner, by `dy`.
 fn drag_grip(cx: &mut VisualTestContext, (x, y, w, h): (f32, f32, f32, f32), dy: f32) {
-    let left = gpui::MouseButton::Left;
+    let left = MouseButton::Left;
     let start = point(px(x + w - 6.0), px(y + h - 6.0));
     cx.simulate_mouse_down(start, left, Modifiers::default());
     cx.simulate_mouse_move(

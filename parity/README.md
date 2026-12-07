@@ -8,14 +8,18 @@ It exits 0 only when every case matches.
 cargo xtask parity Button                          # all 8 themes, light and dark
 cargo xtask parity Badge --theme neutral --mode dark
 cargo xtask parity all                             # every file in parity/cases
-cargo xtask parity RadioList --case horizontal,sm  # only these cases
+cargo xtask parity RadioList --case horizontal,sm  # render and compare only these cases
 cargo xtask parity Text --fresh                    # recapture the web side
 ```
 
 A web capture is reused while nothing it depends on changed: the case file,
 the `tools/parity-web` harness, the `tools` lockfile, `$CHROME`, and the
-theme and mode (a hash of them is `web.key` next to each `web.json`). Components run
-in parallel, each with its own Chrome, so `all` mostly costs the GPUI side.
+theme and mode (a hash of them is `web.key` next to each `web.json`). `--case`
+narrows the GPUI side only: a stale web capture is recaptured whole. Each run
+first copies the case file to `target/parity/<component>/cases.json`, which both
+sides read, so editing a case file mid-run cannot split them. Under `all`, a
+few components run in parallel and share the Chrome instances a lone component
+would get (half the cores, at most 4), so `all` mostly costs the GPUI side.
 The optimized dev profile for the rasterizer and PNG crates (root
 `Cargo.toml`) keeps that side fast in debug builds.
 
@@ -39,8 +43,10 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
    allow motion otherwise), and optional `children`: text, a nested component
    (`{"component", "props", "children"}`), or a list of them.
 
-   `hover` and `pressed` move the pointer to the case's center (and press
-   there); both sides release away from the case, so no click fires. `focus`
+   `hover` and `pressed` move the pointer to the case's center — or to
+   `"pointer": [x, y]` (CSS pixels from the case's top-left) to target a
+   sub-control such as a row-expansion chevron — and press there; both sides
+   release away from the case, so no click fires. `focus`
    draws the case alone and presses Tab once, as a user tabbing in; the case
    fails if that does not focus it.
 2. `tools/parity-web` renders each case with the pinned `@astryxdesign/*`
@@ -57,24 +63,42 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
 Both sides record the same things in CSS pixels, relative to the case's
 top-left corner:
 
-- `boxes`: rect, background (gradients flattened), per-side border widths and
-  color, corner radii, in paint order. An empty `::before` or `::after`
-  placed absolutely in its element is a box too, before or after the
-  element's children.
+- `boxes`: rect, background, per-side border widths and color, corner
+  radii, in paint order. One-color gradient layers are flattened into the
+  background, less a layer that only lies under the bottom border (a
+  pinned Table cell's base under its divider). A two-stop linear gradient
+  is written as `linear-gradient(<angle>deg, <color> <stop>%, <color>
+  <stop>%)` on both sides and compared by angle, stops and colors; a box
+  with any other gradient fails, to be judged by eye in the diff image. An empty
+  `::before` or `::after` placed absolutely in its element (moved by a
+  translation at most) is a box too, before or after the element's
+  children; in a table with collapsed borders it is placed from the cell's
+  laid-out padding box. One that is fully transparent paints nothing. A
+  layer that lays an opaque strip over its element's bottom border and
+  draws that divider again (a pinned Table cell's `::before`) hides the
+  element's own: with a fill of its own it is a box with the divider and the
+  element has none there; with none (a row at rest) it only redraws the
+  element's divider over the element's base, so the element keeps it and
+  the layer is no box.
 - `shadows`: the cast rect, radii, blur (as a CSS blur radius), color, inset.
   An inset shadow is cast inside the border, from the padding box.
 - `ink`: one rect and color per glyph or icon, in reading order (text lines,
-  found from glyphs alone, then icons). A glyph's
+  found from glyphs alone, then icons; a mark at most half a line tall, a
+  comma, joins any line it overlaps). A glyph's
   rect is the device pixels its outline covers at the screenshot scale, as
   GPUI's glyph sprites are. An icon's rect is what its shapes paint: geometry
-  grown by half the stroke on the web (only the dash, for a circle whose
-  dash pattern draws one dash per turn, such as Spinner's arc), the filled
-  outline of each painted path in GPUI. An icon's color is its first
-  painting shape's stroke or fill at that paint's opacity, so a ring drawn
-  in another color than the text around it (Spinner) is read as drawn.
+  grown by half the stroke on the web, the filled outline of each painted
+  path in GPUI.
 - `fonts`: the font families each side drew the case's text with, and how
   many characters each. A case whose two sides used different fonts fails,
   and so does a side that drew glyphs but recorded no font.
+- `decorations`: a text decoration line (an underline) and its color. On
+  the web, the decorated element's rect; in GPUI, each stroke it painted.
+  GPUI's strokes for a decoration must lie on the element's rows, span its
+  text to within a pixel at each end and have its color (that of the most
+  opaque stroke; the others are the antialiased rows beside it). The
+  screenshots compare the rest, dashes included. A glyph's ink in the
+  screenshots is measured off the decoration's rows.
 - `warnings`: paint the extractor cannot measure, such as pseudo-element
   content. A case with a warning fails.
 
@@ -108,6 +132,10 @@ accepted because no port could remove them:
   on its row.
 - GPUI does not grow a shadow's radii with its spread; a shadow matches when
   it uses the element's radii.
+- GPUI caps each corner of a box at half the box's shorter side, where CSS
+  draws a larger corner while the radii along each side fit (a stepper
+  button 14.5px tall filling its column's 8px corner). A corner matches
+  when the web radius is past that cap and GPUI's is at it.
 - Chrome rounds a font's ascent and descent to whole pixels before it centers
   a line, so its baseline can sit up to a couple of pixels from GPUI's. GPUI
   glyphs are moved onto Chrome's baseline before they are compared, and the
@@ -115,15 +143,13 @@ accepted because no port could remove them:
   line's baseline beside its glyphs (a list marker's dot, aligned with
   `align-self: baseline`) moves with them: its `y` matches when GPUI's,
   moved as far, does, and the screenshots let it move as far.
-- GPUI fades each quad on its own where CSS `opacity` fades a group. A
-  faded box with a border paints the border already blended over its fill
-  (the web side records the box's `opacity` so the two can be compared).
-  A mark over a faded fill (a disabled switch's thumb, a radio's dot, a
-  checkmark) paints opaque in the color the group composites to. Such a
-  box's background, or a translucent ink's color, matches when GPUI's
-  opaque color is what Chrome's screenshot shows there: at the box's
-  center, or at the ink's strongest pixel (the one furthest from the most
-  common color in its rect).
+- GPUI fades each primitive on its own where CSS `opacity` fades a group,
+  so gpui-astryx paints what the faded group shows: a layer over another
+  in the group is painted opaque, mixed with the backdrop. The web side
+  records the `opacity` of each box, glyph and icon; a color that differs
+  matches when the web color, faded over what lies behind it (the last
+  unfaded opaque box under it, else the page), does. A faded box with a
+  border paints the border already blended over its fill.
 
 ## Screenshots
 
@@ -146,12 +172,16 @@ each case's screenshots are compared too, at 2 device pixels per CSS pixel:
   whole device pixels), with GPUI moved onto Chrome's baseline and the text
   width allowance as for glyphs; its contrast (the strongest pixel's
   distance) within 32 per channel, or a `fuzzy` case's `maxDelta` for text
-  inside its rect. So a glyph that is recorded right but painted wrong,
-  twice, clipped, covered or faded, still fails.
+  inside its rect, where the ink's bounds are not held either (the
+  screenshot may differ there within the rect's budget; the recorded
+  glyphs are still compared). So a glyph that is recorded right but painted
+  wrong, twice, clipped, covered or faded, still fails.
 - Where a note accepts GPUI's text width rounding, the screenshots get the
   same sideways allowance (the move accepted, rounded up) inside the moved
   box or glyph's area only (a shadow's area includes its blur), and along
-  the right edge when the case itself is wider. Everywhere else a pixel
+  the right edge when the case itself is wider. A box whose x and width
+  each match while its right edge moves further, by both together, gets
+  that move when the text before and inside it allows it. Everywhere else a pixel
   must match within one device pixel.
 - A case passes with up to 100 differing pixels: what Chrome and GPUI
   antialias differently along curved edges stays well under that.
@@ -172,8 +202,8 @@ undeclared budget. The diff image tints the rect blue, and the report lists
 the reason whenever the case relies on it:
 
 ```json
-{"name": "disabled", "props": {"label": "Save", "variant": "primary", "isDisabled": true},
- "fuzzy": {"pixels": 0, "maxDelta": 68, "rect": [11, 7, 46, 20],
+{"name": "disabled-on", "props": {"isDisabled": true, "value": true},
+ "fuzzy": {"pixels": 1300, "maxDelta": 68, "rect": [17, 1, 22, 22],
            "reason": "GPUI has no group opacity: ..."}}
 ```
 
@@ -190,30 +220,28 @@ alone in a frame after one that draws nothing (GPUI reshapes a line only when
 its layout cache misses).
 
 Both sides report a box cut down to what an ancestor's overflow clip lets
-show, so a fill slid partly out of its track compares by its visible part.
-A glyph cut away by a clip whose advance still reaches into it records no
-ink. What a flat case paints past its screenshot margin (tabs shown past a
-`TabList` with `overflow="visible"`) is not recorded, except ink the
-screenshot's edge cuts, which still shows there.
+show, with the border widths that show, so a fill slid partly out of its
+track compares by its visible part, and a table cell scrolled partly out
+of view keeps only the dividers left in view.
+A glyph counts when more than a device pixel of its ink shows inside its
+clip and the case's screenshot. Glyphs that show nothing on the web, under
+an opaque box painted after them (a TabList's scroll arrow) or in the
+transparent edge of a `mask-image` (`hidden` in the web capture), are left
+out of both sides' ink and to the screenshots, as either side may keep a
+sliver of one. Each side marks a glyph under an opaque box from its own
+paint order (`covered`: the web capture's document order, GPUI's draw
+order), so a label painted on that box's own fill (a button over table
+text) is still compared. GPUI has no masks; the gradients gpui-astryx
+paints over a masked element's faded edge are compared in the screenshots
+alone. A GPUI quad whose color rounds to zero alpha in 8 bits paints
+nothing and is not recorded (a hidden text caret is one). Chrome draws a
+text area's resize grip outside the DOM, where the web side cannot record
+it; GPUI's side leaves the grip's paths (in its ink, `is_grip_ink`) out of
+the records too, and the screenshots still compare them.
 
-Two things the browser draws outside the DOM, where the web side cannot
-record them, GPUI paints as ordinary primitives; its side leaves them out
-of the records too, and the screenshots still compare them: a text area's
-resize grip (paths in the grip's ink, `is_grip_ink`), and a tab strip's
-edge fades, which Astryx draws as a mask (a gradient quad from one color to
-the same color, clear).
-
-Text partly under another element (a `TabList` scroll arrow over the tab
-at its edge) has no screenshot ink check: its mask shows the arrow, and
-its glyphs bleed into their neighbors' areas. The web side marks such
-glyphs `covered` (another element is on top at the glyph's center or near
-a corner); their recorded ink is still compared and their areas still skip
-the pixel diff.
-
-The web harness mounts the page, waits for the theme's fonts, and mounts it
-again, so a component that measures its text as it mounts (`TabList`
-scrolling its selected tab into view) measures the theme's font and not a
-fallback. GPUI has its fonts from the first frame.
+Each theme is drawn anew in the browser, after its fonts load, as GPUI
+draws it: a component that measures its text as it mounts (a TabList
+scrolling its selected tab into view) sees the text it shows.
 
 ## Overlay cases
 
@@ -233,23 +261,28 @@ A case with `"overlay": true` opens something over the page, such as an open
 - GPUI draws the case for two frames before capturing it, because a popup
   shows its content from the frame after it measures its trigger.
 - The screenshot covers the case and every box and ink it records, out to
-  whole pixels, grown by the margin (`overlay_shot` in `format.rs`, and
-  `captureRect` in `run.mjs`). Each side records where its screenshot
+  whole pixels, grown by the margin but never past the page's top or left
+  edge, where Chrome cannot start a screenshot (a dialog `position`ed at
+  the window's edge); see `overlay_shot` in `format.rs`, and
+  `captureRect` in `run.mjs`. Each side records where its screenshot
   starts (`shotOrigin`, from the case's corner), and the comparison maps
-  CSS pixels into the screenshots from the web side's. When the two origins
-  differ, the overlay opened somewhere else, which is a finding, unless the
-  painted extents they round out from are within the geometry tolerance
-  (gpui-base snaps a popup to whole pixels, so an extent at -22.06 can start
-  GPUI's screenshot at -22 and Chrome's at -23). GPUI's screenshot is then
-  compared from the web side's origin. So is one at most a pixel wider or
-  taller, as far as text rounding reaches; the box checks judge that move.
+  CSS pixels into the screenshots from the web side's. Chrome can place an
+  overlay at a fractional position, so the origins can differ by a whole
+  pixel; GPUI's screenshot is then redrawn over the web's area. Origins
+  more than a pixel apart mean the overlay opened somewhere else, which is
+  a finding.
 - A popover opened by a click takes focus without a focus ring. On the web,
   focus first moves by a pointer click to a throwaway button before the case
   renders, as Chrome would otherwise ring the focus the popover takes; GPUI
-  shows a ring only after keyboard input. Overlay cases take no `state` yet.
+  shows a ring only after keyboard input. An overlay case with a `state`
+  opens its overlay through the state and its `keys` instead (`focus` and
+  `ArrowDown` on a menu's trigger), and is captured once it has settled.
 
 Element-valued props, such as a Popover's `content`, are written as children
-are: a `{"component", "props", "children"}` object.
+are: a `{"component", "props", "children"}` object. A prop Astryx takes as a
+step of its spacing scale (a Layout's or a Dialog's `padding`) is written as
+the step, and GPUI gets its size in the theme the capture draws in
+(`space_step` in `cases.rs`).
 
 ## Astryx contracts
 

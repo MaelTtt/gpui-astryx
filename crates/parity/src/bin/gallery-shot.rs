@@ -3,7 +3,7 @@
 //! a display. `cargo xtask shot` drives it.
 //!
 //! ```text
-//! gallery-shot <out-dir> <theme:mode,...> [--size <width>x<height>]
+//! gallery-shot <out-dir> <theme:mode,...> [--size <width>x<height>] [--locale <tag>]
 //! ```
 
 // A command-line tool reports on stdout.
@@ -30,13 +30,20 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), String> {
-    let usage = "usage: gallery-shot <out-dir> <theme:mode,...> [--size <width>x<height>]";
+    let usage = "usage: gallery-shot <out-dir> <theme:mode,...> [--size <width>x<height>] \
+                 [--locale <tag>]";
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let (out, combos, window) = match args.as_slice() {
-        [out, combos] => (out, combos, "1440x2000"),
-        [out, combos, flag, size] if flag == "--size" => (out, combos, size.as_str()),
-        _ => return Err(usage.into()),
+    let [out, combos, flags @ ..] = args.as_slice() else {
+        return Err(usage.into());
     };
+    let (mut window, mut locale) = ("1440x2000", None);
+    for pair in flags.chunks(2) {
+        match pair {
+            [flag, size] if flag == "--size" => window = size,
+            [flag, tag] if flag == "--locale" => locale = Some(tag.clone()),
+            _ => return Err(usage.into()),
+        }
+    }
     let (width, height) = window
         .split_once('x')
         .and_then(|(w, h)| Some((w.parse::<f32>().ok()?, h.parse::<f32>().ok()?)))
@@ -50,6 +57,9 @@ fn run() -> Result<(), String> {
         gpui_astryx::platform::current_headless_renderer,
     );
     cx.update(gpui_astryx::init);
+    if let Some(locale) = locale {
+        cx.update(|cx| gpui_astryx::i18n::set_locale(cx, locale));
+    }
     let (handle, _) = cx
         .update(|cx| {
             gpui_astryx::open_window(
@@ -73,8 +83,17 @@ fn run() -> Result<(), String> {
             Theme::set_theme(theme, cx);
             Theme::set_mode(mode, cx);
         });
+        // A popup shows its content from the frame after it measures its
+        // trigger, then runs its entrance on the app's clock.
         cx.update_window(handle, |_, window, cx| window.render_frame(cx))
             .map_err(|e| e.to_string())?;
+        cx.advance_clock(std::time::Duration::from_secs(1));
+        // Twice: a popup reads where its trigger was in the frame before,
+        // and the clock just finished animations that move triggers.
+        for _ in 0..2 {
+            cx.update_window(handle, |_, window, cx| window.render_frame(cx))
+                .map_err(|e| e.to_string())?;
+        }
         let shot = cx
             .capture_screenshot(handle)
             .map_err(|e| format!("GPUI's offscreen renderer is unavailable: {e}"))?;

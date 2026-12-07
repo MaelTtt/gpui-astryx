@@ -51,6 +51,10 @@ pub(crate) struct Case {
     /// padding, `[24, 24]`.
     #[serde(default)]
     pub at: Option<[f32; 2]>,
+    /// Pointer target for `hover`/`pressed` as `[x, y]` CSS pixels from the
+    /// case's top-left corner; defaults to the case's center.
+    #[serde(default)]
+    pub pointer: Option<[f32; 2]>,
     /// More differing screenshot pixels than the default allows, and why.
     #[serde(default)]
     pub fuzzy: Option<Fuzzy>,
@@ -92,7 +96,7 @@ pub(crate) struct Capture {
     pub cases: Vec<CasePaint>,
 }
 
-#[derive(Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CasePaint {
     #[serde(default)]
@@ -102,6 +106,16 @@ pub(crate) struct CasePaint {
     pub shadows: Vec<PaintShadow>,
     /// Glyphs and icons: the pixels a rasterizer inks.
     pub ink: Vec<Ink>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub decorations: Vec<Decoration>,
+    /// Elements drawn through a CSS mask (web only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub masks: Vec<Mask>,
+    /// Where nothing under shows (web only): an opaque box painted over
+    /// glyphs, and the part of a masked element its mask makes fully
+    /// transparent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden: Vec<[f32; 4]>,
     /// Each text element's unrounded width (web only).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub runs: Vec<RunWidth>,
@@ -115,6 +129,10 @@ pub(crate) struct CasePaint {
     /// Ascent and descent per em of each font GPUI used (GPUI only).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub font_metrics: BTreeMap<String, [f32; 2]>,
+    /// The font family Chrome drew each text run with, where it drew the
+    /// run's element with one (web only).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub run_fonts: BTreeMap<u32, String>,
     pub shot: String,
     /// Where the screenshot's top-left corner lies, in CSS pixels from the
     /// case's: `overlay_shot`'s origin for an overlay case. Without it the
@@ -136,19 +154,11 @@ pub(crate) const VIEWPORT: [f32; 2] = [1000.0, 800.0];
 
 /// An overlay case's screenshot, `[x, y, width, height]` in CSS pixels from
 /// the case's top-left corner: the case and every box and ink it paints,
-/// out to whole pixels, grown by `margin`. Shadows spread into the margin as
-/// they do around any case. `captureRect` in tools/parity-web/run.mjs is
-/// the same function.
-pub(crate) fn overlay_shot(paint: &CasePaint, margin: f32) -> [f32; 4] {
-    let [left, top, right, bottom] = painted_extent(paint);
-    let (left, top) = (left.floor() - margin, top.floor() - margin);
-    let (right, bottom) = (right.ceil() + margin, bottom.ceil() + margin);
-    [left, top, right - left, bottom - top]
-}
-
-/// The left, top, right and bottom edges of the case and every box and ink
-/// it paints, in CSS pixels from the case's top-left corner.
-pub(crate) fn painted_extent(paint: &CasePaint) -> [f32; 4] {
+/// out to whole pixels, grown by `margin`, and kept within the viewport, as
+/// nothing past it shows (a dialog at the window's edge). `origin` is the case's place on the page. Shadows
+/// spread into the margin as they do around any case. `captureRect` in
+/// tools/parity-web/run.mjs is the same function.
+pub(crate) fn overlay_shot(paint: &CasePaint, margin: f32, origin: [f32; 2]) -> [f32; 4] {
     let rects = paint
         .boxes
         .iter()
@@ -162,7 +172,13 @@ pub(crate) fn painted_extent(paint: &CasePaint) -> [f32; 4] {
         right = f32::max(right, x + w);
         bottom = f32::max(bottom, y + h);
     }
-    [left, top, right, bottom]
+    let left = (left.floor() - margin).max(-origin[0].floor());
+    let top = (top.floor() - margin).max(-origin[1].floor());
+    let (right, bottom) = (
+        (right.ceil() + margin).min(VIEWPORT[0] - origin[0].ceil()),
+        (bottom.ceil() + margin).min(VIEWPORT[1] - origin[1].ceil()),
+    );
+    [left, top, right - left, bottom - top]
 }
 
 /// A text element's advance width as the browser laid it out: its widest
@@ -172,6 +188,29 @@ pub(crate) struct RunWidth {
     /// The `TextLine::run` it measures.
     pub run: u32,
     pub width: f32,
+    /// Where a run that paints nothing (transparent text) is laid out; a
+    /// painted run is placed by its glyphs' ink.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rect: Option<[f32; 4]>,
+}
+
+/// A text decoration. Chrome draws one inside the decorated element where
+/// the page cannot measure it, so the web side reports that element's box
+/// and the decoration's color; GPUI's side reports each stroke it painted.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub(crate) struct Decoration {
+    pub rect: [f32; 4],
+    pub color: String,
+    pub what: String,
+}
+
+/// An element drawn through a CSS `mask-image`: its border box, as an
+/// ancestor's clip leaves it, and the mask.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub(crate) struct Mask {
+    pub rect: [f32; 4],
+    pub image: String,
+    pub what: String,
 }
 
 /// A filled or bordered rectangle.
@@ -224,10 +263,17 @@ pub(crate) struct Ink {
     /// A glyph sprite (GPUI only; the web side marks glyphs with `text`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub glyph: bool,
-    /// A glyph another element paints over, wholly or in part (web only):
-    /// its pixels show that element, not the glyph.
+    /// The opacity folded into the color when below 1 (web only), as a
+    /// box's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f32>,
+    /// A glyph partly or wholly under an opaque box painted after it (web
+    /// only): what its pixels show is that box.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub covered: bool,
+    /// The part of `rect` its clip lets show, when the clip cuts it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<[f32; 4]>,
 }
 
 impl Ink {
@@ -288,6 +334,39 @@ pub(crate) fn hex(rgba: gpui_kit::Rgba) -> String {
     )
 }
 
+/// A two-stop linear gradient in the captures' shared form,
+/// `linear-gradient(<angle>deg, #RRGGBBAA <stop>%, #RRGGBBAA <stop>%)`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Gradient {
+    pub angle: f32,
+    pub stops: [(String, f32); 2],
+}
+
+impl Gradient {
+    pub(crate) fn text(&self) -> String {
+        let [(a, p), (b, q)] = &self.stops;
+        format!(
+            "linear-gradient({}deg, {a} {}%, {b} {}%)",
+            self.angle.rem_euclid(360.0).round(),
+            p.round(),
+            q.round()
+        )
+    }
+
+    pub(crate) fn parse(text: &str) -> Option<Self> {
+        let inner = text.strip_prefix("linear-gradient(")?.strip_suffix(')')?;
+        let mut parts = inner.split(", ");
+        let angle = parts.next()?.strip_suffix("deg")?.parse().ok()?;
+        let mut stop = || -> Option<(String, f32)> {
+            let (color, at) = parts.next()?.split_once(' ')?;
+            parse_hex(color)?;
+            Some((color.to_owned(), at.strip_suffix('%')?.parse().ok()?))
+        };
+        let stops = [stop()?, stop()?];
+        parts.next().is_none().then_some(Self { angle, stops })
+    }
+}
+
 pub(crate) fn parse_hex(color: &str) -> Option<[u8; 4]> {
     let h = color.strip_prefix('#')?;
     if h.len() != 8 {
@@ -300,6 +379,23 @@ pub(crate) fn parse_hex(color: &str) -> Option<[u8; 4]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gradients_read_back_what_they_write() {
+        let g = Gradient {
+            angle: -90.0,
+            stops: [("#0000001A".into(), 0.0), ("#00000000".into(), 100.0)],
+        };
+        let text = g.text();
+        assert_eq!(
+            text,
+            "linear-gradient(270deg, #0000001A 0%, #00000000 100%)"
+        );
+        let back = Gradient::parse(&text).expect("parses");
+        assert_eq!(back.angle, 270.0);
+        assert_eq!(back.stops, g.stops);
+        assert!(Gradient::parse("linear-gradient(to left, red, blue)").is_none());
+    }
 
     fn paint_box(rect: [f32; 4]) -> PaintBox {
         PaintBox {
@@ -322,7 +418,9 @@ mod tests {
             what: "glyph".into(),
             text: None,
             glyph: true,
+            opacity: None,
             covered: false,
+            shown: None,
         };
         let cases: [(&str, CasePaint, [f32; 4]); 4] = [
             (
@@ -363,8 +461,28 @@ mod tests {
             ),
         ];
         for (what, paint, shot) in cases {
-            assert_eq!(overlay_shot(&paint, 12.0), shot, "{what}");
+            assert_eq!(overlay_shot(&paint, 12.0, [200.0, 200.0]), shot, "{what}");
         }
+        let at_the_edge = CasePaint {
+            size: [80.0, 32.0],
+            boxes: vec![paint_box([-24.0, 56.0, 400.0, 52.0])],
+            ..CasePaint::default()
+        };
+        assert_eq!(
+            overlay_shot(&at_the_edge, 12.0, [24.0, 24.0]),
+            [-24.0, -12.0, 412.0, 132.0],
+            "a dialog at the page's edge keeps the shot on the page"
+        );
+        let fullscreen = CasePaint {
+            size: [80.0, 32.0],
+            boxes: vec![paint_box([-24.0, -24.0, 1000.0, 800.0])],
+            ..CasePaint::default()
+        };
+        assert_eq!(
+            overlay_shot(&fullscreen, 12.0, [24.0, 24.0]),
+            [-24.0, -24.0, 1000.0, 800.0],
+            "a surface filling the window keeps the shot in the window"
+        );
     }
 
     #[test]

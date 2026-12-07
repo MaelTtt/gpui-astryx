@@ -5,8 +5,8 @@
 use std::{collections::BTreeMap, fs, path::PathBuf};
 
 use gpui_astryx::{
-    AnyElement, AstryxStyled as _, Context, IntoElement, ParentElement as _, Render,
-    TestAppContext, Theme, Window, div,
+    ActiveTheme as _, AnyElement, AstryxStyled as _, Context, IntoElement, ParentElement as _,
+    Render, TestAppContext, Theme, Window, div,
     tokens::{Component, Mode, audit, themes},
 };
 
@@ -25,6 +25,11 @@ const IGNORED: &[(&str, &str, &str)] = &[
         "padding-block",
         "a one-line field's height is fixed by its size and its line is centered (Astryx Field/inputStyles.stylex.ts), so block padding moves nothing",
     ),
+    (
+        "number-input",
+        "padding-block",
+        "a one-line field's height is fixed by its size, its line is centered and the stepper column cancels the block padding edge by edge (Astryx NumberInput.tsx), so block padding moves nothing",
+    ),
 ];
 
 /// Every parity case, side by side.
@@ -41,8 +46,13 @@ impl Render for Page {
                     .iter()
                     .enumerate()
                     .map(|(i, (component, case))| -> AnyElement {
-                        cases::build(component, case, format!("case-{i}").into())
-                            .unwrap_or_else(|e| panic!("{component} {}: {e}", case.name))
+                        cases::build(
+                            component,
+                            case,
+                            format!("case-{i}").into(),
+                            Some(cx.tokens()),
+                        )
+                        .unwrap_or_else(|e| panic!("{component} {}: {e}", case.name))
                     }),
             )
     }

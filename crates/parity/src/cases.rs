@@ -3,6 +3,8 @@
 //! dropping what Astryx draws, and its fields are the props gpui-astryx
 //! supports (`supported_props`, listed in the README).
 
+use std::cell::Cell;
+
 use serde::{
     Deserialize, Deserializer,
     de::{DeserializeOwned, Error as _, Visitor},
@@ -10,15 +12,37 @@ use serde::{
 use serde_json::{Map, Value};
 
 use gpui_astryx::{
-    AnyElement, AstryxValue, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
-    Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Divider, DividerVariant,
-    ElementId, ElementSize, Elevation, Heading, InputStatus, InputStatusType, IntoElement as _,
-    ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem, ListStyle, ParentElement as _, Popover,
-    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarMark, ProgressBarVariant,
-    RadioList, RadioListItem, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList, TabListLayout,
-    TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip, TooltipPlacement,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow,
+    AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis, Badge, BadgeVariant,
+    Banner, BannerContainer, BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox,
+    Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
+    CollapsibleGroupType, ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition,
+    DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
+    DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
+    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DropdownMenuSubMenuPresentation, ElementId, ElementSize, Elevation, EnterKeyHint,
+    EntryErrorBehavior, FieldStatusVariant, HStack, Heading, IconButton, InputStatus,
+    InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
+    ListStyle, NumberInput, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
+    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
+    ResizeHandlePosition, Section, SectionDivider, SectionVariant, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
+    StatusDot, StatusDotVariant, Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow,
+    TabMenu, TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
+    TableDensity, TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter,
+    TableHeader, TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
+    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
+    TextRole, TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    prelude::FluentBuilder as _,
+    px,
+    tokens::{SpaceTokens, Tokens},
 };
 
 use crate::format::Case;
@@ -39,25 +63,60 @@ struct Mapping {
 /// Every mapped component.
 const MAPPINGS: &[Mapping] = &[
     mapping::<ButtonProps>("Button", false, button),
+    mapping::<IconButtonProps>("IconButton", false, icon_button),
     mapping::<BadgeProps>("Badge", false, badge),
     mapping::<KbdProps>("Kbd", false, kbd),
+    mapping::<AvatarProps>("Avatar", false, avatar),
+    mapping::<AvatarGroupProps>("AvatarGroup", true, avatar_group),
+    mapping::<AvatarGroupOverflowProps>("AvatarGroupOverflow", true, avatar_group_overflow),
     mapping::<BannerProps>("Banner", true, banner),
     mapping::<CardProps>("Card", true, card),
+    mapping::<SectionProps>("Section", true, section),
+    mapping::<ToolbarProps>("Toolbar", false, toolbar),
+    mapping::<TableSelectionToolbarProps>("TableSelectionToolbar", false, table_selection_toolbar),
     mapping::<TextProps>("Text", true, text),
     mapping::<HeadingProps>("Heading", true, heading),
+    mapping::<LinkProps>("Link", true, link),
     mapping::<SwitchProps>("Switch", false, switch),
     mapping::<CheckboxProps>("CheckboxInput", false, checkbox),
     mapping::<DividerProps>("Divider", false, divider),
     mapping::<RadioListProps>("RadioList", true, radio_list),
     mapping::<ProgressBarProps>("ProgressBar", false, progress_bar),
+    mapping::<SkeletonProps>("Skeleton", false, skeleton),
+    mapping::<SpinnerProps>("Spinner", false, spinner),
+    mapping::<StatusDotProps>("StatusDot", false, status_dot),
+    mapping::<StackProps>("Stack", true, stack),
+    mapping::<CollapsibleProps>("Collapsible", true, collapsible),
+    mapping::<CollapsibleGroupProps>("CollapsibleGroup", true, collapsible_group),
+    mapping::<DirectedStackProps>("HStack", true, h_stack),
+    mapping::<DirectedStackProps>("VStack", true, v_stack),
+    mapping::<StackItemProps>("StackItem", true, stack_item),
     mapping::<SegmentedControlProps>("SegmentedControl", true, segmented_control),
     mapping::<TabListProps>("TabList", true, tab_list),
     mapping::<ListProps>("List", true, list),
     mapping::<TextInputProps>("TextInput", false, text_input),
     mapping::<TextAreaProps>("TextArea", false, text_area),
+    mapping::<NumberInputProps>("NumberInput", false, number_input),
+    mapping::<PaginationProps>("Pagination", false, pagination),
     mapping::<PopoverProps>("Popover", true, popover),
     mapping::<TooltipProps>("Tooltip", true, tooltip),
-    mapping::<SpinnerProps>("Spinner", false, spinner),
+    mapping::<DialogProps>("Dialog", true, dialog),
+    mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
+    mapping::<DropdownMenuProps>("DropdownMenu", true, dropdown_menu),
+    mapping::<SelectorProps>("Selector", false, selector),
+    mapping::<LayoutProps>("Layout", true, layout),
+    mapping::<LayoutHeaderProps>("LayoutHeader", true, layout_header),
+    mapping::<LayoutContentProps>("LayoutContent", true, layout_content),
+    mapping::<LayoutFooterProps>("LayoutFooter", true, layout_footer),
+    mapping::<LayoutPanelProps>("LayoutPanel", true, layout_panel),
+    mapping::<SideNavProps>("SideNav", true, side_nav),
+    mapping::<SideNavHeadingProps>("SideNavHeading", false, side_nav_heading),
+    mapping::<SideNavSectionProps>("SideNavSection", true, side_nav_section),
+    mapping::<SideNavItemProps>("SideNavItem", true, side_nav_item),
+    mapping::<SideNavCollapseButtonProps>("SideNavCollapseButton", true, side_nav_collapse_button),
+    mapping::<SliderProps>("Slider", false, slider),
+    mapping::<ResizeHandleProps>("ResizeHandle", false, resize_handle),
+    mapping::<TableProps>("Table", true, table),
 ];
 
 const fn mapping<T: DeserializeOwned>(
@@ -75,7 +134,7 @@ const fn mapping<T: DeserializeOwned>(
 
 /// Each mapped component with the web props it supports (`children`
 /// included when it draws them), and the items of RadioList,
-/// SegmentedControl, TabList and List, which they read as data.
+/// SegmentedControl, TabList, List and DropdownMenu, which they read as data.
 #[cfg(test)]
 pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     let mut supported: Vec<_> = MAPPINGS
@@ -89,17 +148,71 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
         })
         .collect();
     supported.push(("RadioListItem", fields::<RadioListItemProps>().to_vec()));
+    supported.push(("AvatarStatusDot", fields::<AvatarStatusDotProps>().to_vec()));
     supported.push((
         "SegmentedControlItem",
         fields::<SegmentedControlItemProps>().to_vec(),
     ));
     supported.push(("Tab", fields::<TabProps>().to_vec()));
+    supported.push(("TabMenu", fields::<TabMenuProps>().to_vec()));
     supported.push(("ListItem", fields::<ListItemProps>().to_vec()));
+    supported.push((
+        "DropdownMenuItem",
+        fields::<DropdownMenuItemProps>().to_vec(),
+    ));
+    supported.push((
+        "DropdownMenuCheckboxItem",
+        fields::<DropdownMenuCheckboxItemProps>().to_vec(),
+    ));
+    let mut radio_group = fields::<DropdownMenuRadioGroupProps>().to_vec();
+    radio_group.push("children");
+    supported.push(("DropdownMenuRadioGroup", radio_group));
+    supported.push((
+        "DropdownMenuRadioItem",
+        fields::<DropdownMenuRadioItemProps>().to_vec(),
+    ));
+    let mut group = fields::<DropdownMenuGroupProps>().to_vec();
+    group.push("children");
+    supported.push(("DropdownMenuGroup", group));
+    supported.push(("DropdownMenuDivider", Vec::new()));
+    let mut submenu = fields::<DropdownMenuSubMenuProps>().to_vec();
+    submenu.push("children");
+    supported.push(("DropdownMenuSubMenu", submenu));
+    supported.push(("TableHeader", vec!["children"]));
+    supported.push(("TableBody", vec!["children"]));
+    supported.push(("TableFooter", vec!["children"]));
+    let mut table_row = fields::<TableRowProps>().to_vec();
+    table_row.push("children");
+    supported.push(("TableRow", table_row));
+    let mut table_cell = fields::<TableCellProps>().to_vec();
+    table_cell.push("children");
+    supported.push(("TableCell", table_cell));
+    let mut table_header_cell = fields::<TableHeaderCellProps>().to_vec();
+    table_header_cell.push("children");
+    supported.push(("TableHeaderCell", table_header_cell));
+    supported.push((
+        "SelectorOption",
+        fields::<SelectorOptionComponentProps>().to_vec(),
+    ));
     supported
 }
 
-/// Builds the GPUI element for one case.
-pub(crate) fn build(component: &str, case: &Case, id: ElementId) -> Result<AnyElement, String> {
+thread_local! {
+    /// The spacing scale of the theme a case renders in, for props given
+    /// as a spacing step. Unset while cases are only checked, when any
+    /// size will do.
+    static SPACING: Cell<Option<&'static SpaceTokens>> = const { Cell::new(None) };
+}
+
+/// Builds the GPUI element for one case, in the theme of `tokens` (none
+/// when the element is only checked, not drawn).
+pub(crate) fn build(
+    component: &str,
+    case: &Case,
+    id: ElementId,
+    tokens: Option<&'static Tokens>,
+) -> Result<AnyElement, String> {
+    SPACING.with(|spacing| spacing.set(tokens.map(|t| &t.space)));
     node(component, &case.props, case.children.as_ref(), id)
 }
 
@@ -191,16 +304,20 @@ struct ButtonProps {
     label: String,
     #[serde(default)]
     variant: Astryx<ButtonVariant>,
-    #[serde(default)]
-    size: Astryx<ElementSize>,
+    size: Option<Astryx<ElementSize>>,
     #[serde(default)]
     elevation: Astryx<Elevation>,
     #[serde(default)]
     is_disabled: bool,
-    tooltip: Option<String>,
+    #[serde(default)]
+    is_loading: bool,
+    #[serde(default)]
+    is_interruptible: bool,
+    icon: Option<String>,
     #[serde(default)]
     is_icon_only: bool,
-    icon: Option<ElementProp>,
+    tooltip: Option<String>,
+    href: Option<String>,
 }
 
 fn button(
@@ -215,20 +332,55 @@ fn button(
 /// edge compensation of a ghost button).
 fn typed_button(props: &Map<String, Value>, id: ElementId) -> Result<Button, String> {
     let p: ButtonProps = parse(props)?;
-    // GPUI draws a button's children after its label, Astryx its icon
-    // before; with no label drawn the two agree.
-    if p.icon.is_some() && !p.is_icon_only {
-        return Err("an icon is mapped only on an icon-only button".into());
-    }
-    let icon = p.icon.map(|e| e.build(&id, "icon")).transpose()?;
     Ok(Button::new(id, p.label)
-        .icon_only(p.is_icon_only)
-        .children(icon)
         .variant(p.variant.0)
-        .size(p.size.0)
+        .when_some(p.size, |b, s| b.size(s.0))
         .elevation(p.elevation.0)
         .disabled(p.is_disabled)
-        .when_some(p.tooltip, Button::tooltip))
+        .loading(p.is_loading)
+        .interruptible(p.is_interruptible)
+        .icon_only(p.is_icon_only)
+        .when_some(p.icon, Button::icon)
+        .when_some(p.tooltip, Button::tooltip)
+        .when_some(p.href, Button::href))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct IconButtonProps {
+    label: String,
+    icon: String,
+    #[serde(default)]
+    variant: Astryx<ButtonVariant>,
+    size: Option<Astryx<ElementSize>>,
+    #[serde(default)]
+    elevation: Astryx<Elevation>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_loading: bool,
+    #[serde(default)]
+    is_interruptible: bool,
+    tooltip: Option<String>,
+    href: Option<String>,
+}
+
+fn icon_button(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: IconButtonProps = parse(props)?;
+    Ok(IconButton::new(id, p.label, p.icon)
+        .variant(p.variant.0)
+        .when_some(p.size, |b, s| b.size(s.0))
+        .elevation(p.elevation.0)
+        .disabled(p.is_disabled)
+        .loading(p.is_loading)
+        .interruptible(p.is_interruptible)
+        .when_some(p.tooltip, IconButton::tooltip)
+        .when_some(p.href, IconButton::href)
+        .into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -250,6 +402,199 @@ fn badge(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct AvatarProps {
+    name: Option<String>,
+    alt: Option<String>,
+    size: Option<AvatarSizeProp>,
+    #[serde(default)]
+    shape: Astryx<AvatarShape>,
+    status: Option<AvatarStatusElement>,
+    tooltip: Option<AvatarTooltipProp>,
+    href: Option<String>,
+    #[serde(default)]
+    on_click: bool,
+}
+
+/// An Avatar's `size`: a named size or pixels.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum AvatarSizeProp {
+    Named(Astryx<AvatarSize>),
+    Pixels(f32),
+}
+
+/// An Avatar's `tooltip`: its text, or whether the name shows.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum AvatarTooltipProp {
+    Text(String),
+    Shown(bool),
+}
+
+/// The `AvatarStatusDot` element an Avatar's `status` holds.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AvatarStatusElement {
+    component: String,
+    #[serde(default)]
+    props: AvatarStatusDotProps,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct AvatarStatusDotProps {
+    #[serde(default)]
+    variant: Astryx<AvatarStatusDotVariant>,
+    label: Option<String>,
+    /// One component element, as a Popover's `content`.
+    icon: Option<Value>,
+}
+
+fn avatar(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    Ok(typed_avatar(props, id)?.into_any_element())
+}
+
+fn typed_avatar(props: &Map<String, Value>, id: ElementId) -> Result<Avatar, String> {
+    let p: AvatarProps = parse(props)?;
+    let status = match p.status {
+        Some(status) if status.component == "AvatarStatusDot" => {
+            let dot = status.props;
+            let icon = match &dot.icon {
+                Some(icon) => {
+                    let icon_id = ElementId::Name(format!("{id}-status-icon").into());
+                    let mut icon = Children {
+                        value: Some(icon),
+                        used: false,
+                    }
+                    .elements(&icon_id)
+                    .map_err(|e| format!("status icon: {e}"))?;
+                    match (icon.pop(), icon.is_empty()) {
+                        (Some(icon), true) => Some(icon),
+                        _ => return Err("status icon must be one component".into()),
+                    }
+                }
+                None => None,
+            };
+            Some(
+                AvatarStatusDot::new()
+                    .variant(dot.variant.0)
+                    .when_some(dot.label, AvatarStatusDot::label)
+                    .when_some(icon, AvatarStatusDot::icon),
+            )
+        }
+        Some(status) => {
+            return Err(format!(
+                "status `{}` has no GPUI equivalent (GPUI takes an AvatarStatusDot)",
+                status.component
+            ));
+        }
+        None => None,
+    };
+    Ok(Avatar::new(id)
+        .when_some(p.name, Avatar::name)
+        .when_some(p.alt, Avatar::alt)
+        .map(|avatar| match p.size {
+            Some(AvatarSizeProp::Named(size)) => avatar.size(size.0),
+            Some(AvatarSizeProp::Pixels(side)) => avatar.size_px(side),
+            None => avatar,
+        })
+        .shape(p.shape.0)
+        .when_some(status, Avatar::status)
+        .map(|avatar| match p.tooltip {
+            Some(AvatarTooltipProp::Text(text)) => avatar.tooltip(text),
+            Some(AvatarTooltipProp::Shown(shown)) => avatar.has_tooltip(shown),
+            None => avatar,
+        })
+        .when_some(p.href, Avatar::href)
+        .when(p.on_click, |avatar| avatar.on_click(|_, _, _| {})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct AvatarGroupProps {
+    size: Option<AvatarSizeProp>,
+    #[serde(default)]
+    shape: Astryx<AvatarShape>,
+}
+
+fn avatar_group(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: AvatarGroupProps = parse(props)?;
+    let mut group = AvatarGroup::new(id.clone())
+        .map(|group| match p.size {
+            Some(AvatarSizeProp::Named(size)) => group.size(size.0),
+            Some(AvatarSizeProp::Pixels(side)) => group.size_px(side),
+            None => group,
+        })
+        .shape(p.shape.0);
+    let faces = children.components()?;
+    let count = faces.len();
+    for (i, child) in faces.into_iter().enumerate() {
+        let child_id = ElementId::Name(format!("{id}-{i}").into());
+        match child.component {
+            "Avatar" if child.children.is_none() => {
+                let avatar =
+                    typed_avatar(child.props, child_id).map_err(|e| format!("Avatar: {e}"))?;
+                group = group.child(avatar);
+            }
+            "AvatarGroupOverflow" if i + 1 == count => {
+                let overflow = typed_avatar_group_overflow(child.props, child.children, child_id)
+                    .map_err(|e| format!("AvatarGroupOverflow: {e}"))?;
+                group = group.overflow(overflow);
+            }
+            other => {
+                return Err(format!(
+                    "a child must be an Avatar without children, or a last AvatarGroupOverflow, \
+                     got {other}"
+                ));
+            }
+        }
+    }
+    Ok(group.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct AvatarGroupOverflowProps {
+    count: usize,
+    #[serde(default)]
+    on_click: bool,
+}
+
+fn avatar_group_overflow(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    children.used = true;
+    Ok(typed_avatar_group_overflow(props, children.value, id)?.into_any_element())
+}
+
+fn typed_avatar_group_overflow(
+    props: &Map<String, Value>,
+    children: Option<&Value>,
+    id: ElementId,
+) -> Result<AvatarGroupOverflow, String> {
+    let p: AvatarGroupOverflowProps = parse(props)?;
+    let content = match children {
+        None => None,
+        Some(Value::String(text)) => Some(text.clone()),
+        Some(other) => return Err(format!("children must be text, got {other}")),
+    };
+    Ok(AvatarGroupOverflow::new(id, p.count)
+        .when_some(content, AvatarGroupOverflow::content)
+        .when(p.on_click, |overflow| overflow.on_click(|_, _, _| {})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct KbdProps {
     keys: String,
 }
@@ -261,32 +606,6 @@ fn kbd(
 ) -> Result<AnyElement, String> {
     let p: KbdProps = parse(props)?;
     Ok(Kbd::new(p.keys).into_any_element())
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct SpinnerProps {
-    #[serde(default)]
-    size: Astryx<SpinnerSize>,
-    #[serde(default)]
-    shade: Astryx<SpinnerShade>,
-    label: Option<String>,
-    #[serde(rename = "aria-label")]
-    aria_label: Option<String>,
-}
-
-fn spinner(
-    props: &Map<String, Value>,
-    _: &mut Children<'_>,
-    id: ElementId,
-) -> Result<AnyElement, String> {
-    let p: SpinnerProps = parse(props)?;
-    Ok(Spinner::new(id)
-        .size(p.size.0)
-        .shade(p.shade.0)
-        .when_some(p.label, Spinner::label)
-        .when_some(p.aria_label, Spinner::accessible_label)
-        .into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -311,6 +630,234 @@ fn card(
         .children(children.elements(&id)?)
         .when_some(p.width, |card, width| card.w(px(width)))
         .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SectionProps {
+    #[serde(default)]
+    variant: Astryx<SectionVariant>,
+    width: Option<f32>,
+    height: Option<f32>,
+    max_width: Option<f32>,
+    min_height: Option<f32>,
+    #[serde(default)]
+    dividers: Vec<Astryx<SectionDivider>>,
+    padding: Option<f32>,
+    padding_inline: Option<f32>,
+    padding_inline_start: Option<f32>,
+    padding_inline_end: Option<f32>,
+    padding_block: Option<f32>,
+    padding_block_start: Option<f32>,
+    padding_block_end: Option<f32>,
+}
+
+fn section(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SectionProps = parse(props)?;
+    Ok(Section::new()
+        .variant(p.variant.0)
+        .dividers(p.dividers.into_iter().map(|d| d.0))
+        .when_some(space_step("padding", p.padding)?, Section::padding)
+        .when_some(
+            space_step("paddingInline", p.padding_inline)?,
+            Section::padding_inline,
+        )
+        .when_some(
+            space_step("paddingInlineStart", p.padding_inline_start)?,
+            Section::padding_inline_start,
+        )
+        .when_some(
+            space_step("paddingInlineEnd", p.padding_inline_end)?,
+            Section::padding_inline_end,
+        )
+        .when_some(
+            space_step("paddingBlock", p.padding_block)?,
+            Section::padding_block,
+        )
+        .when_some(
+            space_step("paddingBlockStart", p.padding_block_start)?,
+            Section::padding_block_start,
+        )
+        .when_some(
+            space_step("paddingBlockEnd", p.padding_block_end)?,
+            Section::padding_block_end,
+        )
+        .when_some(p.width, |s, width| s.w(px(width)))
+        .when_some(p.height, |s, height| s.h(px(height)))
+        .when_some(p.max_width, |s, width| s.max_w(px(width)))
+        .when_some(p.min_height, |s, height| s.min_h(px(height)))
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+/// One element or a list of them, as a slot prop takes (a Toolbar's
+/// `startContent`).
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ElementProps {
+    One(ElementProp),
+    Many(Vec<ElementProp>),
+}
+
+impl ElementProps {
+    fn into_vec(self) -> Vec<ElementProp> {
+        match self {
+            Self::One(element) => vec![element],
+            Self::Many(elements) => elements,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ToolbarProps {
+    label: String,
+    start_content: Option<ElementProps>,
+    center_content: Option<ElementProps>,
+    end_content: Option<ElementProps>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    gap: Option<f32>,
+    orientation: Option<Astryx<Axis>>,
+    variant: Option<Astryx<SectionVariant>>,
+    #[serde(default)]
+    dividers: Vec<Astryx<SectionDivider>>,
+    style: Option<WidthStyle>,
+}
+
+#[derive(Clone, Copy)]
+enum Lane {
+    Start,
+    Center,
+    End,
+}
+
+/// A toolbar whose lanes a case fills.
+trait Lanes: Sized {
+    fn add(self, lane: Lane, child: impl IntoElement + 'static) -> Self;
+}
+
+impl Lanes for Toolbar {
+    fn add(self, lane: Lane, child: impl IntoElement + 'static) -> Self {
+        match lane {
+            Lane::Start => self.start(child),
+            Lane::Center => self.center(child),
+            Lane::End => self.end(child),
+        }
+    }
+}
+
+impl Lanes for TableSelectionToolbar {
+    fn add(self, lane: Lane, child: impl IntoElement + 'static) -> Self {
+        match lane {
+            Lane::Start => self.start(child),
+            Lane::Center => self.center(child),
+            Lane::End => unreachable!("the selection toolbar fills its end lane"),
+        }
+    }
+}
+
+/// Adds a slot's elements to a toolbar lane, a Button kept typed so the
+/// toolbar sees whether it is a ghost one (edge compensation).
+fn toolbar_lane<T: Lanes>(
+    mut toolbar: T,
+    lane: Lane,
+    elements: Option<ElementProps>,
+    parent: &ElementId,
+) -> Result<T, String> {
+    let name = match lane {
+        Lane::Start => "start",
+        Lane::Center => "center",
+        Lane::End => "end",
+    };
+    for (i, element) in elements
+        .map(ElementProps::into_vec)
+        .unwrap_or_default()
+        .into_iter()
+        .enumerate()
+    {
+        let id = ElementId::Name(format!("{parent}-{name}-{i}").into());
+        toolbar = if element.component == "Button" && element.children.is_none() {
+            toolbar.add(lane, typed_button(&element.props, id)?)
+        } else {
+            let built = node(
+                &element.component,
+                &element.props,
+                element.children.as_ref(),
+                id,
+            )?;
+            toolbar.add(lane, built)
+        };
+    }
+    Ok(toolbar)
+}
+
+fn toolbar(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ToolbarProps = parse(props)?;
+    let mut toolbar = Toolbar::new(id.clone(), p.label)
+        .size(p.size.0)
+        .when_some(p.orientation, |t, orientation| t.orientation(orientation.0))
+        .dividers(p.dividers.into_iter().map(|d| d.0))
+        .when_some(p.variant, |t, variant| t.variant(variant.0))
+        .when_some(space_step("gap", p.gap)?, Toolbar::gap)
+        .when_some(p.style, |t, style| t.w(px(style.width)));
+    toolbar = toolbar_lane(toolbar, Lane::Start, p.start_content, &id)?;
+    toolbar = toolbar_lane(toolbar, Lane::Center, p.center_content, &id)?;
+    toolbar = toolbar_lane(toolbar, Lane::End, p.end_content, &id)?;
+    Ok(toolbar.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableSelection {
+    selected_count: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableSelectionToolbarProps {
+    selection: TableSelection,
+    label: Option<String>,
+    clear_label: Option<String>,
+    /// Astryx's `renderSelectionLabel`, written as a template whose
+    /// `{count}` takes the count (the web harness does the same).
+    render_selection_label: Option<String>,
+    start_content: Option<ElementProps>,
+    center_content: Option<ElementProps>,
+    size: Option<Astryx<ElementSize>>,
+    variant: Option<Astryx<SectionVariant>>,
+    #[serde(default)]
+    dividers: Vec<Astryx<SectionDivider>>,
+    style: Option<WidthStyle>,
+}
+
+fn table_selection_toolbar(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TableSelectionToolbarProps = parse(props)?;
+    let mut toolbar = TableSelectionToolbar::new(id.clone(), p.selection.selected_count)
+        .when_some(p.label, TableSelectionToolbar::label)
+        .when_some(p.clear_label, TableSelectionToolbar::clear_label)
+        .when_some(p.render_selection_label, |t, template| {
+            t.selection_label(move |count| template.replace("{count}", &count.to_string()))
+        })
+        .when_some(p.size, |t, size| t.size(size.0))
+        .when_some(p.variant, |t, variant| t.variant(variant.0))
+        .dividers(p.dividers.into_iter().map(|d| d.0))
+        .when_some(p.style, |t, style| t.w(px(style.width)));
+    toolbar = toolbar_lane(toolbar, Lane::Start, p.start_content, &id)?;
+    toolbar = toolbar_lane(toolbar, Lane::Center, p.center_content, &id)?;
+    Ok(toolbar.into_any_element())
 }
 
 /// GPUI text is always its own box; Astryx draws the same with `block`.
@@ -339,6 +886,52 @@ fn text(
     Ok(Text::new(children.text()?)
         .role(p.role.0)
         .when_some(p.color, |text, color| text.color(color.0))
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct LinkProps {
+    label: Option<String>,
+    href: Option<String>,
+    #[serde(default)]
+    has_underline: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_external_link: bool,
+    new_tab_label: Option<String>,
+    /// Whether the case passes a click handler.
+    #[serde(default)]
+    on_click: bool,
+    tooltip: Option<String>,
+    #[serde(default)]
+    is_standalone: bool,
+    #[serde(default, rename = "type")]
+    role: Astryx<TextRole>,
+    weight: Option<Astryx<TextWeight>>,
+    color: Option<Astryx<TextColor>>,
+}
+
+fn link(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: LinkProps = parse(props)?;
+    Ok(Link::new(id, children.text()?)
+        .when_some(p.label, Link::label)
+        .when_some(p.href, Link::href)
+        .underline(p.has_underline)
+        .disabled(p.is_disabled)
+        .external(p.is_external_link)
+        .when_some(p.new_tab_label, Link::new_tab_label)
+        .when(p.on_click, |link| link.on_click(|_, _, _| {}))
+        .when_some(p.tooltip, Link::tooltip)
+        .standalone(p.is_standalone)
+        .role(p.role.0)
+        .when_some(p.weight, |link, weight| link.weight(weight.0))
+        .when_some(p.color, |link, color| link.color(color.0))
         .into_any_element())
 }
 
@@ -453,7 +1046,7 @@ struct ProgressBarProps {
     marks: Vec<ProgressBarMarkProps>,
 }
 
-/// One of a ProgressBar's `marks`.
+/// An Astryx `ProgressBarMark`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProgressBarMarkProps {
@@ -467,17 +1060,18 @@ fn progress_bar(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: ProgressBarProps = parse(props)?;
-    Ok(ProgressBar::new(id, p.label)
+    let bar = p
+        .marks
+        .into_iter()
+        .fold(ProgressBar::new(id, p.label), |bar, mark| {
+            bar.mark(mark.value, mark.label)
+        });
+    Ok(bar
         .variant(p.variant.0)
         .value_label(p.has_value_label)
         .indeterminate(p.is_indeterminate)
         .disabled(p.is_disabled)
         .label_hidden(p.is_label_hidden)
-        .marks(
-            p.marks
-                .into_iter()
-                .map(|mark| ProgressBarMark::new(mark.value, mark.label)),
-        )
         .when_some(p.value, ProgressBar::value)
         .when_some(p.max, ProgressBar::max)
         .into_any_element())
@@ -513,6 +1107,408 @@ impl StatusProps {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct StatusDotProps {
+    variant: Astryx<StatusDotVariant>,
+    label: String,
+    #[serde(default)]
+    is_pulsing: bool,
+    tooltip: Option<String>,
+    /// One component element, as a Popover's `content`.
+    icon: Option<Value>,
+}
+
+fn status_dot(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: StatusDotProps = parse(props)?;
+    let icon = match &p.icon {
+        Some(icon) => {
+            let icon_id = ElementId::Name(format!("{id}-icon").into());
+            let mut icon = Children {
+                value: Some(icon),
+                used: false,
+            }
+            .elements(&icon_id)
+            .map_err(|e| format!("icon: {e}"))?;
+            match (icon.pop(), icon.is_empty()) {
+                (Some(icon), true) => Some(icon),
+                _ => return Err("icon must be one component".into()),
+            }
+        }
+        None => None,
+    };
+    Ok(StatusDot::new(id, p.variant.0, p.label)
+        .pulsing(p.is_pulsing)
+        .when_some(p.tooltip, StatusDot::tooltip)
+        .when_some(icon, StatusDot::icon)
+        .into_any_element())
+}
+
+/// A CSS length as Astryx takes one: a number of pixels or a CSS string.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CssLength {
+    Pixels(f32),
+    Css(String),
+}
+
+impl CssLength {
+    fn length(self, rem: f32) -> Result<gpui_astryx::Length, String> {
+        let css = match self {
+            Self::Pixels(pixels) => return Ok(px(pixels).into()),
+            Self::Css(css) => css,
+        };
+        let number = |unit: &str| css.strip_suffix(unit)?.trim().parse::<f32>().ok();
+        if let Some(percent) = number("%") {
+            Ok(gpui_astryx::relative(percent / 100.0).into())
+        } else if let Some(pixels) = number("px") {
+            Ok(px(pixels).into())
+        } else if let Some(rems) = number("rem") {
+            Ok(px(rems * rem).into())
+        } else {
+            Err(format!("length `{css}` has no GPUI equivalent"))
+        }
+    }
+}
+
+/// Astryx's radius scale takes numbers as well as names.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SkeletonRadiusProp {
+    Step(u8),
+    Name(Astryx<SkeletonRadius>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SkeletonProps {
+    width: Option<CssLength>,
+    height: Option<CssLength>,
+    radius: Option<SkeletonRadiusProp>,
+    #[serde(default)]
+    index: u32,
+}
+
+fn skeleton(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SkeletonProps = parse(props)?;
+    let radius = match p.radius {
+        Some(SkeletonRadiusProp::Step(step)) => {
+            let name = step.to_string();
+            SkeletonRadius::from_astryx_name(&name)
+                .ok_or_else(|| format!("radius `{step}` has no GPUI equivalent"))?
+        }
+        Some(SkeletonRadiusProp::Name(name)) => name.0,
+        None => SkeletonRadius::default(),
+    };
+    // A rem is the root font size, which Astryx leaves at the browser's.
+    let rem = 16.0;
+    let width = p.width.map(|w| w.length(rem)).transpose()?;
+    let height = p.height.map(|h| h.length(rem)).transpose()?;
+    Ok(Skeleton::new(id)
+        .when_some(width, Skeleton::width)
+        .when_some(height, Skeleton::height)
+        .radius(radius)
+        .index(p.index)
+        .into_any_element())
+}
+
+/// A step of the spacing scale, which Astryx's props take as a number.
+struct Step(SpacingStep);
+
+impl<'de> Deserialize<'de> for Step {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let step = f32::deserialize(deserializer)?;
+        SpacingStep::from_astryx_name(&step.to_string())
+            .map(Self)
+            .ok_or_else(|| D::Error::custom(format!("{step}: not a step of the spacing scale")))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct StackProps {
+    direction: Option<Astryx<Axis>>,
+    gap: Option<Step>,
+    padding: Option<Step>,
+    padding_inline: Option<Step>,
+    padding_inline_start: Option<Step>,
+    padding_inline_end: Option<Step>,
+    padding_block: Option<Step>,
+    padding_block_start: Option<Step>,
+    padding_block_end: Option<Step>,
+    #[serde(default)]
+    is_scrollable: bool,
+    width: Option<CssLength>,
+    height: Option<CssLength>,
+    max_width: Option<CssLength>,
+    min_height: Option<CssLength>,
+    h_align: Option<Astryx<StackAlign>>,
+    v_align: Option<Astryx<StackAlign>>,
+    justify: Option<Astryx<StackAlign>>,
+    align: Option<Astryx<StackAlign>>,
+    wrap: Option<Astryx<StackWrap>>,
+}
+
+fn stack(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: StackProps = parse(props)?;
+    // A rem is the root font size, which Astryx leaves at the browser's.
+    let rem = 16.0;
+    let length = |l: Option<CssLength>| l.map(|l| l.length(rem)).transpose();
+    let (width, height) = (length(p.width)?, length(p.height)?);
+    let (max_width, min_height) = (length(p.max_width)?, length(p.min_height)?);
+    Ok(Stack::new()
+        .direction(p.direction.map_or(Axis::Vertical, |d| d.0))
+        .when_some(p.gap, |s, g| s.gap(g.0))
+        .when_some(p.padding, |s, g| s.padding(g.0))
+        .when_some(p.padding_inline, |s, g| s.padding_inline(g.0))
+        .when_some(p.padding_inline_start, |s, g| s.padding_inline_start(g.0))
+        .when_some(p.padding_inline_end, |s, g| s.padding_inline_end(g.0))
+        .when_some(p.padding_block, |s, g| s.padding_block(g.0))
+        .when_some(p.padding_block_start, |s, g| s.padding_block_start(g.0))
+        .when_some(p.padding_block_end, |s, g| s.padding_block_end(g.0))
+        .when(p.is_scrollable, |s| s.scrollable(id.clone()))
+        .when_some(width, |s, w| s.w(w))
+        .when_some(height, |s, h| s.h(h))
+        .when_some(max_width, |s, w| s.max_w(w))
+        .when_some(min_height, |s, h| s.min_h(h))
+        .when_some(p.h_align, |s, a| s.h_align(a.0))
+        .when_some(p.v_align, |s, a| s.v_align(a.0))
+        .when_some(p.justify, |s, a| s.justify(a.0))
+        .when_some(p.align, |s, a| s.align(a.0))
+        .when_some(p.wrap, |s, w| s.wrap(w.0))
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+/// `HStack` and `VStack`: a [`Stack`] with its direction fixed; their other
+/// props reach the same `Stack` setters.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DirectedStackProps {
+    gap: Option<Step>,
+    padding: Option<Step>,
+    h_align: Option<Astryx<StackAlign>>,
+    v_align: Option<Astryx<StackAlign>>,
+    justify: Option<Astryx<StackAlign>>,
+    align: Option<Astryx<StackAlign>>,
+}
+
+fn directed_stack(
+    stack: Stack,
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: &ElementId,
+) -> Result<AnyElement, String> {
+    let p: DirectedStackProps = parse(props)?;
+    Ok(stack
+        .when_some(p.gap, |s, g| s.gap(g.0))
+        .when_some(p.padding, |s, g| s.padding(g.0))
+        .when_some(p.h_align, |s, a| s.h_align(a.0))
+        .when_some(p.v_align, |s, a| s.v_align(a.0))
+        .when_some(p.justify, |s, a| s.justify(a.0))
+        .when_some(p.align, |s, a| s.align(a.0))
+        .children(children.elements(id)?)
+        .into_any_element())
+}
+
+fn h_stack(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    directed_stack(HStack::new(), props, children, &id)
+}
+
+fn v_stack(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    directed_stack(VStack::new(), props, children, &id)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct StackItemProps {
+    #[serde(default)]
+    size: Astryx<StackItemSize>,
+    #[serde(default)]
+    is_scrollable: bool,
+    cross_align_self: Option<Astryx<StackAlign>>,
+}
+
+fn stack_item(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: StackItemProps = parse(props)?;
+    Ok(StackItem::new()
+        .size(p.size.0)
+        .when(p.is_scrollable, |s| s.scrollable(id.clone()))
+        .when_some(p.cross_align_self, |s, a| s.cross_align_self(a.0))
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CollapsibleProps {
+    trigger: String,
+    default_is_open: Option<bool>,
+    is_open: Option<bool>,
+    #[serde(default)]
+    is_disabled: bool,
+    chevron_position: Option<Astryx<CollapsibleChevronPosition>>,
+    value: Option<String>,
+    style: Option<WidthStyle>,
+}
+
+fn typed_collapsible(
+    props: &Map<String, Value>,
+    children: Option<&Value>,
+    id: ElementId,
+) -> Result<(Collapsible, Option<f32>), String> {
+    let p: CollapsibleProps = parse(props)?;
+    let content = Children {
+        value: children,
+        used: false,
+    }
+    .elements(&id)?;
+    let item = Collapsible::new(id, p.trigger)
+        .when_some(p.default_is_open, Collapsible::default_open)
+        .when_some(p.is_open, Collapsible::open)
+        .disabled(p.is_disabled)
+        .when_some(p.chevron_position, |c, position| {
+            c.chevron_position(position.0)
+        })
+        .when_some(p.value, Collapsible::value)
+        .children(content);
+    Ok((item, p.style.map(|s| s.width)))
+}
+
+/// A width a case gives a full-width component, as a page's column would.
+fn sized(element: impl IntoElement, width: Option<f32>) -> AnyElement {
+    match width {
+        Some(width) => div().w(px(width)).child(element).into_any_element(),
+        None => element.into_any_element(),
+    }
+}
+
+fn collapsible(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    children.used = true;
+    let (item, width) = typed_collapsible(props, children.value, id)?;
+    Ok(sized(item, width))
+}
+
+/// Astryx takes one value or a list.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum OneOrMany {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl OneOrMany {
+    fn values(self) -> Vec<String> {
+        match self {
+            Self::One(value) if value.is_empty() => Vec::new(),
+            Self::One(value) => vec![value],
+            Self::Many(values) => values,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CollapsibleGroupProps {
+    #[serde(rename = "type", default)]
+    kind: Astryx<CollapsibleGroupType>,
+    default_value: Option<OneOrMany>,
+    value: Option<OneOrMany>,
+    #[serde(default)]
+    has_dividers: bool,
+    density: Option<Astryx<CollapsibleDensity>>,
+    chevron_position: Option<Astryx<CollapsibleChevronPosition>>,
+    style: Option<WidthStyle>,
+}
+
+fn collapsible_group(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CollapsibleGroupProps = parse(props)?;
+    if p.style.is_some() && !p.has_dividers {
+        return Err("a group without dividers renders no element to style; size the case".into());
+    }
+    let mut group = CollapsibleGroup::new(id.clone())
+        .kind(p.kind.0)
+        .when_some(p.default_value, |g, v| g.default_value(v.values()))
+        .when_some(p.value, |g, v| g.value(v.values()))
+        .dividers(p.has_dividers)
+        .when_some(p.density, |g, d| g.density(d.0))
+        .when_some(p.chevron_position, |g, c| g.chevron_position(c.0));
+    for (i, child) in children.components()?.into_iter().enumerate() {
+        if child.component != "Collapsible" {
+            return Err(format!(
+                "a child must be a Collapsible, got {}",
+                child.component
+            ));
+        }
+        let child_id = ElementId::Name(format!("{id}-{i}").into());
+        let (item, width) = typed_collapsible(child.props, child.children, child_id)
+            .map_err(|e| format!("Collapsible: {e}"))?;
+        if width.is_some() {
+            return Err("size the group, not its items".into());
+        }
+        group = group.child(item);
+    }
+    Ok(sized(group, p.style.map(|s| s.width)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SpinnerProps {
+    #[serde(default)]
+    size: Astryx<SpinnerSize>,
+    #[serde(default)]
+    shade: Astryx<SpinnerShade>,
+    label: Option<String>,
+    #[serde(rename = "aria-label")]
+    aria_label: Option<String>,
+}
+
+fn spinner(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SpinnerProps = parse(props)?;
+    Ok(Spinner::new(id)
+        .size(p.size.0)
+        .shade(p.shade.0)
+        .when_some(p.label, Spinner::label)
+        .when_some(p.aria_label, Spinner::aria_label)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct TextInputProps {
     label: String,
     value: String,
@@ -534,12 +1530,18 @@ struct TextInputProps {
     is_required: bool,
     #[serde(default)]
     is_label_hidden: bool,
-    label_tooltip: Option<String>,
-    start_icon: Option<ElementProp>,
+    enter_key_hint: Option<Astryx<EnterKeyHint>>,
+    auto_capitalize: Option<Astryx<AutoCapitalize>>,
+    has_auto_correct: Option<bool>,
     #[serde(default)]
-    has_clear: bool,
+    has_auto_focus: bool,
+    start_icon: Option<String>,
     #[serde(default)]
     is_loading: bool,
+    #[serde(default)]
+    has_clear: bool,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    disabled_message: Option<String>,
 }
 
 fn text_input(
@@ -548,12 +1550,8 @@ fn text_input(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: TextInputProps = parse(props)?;
-    let start_icon = p.start_icon.map(|e| e.build(&id, "start")).transpose()?;
     Ok(TextInput::new(id, p.label)
         .value(p.value)
-        .clear_button(p.has_clear)
-        .loading(p.is_loading)
-        .when_some(start_icon, TextInput::start_icon)
         .masked(p.kind == InputType::Password)
         .size(p.size.0)
         .disabled(p.is_disabled)
@@ -561,11 +1559,153 @@ fn text_input(
         .optional(p.is_optional)
         .required(p.is_required)
         .label_hidden(p.is_label_hidden)
+        .autofocus(p.has_auto_focus)
+        .when_some(p.enter_key_hint, |input, hint| input.enter_key_hint(hint.0))
+        .when_some(p.auto_capitalize, |input, capitalize| {
+            input.auto_capitalize(capitalize.0)
+        })
+        .when_some(p.has_auto_correct, TextInput::auto_correct)
         .when_some(p.placeholder, TextInput::placeholder)
         .when_some(p.description, TextInput::description)
         .when_some(p.width, |input, width| input.width(px(width)))
         .when_some(p.status, |input, status| input.status(status.status()))
-        .when_some(p.label_tooltip, TextInput::label_tooltip)
+        .when_some(p.start_icon, |input, name| input.start_icon_named(&name))
+        .loading(p.is_loading)
+        .has_clear(p.has_clear)
+        .when_some(p.status_variant, |input, v| input.status_variant(v.0))
+        .when_some(p.disabled_message, TextInput::disabled_message)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct NumberInputProps {
+    label: String,
+    value: Option<f64>,
+    placeholder: Option<String>,
+    description: Option<String>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    status: Option<StatusProps>,
+    width: Option<f32>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_read_only: bool,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+    #[serde(default)]
+    has_auto_focus: bool,
+    start_icon: Option<String>,
+    #[serde(default)]
+    has_clear: bool,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    disabled_message: Option<String>,
+    min: Option<f64>,
+    max: Option<f64>,
+    step: Option<f64>,
+    #[serde(default)]
+    is_integer_only: bool,
+    #[serde(default)]
+    has_number_steppers: bool,
+    units: Option<String>,
+    is_wheel_enabled: Option<bool>,
+    entry_error_behavior: Option<Astryx<EntryErrorBehavior>>,
+    /// A handler, which the harness passes as a no-op for `true`: a held
+    /// stepper commits through it when the pointer is released.
+    #[serde(default)]
+    on_change: bool,
+}
+
+fn number_input(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: NumberInputProps = parse(props)?;
+    Ok(NumberInput::new(id, p.label)
+        .value(p.value)
+        .size(p.size.0)
+        .disabled(p.is_disabled)
+        .read_only(p.is_read_only)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .label_hidden(p.is_label_hidden)
+        .autofocus(p.has_auto_focus)
+        .when_some(p.placeholder, NumberInput::placeholder)
+        .when_some(p.description, NumberInput::description)
+        .when_some(p.width, |input, width| input.width(px(width)))
+        .when_some(p.status, |input, status| input.status(status.status()))
+        .when_some(p.start_icon, |input, name| input.start_icon_named(&name))
+        .has_clear(p.has_clear)
+        .when_some(p.status_variant, |input, v| input.status_variant(v.0))
+        .when_some(p.disabled_message, NumberInput::disabled_message)
+        .min(p.min)
+        .max(p.max)
+        .step(p.step)
+        .integer_only(p.is_integer_only)
+        .has_number_steppers(p.has_number_steppers)
+        .when_some(p.units, NumberInput::units)
+        .when_some(p.is_wheel_enabled, NumberInput::wheel_enabled)
+        .when_some(p.entry_error_behavior, |input, b| {
+            input.entry_error_behavior(b.0)
+        })
+        .when(p.on_change, |input| input.on_change(|_, _, _| {}))
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct PaginationProps {
+    page: usize,
+    /// A handler, which the harness passes as a no-op for `true`.
+    #[serde(default)]
+    on_change: bool,
+    total_items: Option<usize>,
+    total_pages: Option<usize>,
+    #[serde(default)]
+    has_more: bool,
+    page_size: Option<usize>,
+    #[serde(default)]
+    page_size_options: Vec<usize>,
+    #[serde(default)]
+    variant: Astryx<PaginationVariant>,
+    page_label: Option<String>,
+    has_first_last: Option<bool>,
+    step: Option<usize>,
+    sibling_count: Option<usize>,
+    #[serde(default)]
+    size: Astryx<PaginationSize>,
+    #[serde(default)]
+    is_disabled: bool,
+    label: Option<String>,
+}
+
+fn pagination(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: PaginationProps = parse(props)?;
+    Ok(Pagination::new(id, p.page)
+        .when(p.on_change, |this| this.on_change(|_, _, _| {}))
+        .when_some(p.total_items, Pagination::total_items)
+        .when_some(p.total_pages, Pagination::total_pages)
+        .has_more(p.has_more)
+        .when_some(p.page_size, Pagination::page_size)
+        .page_size_options(p.page_size_options)
+        .variant(p.variant.0)
+        .when_some(p.page_label, Pagination::page_label)
+        .when_some(p.has_first_last, Pagination::has_first_last)
+        .when_some(p.step, Pagination::step)
+        .when_some(p.sibling_count, Pagination::sibling_count)
+        .size(p.size.0)
+        .disabled(p.is_disabled)
+        .when_some(p.label, Pagination::label)
         .into_any_element())
 }
 
@@ -592,10 +1732,16 @@ struct TextAreaProps {
     is_required: bool,
     #[serde(default)]
     is_label_hidden: bool,
-    label_tooltip: Option<String>,
-    start_icon: Option<ElementProp>,
+    enter_key_hint: Option<Astryx<EnterKeyHint>>,
+    auto_capitalize: Option<Astryx<AutoCapitalize>>,
+    has_auto_correct: Option<bool>,
+    #[serde(default)]
+    has_auto_focus: bool,
+    start_icon: Option<String>,
     #[serde(default)]
     is_loading: bool,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    disabled_message: Option<String>,
 }
 
 fn text_area(
@@ -604,24 +1750,30 @@ fn text_area(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: TextAreaProps = parse(props)?;
-    let start_icon = p.start_icon.map(|e| e.build(&id, "start")).transpose()?;
     Ok(TextArea::new(id, p.label)
         .value(p.value)
-        .loading(p.is_loading)
-        .when_some(start_icon, TextArea::start_icon)
         .size(p.size.0)
         .disabled(p.is_disabled)
         .read_only(p.is_read_only)
         .optional(p.is_optional)
         .required(p.is_required)
         .label_hidden(p.is_label_hidden)
+        .autofocus(p.has_auto_focus)
+        .when_some(p.enter_key_hint, |area, hint| area.enter_key_hint(hint.0))
+        .when_some(p.auto_capitalize, |area, capitalize| {
+            area.auto_capitalize(capitalize.0)
+        })
+        .when_some(p.has_auto_correct, TextArea::auto_correct)
         .when_some(p.rows, TextArea::rows)
         .when_some(p.max_length, TextArea::max_length)
         .when_some(p.placeholder, TextArea::placeholder)
         .when_some(p.description, TextArea::description)
         .when_some(p.width, |area, width| area.width(px(width)))
         .when_some(p.status, |area, status| area.status(status.status()))
-        .when_some(p.label_tooltip, TextArea::label_tooltip)
+        .when_some(p.start_icon, |area, name| area.start_icon_named(&name))
+        .loading(p.is_loading)
+        .when_some(p.status_variant, |area, v| area.status_variant(v.0))
+        .when_some(p.disabled_message, TextArea::disabled_message)
         .into_any_element())
 }
 
@@ -754,6 +1906,8 @@ struct TabListProps {
     has_divider: bool,
     #[serde(default)]
     overflow: Astryx<TabListOverflow>,
+    #[serde(default)]
+    is_full_bleed: bool,
 }
 
 #[derive(Deserialize)]
@@ -767,27 +1921,60 @@ struct TabProps {
     aria_disabled: bool,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TabMenuProps {
+    label: String,
+    options: Vec<TabMenuOptionProps>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TabMenuOptionProps {
+    value: String,
+    label: String,
+    icon: Option<IconProp>,
+}
+
 fn tab_list(
     props: &Map<String, Value>,
     children: &mut Children<'_>,
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: TabListProps = parse(props)?;
-    let mut list = TabList::new(id)
+    let mut list = TabList::new(id.clone())
         .value(p.value)
         .size(p.size.0)
         .layout(p.layout.0)
         .divider(p.has_divider)
-        .overflow(p.overflow.0);
-    for child in children.components()? {
-        if child.component != "Tab" {
-            return Err(format!("a child must be a Tab, got {}", child.component));
-        }
+        .overflow(p.overflow.0)
+        .full_bleed(p.is_full_bleed);
+    for (n, child) in children.components()?.into_iter().enumerate() {
         if child.children.is_some() {
-            return Err("Tab does not take children".into());
+            return Err(format!("{} does not take children", child.component));
         }
-        let tab: TabProps = parse(child.props).map_err(|e| format!("Tab: {e}"))?;
-        list = list.tab(Tab::new(tab.value, tab.label).disabled(tab.aria_disabled));
+        match child.component {
+            "Tab" => {
+                let tab: TabProps = parse(child.props).map_err(|e| format!("Tab: {e}"))?;
+                list = list.tab(Tab::new(tab.value, tab.label).disabled(tab.aria_disabled));
+            }
+            "TabMenu" => {
+                let menu: TabMenuProps = parse(child.props).map_err(|e| format!("TabMenu: {e}"))?;
+                let mut options = Vec::new();
+                for (k, option) in menu.options.into_iter().enumerate() {
+                    let entry = TabMenuOption::new(option.value, option.label);
+                    options.push(match option.icon {
+                        Some(IconProp::Name(name)) => entry.icon_named(&name),
+                        Some(IconProp::Element(el)) => {
+                            entry.icon(el.build(&id, &format!("menu-{n}-icon-{k}"))?)
+                        }
+                        None => entry,
+                    });
+                }
+                list = list.menu(TabMenu::new(menu.label).options(options));
+            }
+            other => return Err(format!("a child must be a Tab or a TabMenu, got {other}")),
+        }
     }
     Ok(list.into_any_element())
 }
@@ -805,7 +1992,17 @@ struct ListProps {
     #[serde(default)]
     list_style: Astryx<ListStyle>,
     start: Option<i64>,
+    reorderable: Option<ReorderableProp>,
     style: Option<WidthStyle>,
+}
+
+/// Astryx's `createReorderable` object, written as the keys of the rows it
+/// keeps in place (`isReorderable`); it reports nothing.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ReorderableProp {
+    #[serde(default)]
+    fixed_keys: Vec<String>,
 }
 
 /// A component that fills its parent (a List, a Banner), which a case
@@ -830,6 +2027,7 @@ struct ListItemProps {
     is_disabled: bool,
     #[serde(default)]
     is_selected: bool,
+    item_key: Option<String>,
 }
 
 fn list(
@@ -846,6 +2044,13 @@ fn list(
         .list_style(p.list_style.0)
         .when_some(p.start, List::start)
         .when_some(header, List::header)
+        .when_some(p.reorderable, |list, reorderable| {
+            let fixed = reorderable.fixed_keys;
+            list.reorderable(
+                Reorderable::new(|_, _, _| {})
+                    .is_reorderable(move |key| !fixed.iter().any(|f| f == key)),
+            )
+        })
         .when_some(p.style, |list, style| list.w(px(style.width)));
     for (i, child) in children.components()?.into_iter().enumerate() {
         if child.component != "ListItem" {
@@ -874,6 +2079,7 @@ fn list(
                 .selected(item.is_selected)
                 .when_some(item.description, ListItem::description)
                 .when_some(item.href, ListItem::href)
+                .when_some(item.item_key, ListItem::item_key)
                 .when_some(start, ListItem::start_content)
                 .when_some(end, ListItem::end_content),
         );
@@ -883,7 +2089,7 @@ fn list(
 /// Astryx's `collapsible`: on or off, or a `CollapsibleConfig`.
 #[derive(Deserialize)]
 #[serde(untagged)]
-enum Collapsible {
+enum BannerCollapsible {
     Enabled(bool),
     Config(CollapsibleConfig),
 }
@@ -910,16 +2116,8 @@ struct BannerProps {
     container: Astryx<BannerContainer>,
     #[serde(default)]
     elevation: Astryx<Elevation>,
-    collapsible: Option<Collapsible>,
-    role: Option<BannerRole>,
+    collapsible: Option<BannerCollapsible>,
     style: Option<WidthStyle>,
-}
-
-/// The one `role` Banner documents a meaning for.
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum BannerRole {
-    Alert,
 }
 
 fn banner(
@@ -928,12 +2126,13 @@ fn banner(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: BannerProps = parse(props)?;
-    let (collapsible, open) = match p.collapsible {
-        None | Some(Collapsible::Enabled(true)) => (true, false),
-        Some(Collapsible::Enabled(false)) => (false, true),
-        Some(Collapsible::Config(config)) => (
+    let (collapsible, open, default_open) = match p.collapsible {
+        None | Some(BannerCollapsible::Enabled(true)) => (true, None, false),
+        Some(BannerCollapsible::Enabled(false)) => (false, None, false),
+        Some(BannerCollapsible::Config(config)) => (
             true,
-            config.is_open.or(config.default_is_open).unwrap_or(false),
+            config.is_open,
+            config.default_is_open.unwrap_or(false),
         ),
     };
     let icon = p.icon.map(|e| e.build(&id, "icon")).transpose()?;
@@ -953,8 +2152,8 @@ fn banner(
         .container(p.container.0)
         .elevation(p.elevation.0)
         .collapsible(collapsible)
-        .open(open)
-        .alert(matches!(p.role, Some(BannerRole::Alert)))
+        .default_open(default_open)
+        .when_some(open, Banner::open)
         .when_some(p.description, Banner::description)
         .when_some(p.dismiss_label, Banner::dismiss_label)
         .when_some(icon, Banner::icon)
@@ -975,6 +2174,8 @@ struct PopoverProps {
     alignment: Astryx<PopoverAlignment>,
     is_open: Option<bool>,
     width: Option<f32>,
+    has_close_button: Option<bool>,
+    close_button_label: Option<String>,
 }
 
 fn popover(
@@ -983,16 +2184,6 @@ fn popover(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: PopoverProps = parse(props)?;
-    let beside = matches!(
-        p.placement.0,
-        PopoverPlacement::Start | PopoverPlacement::End
-    );
-    if beside && p.alignment.0 != PopoverAlignment::Center {
-        return Err(format!(
-            "alignment `{}` beside the trigger has no GPUI equivalent (GPUI centers it)",
-            p.alignment.0.astryx_name()
-        ));
-    }
     let mut trigger = children.elements(&id)?;
     let trigger = match (trigger.pop(), trigger.is_empty()) {
         (Some(trigger), true) => trigger,
@@ -1015,32 +2206,813 @@ fn popover(
         .alignment(p.alignment.0)
         .when_some(p.is_open, Popover::open)
         .when_some(p.width, |popover, width| popover.width(px(width)))
+        .when_some(p.has_close_button, Popover::has_close_button)
+        .when_some(p.close_button_label, Popover::close_button_label)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DialogProps {
+    is_open: Option<bool>,
+    /// Astryx requires a handler; the harness passes a no-op for `true`.
+    on_open_change: Option<bool>,
+    width: Option<f32>,
+    max_height: Option<f32>,
+    #[serde(default)]
+    variant: Astryx<DialogVariant>,
+    #[serde(default)]
+    purpose: Astryx<DialogPurpose>,
+    padding: Option<f32>,
+    position: Option<DialogPositionProp>,
+    #[serde(default)]
+    is_inline: bool,
+}
+
+/// Astryx's `DialogPosition`, in pixels.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DialogPositionProp {
+    top: Option<f32>,
+    bottom: Option<f32>,
+    start: Option<f32>,
+    end: Option<f32>,
+}
+
+fn dialog(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: DialogProps = parse(props)?;
+    Ok(Dialog::new(id.clone())
+        .open(p.is_open.unwrap_or(false))
+        .when(p.on_open_change == Some(true), |dialog| {
+            dialog.on_open_change(|_, _, _| {})
+        })
+        .variant(p.variant.0)
+        .purpose(p.purpose.0)
+        .when_some(p.width, |dialog, width| dialog.width(px(width)))
+        .when_some(p.max_height, |dialog, height| dialog.max_height(px(height)))
+        .when_some(space_step("padding", p.padding)?, Dialog::padding)
+        .when_some(p.position, |dialog, p| {
+            dialog.position(DialogPosition {
+                top: p.top.map(px),
+                bottom: p.bottom.map(px),
+                start: p.start.map(px),
+                end: p.end.map(px),
+            })
+        })
+        .inline(p.is_inline)
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DialogHeaderProps {
+    title: String,
+    subtitle: Option<String>,
+    /// The harness passes a no-op handler for `true`: the close button
+    /// shows.
+    on_open_change: Option<bool>,
+    has_divider: Option<bool>,
+}
+
+fn dialog_header(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    Ok(typed_dialog_header(props, id)?.into_any_element())
+}
+
+fn typed_dialog_header(props: &Map<String, Value>, id: ElementId) -> Result<DialogHeader, String> {
+    let p: DialogHeaderProps = parse(props)?;
+    Ok(DialogHeader::new(id, p.title)
+        .when_some(p.subtitle, DialogHeader::subtitle)
+        .when(p.on_open_change == Some(true), |header| {
+            header.on_open_change(|_, _, _| {})
+        })
+        .when_some(p.has_divider, DialogHeader::has_divider))
+}
+
+/// A prop given as a step of Astryx's spacing scale (`SpacingStep`, a
+/// Layout's or a Dialog's `padding`), in pixels in the theme the case
+/// renders in.
+fn space_step(name: &str, step: Option<f32>) -> Result<Option<f32>, String> {
+    let Some(step) = step else { return Ok(None) };
+    let size: fn(&SpaceTokens) -> f32 = match step {
+        0.0 => |s| s.s0,
+        0.5 => |s| s.s0_5,
+        1.0 => |s| s.s1,
+        1.5 => |s| s.s1_5,
+        2.0 => |s| s.s2,
+        3.0 => |s| s.s3,
+        4.0 => |s| s.s4,
+        5.0 => |s| s.s5,
+        6.0 => |s| s.s6,
+        8.0 => |s| s.s8,
+        10.0 => |s| s.s10,
+        _ => return Err(format!("{name} {step}: not a step of the spacing scale")),
+    };
+    Ok(Some(SPACING.with(Cell::get).map_or(0.0, size)))
+}
+
+/// A Layout header or footer slot, kept typed so the Layout sees the
+/// divider it asks for.
+fn layout_edge(prop: &ElementProp, parent: &ElementId, name: &str) -> Result<LayoutEdge, String> {
+    let id = ElementId::Name(format!("{parent}-{name}").into());
+    let mut children = Children {
+        value: prop.children.as_ref(),
+        used: false,
+    };
+    let edge = match prop.component.as_str() {
+        "LayoutHeader" => LayoutEdge::Header(typed_layout_header(&prop.props, &mut children, &id)?),
+        "LayoutFooter" => LayoutEdge::Footer(typed_layout_footer(&prop.props, &mut children, &id)?),
+        "DialogHeader" => LayoutEdge::Dialog(typed_dialog_header(&prop.props, id)?),
+        _ => return prop.build(parent, name).map(LayoutEdge::Other),
+    };
+    if children.value.is_some() && !children.used {
+        return Err(format!("{} does not take children", prop.component));
+    }
+    Ok(edge)
+}
+
+enum LayoutEdge {
+    Header(LayoutHeader),
+    Footer(LayoutFooter),
+    Dialog(DialogHeader),
+    Other(AnyElement),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct LayoutProps {
+    header: Option<ElementProp>,
+    start: Option<ElementProp>,
+    content: Option<ElementProp>,
+    end: Option<ElementProp>,
+    footer: Option<ElementProp>,
+    height: Option<Astryx<LayoutHeight>>,
+    content_width: Option<f32>,
+    default_has_dividers: Option<bool>,
+    padding: Option<f32>,
+    /// A Layout fills its container's height, not its width: a case gives
+    /// it a width as a page would.
+    style: Option<DividerStyle>,
+}
+
+fn layout(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: LayoutProps = parse(props)?;
+    let mut layout = Layout::new()
+        .when_some(p.height, |layout, height| layout.height(height.0))
+        .when_some(p.content_width, |layout, width| {
+            layout.content_width(px(width))
+        })
+        .when_some(p.default_has_dividers, Layout::default_has_dividers)
+        .when_some(space_step("padding", p.padding)?, Layout::padding)
+        .when_some(p.style.as_ref().and_then(|s| s.width), |layout, width| {
+            layout.w(px(width))
+        })
+        .when_some(p.style.as_ref().and_then(|s| s.height), |layout, height| {
+            layout.h(px(height))
+        })
+        .children(children.elements(&id)?);
+    for (slot, name, header) in [(&p.header, "header", true), (&p.footer, "footer", false)] {
+        let Some(prop) = slot else { continue };
+        let edge = layout_edge(prop, &id, name)?;
+        layout = match (header, edge) {
+            (true, LayoutEdge::Header(e)) => layout.header(e),
+            (true, LayoutEdge::Footer(e)) => layout.header(e),
+            (true, LayoutEdge::Dialog(e)) => layout.header(e),
+            (true, LayoutEdge::Other(e)) => layout.header(e),
+            (false, LayoutEdge::Header(e)) => layout.footer(e),
+            (false, LayoutEdge::Footer(e)) => layout.footer(e),
+            (false, LayoutEdge::Dialog(e)) => layout.footer(e),
+            (false, LayoutEdge::Other(e)) => layout.footer(e),
+        };
+    }
+    if let Some(start) = &p.start {
+        layout = layout.start(start.build(&id, "start")?);
+    }
+    if let Some(content) = &p.content {
+        layout = layout.content(content.build(&id, "content")?);
+    }
+    if let Some(end) = &p.end {
+        layout = layout.end(end.build(&id, "end")?);
+    }
+    Ok(layout.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct LayoutHeaderProps {
+    has_divider: Option<bool>,
+    height: Option<f32>,
+    padding: Option<f32>,
+    padding_block_end: Option<f32>,
+    label: Option<String>,
+    role: Option<String>,
+}
+
+/// An ARIA role a Layout region takes, by its web name.
+fn aria_role(role: Option<String>) -> Result<Option<gpui_astryx::Role>, String> {
+    use gpui_astryx::Role;
+    let Some(role) = role else {
+        return Ok(None);
+    };
+    Ok(Some(match role.as_str() {
+        "main" => Role::Main,
+        "navigation" => Role::Navigation,
+        "banner" => Role::Banner,
+        "contentinfo" => Role::ContentInfo,
+        "complementary" => Role::Complementary,
+        "region" => Role::Region,
+        "group" => Role::Group,
+        "toolbar" => Role::Toolbar,
+        other => return Err(format!("role: no mapping for {other:?}")),
+    }))
+}
+
+fn typed_layout_header(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: &ElementId,
+) -> Result<LayoutHeader, String> {
+    let p: LayoutHeaderProps = parse(props)?;
+    Ok(LayoutHeader::new()
+        .id(id.clone())
+        .when_some(p.label, LayoutHeader::label)
+        .when_some(aria_role(p.role)?, LayoutHeader::role)
+        .when_some(p.has_divider, LayoutHeader::has_divider)
+        .when_some(p.height, |header, height| header.height(px(height)))
+        .when_some(space_step("padding", p.padding)?, LayoutHeader::padding)
+        .when_some(
+            space_step("paddingBlockEnd", p.padding_block_end)?,
+            LayoutHeader::padding_block_end,
+        )
+        .children(children.elements(id)?))
+}
+
+fn layout_header(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    Ok(typed_layout_header(props, children, &id)?.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct LayoutFooterProps {
+    has_divider: Option<bool>,
+    height: Option<f32>,
+    padding: Option<f32>,
+    label: Option<String>,
+    role: Option<String>,
+}
+
+fn typed_layout_footer(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: &ElementId,
+) -> Result<LayoutFooter, String> {
+    let p: LayoutFooterProps = parse(props)?;
+    Ok(LayoutFooter::new()
+        .id(id.clone())
+        .when_some(p.label, LayoutFooter::label)
+        .when_some(aria_role(p.role)?, LayoutFooter::role)
+        .when_some(p.has_divider, LayoutFooter::has_divider)
+        .when_some(p.height, |footer, height| footer.height(px(height)))
+        .when_some(space_step("padding", p.padding)?, LayoutFooter::padding)
+        .children(children.elements(id)?))
+}
+
+fn layout_footer(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    Ok(typed_layout_footer(props, children, &id)?.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct LayoutContentProps {
+    padding: Option<f32>,
+    is_scrollable: Option<bool>,
+    label: Option<String>,
+    role: Option<String>,
+}
+
+fn layout_content(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: LayoutContentProps = parse(props)?;
+    Ok(LayoutContent::new()
+        .id(id.clone())
+        .when_some(p.label, LayoutContent::label)
+        .when_some(aria_role(p.role)?, LayoutContent::role)
+        .when_some(space_step("padding", p.padding)?, LayoutContent::padding)
+        .when_some(p.is_scrollable, LayoutContent::scrollable)
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct LayoutPanelProps {
+    has_divider: Option<bool>,
+    padding: Option<f32>,
+    is_scrollable: Option<bool>,
+    width: Option<f32>,
+    label: Option<String>,
+    role: Option<String>,
+}
+
+fn layout_panel(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: LayoutPanelProps = parse(props)?;
+    Ok(LayoutPanel::new()
+        .id(id.clone())
+        .when_some(p.label, LayoutPanel::label)
+        .when_some(aria_role(p.role)?, LayoutPanel::role)
+        .when_some(p.has_divider, LayoutPanel::has_divider)
+        .when_some(space_step("padding", p.padding)?, LayoutPanel::padding)
+        .when_some(p.is_scrollable, LayoutPanel::scrollable)
+        .when_some(p.width, |panel, width| panel.width(px(width)))
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuProps {
+    /// Button props, as `Button`'s case props.
+    button: Option<Map<String, Value>>,
+    is_menu_open: Option<bool>,
+    has_chevron: Option<bool>,
+    menu_width: Option<f32>,
+    menu_max_height: Option<f32>,
+    #[serde(default)]
+    placement: Astryx<PopoverPlacement>,
+    #[serde(default)]
+    alignment: Astryx<PopoverAlignment>,
+    header: Option<ElementProp>,
+    footer: Option<ElementProp>,
+    /// A handler, which the harness passes as a no-op for `true`.
+    on_click: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuItemProps {
+    label: String,
+    description: Option<String>,
+    end_content: Option<ElementProp>,
+    href: Option<String>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    variant: Astryx<DropdownMenuItemVariant>,
+    has_close_on_select: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuCheckboxItemProps {
+    label: String,
+    description: Option<String>,
+    end_content: Option<ElementProp>,
+    #[serde(default)]
+    value: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    has_close_on_select: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuRadioGroupProps {
+    label: String,
+    value: Option<String>,
+    /// Astryx requires a handler; the harness passes a no-op for `true`.
+    on_change: Option<bool>,
+    has_close_on_select: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuRadioItemProps {
+    value: String,
+    label: String,
+    description: Option<String>,
+    end_content: Option<ElementProp>,
+    #[serde(default)]
+    is_disabled: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuGroupProps {
+    title: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DropdownMenuDividerProps {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DropdownMenuSubMenuProps {
+    label: String,
+    description: Option<String>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    has_spinner: bool,
+    menu_width: Option<f32>,
+    /// A handler, which the harness passes as a no-op for `true`.
+    on_open_change: Option<bool>,
+    #[serde(default)]
+    presentation: Astryx<DropdownMenuSubMenuPresentation>,
+    /// In milliseconds.
+    delay: Option<u64>,
+    /// In milliseconds.
+    hide_delay: Option<u64>,
+    header: Option<ElementProp>,
+    footer: Option<ElementProp>,
+}
+
+fn dropdown_menu(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: DropdownMenuProps = parse(props)?;
+    let button_id = ElementId::Name(format!("{id}-button").into());
+    let button = p
+        .button
+        .map(|button| typed_button(&button, button_id).map_err(|e| format!("button: {e}")))
+        .transpose()?;
+    let entries = menu_entries(children.components()?, &id)?;
+    let header = p.header.map(|e| e.build(&id, "header")).transpose()?;
+    let footer = p.footer.map(|e| e.build(&id, "footer")).transpose()?;
+    Ok(DropdownMenu::new(id)
+        .when_some(button, DropdownMenu::button)
+        .when_some(p.is_menu_open, DropdownMenu::open)
+        .when_some(p.has_chevron, DropdownMenu::has_chevron)
+        .when_some(p.menu_width, |menu, width| menu.menu_width(px(width)))
+        .when_some(p.menu_max_height, |menu, height| {
+            menu.menu_max_height(px(height))
+        })
+        .placement(p.placement.0)
+        .alignment(p.alignment.0)
+        .when_some(header, DropdownMenu::header)
+        .when_some(footer, DropdownMenu::footer)
+        .when(p.on_click == Some(true), |menu| menu.on_click(|_, _| {}))
+        .children(entries)
+        .into_any_element())
+}
+
+/// A menu's compound children, read as rows.
+fn menu_entries(
+    children: Vec<Child<'_>>,
+    parent: &ElementId,
+) -> Result<Vec<DropdownMenuEntry>, String> {
+    let no_children = |child: &Child<'_>| match child.children {
+        Some(_) => Err(format!("{} does not take children", child.component)),
+        None => Ok(()),
+    };
+    children
+        .into_iter()
+        .enumerate()
+        .map(|(i, child)| {
+            let id = ElementId::Name(format!("{parent}-{i}").into());
+            let name = child.component;
+            let at = |e: String| format!("{name}: {e}");
+            Ok(match name {
+                "DropdownMenuItem" => {
+                    no_children(&child)?;
+                    let p: DropdownMenuItemProps = parse(child.props).map_err(at)?;
+                    let end = p.end_content.map(|e| e.build(&id, "end")).transpose()?;
+                    DropdownMenuItem::new(p.label)
+                        .variant(p.variant.0)
+                        .disabled(p.is_disabled)
+                        .when_some(p.description, DropdownMenuItem::description)
+                        .when_some(p.href, DropdownMenuItem::href)
+                        .when_some(end, DropdownMenuItem::end_content)
+                        .when_some(p.has_close_on_select, DropdownMenuItem::close_on_select)
+                        .into()
+                }
+                "DropdownMenuCheckboxItem" => {
+                    no_children(&child)?;
+                    let p: DropdownMenuCheckboxItemProps = parse(child.props).map_err(at)?;
+                    let end = p.end_content.map(|e| e.build(&id, "end")).transpose()?;
+                    DropdownMenuCheckboxItem::new(p.label)
+                        .checked(p.value)
+                        .disabled(p.is_disabled)
+                        .when_some(p.description, DropdownMenuCheckboxItem::description)
+                        .when_some(end, DropdownMenuCheckboxItem::end_content)
+                        .when_some(
+                            p.has_close_on_select,
+                            DropdownMenuCheckboxItem::close_on_select,
+                        )
+                        .into()
+                }
+                "DropdownMenuRadioGroup" => {
+                    let p: DropdownMenuRadioGroupProps = parse(child.props).map_err(at)?;
+                    let mut group = DropdownMenuRadioGroup::new(p.label)
+                        .when_some(p.value, DropdownMenuRadioGroup::value)
+                        .when(p.on_change == Some(true), |group| {
+                            group.on_change(|_, _, _| {})
+                        })
+                        .when_some(
+                            p.has_close_on_select,
+                            DropdownMenuRadioGroup::close_on_select,
+                        );
+                    let items = Children {
+                        value: child.children,
+                        used: false,
+                    }
+                    .components()?;
+                    for (j, item) in items.into_iter().enumerate() {
+                        if item.component != "DropdownMenuRadioItem" {
+                            return Err(format!(
+                                "a DropdownMenuRadioGroup child must be a DropdownMenuRadioItem, got {}",
+                                item.component
+                            ));
+                        }
+                        no_children(&item)?;
+                        let p: DropdownMenuRadioItemProps = parse(item.props)
+                            .map_err(|e| format!("DropdownMenuRadioItem: {e}"))?;
+                        let item_id = ElementId::Name(format!("{id}-{j}").into());
+                        let end = p.end_content.map(|e| e.build(&item_id, "end")).transpose()?;
+                        group = group.child(
+                            DropdownMenuRadioItem::new(p.value, p.label)
+                                .disabled(p.is_disabled)
+                                .when_some(p.description, DropdownMenuRadioItem::description)
+                                .when_some(end, DropdownMenuRadioItem::end_content),
+                        );
+                    }
+                    group.into()
+                }
+                "DropdownMenuGroup" => {
+                    let p: DropdownMenuGroupProps = parse(child.props).map_err(at)?;
+                    let rows = Children {
+                        value: child.children,
+                        used: false,
+                    }
+                    .components()?;
+                    DropdownMenuGroup::new()
+                        .when_some(p.title, DropdownMenuGroup::title)
+                        .children(menu_entries(rows, &id)?)
+                        .into()
+                }
+                "DropdownMenuSubMenu" => {
+                    let p: DropdownMenuSubMenuProps = parse(child.props).map_err(at)?;
+                    let rows = Children {
+                        value: child.children,
+                        used: false,
+                    }
+                    .components()?;
+                    let header = p.header.map(|e| e.build(&id, "header")).transpose()?;
+                    let footer = p.footer.map(|e| e.build(&id, "footer")).transpose()?;
+                    let ms = std::time::Duration::from_millis;
+                    DropdownMenuSubMenu::new(p.label)
+                        .disabled(p.is_disabled)
+                        .has_spinner(p.has_spinner)
+                        .presentation(p.presentation.0)
+                        .when_some(p.description, DropdownMenuSubMenu::description)
+                        .when_some(p.menu_width, |sub, width| sub.menu_width(px(width)))
+                        .when(p.on_open_change == Some(true), |sub| {
+                            sub.on_open_change(|_, _, _| {})
+                        })
+                        .when_some(p.delay, |sub, delay| sub.delay(ms(delay)))
+                        .when_some(p.hide_delay, |sub, delay| sub.hide_delay(ms(delay)))
+                        .when_some(header, DropdownMenuSubMenu::header)
+                        .when_some(footer, DropdownMenuSubMenu::footer)
+                        .children(menu_entries(rows, &id)?)
+                        .into()
+                }
+                "DropdownMenuDivider" => {
+                    no_children(&child)?;
+                    let _: DropdownMenuDividerProps = parse(child.props).map_err(at)?;
+                    DropdownMenuDivider::new().into()
+                }
+                other => return Err(format!("a DropdownMenu child cannot be a {other}")),
+            })
+        })
+        .collect()
+}
+/// Option fields matching Astryx's `SelectorOption` component (used for
+/// README coverage).
+#[cfg(test)]
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[expect(dead_code, reason = "read by the coverage test")]
+struct SelectorOptionComponentProps {
+    label: String,
+    description: Option<String>,
+    #[serde(default)]
+    layout: Astryx<SelectorOptionLayout>,
+    end_content: Option<ElementProp>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SelectorOptionObjectProps {
+    value: String,
+    label: String,
+    description: Option<String>,
+    #[serde(default)]
+    disabled: bool,
+    layout: Option<Astryx<SelectorOptionLayout>>,
+    end_content: Option<ElementProp>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SelectorSectionProps {
+    #[serde(rename = "type")]
+    kind: String,
+    title: Option<String>,
+    options: Vec<SelectorOptionItem>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SelectorDividerProps {
+    #[serde(rename = "type")]
+    kind: String,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SelectorOptionItem {
+    String(String),
+    Divider(SelectorDividerProps),
+    Section(SelectorSectionProps),
+    Object(SelectorOptionObjectProps),
+}
+
+fn selector_option_from_object(
+    o: SelectorOptionObjectProps,
+    parent: &ElementId,
+    index: usize,
+) -> Result<SelectorOption, String> {
+    let mut opt = SelectorOption::new(o.value, o.label)
+        .disabled(o.disabled)
+        .when_some(o.description, SelectorOption::description)
+        .when_some(o.layout, |opt, l| opt.layout(l.0));
+    if let Some(end) = o.end_content {
+        opt = opt.end_content(end.build(parent, &format!("end-{index}"))?);
+    }
+    Ok(opt)
+}
+
+fn selector_entries(
+    items: Vec<SelectorOptionItem>,
+    parent: &ElementId,
+) -> Result<Vec<SelectorEntry>, String> {
+    let mut out = Vec::with_capacity(items.len());
+    for (i, item) in items.into_iter().enumerate() {
+        match item {
+            SelectorOptionItem::String(s) => {
+                out.push(SelectorEntry::Option(SelectorOption::from(s)))
+            }
+            SelectorOptionItem::Divider(d) => {
+                if d.kind != "divider" {
+                    return Err(format!("unknown selector entry type `{}`", d.kind));
+                }
+                out.push(SelectorEntry::Divider);
+            }
+            SelectorOptionItem::Section(sec) => {
+                if sec.kind != "section" {
+                    return Err(format!("unknown selector entry type `{}`", sec.kind));
+                }
+                let mut opts = Vec::with_capacity(sec.options.len());
+                for (j, sub) in sec.options.into_iter().enumerate() {
+                    match sub {
+                        SelectorOptionItem::String(s) => opts.push(SelectorOption::from(s)),
+                        SelectorOptionItem::Object(o) => {
+                            opts.push(selector_option_from_object(o, parent, i * 100 + j)?);
+                        }
+                        _ => return Err("nested section or divider in selector section".into()),
+                    }
+                }
+                let section = SelectorSection::new()
+                    .when_some(sec.title, SelectorSection::title)
+                    .options(opts);
+                out.push(SelectorEntry::Section(section));
+            }
+            SelectorOptionItem::Object(o) => {
+                out.push(SelectorEntry::Option(selector_option_from_object(
+                    o, parent, i,
+                )?));
+            }
+        }
+    }
+    Ok(out)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SelectorProps {
+    label: String,
+    options: Vec<SelectorOptionItem>,
+    value: Option<String>,
+    /// Astryx accepts a handler; the harness passes a no-op for `true`.
+    on_change: Option<bool>,
+    #[serde(default)]
+    has_clear: bool,
+    #[serde(default)]
+    has_search: bool,
+    search_placeholder: Option<String>,
+    empty_text: Option<String>,
+    empty_search_text: Option<String>,
+    placeholder: Option<String>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    #[serde(default)]
+    variant: Astryx<SelectorVariant>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_read_only: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+    description: Option<String>,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    status: Option<StatusProps>,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    #[serde(default)]
+    indicator_position: Astryx<SelectorIndicatorPosition>,
+    placement: Option<Astryx<PopoverPlacement>>,
+    #[serde(default)]
+    is_default_open: bool,
+    width: Option<f32>,
+    #[serde(default)]
+    is_loading: bool,
+}
+
+fn selector(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SelectorProps = parse(props)?;
+    let _ = p.on_change;
+    let entries = selector_entries(p.options, &id)?;
+    Ok(Selector::new(id, p.label)
+        .options(entries)
+        .when_some(p.value, Selector::value)
+        .has_clear(p.has_clear)
+        .has_search(p.has_search)
+        .when_some(p.search_placeholder, Selector::search_placeholder)
+        .when_some(p.empty_text, Selector::empty_text)
+        .when_some(p.empty_search_text, Selector::empty_search_text)
+        .when_some(p.placeholder, Selector::placeholder)
+        .size(p.size.0)
+        .variant(p.variant.0)
+        .disabled(p.is_disabled)
+        .read_only(p.is_read_only)
+        .label_hidden(p.is_label_hidden)
+        .when_some(p.description, Selector::description)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .when_some(p.status, |sel, status| sel.status(status.status()))
+        .when_some(p.status_variant, |sel, v| sel.status_variant(v.0))
+        .indicator_position(p.indicator_position.0)
+        .when_some(p.placement, |sel, pl| sel.placement(pl.0))
+        .default_open(p.is_default_open)
+        .when_some(p.width, |sel, w| sel.width(px(w)))
+        .loading(p.is_loading)
         .into_any_element())
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct TooltipProps {
-    content: String,
-    #[serde(default)]
-    placement: Astryx<TooltipPlacement>,
+    content: Value,
+    placement: Option<Astryx<PopoverPlacement>>,
     alignment: Option<Astryx<PopoverAlignment>>,
     is_open: Option<bool>,
-    has_hover_indication: Option<HoverIndication>,
-}
-
-/// Astryx's `'auto' | boolean`.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum HoverIndication {
-    Flag(bool),
-    Auto(AutoKeyword),
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum AutoKeyword {
-    Auto,
+    has_hover_indication: Option<bool>,
+    focus_trigger: Option<Astryx<TooltipFocusTrigger>>,
 }
 
 fn tooltip(
@@ -1049,38 +3021,49 @@ fn tooltip(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: TooltipProps = parse(props)?;
-    if let Some(alignment) = p.alignment
-        && alignment.0 != PopoverAlignment::Center
-    {
-        return Err(format!(
-            "alignment `{}` has no GPUI equivalent (gpui-base centers a tooltip)",
-            alignment.0.astryx_name()
-        ));
-    }
-    let tooltip = Tooltip::new(id.clone(), p.content)
-        .placement(p.placement.0)
-        .when_some(p.is_open, Tooltip::open)
-        .when_some(
-            p.has_hover_indication,
-            |tooltip, indication| match indication {
-                HoverIndication::Flag(flag) => tooltip.hover_indication(flag),
-                HoverIndication::Auto(AutoKeyword::Auto) => tooltip,
-            },
-        );
-    let tooltip = if let Some(Value::String(_)) = children.value {
-        tooltip.text(children.text()?)
+    let tooltip = if let Some(Value::String(text)) = children.value {
+        children.used = true;
+        Tooltip::text(id.clone(), text.clone())
     } else {
         let mut trigger = children.elements(&id)?;
         match (trigger.pop(), trigger.is_empty()) {
-            (Some(trigger), true) => tooltip.trigger(trigger),
+            (Some(trigger), true) => Tooltip::new(id.clone(), trigger),
             _ => return Err("children must be text or one trigger component".into()),
         }
     };
-    Ok(tooltip.into_any_element())
+    let tooltip = match &p.content {
+        Value::String(text) => tooltip.content(text.clone()),
+        content => {
+            let content_id = ElementId::Name(format!("{id}-content").into());
+            let mut content = Children {
+                value: Some(content),
+                used: false,
+            }
+            .elements(&content_id)
+            .map_err(|e| format!("content: {e}"))?;
+            match (content.pop(), content.is_empty()) {
+                (Some(content), true) => tooltip.content(content),
+                _ => return Err("content must be text or one component".into()),
+            }
+        }
+    };
+    Ok(tooltip
+        .when_some(p.placement, |tooltip, placement| {
+            tooltip.placement(placement.0)
+        })
+        .when_some(p.alignment, |tooltip, alignment| {
+            tooltip.alignment(alignment.0)
+        })
+        .when_some(p.is_open, Tooltip::open)
+        .when_some(p.has_hover_indication, Tooltip::hover_indication)
+        .when_some(p.focus_trigger, |tooltip, focus_trigger| {
+            tooltip.focus_trigger(focus_trigger.0)
+        })
+        .into_any_element())
 }
 
 /// A divider fills its parent, which a case shrinks to fit; `style` gives
-/// it a size, as a page would.
+/// it a size, as a page would. A Layout takes the same.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DividerStyle {
@@ -1119,6 +3102,1220 @@ fn divider(
         .when_some(style.height, |d, height| d.h(px(height)))
         .into_any_element())
 }
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ElementOrListProp {
+    One(ElementProp),
+    Many(Vec<ElementProp>),
+}
+
+impl ElementOrListProp {
+    fn build(&self, parent: &ElementId, name: &str) -> Result<Vec<AnyElement>, String> {
+        match self {
+            Self::One(one) => Ok(vec![one.build(parent, name)?]),
+            Self::Many(many) => many
+                .iter()
+                .enumerate()
+                .map(|(i, el)| el.build(parent, &format!("{name}-{i}")))
+                .collect(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum IconProp {
+    Name(String),
+    Element(ElementProp),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavCollapsibleConfig {
+    default_is_collapsed: Option<bool>,
+    is_collapsed: Option<bool>,
+    has_button: Option<bool>,
+    button_label: Option<String>,
+    on_collapsed_change: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SideNavCollapsibleProp {
+    Bool(bool),
+    Config(SideNavCollapsibleConfig),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavResizableConfig {
+    default_width: Option<f32>,
+    min_width: Option<f32>,
+    max_width: Option<f32>,
+    default_is_collapsed: Option<bool>,
+    is_collapsed: Option<bool>,
+    on_width_change: Option<bool>,
+    on_collapse_change: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SideNavResizableProp {
+    Bool(bool),
+    Config(SideNavResizableConfig),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavProps {
+    header: Option<ElementProp>,
+    top_content: Option<ElementProp>,
+    footer: Option<ElementProp>,
+    footer_icons: Option<ElementOrListProp>,
+    collapsible: Option<SideNavCollapsibleProp>,
+    resizable: Option<SideNavResizableProp>,
+    style: Option<DividerStyle>,
+}
+
+fn side_nav(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SideNavProps = parse(props)?;
+    let mut nav = SideNav::new(id.clone());
+    if let Some(header) = p.header {
+        nav = nav.header(header.build(&id, "header")?);
+    }
+    if let Some(top) = p.top_content {
+        nav = nav.top_content(top.build(&id, "top")?);
+    }
+    if let Some(footer) = p.footer {
+        nav = nav.footer(footer.build(&id, "footer")?);
+    }
+    if let Some(icons) = p.footer_icons {
+        nav = nav.footer_icons(icons.build(&id, "footer-icon")?);
+    }
+    if let Some(collapsible) = p.collapsible {
+        match collapsible {
+            SideNavCollapsibleProp::Bool(enabled) => nav = nav.collapsible(enabled),
+            SideNavCollapsibleProp::Config(cfg) => {
+                let _ = cfg.on_collapsed_change;
+                nav = nav
+                    .collapsible(true)
+                    .when_some(cfg.default_is_collapsed, SideNav::default_collapsed)
+                    .when_some(cfg.is_collapsed, SideNav::collapsed)
+                    .when_some(cfg.has_button, SideNav::has_collapse_button)
+                    .when_some(cfg.button_label, SideNav::collapse_button_label);
+            }
+        }
+    }
+    if let Some(resizable) = p.resizable {
+        match resizable {
+            SideNavResizableProp::Bool(enabled) => nav = nav.resizable(enabled),
+            SideNavResizableProp::Config(cfg) => {
+                let _ = (cfg.on_width_change, cfg.on_collapse_change);
+                nav = nav
+                    .resizable(true)
+                    .when_some(cfg.default_width, |n, w| n.default_width(px(w)))
+                    .when_some(cfg.min_width, |n, w| n.min_width(px(w)))
+                    .when_some(cfg.max_width, |n, w| n.max_width(px(w)))
+                    .when_some(cfg.default_is_collapsed, SideNav::default_collapsed)
+                    .when_some(cfg.is_collapsed, SideNav::collapsed);
+            }
+        }
+    }
+    if let Some(style) = p.style {
+        nav = nav
+            .when_some(style.width, |n, w| n.w(px(w)))
+            .when_some(style.height, |n, h| n.h(px(h)));
+    }
+    Ok(nav.children(children.elements(&id)?).into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavHeadingProps {
+    heading: String,
+    icon: Option<ElementProp>,
+    heading_href: Option<String>,
+    superheading: Option<String>,
+    superheading_href: Option<String>,
+    subheading: Option<String>,
+    subheading_href: Option<String>,
+    menu: Option<ElementProp>,
+    header_end_content: Option<ElementProp>,
+}
+
+fn side_nav_heading(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SideNavHeadingProps = parse(props)?;
+    let mut heading = SideNavHeading::new(id.clone(), p.heading)
+        .when_some(p.heading_href, SideNavHeading::heading_href)
+        .when_some(p.superheading, SideNavHeading::superheading)
+        .when_some(p.superheading_href, SideNavHeading::superheading_href)
+        .when_some(p.subheading, SideNavHeading::subheading)
+        .when_some(p.subheading_href, SideNavHeading::subheading_href);
+    if let Some(icon) = p.icon {
+        heading = heading.icon(icon.build(&id, "icon")?);
+    }
+    if let Some(menu) = p.menu {
+        heading = heading.menu(menu.build(&id, "menu")?);
+    }
+    if let Some(end) = p.header_end_content {
+        heading = heading.header_end_content(end.build(&id, "end")?);
+    }
+    Ok(heading.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavSectionProps {
+    title: String,
+    subtitle: Option<String>,
+    end_content: Option<ElementProp>,
+    #[serde(default)]
+    is_header_hidden: bool,
+}
+
+fn side_nav_section(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SideNavSectionProps = parse(props)?;
+    let mut section = SideNavSection::new(p.title)
+        .when_some(p.subtitle, SideNavSection::subtitle)
+        .header_hidden(p.is_header_hidden);
+    if let Some(end) = p.end_content {
+        section = section.end_content(end.build(&id, "end")?);
+    }
+    Ok(section.children(children.elements(&id)?).into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavItemCollapsibleConfig {
+    default_is_collapsed: Option<bool>,
+    is_collapsed: Option<bool>,
+    on_collapsed_change: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SideNavItemCollapsibleProp {
+    Bool(bool),
+    Config(SideNavItemCollapsibleConfig),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavItemProps {
+    label: String,
+    icon: Option<IconProp>,
+    selected_icon: Option<IconProp>,
+    #[serde(default)]
+    is_selected: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    href: Option<String>,
+    on_click: Option<bool>,
+    end_content: Option<ElementProp>,
+    actions: Option<ElementOrListProp>,
+    collapsible: Option<SideNavItemCollapsibleProp>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+}
+
+fn side_nav_item(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SideNavItemProps = parse(props)?;
+    let mut item = SideNavItem::new(id.clone(), p.label)
+        .selected(p.is_selected)
+        .disabled(p.is_disabled)
+        .size(p.size.0)
+        .when_some(p.href, SideNavItem::href);
+    if p.on_click == Some(true) {
+        item = item.on_click(|_, _, _| {});
+    }
+    if let Some(icon) = p.icon {
+        item = match icon {
+            IconProp::Name(name) => item.icon_named(&name),
+            IconProp::Element(el) => item.icon(el.build(&id, "icon")?),
+        };
+    }
+    if let Some(icon) = p.selected_icon {
+        item = match icon {
+            IconProp::Name(name) => item.selected_icon_named(&name),
+            IconProp::Element(el) => item.selected_icon(el.build(&id, "selected-icon")?),
+        };
+    }
+    if let Some(end) = p.end_content {
+        item = item.end_content(end.build(&id, "end")?);
+    }
+    if let Some(actions) = p.actions {
+        let built = actions.build(&id, "action")?;
+        if built.len() == 1 {
+            item = item.actions(built.into_iter().next().unwrap());
+        } else if !built.is_empty() {
+            item = item.actions(gpui_astryx::div().flex().items_center().children(built));
+        }
+    }
+    if let Some(collapsible) = p.collapsible {
+        match collapsible {
+            SideNavItemCollapsibleProp::Bool(enabled) => item = item.collapsible(enabled),
+            SideNavItemCollapsibleProp::Config(cfg) => {
+                let _ = cfg.on_collapsed_change;
+                item = item
+                    .collapsible(true)
+                    .when_some(cfg.default_is_collapsed, SideNavItem::default_collapsed)
+                    .when_some(cfg.is_collapsed, SideNavItem::collapsed);
+            }
+        }
+    }
+    Ok(item.children(children.elements(&id)?).into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SideNavCollapseButtonProps {
+    label: Option<String>,
+    size: Option<Astryx<ElementSize>>,
+    collapsible: Option<SideNavCollapsibleConfig>,
+}
+
+fn side_nav_collapse_button(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SideNavCollapseButtonProps = parse(props)?;
+    let mut btn = SideNavCollapseButton::new(id.clone())
+        .when_some(p.label, SideNavCollapseButton::label)
+        .when_some(p.size, |b, s| b.size(s.0));
+    if let Some(cfg) = p.collapsible {
+        let _ = (
+            cfg.default_is_collapsed,
+            cfg.has_button,
+            cfg.button_label,
+            cfg.on_collapsed_change,
+        );
+        btn = btn.when_some(cfg.is_collapsed, SideNavCollapseButton::collapsed);
+    }
+    let mut kids = children.elements(&id)?;
+    if let Some(icon) = kids.pop() {
+        btn = btn.icon(icon);
+    }
+    Ok(btn.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SliderValueProp {
+    Single(f32),
+    Range([f32; 2]),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SliderMarkProp {
+    value: f32,
+    label: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SliderProps {
+    label: String,
+    value: SliderValueProp,
+    min: Option<f32>,
+    max: Option<f32>,
+    step: Option<f32>,
+    orientation: Option<Astryx<Axis>>,
+    #[serde(default)]
+    value_display: Astryx<SliderValueDisplay>,
+    marks: Option<Vec<SliderMarkProp>>,
+    min_steps_between_thumbs: Option<u32>,
+    #[serde(default)]
+    is_disabled: bool,
+    disabled_message: Option<String>,
+    description: Option<String>,
+    #[serde(default)]
+    is_label_hidden: bool,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    status: Option<StatusProps>,
+    width: Option<f32>,
+}
+
+fn slider(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SliderProps = parse(props)?;
+    let value = match p.value {
+        SliderValueProp::Single(v) => SliderValue::Single(v),
+        SliderValueProp::Range([start, end]) => SliderValue::Range(start, end),
+    };
+    let marks = p.marks.map(|list| {
+        list.into_iter()
+            .map(|m| {
+                let mark = SliderMark::new(m.value);
+                match m.label {
+                    Some(label) => mark.label(label),
+                    None => mark,
+                }
+            })
+            .collect::<Vec<_>>()
+    });
+    Ok(Slider::new(id, p.label)
+        .value(value)
+        .when_some(p.min, Slider::min)
+        .when_some(p.max, Slider::max)
+        .when_some(p.step, Slider::step)
+        .when_some(p.orientation, |s, o| s.orientation(o.0))
+        .value_display(p.value_display.0)
+        .when_some(marks, Slider::marks)
+        .when_some(p.min_steps_between_thumbs, Slider::min_steps_between_thumbs)
+        .disabled(p.is_disabled)
+        .when_some(p.disabled_message, Slider::disabled_message)
+        .when_some(p.description, Slider::description)
+        .label_hidden(p.is_label_hidden)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .when_some(p.status, |s, st| s.status(st.status()))
+        .when_some(p.width, |s, width| s.width(px(width)))
+        .into_any_element())
+}
+
+/// The frame a ResizeHandle case lays its pane, handle and the rest out
+/// in, as `ResizeHandleCase` in tools/parity-web/harness.jsx does.
+const RESIZE_FRAME: [f32; 2] = [240.0, 120.0];
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ResizeHandleProps {
+    direction: Option<Astryx<Axis>>,
+    position: Option<Astryx<ResizeHandlePosition>>,
+    #[serde(default)]
+    is_reversed: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    has_divider: bool,
+    is_always_visible: Option<bool>,
+    pill_placement: Option<Astryx<PillPlacement>>,
+    label: Option<String>,
+    resizable: ResizableProp,
+}
+
+/// `useResizable`'s options, which the harness passes to the hook.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ResizableProp {
+    default_size: Option<f32>,
+    min_size: Option<f32>,
+    max_size: Option<f32>,
+    #[serde(default)]
+    collapsible: bool,
+    collapsed_size: Option<f32>,
+    snaps: Option<Vec<f32>>,
+    #[serde(default)]
+    default_is_collapsed: bool,
+}
+
+fn resize_handle(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let props: ResizeHandleProps = parse(props)?;
+    Ok(ResizeHandleCase { id, props }.into_any_element())
+}
+
+/// A pane, its handle and the rest of the frame, keeping the region's state
+/// as `useResizable` does, so keys and drags move the handle.
+struct ResizeHandleCase {
+    id: ElementId,
+    props: ResizeHandleProps,
+}
+
+impl IntoElement for ResizeHandleCase {
+    type Element = ViewElement<Self>;
+
+    fn into_element(self) -> Self::Element {
+        ViewElement::new(self)
+    }
+}
+
+impl RenderOnce for ResizeHandleCase {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let p = self.props;
+        let r = &p.resizable;
+        let initial =
+            ResizableState::new(r.default_size.unwrap_or(250.0)).collapsed(r.default_is_collapsed);
+        let state = window.use_keyed_state(self.id.clone(), cx, |_, _| initial);
+        let kept = state.clone();
+        let mut region = Resizable::new(self.id, *state.read(cx))
+            .collapsible(r.collapsible)
+            .snaps(r.snaps.clone().unwrap_or_default())
+            .on_change(move |next, _, cx| {
+                kept.update(cx, |s, cx| {
+                    *s = *next;
+                    cx.notify();
+                });
+            });
+        if let Some(min) = r.min_size {
+            region = region.min_size(min);
+        }
+        if let Some(max) = r.max_size {
+            region = region.max_size(max);
+        }
+        if let Some(collapsed) = r.collapsed_size {
+            region = region.collapsed_size(collapsed);
+        }
+        let direction = p.direction.map_or(Axis::Horizontal, |d| d.0);
+        let horizontal = direction == Axis::Horizontal;
+        let overlay = p
+            .position
+            .is_some_and(|position| position.0 == ResizeHandlePosition::Overlay);
+        let handle = ResizeHandle::new(&region)
+            .direction(direction)
+            .when_some(p.position, |h, position| h.position(position.0))
+            .reversed(p.is_reversed)
+            .disabled(p.is_disabled)
+            .has_divider(p.has_divider)
+            .when_some(p.is_always_visible, ResizeHandle::always_visible)
+            .when_some(p.pill_placement, |h, side| h.pill_placement(side.0))
+            .when_some(p.label, ResizeHandle::label);
+        let size = px(region.size());
+        let handle = Some(handle.into_any_element());
+        let (inside, beside) = if overlay {
+            (handle, None)
+        } else {
+            (None, handle)
+        };
+        let pane = div()
+            .relative()
+            .flex_none()
+            .map(|pane| {
+                if horizontal {
+                    pane.w(size).h_full()
+                } else {
+                    pane.h(size).w_full()
+                }
+            })
+            .children(inside)
+            .into_any_element();
+        let rest = div().flex_1().min_w_0().min_h_0().into_any_element();
+        let parts: Vec<AnyElement> = if p.is_reversed {
+            [Some(rest), beside, Some(pane)]
+                .into_iter()
+                .flatten()
+                .collect()
+        } else {
+            [Some(pane), beside, Some(rest)]
+                .into_iter()
+                .flatten()
+                .collect()
+        };
+        let [width, height] = RESIZE_FRAME;
+        div()
+            .flex()
+            .when(!horizontal, |frame| frame.flex_col())
+            .w(px(width))
+            .h(px(height))
+            .children(parts)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum TableColumnWidthProp {
+    Pixel {
+        value: f32,
+    },
+    #[serde(rename_all = "camelCase")]
+    Proportional {
+        value: f32,
+        min_width: Option<f32>,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableColumnProp {
+    key: String,
+    header: Option<String>,
+    width: Option<TableColumnWidthProp>,
+    #[serde(default)]
+    align: Astryx<TableColumnAlign>,
+    #[serde(default)]
+    sortable: bool,
+    resizable: Option<bool>,
+    /// The `useTableFiltering` field this column filters on.
+    filter: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum TableEmptyStateProp {
+    Bool(bool),
+    Element(ElementProp),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableSortEntryProp {
+    sort_key: String,
+    direction: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableSortablePluginProp {
+    #[serde(default)]
+    sort: Vec<TableSortEntryProp>,
+    #[serde(default)]
+    multi_sort: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableSelectionPluginProp {
+    #[serde(default)]
+    selected_keys: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableExpansionPluginProp {
+    #[serde(default)]
+    expanded_keys: Vec<String>,
+    detail_key: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableRowStatusPluginProp {
+    status_key: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TablePluginsProp {
+    sortable: Option<TableSortablePluginProp>,
+    selection: Option<TableSelectionPluginProp>,
+    row_expansion: Option<TableExpansionPluginProp>,
+    row_status: Option<TableRowStatusPluginProp>,
+    column_settings: Option<TableColumnSettingsPluginProp>,
+    grouped_rows: Option<TableGroupedRowsPluginProp>,
+    tree: Option<TableTreePluginProp>,
+    infinite_scroll: Option<TableInfiniteScrollPluginProp>,
+    column_resize: Option<TableColumnResizePluginProp>,
+    sticky_columns: Option<TableStickyColumnsPluginProp>,
+    pagination: Option<TablePaginationPluginProp>,
+    filtering: Option<TableFilteringPluginProp>,
+}
+
+/// `useTableFiltering`'s config: `filters` by column key, and `fields`
+/// for its `searchConfig`, each field's one operator value by field key;
+/// `onFilterChange` is implied.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableFilteringPluginProp {
+    #[serde(default)]
+    filters: std::collections::BTreeMap<String, Value>,
+    #[serde(default)]
+    variant: Astryx<TableFilterVariant>,
+    #[serde(default)]
+    fields: std::collections::BTreeMap<String, TableFilterFieldProp>,
+}
+
+/// A PowerSearch operator value: the kinds of filter Table ports.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum TableFilterFieldProp {
+    String,
+    #[serde(rename_all = "camelCase")]
+    Integer {
+        min_value: Option<f64>,
+        max_value: Option<f64>,
+    },
+    #[serde(rename_all = "camelCase")]
+    Float {
+        min_value: Option<f64>,
+        max_value: Option<f64>,
+    },
+    Enum {
+        values: Vec<TableFilterEnumItemProp>,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TableFilterEnumItemProp {
+    value: String,
+    label: String,
+}
+
+impl TableFilterFieldProp {
+    fn filter(&self) -> TableFilter {
+        let range = |filter: TableFilter, min: Option<f64>, max: Option<f64>| {
+            let filter = match min {
+                Some(min) => filter.min(min),
+                None => filter,
+            };
+            match max {
+                Some(max) => filter.max(max),
+                None => filter,
+            }
+        };
+        match self {
+            Self::String => TableFilter::text(),
+            Self::Integer {
+                min_value,
+                max_value,
+            } => range(TableFilter::integer(), *min_value, *max_value),
+            Self::Float {
+                min_value,
+                max_value,
+            } => range(TableFilter::float(), *min_value, *max_value),
+            Self::Enum { values } => TableFilter::choice(
+                values
+                    .iter()
+                    .map(|item| (item.value.clone(), item.label.clone())),
+            ),
+        }
+    }
+}
+
+/// `useTablePagination`'s config; `onPageChange` and `onPageSizeChange`
+/// are implied.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TablePaginationPluginProp {
+    page: usize,
+    total_items: Option<usize>,
+    total_pages: Option<usize>,
+    #[serde(default)]
+    has_more: bool,
+    page_size: Option<usize>,
+    #[serde(default)]
+    page_size_options: Vec<usize>,
+    #[serde(default)]
+    variant: Astryx<TablePaginationVariant>,
+    #[serde(default)]
+    size: Astryx<PaginationSize>,
+    #[serde(default)]
+    position: Astryx<TablePaginationPosition>,
+    #[serde(default)]
+    align: Astryx<TablePaginationAlign>,
+    label: Option<String>,
+}
+
+/// `useTableStickyColumns`' config.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableStickyColumnsPluginProp {
+    #[serde(default)]
+    start_keys: Vec<String>,
+    #[serde(default)]
+    end_keys: Vec<String>,
+}
+
+/// `useTableColumnResize`'s config; `columns` are the table's own and
+/// `onColumnResizeEnd` is implied.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableColumnResizePluginProp {
+    #[serde(default)]
+    column_widths: std::collections::BTreeMap<String, f32>,
+    min_width: Option<f32>,
+    max_width: Option<f32>,
+}
+
+/// `useTableInfiniteScroll`'s controlled state; `onLoadMore` is implied.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableInfiniteScrollPluginProp {
+    has_more: bool,
+    #[serde(default)]
+    is_loading: bool,
+}
+
+/// `useTableTreeState` and `useTableTreeData`'s config: rows carry their
+/// children under `childrenKey`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableTreePluginProp {
+    #[serde(default)]
+    expanded_ids: Vec<String>,
+    children_key: Option<String>,
+    #[serde(default)]
+    indent: Astryx<TableTreeIndent>,
+    tree_column_key: Option<String>,
+    #[serde(default)]
+    has_expand_all_control: bool,
+    #[serde(default)]
+    has_row_click_expansion: bool,
+}
+
+/// `useTableColumnSettings`'s config, the columns shown in order.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableColumnSettingsPluginProp {
+    active_column_keys: Vec<String>,
+}
+
+/// `useTableGroupedRows`'s config: `groupBy` names the field a row's
+/// group is read from.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableGroupedRowsPluginProp {
+    group_by: String,
+    #[serde(default)]
+    collapsed_groups: Vec<String>,
+    #[serde(default)]
+    group_order: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableProps {
+    data: Option<Vec<Map<String, Value>>>,
+    columns: Option<Vec<TableColumnProp>>,
+    id_key: Option<String>,
+    plugins: Option<TablePluginsProp>,
+    #[serde(default)]
+    density: Astryx<TableDensity>,
+    #[serde(default)]
+    dividers: Astryx<TableDividers>,
+    #[serde(default)]
+    is_striped: bool,
+    #[serde(default)]
+    has_hover: bool,
+    #[serde(default)]
+    vertical_align: Astryx<TableVerticalAlign>,
+    #[serde(default)]
+    text_overflow: Astryx<TableTextOverflow>,
+    row_index_start: Option<usize>,
+    row_count: Option<usize>,
+    empty_state: Option<TableEmptyStateProp>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableSectionProps {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableRowProps {
+    #[serde(default)]
+    is_header_row: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableCellProps {
+    col_span: Option<usize>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableHeaderCellProps {
+    col_span: Option<usize>,
+}
+
+fn value_to_cell_text(val: Option<&Value>) -> String {
+    match val {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Number(n)) => n.to_string(),
+        Some(Value::Bool(b)) => b.to_string(),
+        Some(_) => String::new(),
+    }
+}
+
+fn build_table_cell(child: Child<'_>, parent: &ElementId, idx: usize) -> Result<TableCell, String> {
+    let cell_id = ElementId::Name(format!("{parent}-c{idx}").into());
+    match child.component {
+        "TableCell" => {
+            let p: TableCellProps = parse(child.props).map_err(|e| format!("TableCell: {e}"))?;
+            let mut kids = Children {
+                value: child.children,
+                used: false,
+            };
+            let cell = match kids.value {
+                None => TableCell::text(""),
+                Some(Value::String(s)) => TableCell::text(s.clone()),
+                Some(_) => {
+                    let mut els = kids.elements(&cell_id)?;
+                    if els.len() == 1 {
+                        TableCell::new(els.pop().unwrap())
+                    } else {
+                        TableCell::new(gpui_astryx::div().flex().items_center().children(els))
+                    }
+                }
+            };
+            Ok(match p.col_span {
+                Some(span) => cell.col_span(span),
+                None => cell,
+            })
+        }
+        "TableHeaderCell" => {
+            let p: TableHeaderCellProps =
+                parse(child.props).map_err(|e| format!("TableHeaderCell: {e}"))?;
+            let mut kids = Children {
+                value: child.children,
+                used: false,
+            };
+            let cell = match kids.value {
+                None => TableHeaderCell::text(""),
+                Some(Value::String(s)) => TableHeaderCell::text(s.clone()),
+                Some(_) => {
+                    let mut els = kids.elements(&cell_id)?;
+                    if els.len() == 1 {
+                        TableHeaderCell::new(els.pop().unwrap())
+                    } else {
+                        TableHeaderCell::new(gpui_astryx::div().flex().items_center().children(els))
+                    }
+                }
+            };
+            Ok(TableCell::from(match p.col_span {
+                Some(span) => cell.col_span(span),
+                None => cell,
+            }))
+        }
+        other => Err(format!(
+            "expected TableCell or TableHeaderCell, got {other}"
+        )),
+    }
+}
+
+fn build_table_rows(children: Option<&Value>, parent: &ElementId) -> Result<Vec<TableRow>, String> {
+    let mut kids = Children {
+        value: children,
+        used: false,
+    };
+    let rows = kids.components()?;
+    let mut out = Vec::with_capacity(rows.len());
+    for (i, row_child) in rows.into_iter().enumerate() {
+        if row_child.component != "TableRow" {
+            return Err(format!("expected TableRow, got {}", row_child.component));
+        }
+        let p: TableRowProps = parse(row_child.props).map_err(|e| format!("TableRow: {e}"))?;
+        let row_id = ElementId::Name(format!("{parent}-r{i}").into());
+        let mut cell_kids = Children {
+            value: row_child.children,
+            used: false,
+        };
+        let mut row = TableRow::new(format!("{i}")).header_row(p.is_header_row);
+        for (j, cell_child) in cell_kids.components()?.into_iter().enumerate() {
+            row = row.cell(build_table_cell(cell_child, &row_id, j)?);
+        }
+        out.push(row);
+    }
+    Ok(out)
+}
+
+/// Data rows, each with the rows under its `children_key` as sub-rows.
+fn table_tree_rows(
+    items: &[Map<String, Value>],
+    build: &dyn Fn(usize, &Map<String, Value>) -> TableRow,
+    children_key: Option<&str>,
+) -> Vec<TableRow> {
+    items
+        .iter()
+        .enumerate()
+        .map(|(i, item)| {
+            let row = build(i, item);
+            let kids: Vec<Map<String, Value>> = children_key
+                .and_then(|key| item.get(key))
+                .and_then(Value::as_array)
+                .map(|kids| {
+                    kids.iter()
+                        .filter_map(|kid| kid.as_object().cloned())
+                        .collect()
+                })
+                .unwrap_or_default();
+            if kids.is_empty() {
+                row
+            } else {
+                row.sub_rows(table_tree_rows(&kids, build, children_key))
+            }
+        })
+        .collect()
+}
+
+fn table(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TableProps = parse(props)?;
+    let mut table = Table::new(id.clone())
+        .density(p.density.0)
+        .dividers(p.dividers.0)
+        .striped(p.is_striped)
+        .hover(p.has_hover)
+        .vertical_align(p.vertical_align.0)
+        .text_overflow(p.text_overflow.0)
+        .when_some(p.row_index_start, Table::row_index_start)
+        .when_some(p.row_count, Table::row_count);
+
+    if let Some(empty_state) = p.empty_state {
+        match empty_state {
+            TableEmptyStateProp::Bool(false) => table = table.no_empty_state(),
+            TableEmptyStateProp::Bool(true) => {}
+            TableEmptyStateProp::Element(el) => {
+                table = table.empty_state(el.build(&id, "empty")?);
+            }
+        }
+    }
+
+    let child_sections = children.components()?;
+    if !child_sections.is_empty() {
+        for (i, section) in child_sections.into_iter().enumerate() {
+            let sec_id = ElementId::Name(format!("{id}-s{i}").into());
+            let _: TableSectionProps =
+                parse(section.props).map_err(|e| format!("{}: {e}", section.component))?;
+            let rows = build_table_rows(section.children, &sec_id)?;
+            match section.component {
+                "TableHeader" => table = table.header(TableHeader::new().rows(rows)),
+                "TableBody" => table = table.body(TableBody::new().rows(rows)),
+                "TableFooter" => table = table.footer(TableFooter::new().rows(rows)),
+                other => {
+                    return Err(format!(
+                        "Table child must be TableHeader, TableBody, or TableFooter, got {other}"
+                    ));
+                }
+            }
+        }
+    } else {
+        let plugins = p.plugins;
+        let id_key = p.id_key.as_deref().unwrap_or("id");
+        if let Some(ref pl) = plugins {
+            if let Some(ref s) = pl.sortable {
+                let entries: Vec<TableSortEntry> = s
+                    .sort
+                    .iter()
+                    .map(|e| match e.direction.as_str() {
+                        "descending" => TableSortEntry::descending(e.sort_key.clone()),
+                        _ => TableSortEntry::ascending(e.sort_key.clone()),
+                    })
+                    .collect();
+                table = table.sort(entries).multi_sort(s.multi_sort);
+            }
+            if pl.selection.is_some() {
+                table = table.selectable(true);
+            }
+            if pl.row_expansion.is_some() {
+                table = table.expandable(true);
+            }
+            if let Some(ref c) = pl.column_settings {
+                table = table.active_columns(c.active_column_keys.clone());
+            }
+            if let Some(ref g) = pl.grouped_rows {
+                table = table
+                    .collapsed_groups(g.collapsed_groups.clone())
+                    .group_order(g.group_order.clone());
+            }
+            if let Some(ref tr) = pl.tree {
+                table = table
+                    .expanded_tree_rows(tr.expanded_ids.clone())
+                    .tree_indent(tr.indent.0)
+                    .tree_row_click(tr.has_row_click_expansion)
+                    .on_toggle_tree_row(|_, _, _| {})
+                    .when_some(tr.tree_column_key.clone(), Table::tree_column)
+                    .when(tr.has_expand_all_control, |this| {
+                        this.on_expand_all_tree_rows(|_, _, _| {})
+                    });
+            }
+            if let Some(ref r) = pl.column_resize {
+                table = table
+                    .column_widths(r.column_widths.clone())
+                    .on_column_resize_end(|_, _, _| {})
+                    .when_some(r.min_width, Table::resize_min_width)
+                    .when_some(r.max_width, Table::resize_max_width);
+            }
+            if let Some(ref s) = pl.sticky_columns {
+                table = table
+                    .sticky_start_columns(s.start_keys.clone())
+                    .sticky_end_columns(s.end_keys.clone());
+            }
+            if let Some(ref s) = pl.infinite_scroll {
+                table = table
+                    .has_more(s.has_more)
+                    .loading_more(s.is_loading)
+                    .on_load_more(|_, _, _| {});
+            }
+            if let Some(ref p) = pl.pagination {
+                let mut pagination = TablePagination::new(p.page)
+                    .has_more(p.has_more)
+                    .page_size_options(p.page_size_options.iter().copied())
+                    .variant(p.variant.0)
+                    .size(p.size.0)
+                    .position(p.position.0)
+                    .align(p.align.0)
+                    .on_change(|_, _, _| {})
+                    .on_page_size_change(|_, _, _| {});
+                if let Some(n) = p.total_items {
+                    pagination = pagination.total_items(n);
+                }
+                if let Some(n) = p.total_pages {
+                    pagination = pagination.total_pages(n);
+                }
+                if let Some(n) = p.page_size {
+                    pagination = pagination.page_size(n);
+                }
+                if let Some(ref label) = p.label {
+                    pagination = pagination.label(label.clone());
+                }
+                table = table.pagination(pagination);
+            }
+            if let Some(ref f) = pl.filtering {
+                let filters = f
+                    .filters
+                    .iter()
+                    .map(|(key, value)| {
+                        let value = match value {
+                            Value::Number(n) => TableFilterValue::Number(
+                                n.as_f64().ok_or("filters: a number out of range")?,
+                            ),
+                            Value::String(s) => TableFilterValue::Text(s.clone().into()),
+                            other => return Err(format!("filters: {key} is {other}")),
+                        };
+                        Ok((key.clone(), value))
+                    })
+                    .collect::<Result<Vec<_>, String>>()?;
+                table = table
+                    .filters(filters)
+                    .filter_variant(f.variant.0)
+                    .on_filter_change(|_, _, _| {});
+            }
+        }
+        let filter_fields = plugins.as_ref().and_then(|pl| pl.filtering.as_ref());
+        let cols_spec = p.columns.unwrap_or_default();
+        let keys: Vec<String> = cols_spec.iter().map(|c| c.key.clone()).collect();
+        let columns = cols_spec
+            .into_iter()
+            .map(|c| -> Result<TableColumn, String> {
+                let header = c.header.unwrap_or_else(|| c.key.clone());
+                let mut col = TableColumn::new(c.key, header)
+                    .align(c.align.0)
+                    .sortable(c.sortable)
+                    .resizable(c.resizable.unwrap_or(true));
+                if let Some(field) = c.filter {
+                    let field = filter_fields
+                        .and_then(|f| f.fields.get(&field))
+                        .ok_or_else(|| format!("filter: no field {field}"))?;
+                    col = col.filter(field.filter());
+                }
+                if let Some(w) = c.width {
+                    col = col.width(match w {
+                        TableColumnWidthProp::Pixel { value } => ColumnWidth::pixel(value),
+                        TableColumnWidthProp::Proportional { value, min_width } => {
+                            match min_width {
+                                Some(min) => ColumnWidth::proportional_min(value, min),
+                                None => ColumnWidth::proportional(value),
+                            }
+                        }
+                    });
+                }
+                Ok(col)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        table = table.columns(columns);
+        if let Some(data) = p.data {
+            let selected_keys: &[String] = plugins
+                .as_ref()
+                .and_then(|pl| pl.selection.as_ref())
+                .map_or(&[], |s| s.selected_keys.as_slice());
+            let expanded_keys: &[String] = plugins
+                .as_ref()
+                .and_then(|pl| pl.row_expansion.as_ref())
+                .map_or(&[], |e| e.expanded_keys.as_slice());
+            let detail_key = plugins
+                .as_ref()
+                .and_then(|pl| pl.row_expansion.as_ref())
+                .and_then(|e| e.detail_key.as_deref())
+                .unwrap_or("detail");
+            let status_key = plugins
+                .as_ref()
+                .and_then(|pl| pl.row_status.as_ref())
+                .map(|s| s.status_key.as_deref().unwrap_or("status"));
+            let has_expansion = plugins
+                .as_ref()
+                .is_some_and(|pl| pl.row_expansion.is_some());
+            let group_by = plugins
+                .as_ref()
+                .and_then(|pl| pl.grouped_rows.as_ref())
+                .map(|g| g.group_by.as_str());
+
+            let children_key = plugins
+                .as_ref()
+                .and_then(|pl| pl.tree.as_ref())
+                .map(|tr| tr.children_key.as_deref().unwrap_or("children"));
+            let build = |i: usize, item: &Map<String, Value>| {
+                let row_key = item
+                    .get(id_key)
+                    .map(|v| value_to_cell_text(Some(v)))
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| format!("{i}"));
+                let mut row = TableRow::new(row_key.clone());
+                if selected_keys.iter().any(|k| k == &row_key) {
+                    row = row.selected(true);
+                }
+                if has_expansion {
+                    if expanded_keys.iter().any(|k| k == &row_key) {
+                        row = row.expanded(true);
+                    }
+                    if let Some(detail) = item.get(detail_key).and_then(Value::as_str) {
+                        row = row.detail(detail.to_owned());
+                    }
+                }
+                if let Some(sk) = status_key
+                    && let Some(st) = item.get(sk).and_then(Value::as_str)
+                {
+                    let parsed = match st {
+                        "success" => Some(TableRowStatus::Success),
+                        "warning" => Some(TableRowStatus::Warning),
+                        "error" => Some(TableRowStatus::Error),
+                        "info" => Some(TableRowStatus::Info),
+                        "accent" => Some(TableRowStatus::Accent),
+                        "neutral" => Some(TableRowStatus::Neutral),
+                        _ => None,
+                    };
+                    if let Some(s) = parsed {
+                        row = row.status(s);
+                    }
+                }
+                if let Some(field) = group_by {
+                    row = row.group(value_to_cell_text(item.get(field)));
+                }
+                for key in &keys {
+                    row = row.cell(value_to_cell_text(item.get(key)));
+                }
+                row
+            };
+            table = table.rows(table_tree_rows(&data, &build, children_key));
+        }
+    }
+
+    Ok(table.into_any_element())
+}
+
 /// A case's `children`: text, one child component, or a list of them.
 struct Children<'a> {
     value: Option<&'a Value>,
@@ -1220,11 +4417,20 @@ mod tests {
     use std::collections::BTreeSet;
 
     use gpui_astryx::{
-        AstryxValue, Axis, BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant,
-        ControlSize, DividerVariant, ElementSize, Elevation, InputStatusType, ItemAlign,
-        ListDensity, ListEdge, ListStyle, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
-        SegmentedControlLayout, SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow,
-        TextColor, TextRole, TooltipPlacement,
+        AstryxValue, AutoCapitalize, AvatarShape, AvatarSize, AvatarStatusDotVariant, Axis,
+        BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant,
+        CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType, ControlSize,
+        DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
+        DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
+        FieldStatusVariant, InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge,
+        ListStyle, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
+        PopoverPlacement, ProgressBarVariant, SectionVariant, SegmentedControlLayout,
+        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SkeletonRadius,
+        SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign, StackItemSize,
+        StackWrap, StatusDotVariant, TabListLayout, TabListOverflow, TableDensity, TableDividers,
+        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+        TableTextOverflow, TableVerticalAlign, TextColor, TextRole, TextWeight,
+        TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -1239,9 +4445,9 @@ mod tests {
 
     #[test]
     fn props_reject_what_gpui_does_not_map() {
-        let unknown = parse::<ButtonProps>(&props(json!({"label": "Go", "isLoading": true})));
+        let unknown = parse::<ButtonProps>(&props(json!({"label": "Go", "endContent": "x"})));
         let error = unknown.err().expect("an unmapped prop fails");
-        assert!(error.contains("unknown field `isLoading`"), "{error}");
+        assert!(error.contains("unknown field `endContent`"), "{error}");
 
         let value = parse::<ButtonProps>(&props(json!({"label": "Go", "size": "xl"})));
         let error = value.err().expect("an unmapped option value fails");
@@ -1278,9 +4484,12 @@ mod tests {
                 "size",
                 "elevation",
                 "isDisabled",
-                "tooltip",
+                "isLoading",
+                "isInterruptible",
+                "icon",
                 "isIconOnly",
-                "icon"
+                "tooltip",
+                "href"
             ]
         );
     }
@@ -1295,6 +4504,81 @@ mod tests {
             .collect()
     }
 
+    /// Every literal of a TypeScript union, numbers too (`'none' | 0 | 1`).
+    fn literals_and_numbers(ty: &str) -> BTreeSet<&str> {
+        let numbers = ty.split('|').map(str::trim).filter(|part| {
+            !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+        });
+        literals(ty).into_iter().chain(numbers).collect()
+    }
+
+    /// The type Astryx documents for `component`'s `prop`.
+    fn contract_type<'a>(contracts: &'a Value, component: &str, prop: &str) -> &'a str {
+        contracts["components"][component]["props"]
+            .as_array()
+            .and_then(|props| props.iter().find(|p| p["name"] == prop))
+            .and_then(|p| p["type"].as_str())
+            .unwrap_or_else(|| panic!("Astryx documents {component} `{prop}`"))
+    }
+
+    /// A scale Astryx names with numbers as well as words matches its enum
+    /// whole; Avatar's pixel sizes, by contrast, map to a separate setter.
+    #[test]
+    fn numbered_scales_match_astryx_contracts() {
+        let contracts: Value =
+            serde_json::from_str(include_str!("../../../parity/contracts.json")).expect("json");
+        let mut checks = vec![("Skeleton", "radius", names::<SkeletonRadius>())];
+        for component in ["Stack", "HStack", "VStack"] {
+            for prop in [
+                "gap",
+                "padding",
+                "paddingInline",
+                "paddingInlineStart",
+                "paddingInlineEnd",
+                "paddingBlock",
+                "paddingBlockStart",
+                "paddingBlockEnd",
+            ] {
+                checks.push((component, prop, names::<SpacingStep>()));
+            }
+        }
+        for (component, prop, ours) in checks {
+            let ours: BTreeSet<&str> = ours.into_iter().collect();
+            assert_eq!(
+                literals_and_numbers(contract_type(&contracts, component, prop)),
+                ours,
+                "{component} `{prop}`"
+            );
+        }
+    }
+
+    /// Astryx narrows its alignment props per axis; one enum carries their
+    /// union, so each documented value must be in it.
+    #[test]
+    fn stack_alignments_are_within_astryx_contracts() {
+        let contracts: Value =
+            serde_json::from_str(include_str!("../../../parity/contracts.json")).expect("json");
+        let ours: BTreeSet<&str> = names::<StackAlign>().into_iter().collect();
+        let mut union = BTreeSet::new();
+        for (component, prop) in [
+            ("Stack", "hAlign"),
+            ("Stack", "vAlign"),
+            ("Stack", "justify"),
+            ("Stack", "align"),
+            ("HStack", "hAlign"),
+            ("HStack", "vAlign"),
+            ("VStack", "hAlign"),
+            ("VStack", "vAlign"),
+            ("StackItem", "crossAlignSelf"),
+        ] {
+            let theirs: BTreeSet<&str> = literals(contract_type(&contracts, component, prop))
+                .into_iter()
+                .collect();
+            assert!(theirs.is_subset(&ours), "{component} `{prop}`: {theirs:?}");
+            union.extend(theirs);
+        }
+        assert_eq!(union, ours);
+    }
     /// Every option enum offers exactly the values Astryx documents for its
     /// prop, so an Astryx release that adds one fails here.
     #[test]
@@ -1305,14 +4589,51 @@ mod tests {
             ("Button", "variant", names::<ButtonVariant>()),
             ("Button", "size", names::<ElementSize>()),
             ("Button", "elevation", names::<Elevation>()),
+            ("IconButton", "variant", names::<ButtonVariant>()),
+            ("IconButton", "size", names::<ElementSize>()),
+            ("IconButton", "elevation", names::<Elevation>()),
             ("Badge", "variant", names::<BadgeVariant>()),
+            ("Avatar", "size", names::<AvatarSize>()),
+            ("Avatar", "shape", names::<AvatarShape>()),
+            ("AvatarGroup", "size", names::<AvatarSize>()),
+            ("AvatarGroup", "shape", names::<AvatarShape>()),
+            (
+                "AvatarStatusDot",
+                "variant",
+                names::<AvatarStatusDotVariant>(),
+            ),
+            ("StatusDot", "variant", names::<StatusDotVariant>()),
+            ("Stack", "direction", names::<Axis>()),
+            (
+                "Collapsible",
+                "chevronPosition",
+                names::<CollapsibleChevronPosition>(),
+            ),
+            (
+                "CollapsibleGroup",
+                "chevronPosition",
+                names::<CollapsibleChevronPosition>(),
+            ),
+            ("CollapsibleGroup", "density", names::<CollapsibleDensity>()),
+            ("CollapsibleGroup", "type", names::<CollapsibleGroupType>()),
+            ("Stack", "wrap", names::<StackWrap>()),
+            ("HStack", "wrap", names::<StackWrap>()),
+            ("VStack", "wrap", names::<StackWrap>()),
+            ("StackItem", "size", names::<StackItemSize>()),
             ("Banner", "status", names::<BannerStatus>()),
             ("Banner", "container", names::<BannerContainer>()),
             ("Banner", "elevation", names::<Elevation>()),
             ("Card", "variant", names::<CardVariant>()),
             ("Card", "elevation", names::<Elevation>()),
+            ("Section", "variant", names::<SectionVariant>()),
+            ("Toolbar", "size", names::<ElementSize>()),
+            ("Toolbar", "orientation", names::<Axis>()),
+            ("TableSelectionToolbar", "size", names::<ElementSize>()),
             ("Text", "type", names::<TextRole>()),
             ("Text", "color", names::<TextColor>()),
+            ("Link", "type", names::<TextRole>()),
+            ("Link", "color", names::<TextColor>()),
+            ("Link", "weight", names::<TextWeight>()),
             ("Divider", "variant", names::<DividerVariant>()),
             ("Divider", "orientation", names::<Axis>()),
             ("Switch", "size", names::<ControlSize>()),
@@ -1323,6 +4644,7 @@ mod tests {
             ("Spinner", "size", names::<SpinnerSize>()),
             ("Spinner", "shade", names::<SpinnerShade>()),
             ("SegmentedControl", "size", names::<ElementSize>()),
+            ("Tooltip", "focusTrigger", names::<TooltipFocusTrigger>()),
             (
                 "SegmentedControl",
                 "layout",
@@ -1337,10 +4659,80 @@ mod tests {
             ("ListItem", "align", names::<ItemAlign>()),
             ("TextInput", "size", names::<ElementSize>()),
             ("TextArea", "size", names::<ElementSize>()),
+            ("NumberInput", "size", names::<ElementSize>()),
+            (
+                "NumberInput",
+                "statusVariant",
+                names::<FieldStatusVariant>(),
+            ),
+            (
+                "NumberInput",
+                "entryErrorBehavior",
+                names::<EntryErrorBehavior>(),
+            ),
+            ("Pagination", "variant", names::<PaginationVariant>()),
+            ("Pagination", "size", names::<PaginationSize>()),
+            ("TextInput", "enterKeyHint", names::<EnterKeyHint>()),
+            ("TextInput", "autoCapitalize", names::<AutoCapitalize>()),
+            ("TextArea", "enterKeyHint", names::<EnterKeyHint>()),
+            ("TextArea", "autoCapitalize", names::<AutoCapitalize>()),
             ("Popover", "placement", names::<PopoverPlacement>()),
+            ("Dialog", "variant", names::<DialogVariant>()),
+            ("Dialog", "purpose", names::<DialogPurpose>()),
+            ("Layout", "height", names::<LayoutHeight>()),
             ("Popover", "alignment", names::<PopoverAlignment>()),
-            ("Tooltip", "placement", names::<TooltipPlacement>()),
+            ("Tooltip", "placement", names::<PopoverPlacement>()),
             ("Tooltip", "alignment", names::<PopoverAlignment>()),
+            ("DropdownMenu", "placement", names::<PopoverPlacement>()),
+            ("DropdownMenu", "alignment", names::<PopoverAlignment>()),
+            (
+                "DropdownMenuItem",
+                "variant",
+                names::<DropdownMenuItemVariant>(),
+            ),
+            (
+                "DropdownMenuSubMenu",
+                "presentation",
+                names::<DropdownMenuSubMenuPresentation>(),
+            ),
+            ("Selector", "size", names::<ElementSize>()),
+            ("Selector", "variant", names::<SelectorVariant>()),
+            ("Selector", "statusVariant", names::<FieldStatusVariant>()),
+            (
+                "Selector",
+                "indicatorPosition",
+                names::<SelectorIndicatorPosition>(),
+            ),
+            ("Selector", "placement", names::<PopoverPlacement>()),
+            ("SelectorOption", "layout", names::<SelectorOptionLayout>()),
+            ("Slider", "orientation", names::<Axis>()),
+            ("ResizeHandle", "direction", names::<Axis>()),
+            ("ResizeHandle", "pillPlacement", names::<PillPlacement>()),
+            ("Slider", "valueDisplay", names::<SliderValueDisplay>()),
+            ("Table", "density", names::<TableDensity>()),
+            ("Table", "dividers", names::<TableDividers>()),
+            (
+                "useTableFiltering",
+                "variant",
+                names::<TableFilterVariant>(),
+            ),
+            ("Table", "verticalAlign", names::<TableVerticalAlign>()),
+            ("Table", "textOverflow", names::<TableTextOverflow>()),
+            (
+                "useTablePagination",
+                "variant",
+                names::<TablePaginationVariant>(),
+            ),
+            (
+                "useTablePagination",
+                "position",
+                names::<TablePaginationPosition>(),
+            ),
+            (
+                "useTablePagination",
+                "align",
+                names::<TablePaginationAlign>(),
+            ),
         ];
         let mut problems = Vec::new();
         for (component, prop, ours) in checks {

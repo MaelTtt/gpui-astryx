@@ -1,0 +1,95 @@
+{
+  "component": "AvatarGroup",
+  "cases": [
+    {"name": "default", "props": {}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "Avatar", "props": {"name": "Grace Hopper"}},
+      {"component": "Avatar", "props": {"name": "Alan Turing"}}
+    ]},
+    {"name": "overflow", "props": {}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "Avatar", "props": {"name": "Grace Hopper"}},
+      {"component": "Avatar", "props": {"name": "Alan Turing"}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 5}}
+    ]},
+    {"name": "xsm", "props": {"size": "xsm"}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "Avatar", "props": {"name": "Grace Hopper"}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 3}}
+    ]},
+    {"name": "sm", "props": {"size": "sm"}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "Avatar", "props": {"name": "Grace Hopper"}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 3}}
+    ]},
+    {"name": "lg", "props": {"size": "lg"}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "Avatar", "props": {}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 12}}
+    ]},
+    {"name": "xl", "props": {"size": "xl"}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "Avatar", "props": {"name": "Grace Hopper"}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 2}}
+    ]},
+    {"name": "px-64", "props": {"size": 64}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "Avatar", "props": {"name": "Grace Hopper"}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 7}}
+    ]},
+    {"name": "rounded", "props": {"shape": "rounded", "size": "lg"}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "Avatar", "props": {"name": "Grace Hopper"}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 4}}
+    ]},
+    {"name": "square", "props": {"shape": "square", "size": "lg"}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "Avatar", "props": {"name": "Grace Hopper"}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 4}}
+    ]},
+    {"name": "group-wins", "props": {}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace", "size": "xl", "shape": "square"}},
+      {"component": "Avatar", "props": {"name": "Grace Hopper", "size": "lg"}}
+    ]},
+    {"name": "status", "props": {"size": "lg"}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace", "status": {"component": "AvatarStatusDot", "props": {"variant": "success"}}}},
+      {"component": "Avatar", "props": {"name": "Grace Hopper", "status": {"component": "AvatarStatusDot", "props": {"variant": "error"}}}}
+    ]},
+    {"name": "status-rounded", "props": {"size": "lg", "shape": "rounded"}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace", "status": {"component": "AvatarStatusDot", "props": {"variant": "neutral"}}}},
+      {"component": "Avatar", "props": {"name": "Grace Hopper"}}
+    ]},
+    {"name": "overflow-pill", "props": {}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 4912}}
+    ]},
+    {"name": "overflow-children", "props": {"size": "lg"}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 120}, "children": "99+"}
+    ]},
+    {"name": "overflow-button", "props": {"size": "lg"}, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 3, "onClick": true}}
+    ]},
+    {"name": "overflow-hover", "props": {"size": "lg"}, "state": "hover", "pointer": [72, 26], "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 3, "onClick": true}}
+    ]},
+    {"name": "overflow-pressed", "props": {"size": "lg"}, "state": "pressed", "reducedMotion": true, "pointer": [72, 26], "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace"}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 3, "onClick": true}}
+    ]},
+    {"name": "overflow-focus", "props": {"size": "lg"}, "state": "focus", "children": [
+      {"component": "Avatar", "props": {}},
+      {"component": "AvatarGroupOverflow", "props": {"count": 3, "onClick": true}}
+    ]},
+    {"name": "interactive-focus", "props": {}, "state": "focus", "overlay": true, "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace", "onClick": true}},
+      {"component": "Avatar", "props": {"name": "Grace Hopper", "href": "https://example.com"}}
+    ]},
+    {"name": "rounded-focus", "props": {"shape": "rounded", "size": "lg"}, "state": "focus", "children": [
+      {"component": "Avatar", "props": {"name": "Ada Lovelace", "onClick": true, "tooltip": false}},
+      {"component": "Avatar", "props": {"name": "Grace Hopper", "onClick": true, "tooltip": false}}
+    ]}
+  ]
+}

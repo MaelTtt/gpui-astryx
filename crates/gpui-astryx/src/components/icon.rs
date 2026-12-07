@@ -2,6 +2,8 @@
 //! icon set (Astryx's `getIcon`): core's solid icons, or Lucide's stroked
 //! ones in the published themes. The shapes are exported with the tokens.
 
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
+
 use astryx_tokens::{Icon, IconPaint, Icons, StrokeCap, StrokeJoin};
 use gpui::{
     Bounds, FillOptions, FillRule, Hsla, IntoElement, LineCap, LineJoin, PathBuilder, PathStyle,
@@ -19,9 +21,44 @@ pub(crate) enum Glyph {
     ChevronDown,
     ChevronLeft,
     ChevronRight,
+    ChevronsLeft,
+    ChevronsRight,
+    StepperDown,
+    Check,
+    Search,
+    ArrowUp,
+    ArrowDown,
+    ArrowsUpDown,
+    Funnel,
+    ExternalLink,
 }
 
 impl Glyph {
+    /// Looks up a semantic Astryx icon name in the exported set.
+    pub(crate) fn by_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "success" => Self::Success,
+            "error" => Self::Error,
+            "warning" => Self::Warning,
+            "info" => Self::Info,
+            "close" => Self::Close,
+            "chevronDown" => Self::ChevronDown,
+            "chevronLeft" => Self::ChevronLeft,
+            "chevronRight" => Self::ChevronRight,
+            "chevronsLeft" => Self::ChevronsLeft,
+            "chevronsRight" => Self::ChevronsRight,
+            "numberInput:stepperDown" => Self::StepperDown,
+            "check" => Self::Check,
+            "search" => Self::Search,
+            "arrowUp" => Self::ArrowUp,
+            "arrowDown" => Self::ArrowDown,
+            "arrowsUpDown" => Self::ArrowsUpDown,
+            "funnel" => Self::Funnel,
+            "externalLink" => Self::ExternalLink,
+            _ => return None,
+        })
+    }
+
     /// The shapes `icons` draws for this glyph.
     pub(crate) fn of(self, icons: &'static Icons) -> &'static Icon {
         match self {
@@ -33,6 +70,16 @@ impl Glyph {
             Self::ChevronDown => &icons.chevron_down,
             Self::ChevronLeft => &icons.chevron_left,
             Self::ChevronRight => &icons.chevron_right,
+            Self::ChevronsLeft => &icons.chevrons_left,
+            Self::ChevronsRight => &icons.chevrons_right,
+            Self::StepperDown => &icons.stepper_down,
+            Self::Check => &icons.check,
+            Self::Search => &icons.search,
+            Self::ArrowUp => &icons.arrow_up,
+            Self::ArrowDown => &icons.arrow_down,
+            Self::ArrowsUpDown => &icons.arrows_up_down,
+            Self::Funnel => &icons.funnel,
+            Self::ExternalLink => &icons.external_link,
         }
     }
 }
@@ -44,27 +91,18 @@ pub(crate) fn icon(icon: &'static Icon, size: f32, color: Hsla) -> impl IntoElem
 }
 
 /// [`icon`] in the inherited text color, as Astryx's `color="inherit"`
-/// paints `currentColor`, turned `half_turns` of a half turn clockwise
-/// about its center, as CSS `rotate(180deg)` turns it at 1.
-pub(crate) fn current_color_icon(
-    icon: &'static Icon,
-    size: f32,
-    half_turns: f32,
-) -> impl IntoElement {
-    painted(icon, size, None, half_turns)
+/// paints `currentColor`, turned clockwise about its center by `degrees`,
+/// as CSS `rotate()` turns it.
+pub(crate) fn current_color_icon(icon: &'static Icon, size: f32, degrees: f32) -> impl IntoElement {
+    painted(icon, size, None, degrees)
 }
 
-fn painted(
-    icon: &'static Icon,
-    size: f32,
-    color: Option<Hsla>,
-    half_turns: f32,
-) -> impl IntoElement {
+fn painted(icon: &'static Icon, size: f32, color: Option<Hsla>, degrees: f32) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |bounds, (), window, _| {
             let color = color.unwrap_or_else(|| window.text_style().color);
-            paint(icon, bounds, size, color, half_turns, window);
+            paint(icon, bounds, size, color, degrees, window);
         },
     )
     .flex_none()
@@ -76,7 +114,7 @@ fn paint(
     bounds: Bounds<Pixels>,
     size: f32,
     color: Hsla,
-    half_turns: f32,
+    degrees: f32,
     window: &mut Window,
 ) {
     let scale = size / icon.view_box;
@@ -106,20 +144,14 @@ fn paint(
         }),
     };
     let origin = bounds.origin;
-    // Turning keeps an arc's sweep direction, so only points and the arc's
-    // own rotation move.
+    // A turn keeps an arc's sweep direction: its points move, and its
+    // ellipse turns with them.
     let at = |p: [f32; 2]| {
-        let [x, y] = turn(p, icon.view_box, half_turns);
+        let [x, y] = turn(p, icon.view_box / 2.0, degrees);
         point(origin.x + px(x * scale), origin.y + px(y * scale))
     };
-    // A half turn maps an ellipse onto itself.
-    let degrees = if half_turns == 1.0 {
-        0.0
-    } else {
-        half_turns * 180.0
-    };
-    let trace = |path: &mut PathBuilder, data: &str| {
-        for command in parse(data) {
+    let trace = |path: &mut PathBuilder, data: &'static str| {
+        for &command in parsed(data).iter() {
             match command {
                 Command::Move(p) => path.move_to(at(p)),
                 Command::Line(p) => path.line_to(at(p)),
@@ -164,18 +196,28 @@ fn paint(
     }
 }
 
-/// `p` turned `half_turns` of a half turn clockwise (on screen, where y
-/// grows down) about the center of a square `view_box` wide. Rest positions
-/// are exact, so a resting icon paints as it did before it could turn.
-fn turn([x, y]: [f32; 2], view_box: f32, half_turns: f32) -> [f32; 2] {
-    if half_turns == 0.0 {
+/// The parsed commands of an icon's path data, parsed once per thread:
+/// icons repaint every frame, and their data never changes.
+fn parsed(data: &'static str) -> Rc<[Command]> {
+    thread_local! {
+        static PARSED: RefCell<HashMap<(usize, usize), Rc<[Command]>>> = RefCell::default();
+    }
+    PARSED.with(|cache| {
+        cache
+            .borrow_mut()
+            .entry((data.as_ptr() as usize, data.len()))
+            .or_insert_with(|| parse(data).into())
+            .clone()
+    })
+}
+
+/// `p` turned clockwise on screen (where y points down) by `degrees` about
+/// (`center`, `center`), as CSS `rotate()` turns it.
+fn turn([x, y]: [f32; 2], center: f32, degrees: f32) -> [f32; 2] {
+    if degrees == 0.0 {
         return [x, y];
     }
-    if half_turns == 1.0 {
-        return [view_box - x, view_box - y];
-    }
-    let center = view_box / 2.0;
-    let (sin, cos) = (half_turns * core::f32::consts::PI).sin_cos();
+    let (sin, cos) = degrees.to_radians().sin_cos();
     let (dx, dy) = (x - center, y - center);
     [center + dx * cos - dy * sin, center + dx * sin + dy * cos]
 }
@@ -343,18 +385,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn turns_clockwise_about_the_center() {
-        let close = |[ax, ay]: [f32; 2], [bx, by]: [f32; 2]| {
-            (ax - bx).abs() < 1e-4 && (ay - by).abs() < 1e-4
-        };
-        assert_eq!(turn([3.0, 5.0], 24.0, 0.0), [3.0, 5.0]);
-        assert_eq!(turn([3.0, 5.0], 24.0, 1.0), [21.0, 19.0]);
-        // A quarter turn takes the right edge's middle to the bottom's.
-        assert!(close(turn([24.0, 12.0], 24.0, 0.5), [12.0, 24.0]));
-        assert!(close(turn([12.0, 24.0], 24.0, 0.5), [0.0, 12.0]));
-        // Close to a half turn, it meets the exact one.
-        let [x, y] = turn([3.0, 5.0], 24.0, 0.9999);
-        assert!((x - 21.0).abs() < 1e-2 && (y - 19.0).abs() < 1e-2);
+    fn turns_clockwise_as_css_rotate() {
+        let close =
+            |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 1e-4 && (a[1] - b[1]).abs() < 1e-4;
+        // A chevron's tip at the bottom of a 24 box turns to the left at a
+        // quarter turn, and to the top at a half turn.
+        assert!(close(turn([12.0, 20.0], 12.0, 90.0), [4.0, 12.0]));
+        assert!(close(turn([12.0, 20.0], 12.0, 180.0), [12.0, 4.0]));
+        assert_eq!(turn([3.0, 7.0], 12.0, 0.0), [3.0, 7.0]);
     }
 
     #[test]
@@ -399,6 +437,18 @@ mod tests {
                 Glyph::Info,
                 Glyph::Close,
                 Glyph::ChevronDown,
+                Glyph::ChevronLeft,
+                Glyph::ChevronRight,
+                Glyph::ChevronsLeft,
+                Glyph::ChevronsRight,
+                Glyph::StepperDown,
+                Glyph::Check,
+                Glyph::Search,
+                Glyph::ArrowUp,
+                Glyph::ArrowDown,
+                Glyph::ArrowsUpDown,
+                Glyph::Funnel,
+                Glyph::ExternalLink,
             ] {
                 for data in glyph.of(&theme.icons).paths {
                     let commands = parse(data);

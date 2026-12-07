@@ -1,15 +1,8 @@
 {
   "component": "TextInput",
   "cases": [
+    {"name": "auto-focus", "props": {"label": "Name", "value": "Ada", "hasAutoFocus": true, "width": 320}},
     {"name": "default", "props": {"label": "Name", "value": "Ada Lovelace", "width": 320}},
-    {"name": "label-tooltip", "props": {"label": "Name", "value": "Ada Lovelace", "labelTooltip": "Shown on your profile", "width": 320}},
-    {"name": "start-icon", "props": {"label": "Search", "value": "", "placeholder": "Search files", "startIcon": {"component": "Kbd", "props": {"keys": "mod+k"}}, "width": 320}},
-    {"name": "clear", "props": {"label": "Name", "value": "Ada Lovelace", "hasClear": true, "width": 320}},
-    {"name": "clear-empty", "props": {"label": "Name", "value": "", "placeholder": "Your full name", "hasClear": true, "width": 320}},
-    {"name": "clear-disabled", "props": {"label": "Name", "value": "Ada", "hasClear": true, "isDisabled": true, "width": 320}},
-    {"name": "loading", "props": {"label": "Username", "value": "ada", "isLoading": true, "width": 320}},
-    {"name": "loading-clear-error", "props": {"label": "Username", "value": "ada", "isLoading": true, "hasClear": true, "status": {"type": "error", "message": "Taken."}, "width": 320}},
-    {"name": "loading-sm", "props": {"label": "Username", "value": "ada", "isLoading": true, "hasClear": true, "size": "sm", "width": 320}},
     {"name": "placeholder", "props": {"label": "Name", "value": "", "placeholder": "Your full name", "width": 320}},
     {"name": "description", "props": {"label": "Email", "value": "ada@example.com", "description": "We never share it.", "width": 320}},
     {"name": "optional", "props": {"label": "Nickname", "value": "", "isOptional": true, "width": 320}},
@@ -28,6 +21,19 @@
     {"name": "hover", "state": "hover", "props": {"label": "Name", "value": "Ada", "isLabelHidden": true, "width": 320}},
     {"name": "hover-error", "state": "hover", "props": {"label": "Email", "value": "ada@", "isLabelHidden": true, "status": {"type": "error"}, "width": 320}},
     {"name": "focus", "state": "focus", "props": {"label": "Name", "value": "", "placeholder": "Your full name", "width": 320}},
-    {"name": "focus-error", "state": "focus", "props": {"label": "Email", "value": "", "placeholder": "you@example.com", "status": {"type": "error", "message": "Required."}, "width": 320}}
+    {"name": "focus-error", "state": "focus", "props": {"label": "Email", "value": "", "placeholder": "you@example.com", "status": {"type": "error", "message": "Required."}, "width": 320}},
+    {"name": "start-icon", "props": {"label": "Search", "value": "", "placeholder": "Search files", "startIcon": "search", "width": 320}},
+    {"name": "start-icon-sm", "props": {"label": "Search", "value": "Report", "size": "sm", "startIcon": "search", "width": 320}},
+    {"name": "start-icon-disabled", "props": {"label": "Search", "value": "Report", "startIcon": "search", "isDisabled": true, "width": 320}},
+    {"name": "clearable", "props": {"label": "Name", "value": "Ada Lovelace", "hasClear": true, "width": 320}},
+    {"name": "clearable-empty", "props": {"label": "Name", "value": "", "placeholder": "Your full name", "hasClear": true, "width": 320}},
+    {"name": "clearable-hover", "state": "hover", "pointer": [298, 18], "props": {"label": "Name", "value": "Ada", "isLabelHidden": true, "hasClear": true, "width": 320}},
+    {"name": "clearable-pressed", "state": "pressed", "reducedMotion": true, "pointer": [298, 18], "props": {"label": "Name", "value": "Ada", "isLabelHidden": true, "hasClear": true, "width": 320}},
+    {"name": "loading", "props": {"label": "Username", "value": "ada", "isLoading": true, "width": 320}},
+    {"name": "loading-clearable-error", "props": {"label": "Username", "value": "ada", "isLoading": true, "hasClear": true, "status": {"type": "error", "message": "Taken."}, "width": 320}},
+    {"name": "detached", "props": {"label": "Email", "value": "ada@", "status": {"type": "error", "message": "Add a domain, like example.com."}, "statusVariant": "detached", "width": 320}},
+    {"name": "tooltip-status", "props": {"label": "Email", "value": "ada@", "status": {"type": "warning", "message": "Check the domain."}, "statusVariant": "tooltip", "width": 320}},
+    {"name": "disabled-message", "props": {"label": "Name", "value": "Ada", "isDisabled": true, "disabledMessage": "Only editors can rename.", "width": 320}},
+    {"name": "touch-keyboard", "props": {"label": "Search", "value": "Ada", "enterKeyHint": "search", "autoCapitalize": "words", "hasAutoCorrect": false, "width": 320}}
   ]
 }
