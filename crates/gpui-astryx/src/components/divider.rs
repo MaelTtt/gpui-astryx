@@ -6,6 +6,7 @@ use gpui::{
 use crate::{
     AstryxStyled as _,
     components::astryx_values,
+    container,
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -25,6 +26,7 @@ pub struct Divider {
     vertical: bool,
     variant: DividerVariant,
     label: Option<SharedString>,
+    full_bleed: bool,
     style: StyleRefinement,
 }
 
@@ -34,6 +36,7 @@ impl Divider {
             vertical: false,
             variant: DividerVariant::default(),
             label: None,
+            full_bleed: false,
             style: StyleRefinement::default(),
         }
     }
@@ -54,6 +57,19 @@ impl Divider {
     #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// Reach out through the enclosing container's padding (a [`Card`]'s,
+    /// a [`Dialog`]'s) to its edges: inline for a horizontal divider, block
+    /// for a vertical one. The divider fills its parent's cross axis there,
+    /// as in a card's column of children.
+    ///
+    /// [`Card`]: crate::Card
+    /// [`Dialog`]: crate::Dialog
+    #[must_use]
+    pub fn full_bleed(mut self, full_bleed: bool) -> Self {
+        self.full_bleed = full_bleed;
         self
     }
 }
@@ -83,11 +99,25 @@ impl RenderOnce for Divider {
                 .when(!vertical, |this| this.h(width))
         };
         let style = self.style;
+        // Astryx's full-bleed margins come from the container's padding
+        // variables, so they are zero outside a container.
+        let reach = self
+            .full_bleed
+            .then(|| container::current(cx))
+            .flatten()
+            .map(|c| c.padding);
         div()
             .flex()
             .items_center()
-            .when(vertical, |this| this.flex_col().h_full())
-            .when(!vertical, |this| this.w_full())
+            .when(vertical, |this| this.flex_col())
+            .map(|this| match (reach, vertical) {
+                // Astryx sizes it 100% plus the padding; GPUI has no calc,
+                // so it stretches across its parent with negative margins.
+                (Some([top, _, bottom, _]), true) => this.mt(px(-top)).mb(px(-bottom)),
+                (Some([_, right, _, left]), false) => this.ml(px(-left)).mr(px(-right)),
+                (None, true) => this.h_full(),
+                (None, false) => this.w_full(),
+            })
             .child(rule())
             .when_some(self.label, |this, label| {
                 this.child(
@@ -121,5 +151,6 @@ mod tests {
         assert_eq!(divider.variant, DividerVariant::Strong);
         assert_eq!(divider.label.as_deref(), Some("or"));
         assert!(!Divider::horizontal().vertical);
+        assert!(Divider::horizontal().full_bleed(true).full_bleed);
     }
 }

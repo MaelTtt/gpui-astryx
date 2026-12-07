@@ -3225,6 +3225,8 @@ struct DividerProps {
     #[serde(default)]
     variant: Astryx<DividerVariant>,
     label: Option<String>,
+    #[serde(default)]
+    is_full_bleed: bool,
     style: Option<DividerStyle>,
 }
 
@@ -3245,6 +3247,7 @@ fn divider(
     Ok(divider
         .variant(p.variant.0)
         .when_some(p.label, Divider::label)
+        .full_bleed(p.is_full_bleed)
         .when_some(style.width, |d, width| d.w(px(width)))
         .when_some(style.height, |d, height| d.h(px(height)))
         .into_any_element())

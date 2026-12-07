@@ -1523,6 +1523,7 @@ impl Render for Gallery {
             .child(Divider::horizontal())
             .child(Divider::horizontal().variant(DividerVariant::Strong))
             .child(Divider::horizontal().label("or"))
+            .child(Divider::horizontal().full_bleed(true))
             .child(
                 row()
                     .h(px(40.0))

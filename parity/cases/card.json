@@ -164,6 +164,35 @@
         {"component": "Skeleton", "props": {"width": 140, "height": 12}},
         {"component": "Skeleton", "props": {"width": 260, "height": 12}}
       ]
+    },
+    {
+      "name": "divider-full-bleed",
+      "props": {"width": 240},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Above"},
+        {"component": "Divider", "props": {"isFullBleed": true}},
+        {"component": "Text", "props": {"display": "block"}, "children": "Below"},
+        {"component": "Divider", "props": {"isFullBleed": true, "label": "or", "variant": "strong"}},
+        {"component": "Text", "props": {"display": "block"}, "children": "Last"}
+      ]
+    },
+    {
+      "name": "divider-full-bleed-muted-padding",
+      "props": {"width": 240, "variant": "muted", "padding": 6},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Above"},
+        {"component": "Divider", "props": {"isFullBleed": true}},
+        {"component": "Text", "props": {"display": "block"}, "children": "Below"}
+      ]
+    },
+    {
+      "name": "divider-full-bleed-vertical",
+      "props": {"width": 240},
+      "children": {"component": "HStack", "props": {"gap": 4}, "children": [
+        {"component": "Text", "children": "Start"},
+        {"component": "Divider", "props": {"orientation": "vertical", "isFullBleed": true, "style": {"height": 24}}},
+        {"component": "Text", "children": "End"}
+      ]}
     }
   ]
 }
