@@ -87,6 +87,8 @@ pub struct Tooltip {
     hover_indication: bool,
     focus_trigger: TooltipFocusTrigger,
     trigger_style: StyleRefinement,
+    press_hides: bool,
+    dismissals: u64,
 }
 
 impl Tooltip {
@@ -119,6 +121,8 @@ impl Tooltip {
             hover_indication: true,
             focus_trigger: TooltipFocusTrigger::Auto,
             trigger_style: StyleRefinement::default(),
+            press_hides: true,
+            dismissals: 0,
         }
     }
 
@@ -220,6 +224,23 @@ impl Tooltip {
         self.trigger_style = style;
         self
     }
+
+    /// Whether pressing the trigger hides an uncontrolled tooltip (on by
+    /// default). A trigger that pins its tooltip on a press keeps the
+    /// preview up so the pin does not replay the entrance.
+    #[must_use]
+    pub(crate) fn press_hides(mut self, press_hides: bool) -> Self {
+        self.press_hides = press_hides;
+        self
+    }
+
+    /// A count the owner bumps to hide an uncontrolled tooltip: each change
+    /// since the last render hides it, without reporting the change.
+    #[must_use]
+    pub(crate) fn dismissals(mut self, dismissals: u64) -> Self {
+        self.dismissals = dismissals;
+        self
+    }
 }
 
 /// A tooltip's state across frames.
@@ -236,6 +257,9 @@ struct TooltipState {
     controlled: Option<bool>,
     enabled: bool,
     opens_on_focus: bool,
+    press_hides: bool,
+    /// The owner's dismissal count at the last render.
+    dismissals: u64,
     delay: Duration,
     hide_delay: Duration,
     on_open_change: Option<OpenChange>,
@@ -262,6 +286,8 @@ impl TooltipState {
             controlled: None,
             enabled: true,
             opens_on_focus: true,
+            press_hides: true,
+            dismissals: 0,
             delay: Duration::ZERO,
             hide_delay: Duration::ZERO,
             on_open_change: None,
@@ -351,7 +377,9 @@ impl TooltipState {
     /// Pressing the trigger hides its uncontrolled tooltip: the hint has
     /// served its purpose.
     fn press_trigger(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        self.set_shown(false, window, cx);
+        if self.press_hides {
+            self.set_shown(false, window, cx);
+        }
     }
 
     /// Escape hides an uncontrolled tooltip and asks a controlled one to
@@ -427,6 +455,12 @@ impl RenderOnce for Tooltip {
             state.on_open_change = self.on_open_change;
             state.enabled = self.enabled;
             state.opens_on_focus = self.focus_trigger != TooltipFocusTrigger::Never;
+            state.press_hides = self.press_hides;
+            if state.dismissals != self.dismissals {
+                state.dismissals = self.dismissals;
+                state.shown = false;
+                state.timer = None;
+            }
             let hide = !self.enabled && self.open.is_none() && state.shown;
             if hide {
                 state.shown = false;

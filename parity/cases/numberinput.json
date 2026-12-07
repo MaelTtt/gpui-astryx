@@ -1,6 +1,8 @@
 {
   "component": "NumberInput",
   "cases": [
+    {"name": "label-tooltip", "props": {"label": "Seats", "value": 4, "labelTooltip": "Shown to editors only", "width": 240},
+     "fuzzy": {"pixels": 240, "maxDelta": 224, "rect": [42, 0, 20, 20], "reason": "The info button follows the label, so in Chrome it sits at a fractional pixel (the label's width is fractional) and its icon antialiases there; GPUI rounds the label's width up to a whole pixel and draws the icon on whole pixels"}},
     {"name": "default", "props": {"label": "Quantity", "value": 12, "width": 240}},
     {"name": "auto-focus", "props": {"label": "Quantity", "value": 12, "hasAutoFocus": true, "width": 240}},
     {"name": "integer-only", "props": {"label": "Rooms", "value": 7, "min": 0.5, "max": 9.5, "isIntegerOnly": true, "hasNumberSteppers": true, "width": 240}},

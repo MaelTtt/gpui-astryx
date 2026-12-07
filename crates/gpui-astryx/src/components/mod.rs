@@ -16,6 +16,7 @@ mod field;
 mod focus;
 mod icon;
 mod indicator;
+mod info_tip;
 mod kbd;
 mod keyboard_hint;
 mod layout;
@@ -72,6 +73,7 @@ pub use dropdown_menu::{
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation,
 };
 pub use field::FieldStatusVariant;
+pub use info_tip::{InfoTip, InfoTipSize};
 pub use kbd::Kbd;
 pub use layout::{Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel};
 pub use link::Link;

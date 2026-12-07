@@ -1,6 +1,7 @@
 {
   "component": "Selector",
   "cases": [
+    {"name": "label-tooltip", "props": {"label": "Fruit", "options": ["Apple", "Banana"], "value": "Apple", "labelTooltip": "Shown to editors only", "width": 220}},
     {
       "name": "placeholder",
       "props": {

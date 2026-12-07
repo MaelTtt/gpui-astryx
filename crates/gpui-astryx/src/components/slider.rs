@@ -111,6 +111,7 @@ pub struct Slider {
     disabled: bool,
     disabled_message: Option<SharedString>,
     description: Option<SharedString>,
+    label_tooltip: Option<SharedString>,
     label_hidden: bool,
     optional: bool,
     required: bool,
@@ -140,6 +141,7 @@ impl Slider {
             disabled: false,
             disabled_message: None,
             description: None,
+            label_tooltip: None,
             label_hidden: false,
             optional: false,
             required: false,
@@ -249,6 +251,14 @@ impl Slider {
     #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
+        self
+    }
+
+    /// Help for an [`InfoTip`](crate::InfoTip) after the label, named
+    /// "About {label}" (`labelTooltip`).
+    #[must_use]
+    pub fn label_tooltip(mut self, help: impl Into<SharedString>) -> Self {
+        self.label_tooltip = Some(help.into());
         self
     }
 
@@ -1095,6 +1105,9 @@ impl RenderOnce for Slider {
 
         Field {
             description: self.description,
+            label_tooltip: self
+                .label_tooltip
+                .map(|help| ((self.id.clone(), "label-tooltip").into(), help)),
             label_hidden: self.label_hidden,
             disabled,
             optionality: Optionality::new(self.optional, self.required),

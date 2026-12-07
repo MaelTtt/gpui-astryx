@@ -78,18 +78,19 @@ cargo run -- --theme matcha --mode dark
 | `Collapsible`, `CollapsibleGroup` | controlled or uncontrolled; label or composed trigger; chevron at start or end, turning as it opens (at once under reduced motion); disabled; groups that keep one item or several open, controlled or uncontrolled, with dividers, compact, balanced or spacious density and a chevron position each item can override; unvalued items opening on their own |
 | `Switch` | controlled; sm, md; disabled; hidden label |
 | `Checkbox` | controlled; checked, indeterminate; sm, md; disabled; hidden label |
-| `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label; one Tab stop, arrow keys pick |
+| `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label; label tooltip; one Tab stop, arrow keys pick |
 | `SegmentedControl` | controlled; sm, md, lg; hug, fill; icons, icon-only segments; disabled group or segment; disabled message tooltip; one Tab stop, arrow keys pick, with a "← → to navigate" hint on the first keyboard entry; the selection slides between segments (reduced motion moves it at once) |
 | `TabList`, `Tab` | controlled; sm, md, lg; hug, fill; divider; icons, selected icons, end content, icon-only tabs; disabled tab; the underline and label color fade to the new tab; arrow keys, Home and End move between tabs, with a "← → to navigate" hint on the first keyboard entry; tabs that do not fit scroll, with faded edges and arrows that page smoothly, and the selected or focused tab scrolls into view; full bleed in a `Card`; an overflow menu (`TabMenu`) among the tabs, whose trigger takes the picked option's label and underline, with arrow keys, Home, End, Enter, Space, Escape and Tab in the menu and focus back on the trigger when it closes |
 | `ProgressBar` | value, max; accent, success, warning, error, neutral; value label with custom format; indeterminate (reduced motion pulses); disabled; hidden label; marks colored by what they sit on, which take Tab focus and show their label in a tooltip |
-| `TextInput` | controlled; placeholder; description; sm, md, lg; disabled, read-only, disabled message; password (masked); start icon; clear button; loading spinner; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; on Enter; autofocus; touch-keyboard Enter hint, capitalization, autocorrect |
+| `TextInput` | controlled; placeholder; description; sm, md, lg; disabled, read-only, disabled message; password (masked); start icon; clear button; loading spinner; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; on Enter; autofocus; touch-keyboard Enter hint, capitalization, autocorrect |
 | `Popover` | controlled or uncontrolled; above, below, start, end; start, center, end alignment; flips, slides and stays inside the window, scrolling content taller than it; at least the trigger's width, or a fixed width; padding; light dismiss; Escape closes; focus moves in and back |
 | `Tooltip` | controlled or uncontrolled; above, below, start, end; start, center, end alignment; flips and stays inside the window; show and hide delays; opens on hover and keyboard focus (or hover only), hides on press and Escape; disabled; text triggers with a dashed underline |
+| `InfoTip` | xsm, sm, md, lg; help previewed on hover and keyboard focus, pinned open by a click, Enter or Space, closed by a second press, Escape, a press outside or focus leaving; accessible label (a translated "More information" by default); as a field's label tooltip |
 | `Dialog`, `DialogHeader` | controlled; standard, fullscreen; required, form, info purposes (what may dismiss it); width, max height; padding; position from the window's edges; inline preview; header with subtitle, start and end content, close button, divider; composes with `Layout` (header, scrolling content, footer); slides in from the control that opened it; focus moves in, is trapped and comes back |
 | `DropdownMenu` | controlled or uncontrolled; a `Button` or any trigger, with or without a chevron; items with icons, descriptions, end content, links, destructive and disabled; checkbox items; radio groups; titled groups; dividers; submenus that fly out (with hover intent and a safe triangle toward the flyout) or drill in with a Back row; a header and footer around the rows; a trigger click callback; sm, md, lg from the trigger; menu width, max height; above, below, start, end; start, center, end alignment; flips and stays inside the window; arrow keys, Home, End and typeahead move between rows, hover follows the pointer; Enter, Space or a click activates; Escape and Tab close and focus goes back to the trigger |
-| `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; optional, required, description and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
-| `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; vertical resize grip (Chrome's, down to one row); Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
-| `NumberInput` | controlled; typed text stays a draft until Enter or blur, read in the locale's way of writing numbers (grouping, decimal comma, other digit scripts, accounting negatives, exponents); clamps to min and max; integer only; text that is no number stays, marked "Invalid number", with an entry error callback; step on the grid from min with Up and Down, the wheel over the focused field, and steppers that repeat while held and commit once on release; units; formatted value at rest; clear button; start icon; sm, md, lg; disabled, read-only, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; on Enter, focus and blur; autofocus |
+| `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; optional, required, description, label tooltip and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
+| `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; vertical resize grip (Chrome's, down to one row); Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
+| `NumberInput` | controlled; typed text stays a draft until Enter or blur, read in the locale's way of writing numbers (grouping, decimal comma, other digit scripts, accounting negatives, exponents); clamps to min and max; integer only; text that is no number stays, marked "Invalid number", with an entry error callback; step on the grid from min with Up and Down, the wheel over the focused field, and steppers that repeat while held and commit once on release; units; formatted value at rest; clear button; start icon; sm, md, lg; disabled, read-only, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; on Enter, focus and blur; autofocus |
 | `Pagination` | controlled; pages (with ellipses and sibling count), count, compact, dots (a radio group the arrow keys move), input (a page box that commits on Enter or blur) and arrows-only variants; total items with page size, total pages, or `has_more` for cursor pagination; first and last buttons; multi-page step, named for screen readers; page-size selector that goes back to page 1; sm, md; disabled; landmark label |
 | `List`, `ListItem` | compact, balanced, spacious density; dividers; edge (flush rows); text or element header; disc, decimal and custom markers with a start number; rows with descriptions, start and end content, center, start and first-line alignment; links, clickable, selected and disabled rows; reorderable rows (`Reorderable`) with a handle that a mouse drags, showing an insertion line, or that Enter, Space or a click puts in reorder mode, where the arrow keys move the row and a hint offers the same moves; rows that stay put |
 | `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`, `TableHeaderCell` | data-driven (`columns` + `rows`) and children modes; compact, balanced, spacious density; rows, columns, grid, none dividers; zebra striping; row hover; pixel and proportional column widths with `min_width`; start, center, end alignment; middle, top, bottom vertical alignment; wrap and truncate overflow; default, custom and hidden empty states; sortable headers with single and Shift multi-sort; row selection checkboxes with select-all indeterminate; expandable detail panels; row status indicators; grouped rows with collapsible group headings; column settings (show, hide and reorder columns through `TableColumnSettings`); tree rows (`TableRow::sub_rows`) with sm, md, lg indents, a chosen tree column, an expand-all header toggle and row-click expansion; a "Load more" button for incremental loading, with its busy state; column resizing (`column_widths`, `on_column_resize_end`, `resize_min_width`, `resize_max_width`, `TableColumn::resizable`) by dragging a boundary or with the arrow keys (10px, 50px with Shift), Home and End, a proportional column trading width with the next one, the last column taking the rest and the last proportional column flexing without a handle, the header revealing every boundary on hover; sticky columns (`sticky_start_columns`, `sticky_end_columns`) pinned to the scroll area's edges over an opaque base that replays the row's stripe, selection and hover, with edge shadows that fade in while columns hide behind them; pagination (`TablePagination`, with `paginate` to slice a page's rows) above, below or on both sides, each side named apart, start, center or end aligned, hidden on a single page; filtering (`TableColumn::filter`, `filters`, `on_filter_change`) of text, number and choice columns, behind a funnel that opens the control in a popover with Reset and Apply, or inline under the labels (`TableFilterVariant::Inline`, `InlineCompact`) applying as it changes; full bleed inside a `Card` |
@@ -272,7 +273,7 @@ the pinned packages.
 - `Selector`'s popup defaults to below the trigger rather than overlaying
   the selected option over it, and has no bottom-sheet presentation
   (`presentation`). `changeAction`, `renderOption`,
-  `renderValue`, `labelTooltip`, `disabledMessage`, `htmlName`, and
+  `renderValue`, `disabledMessage`, `htmlName`, and
   `InputGroup` integration are not ported, and `start_icon` takes an
   element rather than a semantic icon name.
 - `Dialog` slides in from the control that opened it, as Astryx's does,
@@ -315,7 +316,20 @@ the pinned packages.
   look the same. It has no touch behavior
   (`touchTrigger`) or separate anchor (`anchorRef`).
   A text trigger's dashed underline follows Chrome's dash pattern and
-  antialiasing on Linux.
+  antialiasing on Linux. In gothic, matcha and y2k, the text of a tooltip
+  can sit a pixel right of Chrome's for some strings: GPUI rounds each text
+  element's width up to a whole pixel, which moves centered text by up to
+  half of one, and the glyphs snap to the next device pixel.
+- `InfoTip`'s tooltip has the gaps given under `Tooltip`. A field's
+  `label_tooltip` puts one after the label of `TextInput`, `TextArea`,
+  `NumberInput`, `Selector`, `Slider` and `RadioList`; beside a hidden
+  label it sits before the control and shows only while it has keyboard
+  focus, as Astryx's does. `Switch`'s `labelTooltip` is not ported. Parity
+  shows a label tooltip open beside a hidden label only: beside a visible
+  label, the button's focus ring touches the label's last glyph, so ring
+  pixels read as the label's ink. The button follows the label, at a
+  fractional pixel in Chrome, so its icon antialiases differently there
+  (`NumberInput`'s case declares it).
 - `List` has no layout animation (`animatedLayout`), swipe actions
   (`swipe`) or nested-control ownership (`interactiveRef`), and link rows
   open with the platform, so `target` and `rel` are not ported. Reordering
@@ -341,11 +355,10 @@ the pinned packages.
   plural categories are English's in every locale (no ported message uses
   them), and plural and number rules cover Astryx's locales only; any other
   language counts as English does.
-- `TextInput` and `TextArea` have no label tooltip (`labelTooltip` needs
-  Astryx's `InfoTip`, which is not ported), and `TextInput` does not join
-  an `InputGroup`. Their `loading` spinner shows for the caller's flag
-  only: Astryx also shows it while a `changeAction` is under way, which
-  takes a GPUI task here no more than `onChange` does. Parity covers the
+- `TextInput` does not join an `InputGroup`. The `loading` spinner of
+  `TextInput` and `TextArea` shows for the caller's flag only: Astryx
+  also shows it while a `changeAction` is under way, which takes a GPUI
+  task here no more than `onChange` does. Parity covers the
   disabled message and the tooltip status variant at rest; their tooltips
   are covered by headless tests. `TextInput` passes `enterKeyHint`,
   `autoCapitalize` and `hasAutoCorrect` to a touch keyboard, but GPUI
@@ -362,9 +375,8 @@ the pinned packages.
   stop the paste. `htmlMaxLength` is not ported: GPUI Kit's multi-line
   state has no length cap or edit validator, and refusing an edit after the
   fact would move the caret.
-- `NumberInput` has the same label tooltip and `InputGroup` gaps as
-  `TextInput`. It posts no form value (`htmlName`, `autoComplete`), takes
-  no `onKeyDown`, and shows its steppers on every pointer, where Astryx
+- `NumberInput` has the same `InputGroup` gap as `TextInput`. It posts no
+  form value (`htmlName`, `autoComplete`), takes no `onKeyDown`, and shows its steppers on every pointer, where Astryx
   hides them for coarse (touch) pointers. Parity covers it at rest, hovered,
   focused and with a stepper hovered or pressed; typed drafts, rejections,
   stepping and held steppers are covered by headless tests.
@@ -476,7 +488,7 @@ the pinned packages.
 ### Coverage
 
 <!-- coverage: generated by the readme_coverage_is_current test in crates/parity; refresh with UPDATE_README=1 cargo test -p astryx-parity readme_coverage -->
-74 of 205 Astryx components are ported. For each, the Astryx props its
+75 of 205 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see above) or ported without a parity mapping yet:
 
@@ -500,7 +512,7 @@ ported (see above) or ported without a parity mapping yet:
 | `Switch` | `label`, `value`, `isLabelHidden`, `isDisabled`, `size` | `ref`, `onChange`, `changeAction`, `isLoading`, `description`, `htmlName`, `disabledMessage`, `isOptional`, `isRequired`, `status`, `onFocus`, `onBlur`, `labelIcon`, `labelTooltip`, `labelPosition`, `labelSpacing`, `width` |
 | `CheckboxInput` | `label`, `isLabelHidden`, `value`, `isDisabled`, `size` | `ref`, `description`, `onChange`, `changeAction`, `isLoading`, `htmlName`, `disabledMessage`, `isReadOnly`, `isOptional`, `isRequired`, `onFocus`, `onBlur`, `labelIcon`, `status`, `width` |
 | `Divider` | `orientation`, `label`, `variant` | `isFullBleed`, `xstyle` |
-| `RadioList` | `label`, `value`, `children`, `isLabelHidden`, `description`, `orientation`, `isDisabled`, `size` | `onChange`, `htmlName`, `disabledMessage`, `isRequired`, `isOptional`, `status`, `labelTooltip`, `width`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `RadioList` | `label`, `value`, `children`, `isLabelHidden`, `description`, `orientation`, `isDisabled`, `size`, `labelTooltip` | `onChange`, `htmlName`, `disabledMessage`, `isRequired`, `isOptional`, `status`, `width`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `ProgressBar` | `label`, `value`, `max`, `isLabelHidden`, `hasValueLabel`, `variant`, `isIndeterminate`, `marks`, `isDisabled` | `formatValueLabel`, `xstyle` |
 | `Skeleton` | `width`, `height`, `radius`, `index` | none |
 | `Spinner` | `size`, `shade`, `label`, `aria-label` | `xstyle` |
@@ -514,16 +526,17 @@ ported (see above) or ported without a parity mapping yet:
 | `SegmentedControl` | `value`, `label`, `size`, `layout`, `isDisabled`, `disabledMessage`, `children` | `onChange`, `xstyle` |
 | `TabList` | `value`, `size`, `layout`, `hasDivider`, `isFullBleed`, `overflow`, `children` | `onChange`, `role`, `xstyle` |
 | `List` | `children`, `density`, `hasDividers`, `reorderable`, `edge`, `header`, `listStyle`, `start` | `animatedLayout`, `edgeCompensation`, `xstyle` |
-| `TextInput` | `type`, `label`, `value`, `size`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLoading`, `placeholder`, `startIcon`, `status`, `statusVariant`, `hasClear`, `hasAutoFocus`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `onChange`, `changeAction`, `onEnter`, `onKeyDown`, `labelTooltip`, `htmlName`, `autoComplete`, `inputMode`, `hasSpellCheck`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
-| `TextArea` | `label`, `value`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLoading`, `placeholder`, `rows`, `maxLength`, `status`, `statusVariant`, `startIcon`, `hasAutoFocus`, `size`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `ref`, `onChange`, `changeAction`, `htmlMaxLength`, `labelTooltip`, `hasSpellCheck`, `onPaste`, `htmlName`, `onFocus`, `onBlur`, `autoComplete`, `inputMode`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
-| `NumberInput` | `label`, `value`, `onChange`, `size`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `disabledMessage`, `placeholder`, `startIcon`, `status`, `entryErrorBehavior`, `statusVariant`, `min`, `max`, `step`, `isWheelEnabled`, `hasNumberSteppers`, `units`, `isIntegerOnly`, `hasClear`, `width`, `hasAutoFocus` | `onKeyDown`, `labelTooltip`, `labelIcon`, `onEntryErrorChange`, `formatValue`, `htmlName`, `autoComplete`, `onFocus`, `onBlur`, `onEnter`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `TextInput` | `type`, `label`, `value`, `size`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLoading`, `placeholder`, `labelTooltip`, `startIcon`, `status`, `statusVariant`, `hasClear`, `hasAutoFocus`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `onChange`, `changeAction`, `onEnter`, `onKeyDown`, `htmlName`, `autoComplete`, `inputMode`, `hasSpellCheck`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `TextArea` | `label`, `value`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLoading`, `placeholder`, `rows`, `maxLength`, `status`, `statusVariant`, `labelTooltip`, `startIcon`, `hasAutoFocus`, `size`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `ref`, `onChange`, `changeAction`, `htmlMaxLength`, `hasSpellCheck`, `onPaste`, `htmlName`, `onFocus`, `onBlur`, `autoComplete`, `inputMode`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `NumberInput` | `label`, `value`, `onChange`, `size`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `disabledMessage`, `placeholder`, `labelTooltip`, `startIcon`, `status`, `entryErrorBehavior`, `statusVariant`, `min`, `max`, `step`, `isWheelEnabled`, `hasNumberSteppers`, `units`, `isIntegerOnly`, `hasClear`, `width`, `hasAutoFocus` | `onKeyDown`, `labelIcon`, `onEntryErrorChange`, `formatValue`, `htmlName`, `autoComplete`, `onFocus`, `onBlur`, `onEnter`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `Pagination` | `page`, `onChange`, `totalItems`, `totalPages`, `hasMore`, `pageSize`, `pageSizeOptions`, `variant`, `pageLabel`, `hasFirstLast`, `step`, `siblingCount`, `size`, `isDisabled`, `label` | `changeAction`, `getPageHref`, `as`, `onPageSizeChange`, `xstyle` |
 | `Popover` | `children`, `content`, `placement`, `alignment`, `isOpen`, `width`, `hasCloseButton`, `closeButtonLabel` | `anchorRef`, `onOpenChange`, `isEnabled`, `padding`, `label`, `role`, `isModal`, `hasAutoFocus`, `hasLightDismiss`, `hasEscapeDismiss`, `presentation`, `xstyle` |
 | `Tooltip` | `children`, `content`, `placement`, `alignment`, `focusTrigger`, `hasHoverIndication`, `isOpen` | `anchorRef`, `delay`, `hideDelay`, `touchTrigger`, `isEnabled`, `onOpenChange`, `isDefaultOpen` |
+| `InfoTip` | `content`, `label`, `size` | `xstyle` |
 | `Dialog` | `isOpen`, `onOpenChange`, `children`, `width`, `maxHeight`, `position`, `variant`, `purpose`, `padding`, `isInline` | none |
 | `DialogHeader` | `title`, `subtitle`, `onOpenChange`, `hasDivider` | `startContent`, `endContent`, `endContentEdgeCompensation` |
 | `DropdownMenu` | `button`, `isMenuOpen`, `menuWidth`, `menuMaxHeight`, `header`, `footer`, `placement`, `alignment`, `onClick`, `hasChevron`, `children` | `renderTrigger`, `items`, `presentation`, `onOpenChange` |
-| `Selector` | `label`, `options`, `value`, `onChange`, `hasClear`, `hasSearch`, `searchPlaceholder`, `emptyText`, `emptySearchText`, `placeholder`, `size`, `variant`, `isDisabled`, `isReadOnly`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `status`, `statusVariant`, `indicatorPosition`, `placement`, `isDefaultOpen`, `width`, `isLoading` | `changeAction`, `htmlName`, `disabledMessage`, `labelTooltip`, `renderOption`, `renderValue`, `presentation`, `startIcon`, `onClick`, `onFocus`, `onKeyDown`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `Selector` | `label`, `options`, `value`, `onChange`, `hasClear`, `hasSearch`, `searchPlaceholder`, `emptyText`, `emptySearchText`, `placeholder`, `size`, `variant`, `isDisabled`, `isReadOnly`, `isLabelHidden`, `description`, `labelTooltip`, `isOptional`, `isRequired`, `status`, `statusVariant`, `indicatorPosition`, `placement`, `isDefaultOpen`, `width`, `isLoading` | `changeAction`, `htmlName`, `disabledMessage`, `renderOption`, `renderValue`, `presentation`, `startIcon`, `onClick`, `onFocus`, `onKeyDown`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `Layout` | `content`, `header`, `footer`, `start`, `end`, `height`, `contentWidth`, `padding`, `children`, `defaultHasDividers` | `ref` |
 | `LayoutHeader` | `children`, `hasDivider`, `height`, `label`, `padding`, `paddingBlockEnd`, `role` | `ref` |
 | `LayoutContent` | `children`, `padding`, `isScrollable`, `label`, `role` | `ref` |
@@ -534,7 +547,7 @@ ported (see above) or ported without a parity mapping yet:
 | `SideNavSection` | `title`, `subtitle`, `children`, `endContent`, `isHeaderHidden` | `xstyle` |
 | `SideNavItem` | `label`, `icon`, `selectedIcon`, `isSelected`, `isDisabled`, `href`, `onClick`, `endContent`, `actions`, `children`, `collapsible`, `size` | `as` |
 | `SideNavCollapseButton` | `collapsible`, `label`, `size`, `children` | `handleRef` |
-| `Slider` | `label`, `value`, `min`, `max`, `step`, `orientation`, `valueDisplay`, `marks`, `minStepsBetweenThumbs`, `isDisabled`, `disabledMessage`, `isOptional`, `isRequired`, `isLabelHidden`, `description`, `status`, `width` | `onChange`, `onChangeEnd`, `formatValue`, `htmlName`, `labelTooltip`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `Slider` | `label`, `value`, `min`, `max`, `step`, `orientation`, `valueDisplay`, `marks`, `minStepsBetweenThumbs`, `isDisabled`, `disabledMessage`, `isOptional`, `isRequired`, `isLabelHidden`, `description`, `status`, `labelTooltip`, `width` | `onChange`, `onChangeEnd`, `formatValue`, `htmlName`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `ResizeHandle` | `direction`, `isReversed`, `isDisabled`, `hasDivider`, `isAlwaysVisible`, `pillPlacement`, `label`, `resizable` | `children`, `xstyle` |
 | `Table` | `data`, `columns`, `idKey`, `density`, `dividers`, `isStriped`, `hasHover`, `verticalAlign`, `textOverflow`, `plugins`, `rowIndexStart`, `rowCount`, `emptyState`, `children` | `virtualization`, `xstyle` |
 | `RadioListItem` | `label`, `value`, `description`, `isDisabled` | `aria-label`, `align`, `startContent`, `endContent` |

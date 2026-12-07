@@ -5,12 +5,12 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, Button, ButtonVariant, ElementSize, InputStatusType, astryx_values,
+    AstryxValue as _, Button, ButtonVariant, ElementSize, InfoTip, InputStatusType, astryx_values,
     icon::{Glyph, current_color_icon, icon},
 };
 use crate::{
     AstryxStyled as _,
-    i18n::translate,
+    i18n::{MessageArg, translate},
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -135,6 +135,9 @@ pub(crate) struct Field {
     pub disabled: bool,
     pub optionality: Optionality,
     pub status: Option<FieldStatusBox>,
+    /// Help for an info button after the label (`labelTooltip`), with the
+    /// button's id.
+    pub label_tooltip: Option<(ElementId, SharedString)>,
 }
 
 impl Field {
@@ -146,6 +149,7 @@ impl Field {
             disabled: false,
             optionality: Optionality::Unmarked,
             status: None,
+            label_tooltip: None,
         }
     }
 
@@ -170,21 +174,41 @@ impl Field {
                 Some(detached_status(status, message, cx)),
             ),
         };
+        // Astryx's `FieldLabel` puts the info button beside the label, not
+        // in it, so a press on it does not reach the control.
+        let info_tip = self.label_tooltip.map(|(id, help)| {
+            let name = translate(
+                cx,
+                "@astryx.field.labelTooltip",
+                &[("label", MessageArg::from(self.label.clone()))],
+            );
+            InfoTip::new(id, help)
+                .label(name)
+                .hidden_until_focus(self.label_hidden)
+        });
         div()
             .flex()
             .flex_col()
             .min_w_0()
-            .when(!self.label_hidden, |this| {
+            .map(|this| {
+                if self.label_hidden {
+                    return this.children(info_tip);
+                }
+                let label = marked_field_label(self.label, self.disabled, self.optionality, cx);
+                let label = match info_tip {
+                    Some(info_tip) => div()
+                        .flex()
+                        .items_center()
+                        .gap(px(t.space.s1))
+                        .child(label)
+                        .child(info_tip),
+                    None => label,
+                };
                 this.gap(px(t.space.s1)).child(
                     div()
                         .flex()
                         .flex_col()
-                        .child(marked_field_label(
-                            self.label,
-                            self.disabled,
-                            self.optionality,
-                            cx,
-                        ))
+                        .child(label)
                         .when_some(self.description, |this, description| {
                             this.child(supporting_text(description, t, cx))
                         }),

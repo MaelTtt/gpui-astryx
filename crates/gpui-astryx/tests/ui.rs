@@ -17,9 +17,9 @@ use gpui_astryx::{
     DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
     DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, Heading, IconButton,
-    InputStatus, InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent,
-    Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List,
-    ListItem, ListStyle, Modifiers, MouseButton, NumberInput, Pagination, PaginationVariant,
+    InfoTip, InputStatus, InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent,
+    KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link,
+    List, ListItem, ListStyle, Modifiers, MouseButton, NumberInput, Pagination, PaginationVariant,
     ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
     Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent,
     SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
@@ -6228,4 +6228,173 @@ fn text_area_grip_drags_only_its_own_height_down_to_one_row(cx: &mut TestAppCont
     // The height survives a re-render.
     cx.update(|window, cx| window.draw(cx).clear(cx));
     assert_eq!(field_frames(cx), shortest);
+}
+
+/// A field's label tooltip is a Tab stop before its control, with a
+/// visible label or a hidden one, and leaving it for the control closes it.
+#[gpui::test]
+fn label_tooltip_comes_before_the_control(cx: &mut TestAppContext) {
+    for hidden in [false, true] {
+        let value = Rc::new(RefCell::new(SharedString::default()));
+        let reported = Rc::new(RefCell::new(Vec::new()));
+        let input = text_input(&value, &reported, true, move |input| {
+            input
+                .label_hidden(hidden)
+                .label_tooltip("Shown to editors only")
+        });
+        let cx = mount_in_root(cx, input);
+        activate(cx);
+        press(cx, "tab");
+        assert!(
+            settled_tooltip(cx).is_some(),
+            "hidden {hidden}: the first Tab reaches the info tip"
+        );
+        press(cx, "enter");
+        assert!(
+            settled_tooltip(cx).is_some(),
+            "hidden {hidden}: Enter pins it"
+        );
+
+        press(cx, "tab");
+        wait(cx, 200);
+        assert!(
+            settled_tooltip(cx).is_none(),
+            "hidden {hidden}: moving on to the control closes it"
+        );
+        cx.simulate_input("a");
+        assert_eq!(
+            *reported.borrow(),
+            ["a"],
+            "hidden {hidden}: the control has focus"
+        );
+    }
+}
+
+/// The tooltip's surface once its entrance has played: it fades in from
+/// nothing, which paints no quad.
+fn settled_tooltip(cx: &mut VisualTestContext) -> Option<(f32, f32)> {
+    wait(cx, 300);
+    tooltip_surface(cx)
+}
+
+fn info_tip() -> AnyElement {
+    InfoTip::new("help", "Editors can change this field")
+        .label("About editing")
+        .into_any_element()
+}
+
+#[gpui::test]
+fn info_tip_previews_on_hover_and_a_click_pins_it(cx: &mut TestAppContext) {
+    let cx = mount(cx, info_tip);
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "hover previews the help");
+
+    click(cx, 10.0, 10.0);
+    hover(cx, 250.0, 250.0);
+    wait(cx, 500);
+    assert!(
+        tooltip_surface(cx).is_some(),
+        "a click pins it: it stays after the pointer leaves"
+    );
+
+    hover(cx, 10.0, 10.0);
+    click(cx, 10.0, 10.0);
+    assert!(tooltip_surface(cx).is_none(), "a second press closes it");
+    wait(cx, 500);
+    assert!(
+        tooltip_surface(cx).is_none(),
+        "and the resting pointer does not bring the preview back"
+    );
+}
+
+#[gpui::test]
+fn info_tip_pins_from_a_click_without_a_preview(cx: &mut TestAppContext) {
+    let cx = mount(cx, info_tip);
+    click(cx, 10.0, 10.0);
+    hover(cx, 250.0, 250.0);
+    wait(cx, 300);
+    assert!(tooltip_surface(cx).is_some(), "the click alone pins it");
+
+    click(cx, 250.0, 250.0);
+    assert!(tooltip_surface(cx).is_none(), "a press outside closes it");
+}
+
+#[gpui::test]
+fn info_tip_pins_from_the_keyboard_and_escape_stops_at_it(cx: &mut TestAppContext) {
+    let escapes = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let escapes = escapes.clone();
+        move || {
+            let escapes = escapes.clone();
+            div()
+                .on_key_down(move |event, _, _| {
+                    if event.keystroke.key == "escape" {
+                        escapes.set(escapes.get() + 1);
+                    }
+                })
+                .child(info_tip())
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    press(cx, "tab");
+    assert!(settled_tooltip(cx).is_some(), "keyboard focus previews it");
+
+    press(cx, "enter");
+    assert!(settled_tooltip(cx).is_some(), "Enter pins it");
+    press(cx, "escape");
+    assert!(
+        settled_tooltip(cx).is_none(),
+        "Escape closes the pinned help"
+    );
+    assert_eq!(escapes.get(), 0, "and goes no further");
+
+    press(cx, "space");
+    assert!(settled_tooltip(cx).is_some(), "Space pins it again");
+    press(cx, "space");
+    assert!(
+        settled_tooltip(cx).is_none(),
+        "a second press closes it, preview included"
+    );
+}
+
+#[gpui::test]
+fn info_tip_closes_when_focus_leaves(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .flex()
+            .gap(px(40.0))
+            .child(info_tip())
+            .child(Button::new("next", "Next"))
+            .into_any_element()
+    });
+    activate(cx);
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(settled_tooltip(cx).is_some());
+    press(cx, "tab");
+    wait(cx, 200);
+    assert!(settled_tooltip(cx).is_none(), "Tab away ends the pin");
+}
+
+#[gpui::test]
+fn info_tip_click_does_not_reach_a_clickable_parent(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let clicks = clicks.clone();
+            div()
+                .id("row")
+                .size_full()
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .child(info_tip())
+                .into_any_element()
+        }
+    });
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 0, "the press stops at the button");
+    click(cx, 200.0, 200.0);
+    assert_eq!(clicks.get(), 1);
 }

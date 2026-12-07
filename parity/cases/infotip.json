@@ -1,0 +1,18 @@
+{
+  "component": "InfoTip",
+  "cases": [
+    {"name": "default", "props": {"content": "Editors can change this field; viewers cannot."}},
+    {"name": "xsm", "props": {"content": "Smallest icon", "size": "xsm"}},
+    {"name": "md", "props": {"content": "Medium icon", "size": "md"}},
+    {"name": "lg", "props": {"content": "Large icon", "size": "lg", "label": "About this metric"}},
+    {"name": "hover", "state": "hover", "props": {"content": "Hovered help"}},
+    {"name": "focus", "state": "focus", "keys": ["Escape"], "props": {"content": "Focused help"}},
+    {
+      "name": "focus-opens",
+      "state": "focus",
+      "overlay": true,
+      "at": [120, 100],
+      "props": {"content": "Helpful tooltip text", "label": "About this metric"}
+    }
+  ]
+}

@@ -131,6 +131,7 @@ pub(super) struct FieldProps {
     pub(super) label: SharedString,
     pub(super) label_hidden: bool,
     pub(super) description: Option<SharedString>,
+    pub(super) label_tooltip: Option<SharedString>,
     pub(super) value: SharedString,
     pub(super) placeholder: SharedString,
     pub(super) size: ElementSize,
@@ -152,6 +153,7 @@ impl FieldProps {
             label,
             label_hidden: false,
             description: None,
+            label_tooltip: None,
             value: SharedString::default(),
             placeholder: SharedString::default(),
             size: ElementSize::default(),
@@ -209,8 +211,12 @@ impl FieldProps {
         cx: &App,
     ) -> Div {
         let overlap = self.size.element(t) / 2.0;
+        let label_tooltip = self
+            .label_tooltip
+            .map(|help| ((self.id.clone(), "label-tooltip").into(), help));
         Field {
             description: self.description,
+            label_tooltip,
             label_hidden: self.label_hidden,
             disabled: self.disabled,
             optionality: Optionality::new(self.optional, self.required),
@@ -248,6 +254,14 @@ macro_rules! field_setters {
             #[must_use]
             pub fn description(mut self, description: impl Into<::gpui::SharedString>) -> Self {
                 self.field.description = Some(description.into());
+                self
+            }
+
+            /// Help for an [`InfoTip`](crate::InfoTip) after the label,
+            /// named "About {label}" (`labelTooltip`).
+            #[must_use]
+            pub fn label_tooltip(mut self, help: impl Into<::gpui::SharedString>) -> Self {
+                self.field.label_tooltip = Some(help.into());
                 self
             }
 

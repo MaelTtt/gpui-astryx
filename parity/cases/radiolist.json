@@ -1,6 +1,13 @@
 {
   "component": "RadioList",
   "cases": [
+    {"name": "label-tooltip", "props": {"label": "Notify me by", "value": "email", "labelTooltip": "Shown to editors only"},
+     "fuzzy": {"pixels": 150, "maxDelta": 84, "rect": [-1,23,26,103], "reason": "Chrome antialiases a circle's edge softer than GPUI, and the checked accent circle shows it all around its rim"},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}},
+       {"component": "RadioListItem", "props": {"label": "Push", "value": "push"}}
+     ]},
     {"name": "default", "props": {"label": "Notify me by", "value": "email"},
      "fuzzy": {"pixels": 150, "maxDelta": 84, "rect": [-1, 23, 26, 103], "reason": "Chrome antialiases a circle's edge softer than GPUI, and the checked accent circle shows it all around its rim"},
      "children": [

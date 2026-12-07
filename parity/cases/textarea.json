@@ -1,6 +1,7 @@
 {
   "component": "TextArea",
   "cases": [
+    {"name": "label-tooltip", "props": {"label": "Bio", "value": "Mathematician.", "labelTooltip": "Shown to editors only", "width": 320}},
     {"name": "auto-focus", "props": {"label": "Notes", "value": "Short", "hasAutoFocus": true, "width": 320}},
     {"name": "default", "props": {"label": "Bio", "value": "Mathematician and writer.", "width": 320}},
     {"name": "multi-line", "props": {"label": "Address", "value": "12 St James's Square\nLondon\nSW1Y 4JH", "width": 320}},

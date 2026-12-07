@@ -706,6 +706,7 @@ impl Render for Gallery {
             .child(
                 TextInput::new("email", "Email")
                     .optional(true)
+                    .label_tooltip("Receipts and sign-in links go here.")
                     .start_icon("@")
                     .placeholder("you@example.com")
                     .status(InputStatus::error("Add the domain, like example.com."))
@@ -1273,6 +1274,18 @@ impl Render for Gallery {
                         Tooltip::new("tooltip-end", Button::new("tip-end", "Beside"))
                             .placement(PopoverPlacement::End)
                             .content("Opens at the trigger's end"),
+                    ),
+            )
+            .child(
+                row()
+                    .child(Text::new("Retention"))
+                    .child(InfoTip::new(
+                        "info-retention",
+                        "Kept for 30 days, then deleted.",
+                    ))
+                    .child(
+                        InfoTip::new("info-large", "Click to pin; Escape closes.")
+                            .size(InfoTipSize::Lg),
                     ),
             )
             .child(

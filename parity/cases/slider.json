@@ -1,6 +1,7 @@
 {
   "component": "Slider",
   "cases": [
+    {"name": "label-tooltip", "props": {"label": "Volume", "value": 50, "width": 240, "valueDisplay": "none", "labelTooltip": "Shown to editors only"}},
     {
       "name": "single",
       "props": {

@@ -284,6 +284,14 @@ impl NumberInput {
         self
     }
 
+    /// Help for an [`InfoTip`](crate::InfoTip) after the label, named
+    /// "About {label}" (`labelTooltip`).
+    #[must_use]
+    pub fn label_tooltip(mut self, help: impl Into<SharedString>) -> Self {
+        self.field.label_tooltip = Some(help.into());
+        self
+    }
+
     #[must_use]
     pub fn size(mut self, size: ElementSize) -> Self {
         self.field.size = size;

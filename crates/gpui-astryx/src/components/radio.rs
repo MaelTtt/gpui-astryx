@@ -68,6 +68,7 @@ pub struct RadioList {
     label: SharedString,
     label_hidden: bool,
     description: Option<SharedString>,
+    label_tooltip: Option<SharedString>,
     value: Option<SharedString>,
     items: Vec<RadioListItem>,
     orientation: Axis,
@@ -84,6 +85,7 @@ impl RadioList {
             label: label.into(),
             label_hidden: false,
             description: None,
+            label_tooltip: None,
             value: None,
             items: Vec::new(),
             orientation: Axis::Vertical,
@@ -117,6 +119,14 @@ impl RadioList {
     #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
+        self
+    }
+
+    /// Help for an [`InfoTip`](crate::InfoTip) after the label, named
+    /// "About {label}" (`labelTooltip`).
+    #[must_use]
+    pub fn label_tooltip(mut self, help: impl Into<SharedString>) -> Self {
+        self.label_tooltip = Some(help.into());
         self
     }
 
@@ -242,6 +252,9 @@ impl RenderOnce for RadioList {
             })
             .collect();
 
+        let label_tooltip = self
+            .label_tooltip
+            .map(|help| ((self.id.clone(), "label-tooltip").into(), help));
         let group = gpui::base::RadioGroup::new(self.id)
             .axis(self.orientation)
             .flex()
@@ -252,6 +265,7 @@ impl RenderOnce for RadioList {
             .children(rows);
         Field {
             description: self.description,
+            label_tooltip,
             label_hidden: self.label_hidden,
             disabled: self.disabled,
             ..Field::new(self.label)

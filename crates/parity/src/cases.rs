@@ -21,8 +21,8 @@ use gpui_astryx::{
     DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
     DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, ElementId, ElementSize, Elevation, EnterKeyHint,
-    EntryErrorBehavior, FieldStatusVariant, HStack, Heading, IconButton, InputStatus,
-    InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    EntryErrorBehavior, FieldStatusVariant, HStack, Heading, IconButton, InfoTip, InfoTipSize,
+    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
     ListStyle, NumberInput, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
     PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
@@ -100,6 +100,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<PaginationProps>("Pagination", false, pagination),
     mapping::<PopoverProps>("Popover", true, popover),
     mapping::<TooltipProps>("Tooltip", true, tooltip),
+    mapping::<InfoTipProps>("InfoTip", false, info_tip),
     mapping::<DialogProps>("Dialog", true, dialog),
     mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
     mapping::<DropdownMenuProps>("DropdownMenu", true, dropdown_menu),
@@ -1516,6 +1517,7 @@ struct TextInputProps {
     kind: InputType,
     placeholder: Option<String>,
     description: Option<String>,
+    label_tooltip: Option<String>,
     #[serde(default)]
     size: Astryx<ElementSize>,
     status: Option<StatusProps>,
@@ -1551,6 +1553,7 @@ fn text_input(
 ) -> Result<AnyElement, String> {
     let p: TextInputProps = parse(props)?;
     Ok(TextInput::new(id, p.label)
+        .when_some(p.label_tooltip, TextInput::label_tooltip)
         .value(p.value)
         .masked(p.kind == InputType::Password)
         .size(p.size.0)
@@ -1584,6 +1587,7 @@ struct NumberInputProps {
     value: Option<f64>,
     placeholder: Option<String>,
     description: Option<String>,
+    label_tooltip: Option<String>,
     #[serde(default)]
     size: Astryx<ElementSize>,
     status: Option<StatusProps>,
@@ -1628,6 +1632,7 @@ fn number_input(
 ) -> Result<AnyElement, String> {
     let p: NumberInputProps = parse(props)?;
     Ok(NumberInput::new(id, p.label)
+        .when_some(p.label_tooltip, NumberInput::label_tooltip)
         .value(p.value)
         .size(p.size.0)
         .disabled(p.is_disabled)
@@ -1718,6 +1723,7 @@ struct TextAreaProps {
     max_length: Option<usize>,
     placeholder: Option<String>,
     description: Option<String>,
+    label_tooltip: Option<String>,
     #[serde(default)]
     size: Astryx<ElementSize>,
     status: Option<StatusProps>,
@@ -1751,6 +1757,7 @@ fn text_area(
 ) -> Result<AnyElement, String> {
     let p: TextAreaProps = parse(props)?;
     Ok(TextArea::new(id, p.label)
+        .when_some(p.label_tooltip, TextArea::label_tooltip)
         .value(p.value)
         .size(p.size.0)
         .disabled(p.is_disabled)
@@ -1783,6 +1790,7 @@ struct RadioListProps {
     label: String,
     value: String,
     description: Option<String>,
+    label_tooltip: Option<String>,
     orientation: Option<Astryx<Axis>>,
     #[serde(default)]
     size: Astryx<ControlSize>,
@@ -1809,6 +1817,7 @@ fn radio_list(
 ) -> Result<AnyElement, String> {
     let p: RadioListProps = parse(props)?;
     let mut list = RadioList::new(id, p.label)
+        .when_some(p.label_tooltip, RadioList::label_tooltip)
         .value(p.value)
         .orientation(p.orientation.map_or(Axis::Vertical, |o| o.0))
         .size(p.size.0)
@@ -2953,6 +2962,7 @@ struct SelectorProps {
     #[serde(default)]
     is_label_hidden: bool,
     description: Option<String>,
+    label_tooltip: Option<String>,
     #[serde(default)]
     is_optional: bool,
     #[serde(default)]
@@ -2978,6 +2988,7 @@ fn selector(
     let _ = p.on_change;
     let entries = selector_entries(p.options, &id)?;
     Ok(Selector::new(id, p.label)
+        .when_some(p.label_tooltip, Selector::label_tooltip)
         .options(entries)
         .when_some(p.value, Selector::value)
         .has_clear(p.has_clear)
@@ -3001,6 +3012,26 @@ fn selector(
         .default_open(p.is_default_open)
         .when_some(p.width, |sel, w| sel.width(px(w)))
         .loading(p.is_loading)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct InfoTipProps {
+    content: String,
+    label: Option<String>,
+    size: Option<Astryx<InfoTipSize>>,
+}
+
+fn info_tip(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: InfoTipProps = parse(props)?;
+    Ok(InfoTip::new(id, p.content)
+        .when_some(p.label, InfoTip::label)
+        .when_some(p.size, |tip, size| tip.size(size.0))
         .into_any_element())
 }
 
@@ -3447,6 +3478,7 @@ struct SliderProps {
     is_disabled: bool,
     disabled_message: Option<String>,
     description: Option<String>,
+    label_tooltip: Option<String>,
     #[serde(default)]
     is_label_hidden: bool,
     #[serde(default)]
@@ -3480,6 +3512,7 @@ fn slider(
     });
     Ok(Slider::new(id, p.label)
         .value(value)
+        .when_some(p.label_tooltip, Slider::label_tooltip)
         .when_some(p.min, Slider::min)
         .when_some(p.max, Slider::max)
         .when_some(p.step, Slider::step)
@@ -4422,8 +4455,8 @@ mod tests {
         CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType, ControlSize,
         DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
         DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
-        FieldStatusVariant, InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge,
-        ListStyle, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
+        FieldStatusVariant, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight, ListDensity,
+        ListEdge, ListStyle, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
         PopoverPlacement, ProgressBarVariant, SectionVariant, SegmentedControlLayout,
         SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SkeletonRadius,
         SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign, StackItemSize,
@@ -4603,6 +4636,7 @@ mod tests {
                 names::<AvatarStatusDotVariant>(),
             ),
             ("StatusDot", "variant", names::<StatusDotVariant>()),
+            ("InfoTip", "size", names::<InfoTipSize>()),
             ("Stack", "direction", names::<Axis>()),
             (
                 "Collapsible",

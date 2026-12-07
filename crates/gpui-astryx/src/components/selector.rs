@@ -321,6 +321,7 @@ pub struct Selector {
     label: SharedString,
     label_hidden: bool,
     description: Option<SharedString>,
+    label_tooltip: Option<SharedString>,
     optional: bool,
     required: bool,
     disabled: bool,
@@ -357,6 +358,7 @@ impl Selector {
             label: label.into(),
             label_hidden: false,
             description: None,
+            label_tooltip: None,
             optional: false,
             required: false,
             disabled: false,
@@ -475,6 +477,14 @@ impl Selector {
     #[must_use]
     pub fn description(mut self, description: impl Into<SharedString>) -> Self {
         self.description = Some(description.into());
+        self
+    }
+
+    /// Help for an [`InfoTip`](crate::InfoTip) after the label, named
+    /// "About {label}" (`labelTooltip`).
+    #[must_use]
+    pub fn label_tooltip(mut self, help: impl Into<SharedString>) -> Self {
+        self.label_tooltip = Some(help.into());
         self
     }
 
@@ -1847,6 +1857,9 @@ impl RenderOnce for Selector {
 
         let wrapped = Field {
             description: self.description,
+            label_tooltip: self
+                .label_tooltip
+                .map(|help| (named("label-tooltip"), help)),
             label_hidden: self.label_hidden,
             disabled,
             optionality: Optionality::new(self.optional, self.required),

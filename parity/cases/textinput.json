@@ -1,6 +1,8 @@
 {
   "component": "TextInput",
   "cases": [
+    {"name": "label-tooltip", "props": {"label": "Name", "value": "Ada", "labelTooltip": "Shown to editors only", "width": 320}},
+    {"name": "label-tooltip-hidden", "props": {"label": "Search", "value": "", "placeholder": "Search", "isLabelHidden": true, "labelTooltip": "Shown to editors only", "width": 320}},
     {"name": "auto-focus", "props": {"label": "Name", "value": "Ada", "hasAutoFocus": true, "width": 320}},
     {"name": "default", "props": {"label": "Name", "value": "Ada Lovelace", "width": 320}},
     {"name": "placeholder", "props": {"label": "Name", "value": "", "placeholder": "Your full name", "width": 320}},
@@ -34,6 +36,7 @@
     {"name": "detached", "props": {"label": "Email", "value": "ada@", "status": {"type": "error", "message": "Add a domain, like example.com."}, "statusVariant": "detached", "width": 320}},
     {"name": "tooltip-status", "props": {"label": "Email", "value": "ada@", "status": {"type": "warning", "message": "Check the domain."}, "statusVariant": "tooltip", "width": 320}},
     {"name": "disabled-message", "props": {"label": "Name", "value": "Ada", "isDisabled": true, "disabledMessage": "Only editors can rename.", "width": 320}},
-    {"name": "touch-keyboard", "props": {"label": "Search", "value": "Ada", "enterKeyHint": "search", "autoCapitalize": "words", "hasAutoCorrect": false, "width": 320}}
+    {"name": "touch-keyboard", "props": {"label": "Search", "value": "Ada", "enterKeyHint": "search", "autoCapitalize": "words", "hasAutoCorrect": false, "width": 320}},
+    {"name": "label-tooltip-hidden-focus", "state": "focus", "overlay": true, "at": [24, 80], "props": {"label": "Search", "value": "", "placeholder": "Search", "isLabelHidden": true, "labelTooltip": "Shown to editors only", "width": 320}}
   ]
 }
