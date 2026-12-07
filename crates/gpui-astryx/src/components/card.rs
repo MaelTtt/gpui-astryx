@@ -192,7 +192,38 @@ impl RenderOnce for Card {
         let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))
             .into_iter()
             .partition(|shadow| shadow.inset);
-        let style = self.style;
+        let mut style = self.style;
+        // Astryx's card clips what overflows it inside its border (CSS
+        // `overflow: clip`). The children sit in a layer over the padding
+        // box that clips, rather than the card itself clipping, so the drop
+        // shadows, which paint outside the card, stay whole. That layer lays
+        // the children out, so it takes the flow the caller set on the card.
+        let mut flow = StyleRefinement::default();
+        flow.flex_direction = style.flex_direction.take();
+        flow.flex_wrap = style.flex_wrap.take();
+        flow.align_items = style.align_items.take();
+        flow.align_content = style.align_content.take();
+        flow.justify_content = style.justify_content.take();
+        flow.gap = std::mem::take(&mut style.gap);
+        let content = div()
+            .flex()
+            .flex_col()
+            .flex_grow(1.0)
+            .min_h_0()
+            .mt(px(-top))
+            .mr(px(-right))
+            .mb(px(-bottom))
+            .ml(px(-left))
+            .pt(px(top))
+            .pr(px(right))
+            .pb(px(bottom))
+            .pl(px(left))
+            .overflow_hidden()
+            .children(children)
+            .map(|mut this| {
+                this.style().refine(&flow);
+                this
+            });
         let card = div()
             .relative()
             .flex()
@@ -216,7 +247,7 @@ impl RenderOnce for Card {
             .when(!inset.is_empty(), |this| {
                 this.child(padding_box(border_width, [tl, tr, br, bl]).shadow(inset))
             })
-            .children(children)
+            .child(content)
             .map(|mut this| {
                 this.style().refine(&style);
                 this

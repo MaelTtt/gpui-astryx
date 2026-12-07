@@ -129,6 +129,41 @@
         },
         {"component": "Text", "props": {"display": "block"}, "children": "Card body"}
       ]
+    },
+    {
+      "name": "padding-2",
+      "props": {"width": 240, "padding": 2},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Compact card"}
+    },
+    {
+      "name": "padding-8-muted",
+      "props": {"width": 280, "padding": 8, "variant": "muted"},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Roomy card"}
+    },
+    {
+      "name": "padding-0",
+      "props": {"width": 240, "padding": 0},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Edge to edge"}
+    },
+    {
+      "name": "height",
+      "props": {"width": 240, "height": 120},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Fixed height"}
+    },
+    {
+      "name": "min-height",
+      "props": {"width": 240, "minHeight": 96, "elevation": "low"},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "At least 96 tall"}
+    },
+    {
+      "name": "max-width",
+      "width": 320,
+      "props": {"maxWidth": 200},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Capped at 200"},
+        {"component": "Skeleton", "props": {"width": 140, "height": 12}},
+        {"component": "Skeleton", "props": {"width": 260, "height": 12}}
+      ]
     }
   ]
 }

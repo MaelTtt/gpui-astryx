@@ -623,6 +623,10 @@ struct CardProps {
     #[serde(default)]
     elevation: Astryx<Elevation>,
     width: Option<f32>,
+    height: Option<f32>,
+    max_width: Option<f32>,
+    min_height: Option<f32>,
+    padding: Option<f32>,
 }
 
 fn card(
@@ -636,6 +640,10 @@ fn card(
         .elevation(p.elevation.0)
         .children(children.elements(&id)?)
         .when_some(p.width, |card, width| card.w(px(width)))
+        .when_some(p.height, |card, height| card.h(px(height)))
+        .when_some(p.max_width, |card, width| card.max_w(px(width)))
+        .when_some(p.min_height, |card, height| card.min_h(px(height)))
+        .when_some(space_step("padding", p.padding)?, Card::padding)
         .into_any_element())
 }
 

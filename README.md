@@ -421,6 +421,10 @@ the pinned packages.
   by headless tests.
 - `Section` takes pixel sizes (GPUI lengths through `Styled`) where
   Astryx also takes CSS strings, and has no `as` or `xstyle`.
+- `Card` clips what overflows it inside its border, as Astryx's does, but
+  with GPUI's rectangular clip, so content reaching into a rounded corner
+  is not cut along the curve. A card with a fixed height clips its
+  content where Astryx's scrolls (`overflow: auto`).
 - `Toolbar` moves focus with GPUI Kit's `Toolbar`, with `AvatarGroup`'s
   gaps: each control is its own Tab stop where Astryx's toolbar is one Tab
   stop with roving focus, and Home and End do not jump to the ends. It
@@ -531,7 +535,7 @@ ported (see above) or ported without a parity mapping yet:
 | `AvatarGroup` | `children`, `size`, `shape` | `ref`, `xstyle`, `data-testid` |
 | `AvatarGroupOverflow` | `count`, `children`, `onClick` | `ref`, `xstyle` |
 | `Banner` | `status`, `title`, `description`, `icon`, `isDismissable`, `dismissLabel`, `endContent`, `container`, `elevation`, `children`, `collapsible` | `onDismiss`, `xstyle` |
-| `Card` | `width`, `children`, `variant`, `elevation` | `height`, `maxWidth`, `minHeight`, `padding` |
+| `Card` | `width`, `height`, `maxWidth`, `minHeight`, `children`, `padding`, `variant`, `elevation` | none |
 | `Section` | `variant`, `width`, `height`, `maxWidth`, `minHeight`, `children`, `dividers`, `padding`, `paddingInline`, `paddingInlineStart`, `paddingInlineEnd`, `paddingBlock`, `paddingBlockStart`, `paddingBlockEnd` | `xstyle` |
 | `Toolbar` | `label`, `startContent`, `centerContent`, `endContent`, `size`, `gap`, `orientation`, `variant`, `dividers` | `xstyle` |
 | `TableSelectionToolbar` | `selection`, `startContent`, `label`, `renderSelectionLabel`, `clearLabel`, `size`, `variant` | `xstyle` |
