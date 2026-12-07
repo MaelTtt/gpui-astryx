@@ -35,7 +35,7 @@ pub enum PaginationVariant {
     Compact,
     /// A dot per page, as a radio group. Needs a known page count.
     Dots,
-    /// "Page [ 3 ] / 12", with an editable page box.
+    /// "Page \[ 3 \] / 12", with an editable page box.
     Input,
     /// Only the previous and next buttons.
     None,
