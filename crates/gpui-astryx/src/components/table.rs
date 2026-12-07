@@ -19,6 +19,10 @@ use super::{
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon, icon},
     snap_border_width,
+    table_filter::{
+        FilterColumn, FilterHandler, TableFilter, TableFilterValue, TableFilterVariant,
+        inline_slot, popover_trigger,
+    },
     table_pagination::TablePagination,
     table_sticky::{Sticky, StickyCells, StickyShadows},
     text::plain_text,
@@ -431,6 +435,7 @@ pub struct TableColumn {
     sortable: bool,
     sort_key: Option<SharedString>,
     resizable: bool,
+    filter: Option<TableFilter>,
 }
 
 impl TableColumn {
@@ -445,6 +450,7 @@ impl TableColumn {
             sortable: false,
             sort_key: None,
             resizable: true,
+            filter: None,
         }
     }
 
@@ -465,6 +471,7 @@ impl TableColumn {
             sortable: false,
             sort_key: None,
             resizable: true,
+            filter: None,
         }
     }
 
@@ -500,6 +507,14 @@ impl TableColumn {
     #[must_use]
     pub fn resizable(mut self, resizable: bool) -> Self {
         self.resizable = resizable;
+        self
+    }
+
+    /// The control that filters this column (`filter`), shown as the
+    /// table's [`filter_variant`](Table::filter_variant) places it.
+    #[must_use]
+    pub fn filter(mut self, filter: TableFilter) -> Self {
+        self.filter = Some(filter);
         self
     }
 
@@ -1023,6 +1038,10 @@ pub struct Table {
     sticky_end: Vec<SharedString>,
     // Pagination
     pagination: Option<TablePagination>,
+    // Filtering
+    filters: Vec<(SharedString, TableFilterValue)>,
+    on_filter_change: Option<FilterHandler>,
+    filter_variant: TableFilterVariant,
     // Style
     style: StyleRefinement,
 }
@@ -1081,6 +1100,9 @@ impl Table {
             sticky_start: Vec::new(),
             sticky_end: Vec::new(),
             pagination: None,
+            filters: Vec::new(),
+            on_filter_change: None,
+            filter_variant: TableFilterVariant::default(),
             style: StyleRefinement::default(),
         }
     }
@@ -1512,6 +1534,40 @@ impl Table {
     #[must_use]
     pub fn pagination(mut self, pagination: TablePagination) -> Self {
         self.pagination = Some(pagination);
+        self
+    }
+
+    /// Each filtered column's current value by column key (`filters`); a
+    /// column missing here is unfiltered. Filter the rows you pass to
+    /// match: the table only shows the controls.
+    #[must_use]
+    pub fn filters<K: Into<SharedString>>(
+        mut self,
+        filters: impl IntoIterator<Item = (K, TableFilterValue)>,
+    ) -> Self {
+        self.filters = filters
+            .into_iter()
+            .map(|(key, value)| (key.into(), value))
+            .collect();
+        self
+    }
+
+    /// Called with a column's key and its next filter value, `None` once
+    /// cleared (`onFilterChange`), by reference so `cx.listener` fits.
+    #[must_use]
+    pub fn on_filter_change(
+        mut self,
+        handler: impl Fn(&(SharedString, Option<TableFilterValue>), &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_filter_change = Some(Rc::new(handler));
+        self
+    }
+
+    /// Where filtered columns show their controls (`variant`): behind a
+    /// funnel in a popover (the default), or inline under the labels.
+    #[must_use]
+    pub fn filter_variant(mut self, variant: TableFilterVariant) -> Self {
+        self.filter_variant = variant;
         self
     }
 }
@@ -2618,6 +2674,16 @@ fn render_row_status(status: TableRowStatus, t: &Tokens, cx: &App) -> AnyElement
     }
 }
 
+/// What a plugin adds to a header cell besides its label (`BaseTable`'s
+/// header slots): `after` the label on its row, `below` under it. `group`
+/// names the cell's hover group, for controls the cell's hover reveals.
+#[derive(Default)]
+struct HeaderSlots {
+    after: Option<AnyElement>,
+    below: Option<AnyElement>,
+    group: Option<SharedString>,
+}
+
 /// Renders a header cell (`<th>`) with optional sort control.
 #[allow(clippy::too_many_arguments)]
 fn render_header_cell(
@@ -2637,11 +2703,18 @@ fn render_header_cell(
     below_has_row: bool,
     extra_style: Option<&StyleRefinement>,
     resize_handle: Option<AnyElement>,
+    slots: HeaderSlots,
     ctx: &TablePaintCtx,
     t: &Tokens,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    let HeaderSlots {
+        after,
+        below,
+        group: cell_group,
+    } = slots;
+    let has_after = after.is_some();
     let end = (col_idx + col_span.max(1)).min(total_cols);
     let (pad_l, pad_r) = ctx.cell_pad_inline(col_idx, end, total_cols);
     let right_border = ctx.dividers.has_columns() && end < total_cols;
@@ -2702,7 +2775,9 @@ fn render_header_cell(
             .flex_row()
             .items_center()
             .gap(px(t.space.s1))
-            .w_full()
+            // Beside an `after` slot the button is as wide as its content,
+            // its label truncating before the slot does.
+            .when(!has_after, |this| this.w_full())
             .min_w_0()
             .rounded(px(t.radius.inner))
             .cursor_pointer()
@@ -2769,6 +2844,16 @@ fn render_header_cell(
             })
             .children(focus.ring(t, t.focus.outline_color, t.radius.inner, 0.0))
             .into_any_element()
+    } else if has_after {
+        match content {
+            CellContent::Text(text) if ctx.text_overflow == TableTextOverflow::Truncate => div()
+                .min_w_0()
+                .overflow_hidden()
+                .child(truncated_line(text))
+                .into_any_element(),
+            CellContent::Text(text) => div().min_w_0().child(text).into_any_element(),
+            CellContent::Element(el) => div().min_w_0().child(el).into_any_element(),
+        }
     } else if lead.is_some() {
         // As in a tree cell, the label is a flex item the ellipsis skips.
         match content {
@@ -2815,6 +2900,42 @@ fn render_header_cell(
             .into_any_element(),
         None => inner,
     };
+    // `BaseTable`'s label row: the label then the `after` slot, as wide as
+    // they are and placed by the column's alignment.
+    let inner = match after {
+        Some(after) => div()
+            .w_full()
+            .min_w_0()
+            .flex()
+            .map(|this| match align {
+                TableColumnAlign::Start => this.justify_start(),
+                TableColumnAlign::Center => this.justify_center(),
+                TableColumnAlign::End => this.justify_end(),
+            })
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(t.space.s1))
+                    .min_w_0()
+                    .max_w_full()
+                    .child(inner)
+                    .child(after),
+            )
+            .into_any_element(),
+        None => inner,
+    };
+    let inner = match below {
+        Some(below) => div()
+            .w_full()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .child(inner)
+            .child(below)
+            .into_any_element(),
+        None => inner,
+    };
 
     // Match CSS `border-collapse: collapse` (`BaseTable.tsx`), where a shared
     // horizontal border splits half its width into the row above and half into
@@ -2843,6 +2964,7 @@ fn render_header_cell(
         .border_color(ctx.border_color.hsla())
         .type_style(&ctx.header_type)
         .text_color(ctx.text_secondary.hsla())
+        .when_some(cell_group, |this, group| this.group(group))
         .child(padded)
         .when_some(resize_handle, |this, handle| this.relative().child(handle))
         .when_some(extra_style, |mut this, style| {
@@ -3772,6 +3894,7 @@ fn render_row(
                 below_has_row,
                 Some(&cell.style),
                 None,
+                HeaderSlots::default(),
                 ctx,
                 t,
                 window,
@@ -3930,6 +4053,15 @@ impl RenderOnce for Table {
         let load_more = self.on_load_more.take().filter(|_| flat && self.has_more);
         // The default "No data" would be wrong while the first rows load.
         let loading_rows = load_more.is_some() && self.loading_more;
+        // Inline filters need room: a filtered column without a width takes
+        // `proportional(1)` and its readability floor (`transformColumns`).
+        if self.filter_variant != TableFilterVariant::Popover {
+            for col in &mut self.columns {
+                if col.filter.is_some() && col.width.is_none() {
+                    col.width = Some(ColumnWidth::proportional(1.0));
+                }
+            }
+        }
         if self.header.is_none() && self.body.is_none() && self.footer.is_none() {
             self.arrange();
         }
@@ -4543,6 +4675,8 @@ impl RenderOnce for Table {
                 }
 
                 let is_multi_active = self.multi_sort && self.sort.len() > 1;
+                let filtering = self.columns.iter().any(|c| c.filter.is_some());
+                let filter_variant = self.filter_variant;
                 for (i, col) in self.columns.into_iter().enumerate() {
                     let resize_handle = resize_plan
                         .as_ref()
@@ -4563,13 +4697,46 @@ impl RenderOnce for Table {
                             .map(|(idx, e)| (e.direction, is_multi_active.then_some(idx + 1)));
                         (sort_key, active)
                     });
+                    let cell_id: ElementId =
+                        (header_row_id.clone(), SharedString::from(format!("h-{i}"))).into();
+                    let mut slots = HeaderSlots::default();
+                    if filtering {
+                        let filter_column = col.filter.as_ref().map(|filter| FilterColumn {
+                            id: cell_id.clone(),
+                            key: col.key.clone(),
+                            header: col.header_text.clone().unwrap_or_else(|| col.key.clone()),
+                            filter,
+                            value: self
+                                .filters
+                                .iter()
+                                .find(|(key, _)| *key == col.key)
+                                .map(|(_, value)| value.clone()),
+                            on_change: self.on_filter_change.clone(),
+                        });
+                        match filter_variant {
+                            TableFilterVariant::Popover => {
+                                if let Some(column) = filter_column {
+                                    let group = hover_group("table-th", &cell_id);
+                                    slots.after =
+                                        Some(popover_trigger(column, group.clone(), t, window, cx));
+                                    slots.group = Some(group);
+                                }
+                            }
+                            TableFilterVariant::Inline | TableFilterVariant::InlineCompact => {
+                                slots.below = Some(inline_slot(
+                                    filter_column,
+                                    filter_variant == TableFilterVariant::InlineCompact,
+                                    t,
+                                    cx,
+                                ));
+                            }
+                        }
+                    }
                     let content = if let Some(el) = col.header_element {
                         CellContent::Element(el)
                     } else {
                         CellContent::Text(col.header_text.unwrap_or(col.key))
                     };
-                    let cell_id: ElementId =
-                        (header_row_id.clone(), SharedString::from(format!("h-{i}"))).into();
                     let lead = match (&self.tree, &self.on_expand_all_tree_rows) {
                         (Some(tree), Some(handler)) if ctx.tree_col == Some(col_cursor) => {
                             let all = tree.all_expanded;
@@ -4614,6 +4781,7 @@ impl RenderOnce for Table {
                         header_has_below,
                         None,
                         resize_handle,
+                        slots,
                         &ctx,
                         t,
                         window,

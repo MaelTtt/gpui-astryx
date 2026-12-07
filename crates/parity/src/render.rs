@@ -246,10 +246,11 @@ pub(crate) fn render(
     );
     cx.update(|cx| {
         gpui_astryx::init(cx);
-        // The web side hides its caret; a blinking one would make captures
-        // depend on timing.
+        // The web side hides its caret (`caret-color: transparent`), and a
+        // blinking one would make captures depend on timing.
         gpui_astryx::base::Theme::global_mut(cx).cursor_blink =
             gpui_astryx::base::input::CursorBlink::steady();
+        gpui_astryx::components::hide_carets(cx);
         // Headless Chrome allows motion; the system's setting must not leak in.
         set_motion(false, cx);
     });
@@ -547,8 +548,7 @@ fn tab_once(
 ) -> Result<(), String> {
     // GPUI reports focus moves (`on_focus_in`, what opens a tooltip on
     // keyboard focus) only in the active window, which the test platform
-    // activates from a task. Only an overlay case needs it: an active
-    // window also shows a text field's caret, which the web side hides.
+    // activates from a task. Only an overlay case needs it.
     if overlay {
         cx.update_window(handle, |_, window, _| window.activate_window())
             .map_err(|e| e.to_string())?;
@@ -1056,9 +1056,11 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
     };
     let shown =
         |b: &Bounds<ScaledPixels>, mask: &ContentMask<ScaledPixels>| b.intersects(&mask.bounds);
+    // A color whose alpha rounds to zero in 8 bits paints nothing (a hidden
+    // caret is such a quad: the editor reads an exact zero as "unset").
     let color = |c: gpui_astryx::Hsla| {
         let rgba = Rgba::from(c);
-        (rgba.a > 0.0).then(|| hex(rgba))
+        ((rgba.a * 255.0).round() > 0.0).then(|| hex(rgba))
     };
     let corners = |c: &Corners<ScaledPixels>| {
         [
@@ -1171,11 +1173,26 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
         });
     }
 
+    // Opaque boxes and their draw order: a glyph one paints over is
+    // `covered`, as the web capture marks a glyph under an opaque box.
+    let opaque: Vec<(Bounds<ScaledPixels>, u32)> = scene
+        .quads
+        .iter()
+        .filter(|q| q.background.as_solid().is_some_and(|c| c.a >= 1.0))
+        .map(|q| (q.bounds.intersect(&q.content_mask.bounds), q.order))
+        .filter(|(b, _)| !b.is_empty())
+        .collect();
+    let covered = |bounds: &Bounds<ScaledPixels>, order: u32| {
+        opaque
+            .iter()
+            .any(|(b, o)| *o > order && b.intersects(bounds))
+    };
     let mut ink = |bounds: &Bounds<ScaledPixels>,
                    mask: &ContentMask<ScaledPixels>,
                    c: Option<String>,
                    what: String,
-                   glyph: bool| {
+                   glyph: bool,
+                   covered: bool| {
         // A glyph counts when more than a device pixel of its ink shows
         // inside its clip, as in the web capture; one clipped to a sliver at
         // the edge does not. A sprite's bounds are its ink rounded out to
@@ -1193,7 +1210,7 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
                 text: None,
                 glyph,
                 opacity: None,
-                covered: false,
+                covered,
                 shown: (showing != *bounds).then(|| rect(&showing)),
             });
         }
@@ -1205,6 +1222,7 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
             color(s.color),
             format!("sprite #{n}"),
             true,
+            covered(&s.bounds, s.order),
         );
     }
     for (n, s) in scene.subpixel_sprites.iter().enumerate() {
@@ -1214,6 +1232,7 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
             color(s.color),
             format!("subpixel sprite #{n}"),
             true,
+            covered(&s.bounds, s.order),
         );
     }
     for (n, s) in scene.polychrome_sprites.iter().enumerate() {
@@ -1222,6 +1241,7 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
             &s.content_mask,
             Some("#FFFFFFFF".into()),
             format!("image #{n}"),
+            false,
             false,
         );
     }
@@ -1234,6 +1254,7 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
                 &p.content_mask,
                 p.color.as_solid().and_then(color),
                 format!("path #{n}"),
+                false,
                 false,
             );
         }

@@ -1498,6 +1498,17 @@ const DEFAULT_ICONS: Icons = Icons {
         },
         paths: &["M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5"],
     },
+    funnel: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &[
+            "M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z",
+        ],
+    },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -2548,6 +2559,17 @@ const BUTTER_ICONS: Icons = Icons {
             join: StrokeJoin::Round,
         },
         paths: &["m21 16-4 4-4-4", "M17 20V4", "m3 8 4-4 4 4", "M7 4v16"],
+    },
+    funnel: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &[
+            "M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z",
+        ],
     },
 };
 const AVATAR_0: &[Declaration] = &[

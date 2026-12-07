@@ -1156,7 +1156,6 @@ impl RenderOnce for Selector {
                     .font_stack(cx.theme().body_font())
                     .text_size(px(t.text.label.size))
                     .line_height(px(line_height))
-                    .font_weight(FontWeight(t.font.weight.normal))
                     .text_color(text_color.hsla())
                     .when(can_open, |this| this.cursor_pointer())
                     .child(frame.render(t, group))

@@ -2,9 +2,8 @@ use std::{rc::Rc, sync::Arc};
 
 use astryx_tokens::Component;
 use gpui::{
-    AnyElement, App, ElementId, Focusable as _, FontWeight, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement as _, RenderOnce, SharedString, StyleRefinement, Styled as _,
-    Window,
+    AnyElement, App, ElementId, Focusable as _, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, RenderOnce, SharedString, StyleRefinement, Styled as _, Window,
     base::input::{Enter, Input, InputState},
     div,
     prelude::FluentBuilder as _,
@@ -17,8 +16,8 @@ use super::{
     focus::hover_group,
     icon::{Glyph, icon},
     text_field::{
-        EditorSlot, EnterHandler, FieldFrame, FieldProps, Handlers, Sync, editor_style,
-        field_setters, shows_focus, status_icon,
+        EditorSlot, EnterHandler, FieldFrame, FieldProps, Handlers, Sync, control_type,
+        editor_style, field_setters, shows_focus, status_icon,
     },
 };
 use crate::{
@@ -308,8 +307,7 @@ impl RenderOnce for TextInput {
             .pl(px(border_width + pad_start))
             .pr(px(border_width + pad_end))
             .font_stack(cx.theme().body_font())
-            .type_style(&t.text.body)
-            .font_weight(FontWeight(t.font.weight.normal))
+            .map(|this| control_type(this, &t.text.body))
             .text_color(t.color.text_primary.hsla())
             .child(frame.render(t, group))
             .when_some(start_icon, |this, start_icon| {

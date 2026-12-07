@@ -26,9 +26,10 @@ use gpui_astryx::{
     SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark,
     SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
     StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList, TabListOverflow, TabMenu,
-    TabMenuOption, Table, TableCell, TableColumn, TablePagination, TablePaginationPosition,
-    TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text,
-    TextArea, TextInput, TextRole, Theme, Toolbar, Tooltip, VisualTestContext, Window,
+    TabMenuOption, Table, TableCell, TableColumn, TableFilter, TableFilterValue,
+    TableFilterVariant, TablePagination, TablePaginationPosition, TableRow, TableRowStatus,
+    TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole,
+    Theme, Toolbar, Tooltip, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -5742,4 +5743,104 @@ fn table_pagination_hides_on_a_single_page(cx: &mut TestAppContext) {
     press(cx, "enter");
     assert_eq!(after.get(), 1);
     assert!(reported.borrow().is_empty());
+}
+
+type FilterReports = Rc<RefCell<Vec<(SharedString, Option<TableFilterValue>)>>>;
+
+/// A table of orders whose one column filters with `filter`, placed by
+/// `variant`, reporting each change into `reported` and keeping it.
+fn filtered_table(
+    filter: TableFilter,
+    variant: TableFilterVariant,
+    reported: &FilterReports,
+) -> impl Fn() -> AnyElement + 'static {
+    let values = Rc::new(RefCell::new(Vec::<(SharedString, TableFilterValue)>::new()));
+    let reported = reported.clone();
+    move || {
+        let (values_out, reported) = (values.clone(), reported.clone());
+        div()
+            .w(px(300.0))
+            .child(
+                Table::new("orders")
+                    .filter_variant(variant)
+                    .filters(values.borrow().clone())
+                    .on_filter_change(move |(key, next), window, _| {
+                        reported.borrow_mut().push((key.clone(), next.clone()));
+                        let mut values = values_out.borrow_mut();
+                        values.retain(|(k, _)| k != key);
+                        if let Some(next) = next {
+                            values.push((key.clone(), next.clone()));
+                        }
+                        window.refresh();
+                    })
+                    .columns([TableColumn::new("name", "Customer").filter(filter.clone())])
+                    .rows([TableRow::new("ada").cell("Ada Lovelace")]),
+            )
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn table_popover_filter_drafts_until_apply(cx: &mut TestAppContext) {
+    let reported = FilterReports::default();
+    let cx = mount_in_root(
+        cx,
+        filtered_table(TableFilter::text(), TableFilterVariant::Popover, &reported),
+    );
+    activate(cx);
+    // The funnel opens the popover, and focus enters its field.
+    press(cx, "tab");
+    press(cx, "enter");
+    cx.run_until_parked();
+    draw(cx);
+    cx.simulate_input("Ada");
+    draw(cx);
+    assert!(reported.borrow().is_empty(), "the popover only drafts");
+    // Reset, then Apply.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(
+        *reported.borrow(),
+        [("name".into(), Some(TableFilterValue::from("Ada")))]
+    );
+
+    // Reopened, Reset clears the filter.
+    press(cx, "tab");
+    press(cx, "enter");
+    cx.run_until_parked();
+    draw(cx);
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(reported.borrow().last(), Some(&("name".into(), None)));
+}
+
+#[gpui::test]
+fn table_inline_number_filter_applies_as_it_is_typed(cx: &mut TestAppContext) {
+    let reported = FilterReports::default();
+    let cx = mount_in_root(
+        cx,
+        filtered_table(
+            TableFilter::integer().min(0.0),
+            TableFilterVariant::Inline,
+            &reported,
+        ),
+    );
+    activate(cx);
+    press(cx, "tab");
+    cx.simulate_input("12");
+    draw(cx);
+    assert_eq!(
+        reported.borrow().last(),
+        Some(&("name".into(), Some(TableFilterValue::Number(12.0))))
+    );
+    // An empty draft is no number yet; it clears the filter on commit.
+    press(cx, "backspace");
+    press(cx, "backspace");
+    assert_eq!(
+        reported.borrow().last(),
+        Some(&("name".into(), Some(TableFilterValue::Number(1.0))))
+    );
+    press(cx, "enter");
+    assert_eq!(reported.borrow().last(), Some(&("name".into(), None)));
 }

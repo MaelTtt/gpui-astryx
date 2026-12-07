@@ -2,9 +2,9 @@ use std::{cell::Cell, rc::Rc};
 
 use astryx_tokens::Component;
 use gpui::{
-    Anchor, AnyElement, App, Bounds, ElementId, Entity, Focusable as _, InteractiveElement as _,
-    IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString, Size,
-    StatefulInteractiveElement as _, Styled as _, Window, base::LayoutDirection, canvas, div,
+    Anchor, AnyElement, App, Bounds, ElementId, Entity, FocusHandle, Focusable as _,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString,
+    Size, StatefulInteractiveElement as _, Styled as _, Window, base::LayoutDirection, canvas, div,
     point, prelude::FluentBuilder as _, px, relative,
 };
 
@@ -375,6 +375,39 @@ pub(crate) fn resolve(
 }
 type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
+/// The frames after opening that may move focus into the content: the
+/// content renders from the frame after the trigger is measured.
+const FOCUS_IN_FRAMES: u8 = 2;
+
+/// Moves focus from the popover's surface to the content's first tab stop,
+/// as Astryx's popover does when it opens: never to the close button that
+/// shows only while focused, and with no tab stop in the content the
+/// surface keeps focus. A control that took focus itself keeps it.
+fn focus_first_tab_stop(
+    surface: FocusHandle,
+    close_wrapper: Option<FocusHandle>,
+    tries: Rc<Cell<u8>>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    window.defer(cx, move |window, cx| {
+        if !surface.is_focused(window) {
+            return;
+        }
+        window.focus_next(cx);
+        let entered = !surface.is_focused(window)
+            && surface.contains_focused(window, cx)
+            && !close_wrapper
+                .as_ref()
+                .is_some_and(|wrapper| wrapper.contains_focused(window, cx));
+        if entered {
+            tries.set(FOCUS_IN_FRAMES);
+        } else {
+            window.focus(&surface, cx);
+        }
+    });
+}
+
 /// Content that opens over the page next to its trigger, as Astryx's
 /// `Popover`: a raised surface (the popover background, the container
 /// radius, the low shadow), at least as wide as the trigger unless given a
@@ -529,6 +562,14 @@ impl RenderOnce for Popover {
         if !was_open.get() {
             entrance(entrance_id.clone(), false, gap, window, cx);
         }
+        // How many frames since opening tried to move focus to the content's
+        // first tab stop; reset while the popover is closed.
+        let focus_tries = window
+            .use_keyed_state((self.id.clone(), "focus-in"), cx, |_, _| {
+                Rc::new(Cell::new(0u8))
+            })
+            .read(cx)
+            .clone();
         let toward = toward(placed.side, cx);
         let content_height_id = ElementId::NamedChild(
             std::sync::Arc::new(self.id.clone()),
@@ -545,8 +586,12 @@ impl RenderOnce for Popover {
             })
             .trigger_with({
                 let placed = placed.clone();
+                let focus_tries = focus_tries.clone();
                 move |open, _, _| {
                     was_open.set(open);
+                    if !open {
+                        focus_tries.set(0);
+                    }
                     div()
                         .relative()
                         .flex()
@@ -556,37 +601,54 @@ impl RenderOnce for Popover {
                 }
             })
             .content(move |state, window, cx| {
-                let close = close_label.clone().map(|label| {
-                    let popover = cx.entity();
-                    let wrapper = window
+                // Keyed state is scoped to the element it is read in, so the
+                // close wrapper's handle is read here, where it is tracked.
+                let close_wrapper = close_label.is_some().then(|| {
+                    window
                         .use_keyed_state(close_id.clone(), cx, |_, cx| cx.focus_handle())
                         .read(cx)
-                        .clone();
-                    let shown = wrapper.contains_focused(window, cx);
-                    // Astryx's visually hidden wrapper, which shows the
-                    // button centered under the surface once it holds focus.
-                    // Clipped to nothing rather than made invisible, which
-                    // would take the button out of the Tab order.
-                    div()
-                        .track_focus(&wrapper)
-                        .absolute()
-                        .left_0()
-                        .map(|this| {
-                            if shown {
-                                this.right_0().top(relative(1.0)).flex().justify_center()
-                            } else {
-                                this.top_0().size_0().overflow_hidden()
-                            }
-                        })
-                        .child(
-                            Button::new((close_id.clone(), "button"), label)
-                                .variant(ButtonVariant::Secondary)
-                                .on_click(move |_, window, cx| {
-                                    popover.update(cx, |state, cx| state.dismiss(window, cx));
-                                    window.refresh();
-                                }),
-                        )
+                        .clone()
                 });
+                if focus_tries.get() < FOCUS_IN_FRAMES {
+                    focus_tries.set(focus_tries.get() + 1);
+                    focus_first_tab_stop(
+                        state.focus_handle(cx),
+                        close_wrapper.clone(),
+                        focus_tries.clone(),
+                        window,
+                        cx,
+                    );
+                }
+                let close = close_label
+                    .clone()
+                    .zip(close_wrapper)
+                    .map(|(label, wrapper)| {
+                        let popover = cx.entity();
+                        let shown = wrapper.contains_focused(window, cx);
+                        // Astryx's visually hidden wrapper, which shows the
+                        // button centered under the surface once it holds focus.
+                        // Clipped to nothing rather than made invisible, which
+                        // would take the button out of the Tab order.
+                        div()
+                            .track_focus(&wrapper)
+                            .absolute()
+                            .left_0()
+                            .map(|this| {
+                                if shown {
+                                    this.right_0().top(relative(1.0)).flex().justify_center()
+                                } else {
+                                    this.top_0().size_0().overflow_hidden()
+                                }
+                            })
+                            .child(
+                                Button::new((close_id.clone(), "button"), label)
+                                    .variant(ButtonVariant::Secondary)
+                                    .on_click(move |_, window, cx| {
+                                        popover.update(cx, |state, cx| state.dismiss(window, cx));
+                                        window.refresh();
+                                    }),
+                            )
+                    });
                 let entering = entrance(entrance_id, true, gap, window, cx);
                 let t = cx.tokens();
                 let radius = t.radius.container;

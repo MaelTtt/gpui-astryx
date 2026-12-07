@@ -32,11 +32,12 @@ use gpui_astryx::{
     SideNavHeading, SideNavItem, SideNavSection, Slider, SliderMark, SliderValue,
     SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList,
     TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
-    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFooter, TableHeader,
-    TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
-    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
-    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
-    TextRole, Toolbar, Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
+    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
+    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
+    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Toolbar, Tooltip,
+    TooltipFocusTrigger, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -3229,6 +3230,8 @@ struct TableColumnProp {
     #[serde(default)]
     sortable: bool,
     resizable: Option<bool>,
+    /// The `useTableFiltering` field this column filters on.
+    filter: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -3289,6 +3292,79 @@ struct TablePluginsProp {
     column_resize: Option<TableColumnResizePluginProp>,
     sticky_columns: Option<TableStickyColumnsPluginProp>,
     pagination: Option<TablePaginationPluginProp>,
+    filtering: Option<TableFilteringPluginProp>,
+}
+
+/// `useTableFiltering`'s config: `filters` by column key, and `fields`
+/// for its `searchConfig`, each field's one operator value by field key;
+/// `onFilterChange` is implied.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TableFilteringPluginProp {
+    #[serde(default)]
+    filters: std::collections::BTreeMap<String, Value>,
+    #[serde(default)]
+    variant: Astryx<TableFilterVariant>,
+    #[serde(default)]
+    fields: std::collections::BTreeMap<String, TableFilterFieldProp>,
+}
+
+/// A PowerSearch operator value: the kinds of filter Table ports.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum TableFilterFieldProp {
+    String,
+    #[serde(rename_all = "camelCase")]
+    Integer {
+        min_value: Option<f64>,
+        max_value: Option<f64>,
+    },
+    #[serde(rename_all = "camelCase")]
+    Float {
+        min_value: Option<f64>,
+        max_value: Option<f64>,
+    },
+    Enum {
+        values: Vec<TableFilterEnumItemProp>,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TableFilterEnumItemProp {
+    value: String,
+    label: String,
+}
+
+impl TableFilterFieldProp {
+    fn filter(&self) -> TableFilter {
+        let range = |filter: TableFilter, min: Option<f64>, max: Option<f64>| {
+            let filter = match min {
+                Some(min) => filter.min(min),
+                None => filter,
+            };
+            match max {
+                Some(max) => filter.max(max),
+                None => filter,
+            }
+        };
+        match self {
+            Self::String => TableFilter::text(),
+            Self::Integer {
+                min_value,
+                max_value,
+            } => range(TableFilter::integer(), *min_value, *max_value),
+            Self::Float {
+                min_value,
+                max_value,
+            } => range(TableFilter::float(), *min_value, *max_value),
+            Self::Enum { values } => TableFilter::choice(
+                values
+                    .iter()
+                    .map(|item| (item.value.clone(), item.label.clone())),
+            ),
+        }
+    }
 }
 
 /// `useTablePagination`'s config; `onPageChange` and `onPageSizeChange`
@@ -3675,17 +3751,44 @@ fn table(
                 }
                 table = table.pagination(pagination);
             }
+            if let Some(ref f) = pl.filtering {
+                let filters = f
+                    .filters
+                    .iter()
+                    .map(|(key, value)| {
+                        let value = match value {
+                            Value::Number(n) => TableFilterValue::Number(
+                                n.as_f64().ok_or("filters: a number out of range")?,
+                            ),
+                            Value::String(s) => TableFilterValue::Text(s.clone().into()),
+                            other => return Err(format!("filters: {key} is {other}")),
+                        };
+                        Ok((key.clone(), value))
+                    })
+                    .collect::<Result<Vec<_>, String>>()?;
+                table = table
+                    .filters(filters)
+                    .filter_variant(f.variant.0)
+                    .on_filter_change(|_, _, _| {});
+            }
         }
+        let filter_fields = plugins.as_ref().and_then(|pl| pl.filtering.as_ref());
         let cols_spec = p.columns.unwrap_or_default();
         let keys: Vec<String> = cols_spec.iter().map(|c| c.key.clone()).collect();
-        let columns: Vec<TableColumn> = cols_spec
+        let columns = cols_spec
             .into_iter()
-            .map(|c| {
+            .map(|c| -> Result<TableColumn, String> {
                 let header = c.header.unwrap_or_else(|| c.key.clone());
                 let mut col = TableColumn::new(c.key, header)
                     .align(c.align.0)
                     .sortable(c.sortable)
                     .resizable(c.resizable.unwrap_or(true));
+                if let Some(field) = c.filter {
+                    let field = filter_fields
+                        .and_then(|f| f.fields.get(&field))
+                        .ok_or_else(|| format!("filter: no field {field}"))?;
+                    col = col.filter(field.filter());
+                }
                 if let Some(w) = c.width {
                     col = col.width(match w {
                         TableColumnWidthProp::Pixel { value } => ColumnWidth::pixel(value),
@@ -3697,9 +3800,9 @@ fn table(
                         }
                     });
                 }
-                col
+                Ok(col)
             })
-            .collect();
+            .collect::<Result<Vec<_>, _>>()?;
         table = table.columns(columns);
         if let Some(data) = p.data {
             let selected_keys: &[String] = plugins
@@ -3890,8 +3993,8 @@ mod tests {
         PopoverPlacement, ProgressBarVariant, SectionVariant, SegmentedControlLayout,
         SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SliderValueDisplay,
         SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow, TableDensity, TableDividers,
-        TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableTextOverflow,
-        TableVerticalAlign, TextColor, TextRole, TooltipFocusTrigger,
+        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+        TableTextOverflow, TableVerticalAlign, TextColor, TextRole, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -4076,6 +4179,11 @@ mod tests {
             ("Slider", "valueDisplay", names::<SliderValueDisplay>()),
             ("Table", "density", names::<TableDensity>()),
             ("Table", "dividers", names::<TableDividers>()),
+            (
+                "useTableFiltering",
+                "variant",
+                names::<TableFilterVariant>(),
+            ),
             ("Table", "verticalAlign", names::<TableVerticalAlign>()),
             ("Table", "textOverflow", names::<TableTextOverflow>()),
             (

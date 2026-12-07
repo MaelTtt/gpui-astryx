@@ -35,6 +35,7 @@ mod slider;
 mod spinner;
 mod switch;
 mod table;
+mod table_filter;
 mod table_pagination;
 mod table_selection_toolbar;
 mod table_sticky;
@@ -89,6 +90,7 @@ pub use table::{
     TableRow, TableRowStatus, TableSortDirection, TableSortEntry, TableTextOverflow,
     TableTreeIndent, TableVerticalAlign,
 };
+pub use table_filter::{TableFilter, TableFilterValue, TableFilterVariant};
 pub use table_pagination::{
     TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
     paginate,
@@ -97,7 +99,7 @@ pub use table_selection_toolbar::TableSelectionToolbar;
 pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption};
 pub use text::{Heading, Text, TextColor, TextRole};
 pub use text_area::TextArea;
-pub use text_field::{AutoCapitalize, EnterKeyHint};
+pub use text_field::{AutoCapitalize, EnterKeyHint, hide_carets};
 pub use text_input::{InputStatus, InputStatusType, TextInput};
 pub use toolbar::Toolbar;
 pub use tooltip::{Tooltip, TooltipFocusTrigger};

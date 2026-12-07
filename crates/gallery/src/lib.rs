@@ -65,6 +65,8 @@ pub struct Gallery {
     load_shown: usize,
     load_busy: bool,
     column_widths: Vec<(SharedString, f32)>,
+    table_filters: Vec<(SharedString, TableFilterValue)>,
+    filter_variant: TableFilterVariant,
 }
 
 impl Default for Gallery {
@@ -133,6 +135,8 @@ impl Gallery {
             load_shown: 3,
             load_busy: false,
             column_widths: Vec::new(),
+            table_filters: vec![("status".into(), TableFilterValue::from("paid"))],
+            filter_variant: TableFilterVariant::Popover,
         }
     }
 
@@ -2165,6 +2169,107 @@ impl Render for Gallery {
                         })),
                 ),
             );
+        let orders = [
+            ("o1", "Ada Lovelace", 1500.0, "paid", "Paid"),
+            ("o2", "Alan Turing", 320.0, "pending", "Pending"),
+            ("o3", "Grace Hopper", 2750.0, "paid", "Paid"),
+            ("o4", "Edsger Dijkstra", 90.0, "refunded", "Refunded"),
+        ];
+        let filter_of = |key: &str| {
+            self.table_filters
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.clone())
+        };
+        let (name_filter, amount_filter, status_filter) =
+            (filter_of("name"), filter_of("amount"), filter_of("status"));
+        let filtered_table = div()
+            .flex()
+            .flex_col()
+            .gap(px(t.space.s2))
+            .child(
+                row().child(
+                    SegmentedControl::new("tbl-filter-variant", "Filter placement")
+                        .size(ElementSize::Sm)
+                        .value(match self.filter_variant {
+                            TableFilterVariant::Popover => "popover",
+                            TableFilterVariant::Inline => "inline",
+                            TableFilterVariant::InlineCompact => "inline-compact",
+                        })
+                        .item(SegmentedControlItem::new("popover", "Popover"))
+                        .item(SegmentedControlItem::new("inline", "Inline"))
+                        .item(SegmentedControlItem::new(
+                            "inline-compact",
+                            "Inline compact",
+                        ))
+                        .on_change(cx.listener(|this, v: &SharedString, _, cx| {
+                            this.filter_variant = match v.as_ref() {
+                                "inline" => TableFilterVariant::Inline,
+                                "inline-compact" => TableFilterVariant::InlineCompact,
+                                _ => TableFilterVariant::Popover,
+                            };
+                            cx.notify();
+                        })),
+                ),
+            )
+            .child(
+                Card::new().child(
+                    Table::new("gallery-table-filtered")
+                        .filter_variant(self.filter_variant)
+                        .filters(self.table_filters.clone())
+                        .on_filter_change(cx.listener(
+                            |this,
+                             (key, next): &(SharedString, Option<TableFilterValue>),
+                             _,
+                             cx| {
+                                this.table_filters.retain(|(k, _)| k != key);
+                                if let Some(next) = next {
+                                    this.table_filters.push((key.clone(), next.clone()));
+                                }
+                                cx.notify();
+                            },
+                        ))
+                        .columns([
+                            TableColumn::new("name", "Customer").filter(TableFilter::text()),
+                            TableColumn::new("amount", "Min amount")
+                                .align(TableColumnAlign::End)
+                                .filter(TableFilter::integer().min(0.0)),
+                            TableColumn::new("status", "Status").filter(TableFilter::choice([
+                                ("paid", "Paid"),
+                                ("pending", "Pending"),
+                                ("refunded", "Refunded"),
+                            ])),
+                        ])
+                        .rows(
+                            orders
+                                .iter()
+                                .filter(|(_, name, amount, status, _)| {
+                                    let name_ok = match &name_filter {
+                                        Some(TableFilterValue::Text(s)) => {
+                                            name.to_lowercase().contains(&s.to_lowercase())
+                                        }
+                                        _ => true,
+                                    };
+                                    let amount_ok = match &amount_filter {
+                                        Some(TableFilterValue::Number(min)) => amount >= min,
+                                        _ => true,
+                                    };
+                                    let status_ok = match &status_filter {
+                                        Some(TableFilterValue::Text(s)) => s.as_ref() == *status,
+                                        _ => true,
+                                    };
+                                    name_ok && amount_ok && status_ok
+                                })
+                                .map(|(key, name, amount, _, label)| {
+                                    TableRow::new(*key).cells([
+                                        TableCell::text(*name),
+                                        TableCell::text(format!("{amount:.0}")),
+                                        TableCell::text(*label),
+                                    ])
+                                }),
+                        ),
+                ),
+            );
         let tables = div()
             .flex()
             .flex_col()
@@ -2275,6 +2380,7 @@ impl Render for Gallery {
             .child(paged_table)
             .child(resize_table)
             .child(sticky_table)
+            .child(filtered_table)
             .child(
                 Table::new("gallery-table-children")
                     .density(TableDensity::Compact)

@@ -122,6 +122,26 @@ function TableWithPlugins({rawProps, rawChildren}) {
       }),
     );
   }
+  // `fields` maps each PowerSearch field a column's `filter` names to the
+  // value type of its one operator, which picks the control.
+  if (spec.filtering) {
+    const {filters = {}, variant, fields = {}} = spec.filtering;
+    plugins.push(
+      Core.useTableFiltering({
+        filters,
+        onFilterChange: () => {},
+        variant,
+        searchConfig: {
+          name: 'parity',
+          fields: Object.entries(fields).map(([key, value]) => ({
+            key,
+            label: key,
+            operators: [{key: 'is', label: 'is', value}],
+          })),
+        },
+      }),
+    );
+  }
   if (spec.selection) {
     const {selectionConfig} = Core.useTableSelectionState({
       data,

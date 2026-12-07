@@ -1683,6 +1683,189 @@
         ],
         "plugins": {"pagination": {"page": 10, "totalItems": 30, "pageSize": 3, "size": "sm"}}
       }
+    },
+    {
+      "name": "filter-popover",
+      "width": 560,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Customer", "filter": "name"},
+          {"key": "amount", "header": "Amount", "align": "end", "filter": "amount"},
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "amount": "1,500", "status": "Paid", "region": "EMEA"},
+          {"name": "Alan Turing", "amount": "320", "status": "Pending", "region": "EMEA"},
+          {"name": "Grace Hopper", "amount": "2,750", "status": "Paid", "region": "Americas"}
+        ],
+        "plugins": {"filtering": {"filters": {"status": "paid"}, "fields": {
+          "name": {"type": "string"},
+          "amount": {"type": "integer", "minValue": 0},
+          "status": {"type": "enum", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}]}
+        }}}
+      }
+    },
+    {
+      "name": "filter-popover-hover",
+      "width": 560,
+      "state": "hover",
+      "pointer": [40, 20],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Customer", "filter": "name"},
+          {"key": "amount", "header": "Amount", "align": "end", "filter": "amount"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "amount": "1,500", "region": "EMEA"},
+          {"name": "Alan Turing", "amount": "320", "region": "EMEA"}
+        ],
+        "plugins": {"filtering": {"fields": {
+          "name": {"type": "string"},
+          "amount": {"type": "integer"}
+        }}}
+      }
+    },
+    {
+      "name": "filter-popover-sorted",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Customer", "sortable": true, "filter": "name"},
+          {"key": "amount", "header": "Amount", "align": "end", "sortable": true, "filter": "amount"},
+          {"key": "region", "header": "Region", "sortable": true}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "amount": "1,500", "region": "EMEA"},
+          {"name": "Alan Turing", "amount": "320", "region": "EMEA"}
+        ],
+        "plugins": {
+          "sortable": {"sort": [{"sortKey": "name", "direction": "ascending"}]},
+          "filtering": {"filters": {"amount": 300}, "fields": {
+            "name": {"type": "string"},
+            "amount": {"type": "float"}
+          }}
+        }
+      }
+    },
+    {
+      "name": "filter-popover-open-text",
+      "width": 480,
+      "overlay": true,
+      "state": "focus",
+      "keys": ["Enter"],
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Customer", "filter": "name"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "region": "EMEA"},
+          {"name": "Alan Turing", "region": "EMEA"}
+        ],
+        "plugins": {"filtering": {"filters": {"name": "Ada"}, "fields": {"name": {"type": "string"}}}}
+      }
+    },
+    {
+      "name": "filter-popover-open-number",
+      "width": 480,
+      "overlay": true,
+      "state": "focus",
+      "keys": ["Enter"],
+      "props": {
+        "columns": [
+          {"key": "amount", "header": "Amount", "filter": "amount"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"amount": "1500", "region": "EMEA"},
+          {"amount": "320", "region": "EMEA"}
+        ],
+        "plugins": {"filtering": {"filters": {"amount": 1500}, "fields": {"amount": {"type": "integer", "minValue": 0, "maxValue": 10000}}}}
+      }
+    },
+    {
+      "name": "filter-popover-open-choice",
+      "width": 480,
+      "overlay": true,
+      "state": "focus",
+      "keys": ["Enter"],
+      "props": {
+        "columns": [
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"status": "Paid", "region": "EMEA"},
+          {"status": "Pending", "region": "EMEA"}
+        ],
+        "plugins": {"filtering": {"filters": {"status": "pending"}, "fields": {
+          "status": {"type": "enum", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}]}
+        }}}
+      }
+    },
+    {
+      "name": "filter-inline",
+      "width": 640,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Customer", "filter": "name"},
+          {"key": "amount", "header": "Amount", "align": "end", "filter": "amount"},
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "amount": "1,500", "status": "Paid", "region": "EMEA"},
+          {"name": "Grace Hopper", "amount": "2,750", "status": "Paid", "region": "Americas"}
+        ],
+        "plugins": {"filtering": {"variant": "inline", "filters": {"name": "Ada", "amount": 1500, "status": "paid"}, "fields": {
+          "name": {"type": "string"},
+          "amount": {"type": "integer"},
+          "status": {"type": "enum", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}]}
+        }}}
+      }
+    },
+    {
+      "name": "filter-inline-empty",
+      "width": 640,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Customer", "filter": "name"},
+          {"key": "amount", "header": "Amount", "align": "end", "filter": "amount"},
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region", "width": {"type": "pixel", "value": 120}}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "amount": "1,500", "status": "Paid", "region": "EMEA"},
+          {"name": "Grace Hopper", "amount": "2,750", "status": "Paid", "region": "Americas"}
+        ],
+        "plugins": {"filtering": {"variant": "inline", "fields": {
+          "name": {"type": "string"},
+          "amount": {"type": "integer"},
+          "status": {"type": "enum", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}]}
+        }}}
+      }
+    },
+    {
+      "name": "filter-inline-compact",
+      "width": 560,
+      "props": {
+        "density": "compact",
+        "columns": [
+          {"key": "name", "header": "Customer", "filter": "name"},
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "status": "Paid", "region": "EMEA"},
+          {"name": "Grace Hopper", "status": "Paid", "region": "Americas"}
+        ],
+        "plugins": {"filtering": {"variant": "inline-compact", "filters": {"status": "paid"}, "fields": {
+          "name": {"type": "string"},
+          "status": {"type": "enum", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}]}
+        }}}
+      }
     }
   ]
 }

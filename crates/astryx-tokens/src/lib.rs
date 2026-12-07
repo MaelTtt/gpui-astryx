@@ -156,6 +156,8 @@ pub struct Icons {
     pub arrow_up: Icon,
     pub arrow_down: Icon,
     pub arrows_up_down: Icon,
+    /// A table column's filter trigger.
+    pub funnel: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current

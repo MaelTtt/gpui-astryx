@@ -1571,14 +1571,46 @@ fn without_hidden(
             && x + width <= hx + hw + SLACK
             && y + height <= hy + hh + SLACK
     };
+    // A glyph inside an opaque box's area may be painted over it (a button's
+    // label on its own fill) rather than under it. Each side marks those
+    // under one `covered`, from its own paint order; the web side's is
+    // document order, blind to `z-index`, so a glyph counts as under the box
+    // when either side says so of it (the other side's glyph of the same
+    // color and shape at the same place). In a mask's transparent band
+    // nothing shows.
+    let masked = |h: [f32; 4]| w.masks.iter().any(|m| inside(h, m.rect));
+    let center = |[x, y, width, height]: [f32; 4]| (x + width / 2.0, y + height / 2.0);
+    let covered = |ink: &Ink, other: &CasePaint| {
+        const NEAR: f32 = 2.0;
+        let (cx, cy) = center(ink.rect);
+        ink.covered
+            || other
+                .ink
+                .iter()
+                .filter(|o| o.is_glyph() && o.color == ink.color)
+                .filter(|o| {
+                    let (ox, oy) = center(o.rect);
+                    (ox - cx).hypot(oy - cy) <= NEAR
+                })
+                // Text scrolled under other text overlaps it, so the glyph
+                // of the same shape is its counterpart, not merely the
+                // nearest.
+                .map(|o| {
+                    let (ox, oy) = center(o.rect);
+                    let shape = (o.rect[2] - ink.rect[2]).abs() + (o.rect[3] - ink.rect[3]).abs();
+                    (o, (ox - cx).hypot(oy - cy) + shape)
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .is_some_and(|(o, _)| o.covered)
+    };
     let mut unseen = Vec::new();
-    let mut keep = |paint: &CasePaint| {
+    let mut keep = |paint: &CasePaint, other: &CasePaint| {
         let mut kept = paint.clone();
         kept.ink.retain(|ink| {
             let hidden = ink.is_glyph()
-                && w.hidden
-                    .iter()
-                    .any(|&h| inside(ink.shown.unwrap_or(ink.rect), h));
+                && w.hidden.iter().any(|&h| {
+                    inside(ink.shown.unwrap_or(ink.rect), h) && (masked(h) || covered(ink, other))
+                });
             if hidden {
                 let [x, y, width, height] = ink.rect;
                 unseen.push([x - 1.0, y - 1.0, width + 2.0, height + 2.0]);
@@ -1588,7 +1620,7 @@ fn without_hidden(
         let dropped = paint.ink.len() - kept.ink.len();
         (kept, dropped)
     };
-    let ((w_kept, w_dropped), (g_kept, g_dropped)) = (keep(w), keep(g));
+    let ((w_kept, w_dropped), (g_kept, g_dropped)) = (keep(w, g), keep(g, w));
     if w_dropped + g_dropped > 0 {
         notes.push(format!(
             "{w_dropped} web and {g_dropped} GPUI glyphs show nothing (under an opaque box or a mask's transparent edge); left to the screenshots"
@@ -2465,6 +2497,31 @@ mod tests {
 
     fn no_runs() -> TextRuns {
         TextRuns::new(&[], &[], &[])
+    }
+
+    #[test]
+    fn hidden_glyphs_are_those_either_side_paints_under_the_box() {
+        let label = [2.0, 2.0, 6.0, 8.0];
+        let under = [12.0, 2.0, 6.0, 8.0];
+        let mut web_under = web_glyph(under, 1);
+        web_under.covered = true;
+        let w = CasePaint {
+            ink: vec![web_glyph(label, 0), web_under],
+            hidden: vec![[0.0, 0.0, 20.0, 12.0]],
+            ..CasePaint::default()
+        };
+        // GPUI paints both over the box (as a z-index can on the web), yet
+        // the glyph the web side covers is left out of both sides.
+        let g = CasePaint {
+            ink: vec![gpui_glyph(label), gpui_glyph([12.5, 2.5, 6.0, 8.0])],
+            ..CasePaint::default()
+        };
+        let (w, g, unseen) = without_hidden(&w, &g, &mut Vec::new());
+        assert_eq!(w.ink.len(), 1);
+        assert_eq!(g.ink.len(), 1);
+        assert_eq!(w.ink[0].rect, label, "a label on the box's own fill stays");
+        assert_eq!(g.ink[0].rect, label);
+        assert_eq!(unseen.len(), 2);
     }
 
     #[test]

@@ -24,6 +24,17 @@ use super::{
 };
 use crate::theme::{ColorExt as _, shadows};
 
+/// Hides every field's caret, as parity's web captures do
+/// (`caret-color: transparent`), so a capture never depends on a blink.
+struct HiddenCaret;
+
+impl gpui::Global for HiddenCaret {}
+
+#[doc(hidden)]
+pub fn hide_carets(cx: &mut App) {
+    cx.set_global(HiddenCaret);
+}
+
 pub(super) type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 pub(super) type EnterHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 pub(super) type FocusChangeHandler = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -568,8 +579,12 @@ impl<E: Engine> EditorSlot<E> {
 
         let changed = self.applied.as_ref() != Some(&sync.config);
         let value = sync.value;
+        let mut style = sync.style;
+        if cx.has_global::<HiddenCaret>() {
+            style.caret = ink(Color::rgba(0));
+        }
         self.editor.update(cx, |state, cx| {
-            state.present(sync.style, sync.paddings);
+            state.present(style, sync.paddings);
             if changed {
                 state.configure(&sync.config, window, cx);
             }
@@ -601,6 +616,16 @@ pub(super) fn ink(color: Color) -> Hsla {
         color.a = f32::MIN_POSITIVE;
     }
     color
+}
+
+/// A control's text size and line height from `style`, its weight left to
+/// the parent: Astryx's reset gives form controls `font: inherit`, so a
+/// field in a table header is as bold as the header.
+pub(super) fn control_type<S: gpui::Styled>(mut this: S, style: &astryx_tokens::TypeStyle) -> S {
+    let text = this.text_style();
+    text.font_size = Some(px(style.size).into());
+    text.line_height = Some(px(style.line_height()).into());
+    this
 }
 
 /// The engine colors of a field's text, from `t`.

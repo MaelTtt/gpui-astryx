@@ -6,9 +6,9 @@ use std::{rc::Rc, sync::Arc, time::Duration};
 
 use astryx_tokens::{Component, Tokens};
 use gpui::{
-    AnyElement, App, ElementId, Entity, Focusable as _, FontWeight, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled as _, Task, Window,
+    AnyElement, App, ElementId, Entity, Focusable as _, InteractiveElement as _, IntoElement,
+    MouseButton, ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled as _, Task, Window,
     base::{
         NumberInput as SpinButton,
         input::{Enter, Input, InputState, MaskPattern},
@@ -28,8 +28,8 @@ use super::{
         rejection, resolve_commit, stepped,
     },
     text_field::{
-        EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync, editor_style, ink,
-        shows_focus, status_icon,
+        EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync, control_type,
+        editor_style, ink, shows_focus, status_icon,
     },
 };
 use crate::{
@@ -97,6 +97,7 @@ pub struct NumberInput {
     has_number_steppers: bool,
     units: Option<SharedString>,
     integer_only: bool,
+    live: bool,
 }
 
 impl NumberInput {
@@ -124,6 +125,7 @@ impl NumberInput {
             has_number_steppers: false,
             units: None,
             integer_only: false,
+            live: false,
         }
     }
 
@@ -361,6 +363,15 @@ impl NumberInput {
         self
     }
 
+    /// Reports each draft that reads as a number while it is typed, and
+    /// on Enter or blur restores the number from before the edit when the
+    /// draft cannot commit (Astryx's table filter, `useLiveNumberFilter`).
+    #[must_use]
+    pub(crate) fn live(mut self, live: bool) -> Self {
+        self.live = live;
+        self
+    }
+
     /// Called when Enter is pressed in the field, after the draft commits.
     #[must_use]
     pub fn on_enter(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
@@ -388,6 +399,9 @@ struct Draft {
     press: Option<Press>,
     /// The engine whose input mask was lifted.
     unmasked: Option<gpui::EntityId>,
+    /// A live field's number from before the edit, which a draft that
+    /// cannot commit restores.
+    edit_start: Option<f64>,
 }
 
 struct Press {
@@ -408,6 +422,7 @@ struct Control {
     read_only: bool,
     on_change: Option<ValueHandler>,
     on_error: Option<EntryErrorHandler>,
+    live: bool,
 }
 
 impl Control {
@@ -423,6 +438,7 @@ impl Control {
     }
 
     fn change(&self, value: f64, window: &mut Window, cx: &mut App) {
+        self.mark_edit_start(Some(value), cx);
         if Some(value) != self.value
             && let Some(handler) = &self.on_change
         {
@@ -431,10 +447,42 @@ impl Control {
     }
 
     fn clear(&self, window: &mut Window, cx: &mut App) {
+        self.mark_edit_start(None, cx);
         if self.value.is_some()
             && let Some(handler) = &self.on_change
         {
             handler(&None, window, cx);
+        }
+    }
+
+    fn mark_edit_start(&self, value: Option<f64>, cx: &mut App) {
+        if self.live {
+            self.draft.update(cx, |draft, _| draft.edit_start = value);
+        }
+    }
+
+    /// A live field reports the number its draft reads as.
+    fn report_live(&self, text: &str, window: &mut Window, cx: &mut App) {
+        if self.live
+            && let Some(value) = parse_number_input(text, &self.rules)
+            && Some(value) != self.value
+            && let Some(handler) = &self.on_change
+        {
+            handler(&Some(value), window, cx);
+        }
+    }
+
+    /// A live field gives back the number from before the edit when its
+    /// draft cannot commit.
+    fn restore_rejected(&self, pending: &str, window: &mut Window, cx: &mut App) {
+        if !self.live || resolve_commit(pending, &self.rules, self.has_clear) != Commit::Revert {
+            return;
+        }
+        let start = self.draft.read(cx).edit_start;
+        if self.value != start
+            && let Some(handler) = &self.on_change
+        {
+            handler(&start, window, cx);
         }
     }
 
@@ -470,6 +518,7 @@ impl Control {
         if ends {
             self.report(None, window, cx);
         }
+        self.report_live(text, window, cx);
     }
 
     fn commit(&self, blur: bool, window: &mut Window, cx: &mut App) {
@@ -480,6 +529,7 @@ impl Control {
             self.end_draft(window, cx);
             return;
         }
+        self.restore_rejected(&pending, window, cx);
         if let Some(error) = rejection(&pending, &self.rules) {
             self.draft.update(cx, |draft, cx| {
                 draft.rejection = Some(error.clone());
@@ -704,6 +754,7 @@ impl RenderOnce for NumberInput {
             read_only,
             on_change: self.on_change.clone(),
             on_error: self.on_entry_error_change.clone(),
+            live: self.live,
         });
         if ended || draft.read(cx).rejection != draft.read(cx).reported {
             let control = control.clone();
@@ -767,10 +818,11 @@ impl RenderOnce for NumberInput {
                 }
             })),
             focus: Some(Rc::new({
-                let (draft, on_focus) = (draft.clone(), self.on_focus.clone());
+                let (draft, on_focus, value) = (draft.clone(), self.on_focus.clone(), self.value);
                 move |window: &mut Window, cx: &mut App| {
                     draft.update(cx, |draft, cx| {
                         draft.focused = true;
+                        draft.edit_start = value;
                         cx.notify();
                     });
                     if let Some(on_focus) = &on_focus {
@@ -1025,8 +1077,7 @@ impl RenderOnce for NumberInput {
                     pad_end
                 }))
             .font_stack(cx.theme().body_font())
-            .type_style(&t.text.body)
-            .font_weight(FontWeight(t.font.weight.normal))
+            .map(|this| control_type(this, &t.text.body))
             .text_color(t.color.text_primary.hsla())
             .child(frame.render(t, group))
             .child(spin)

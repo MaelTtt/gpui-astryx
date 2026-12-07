@@ -29,6 +29,7 @@ pub(crate) enum Glyph {
     ArrowUp,
     ArrowDown,
     ArrowsUpDown,
+    Funnel,
 }
 
 impl Glyph {
@@ -51,6 +52,7 @@ impl Glyph {
             "arrowUp" => Self::ArrowUp,
             "arrowDown" => Self::ArrowDown,
             "arrowsUpDown" => Self::ArrowsUpDown,
+            "funnel" => Self::Funnel,
             _ => return None,
         })
     }
@@ -74,6 +76,7 @@ impl Glyph {
             Self::ArrowUp => &icons.arrow_up,
             Self::ArrowDown => &icons.arrow_down,
             Self::ArrowsUpDown => &icons.arrows_up_down,
+            Self::Funnel => &icons.funnel,
         }
     }
 }
@@ -441,6 +444,7 @@ mod tests {
                 Glyph::ArrowUp,
                 Glyph::ArrowDown,
                 Glyph::ArrowsUpDown,
+                Glyph::Funnel,
             ] {
                 for data in glyph.of(&theme.icons).paths {
                     let commands = parse(data);

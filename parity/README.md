@@ -228,8 +228,13 @@ clip and the case's screenshot. Glyphs that show nothing on the web, under
 an opaque box painted after them (a TabList's scroll arrow) or in the
 transparent edge of a `mask-image` (`hidden` in the web capture), are left
 out of both sides' ink and to the screenshots, as either side may keep a
-sliver of one. GPUI has no masks; the gradients gpui-astryx paints over a
-masked element's faded edge are compared in the screenshots alone.
+sliver of one. Each side marks a glyph under an opaque box from its own
+paint order (`covered`: the web capture's document order, GPUI's draw
+order), so a label painted on that box's own fill (a button over table
+text) is still compared. GPUI has no masks; the gradients gpui-astryx
+paints over a masked element's faded edge are compared in the screenshots
+alone. A GPUI quad whose color rounds to zero alpha in 8 bits paints
+nothing and is not recorded (a hidden text caret is one).
 
 Each theme is drawn anew in the browser, after its fonts load, as GPUI
 draws it: a component that measures its text as it mounts (a TabList
