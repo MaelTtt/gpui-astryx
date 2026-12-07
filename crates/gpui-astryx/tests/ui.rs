@@ -1074,6 +1074,41 @@ fn a_checkbox_reports_focus_and_blur(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_disabled_selector_shows_its_message_on_hover(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        Selector::new("fruit", "Fruit")
+            .label_hidden(true)
+            .disabled(true)
+            .disabled_message("Ask an editor to change this")
+            .option("Apple")
+            .width(px(220.0))
+            .into_any_element()
+    });
+    hover(cx, 60.0, 16.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "the message shows on hover");
+}
+
+#[gpui::test]
+fn a_disabled_selector_shows_its_message_on_keyboard_focus(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        Selector::new("fruit", "Fruit")
+            .label_hidden(true)
+            .disabled(true)
+            .disabled_message("Ask an editor to change this")
+            .option("Apple")
+            .width(px(220.0))
+            .into_any_element()
+    });
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 250);
+    let focused = cx.update(|window, cx| window.focused(cx).is_some());
+    assert!(focused, "the trigger keeps its Tab stop");
+    assert!(tooltip_surface(cx).is_some(), "the message shows on focus");
+}
+
+#[gpui::test]
 fn a_disabled_radio_list_shows_its_message_on_hover(cx: &mut TestAppContext) {
     let cx = mount(cx, || {
         RadioList::new("contact", "Contact")

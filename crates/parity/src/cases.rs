@@ -3052,6 +3052,7 @@ struct SelectorProps {
     status: Option<StatusProps>,
     status_variant: Option<Astryx<FieldStatusVariant>>,
     start_icon: Option<String>,
+    disabled_message: Option<String>,
     #[serde(default)]
     indicator_position: Astryx<SelectorIndicatorPosition>,
     placement: Option<Astryx<PopoverPlacement>>,
@@ -3091,6 +3092,7 @@ fn selector(
         .when_some(p.status, |sel, status| sel.status(status.status()))
         .when_some(p.status_variant, |sel, v| sel.status_variant(v.0))
         .when_some(p.start_icon, |sel, name| sel.start_icon_named(&name))
+        .when_some(p.disabled_message, Selector::disabled_message)
         .indicator_position(p.indicator_position.0)
         .when_some(p.placement, |sel, pl| sel.placement(pl.0))
         .default_open(p.is_default_open)

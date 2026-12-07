@@ -1609,6 +1609,14 @@ impl Render for Gallery {
                     .size(ElementSize::Sm)
                     .status(InputStatus::error("Pick a workspace."))
                     .options(["Design", "Core"]),
+            )
+            .child(
+                Selector::new("sel-region", "Region")
+                    .size(ElementSize::Sm)
+                    .disabled(true)
+                    .disabled_message("Set by your organization's admin")
+                    .options(["Europe", "Americas"])
+                    .value("Europe"),
             );
 
         let menus = div()

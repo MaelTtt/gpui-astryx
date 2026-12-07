@@ -364,6 +364,7 @@ pub struct Selector {
     width: Option<Pixels>,
     start_icon: Option<AnyElement>,
     start_glyph: Option<Glyph>,
+    disabled_message: Option<SharedString>,
     indicator_position: SelectorIndicatorPosition,
     has_search: bool,
     search_placeholder: Option<SharedString>,
@@ -402,6 +403,7 @@ impl Selector {
             width: None,
             start_icon: None,
             start_glyph: None,
+            disabled_message: None,
             indicator_position: SelectorIndicatorPosition::default(),
             has_search: false,
             search_placeholder: None,
@@ -553,6 +555,14 @@ impl Selector {
     pub fn start_icon(mut self, icon: impl IntoElement) -> Self {
         self.start_icon = Some(icon.into_any_element());
         self.start_glyph = None;
+        self
+    }
+
+    /// Why a disabled selector is disabled, shown in a tooltip above the
+    /// trigger while the pointer is over it.
+    #[must_use]
+    pub fn disabled_message(mut self, message: impl Into<SharedString>) -> Self {
+        self.disabled_message = Some(message.into());
         self
     }
 
@@ -1907,6 +1917,14 @@ impl RenderOnce for Selector {
                 FieldStatusVariant::Tooltip => None,
             });
 
+        // Astryx's disabled-reason tooltip, on the trigger.
+        let popover = match self.disabled_message.filter(|_| disabled) {
+            Some(message) => Tooltip::new(named("disabled-message"), popover)
+                .content(message)
+                .trigger_style(gpui::StyleRefinement::default().flex().flex_col())
+                .into_any_element(),
+            None => popover.into_any_element(),
+        };
         let wrapped = Field {
             description: self.description,
             label_tooltip: self
