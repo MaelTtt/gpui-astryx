@@ -1930,6 +1930,7 @@ struct SegmentedControlProps {
 struct SegmentedControlItemProps {
     value: String,
     label: String,
+    icon: Option<String>,
     #[serde(default)]
     is_label_hidden: bool,
     #[serde(default)]
@@ -1960,11 +1961,13 @@ fn segmented_control(
         }
         let item: SegmentedControlItemProps =
             parse(child.props).map_err(|e| format!("SegmentedControlItem: {e}"))?;
-        control = control.item(
-            SegmentedControlItem::new(item.value, item.label)
-                .label_hidden(item.is_label_hidden)
-                .disabled(item.is_disabled),
-        );
+        let mut segment = SegmentedControlItem::new(item.value, item.label)
+            .label_hidden(item.is_label_hidden)
+            .disabled(item.is_disabled);
+        if let Some(icon) = item.icon {
+            segment = segment.icon(icon);
+        }
+        control = control.item(segment);
     }
     Ok(control.into_any_element())
 }
@@ -2899,6 +2902,7 @@ fn menu_entries(
 struct SelectorOptionComponentProps {
     label: String,
     description: Option<String>,
+    icon: Option<String>,
     #[serde(default)]
     layout: Astryx<SelectorOptionLayout>,
     end_content: Option<ElementProp>,
@@ -2912,6 +2916,7 @@ struct SelectorOptionObjectProps {
     description: Option<String>,
     #[serde(default)]
     disabled: bool,
+    icon: Option<String>,
     layout: Option<Astryx<SelectorOptionLayout>>,
     end_content: Option<ElementProp>,
 }
@@ -2950,6 +2955,9 @@ fn selector_option_from_object(
         .disabled(o.disabled)
         .when_some(o.description, SelectorOption::description)
         .when_some(o.layout, |opt, l| opt.layout(l.0));
+    if let Some(name) = o.icon {
+        opt = opt.icon_named(&name);
+    }
     if let Some(end) = o.end_content {
         opt = opt.end_content(end.build(parent, &format!("end-{index}"))?);
     }
@@ -3035,6 +3043,7 @@ struct SelectorProps {
     is_required: bool,
     status: Option<StatusProps>,
     status_variant: Option<Astryx<FieldStatusVariant>>,
+    start_icon: Option<String>,
     #[serde(default)]
     indicator_position: Astryx<SelectorIndicatorPosition>,
     placement: Option<Astryx<PopoverPlacement>>,
@@ -3073,6 +3082,7 @@ fn selector(
         .required(p.is_required)
         .when_some(p.status, |sel, status| sel.status(status.status()))
         .when_some(p.status_variant, |sel, v| sel.status_variant(v.0))
+        .when_some(p.start_icon, |sel, name| sel.start_icon_named(&name))
         .indicator_position(p.indicator_position.0)
         .when_some(p.placement, |sel, pl| sel.placement(pl.0))
         .default_open(p.is_default_open)

@@ -300,8 +300,11 @@ the pinned packages.
   the selected option over it, and has no bottom-sheet presentation
   (`presentation`). `changeAction`, `renderOption`,
   `renderValue`, `disabledMessage`, `htmlName`, and
-  `InputGroup` integration are not ported, and `start_icon` takes an
-  element rather than a semantic icon name.
+  `InputGroup` integration are not ported, and `start_icon` and an
+  option's `icon` take an element rather than a semantic icon name. An
+  element can be drawn once, so while the list is open the selected
+  option's icon shows in its row and not in the trigger, where Astryx
+  shows it in both.
 - `Dialog` slides in from the control that opened it, as Astryx's does,
   but does not grow from 95% (GPUI cannot scale an element). GPUI reports
   no element's bounds, so the opener's place is known when it is a
@@ -562,7 +565,7 @@ ported (see above) or ported without a parity mapping yet:
 | `Dialog` | `isOpen`, `onOpenChange`, `children`, `width`, `maxHeight`, `position`, `variant`, `purpose`, `padding`, `isInline` | none |
 | `DialogHeader` | `title`, `subtitle`, `onOpenChange`, `hasDivider` | `startContent`, `endContent`, `endContentEdgeCompensation` |
 | `DropdownMenu` | `button`, `isMenuOpen`, `menuWidth`, `menuMaxHeight`, `header`, `footer`, `placement`, `alignment`, `onClick`, `hasChevron`, `children` | `renderTrigger`, `items`, `presentation`, `onOpenChange` |
-| `Selector` | `label`, `options`, `value`, `onChange`, `hasClear`, `hasSearch`, `searchPlaceholder`, `emptyText`, `emptySearchText`, `placeholder`, `size`, `variant`, `isDisabled`, `isReadOnly`, `isLabelHidden`, `description`, `labelTooltip`, `isOptional`, `isRequired`, `status`, `statusVariant`, `indicatorPosition`, `placement`, `isDefaultOpen`, `width`, `isLoading` | `changeAction`, `htmlName`, `disabledMessage`, `renderOption`, `renderValue`, `presentation`, `startIcon`, `onClick`, `onFocus`, `onKeyDown`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `Selector` | `label`, `options`, `value`, `onChange`, `hasClear`, `hasSearch`, `searchPlaceholder`, `emptyText`, `emptySearchText`, `placeholder`, `size`, `variant`, `isDisabled`, `isReadOnly`, `isLabelHidden`, `description`, `labelTooltip`, `isOptional`, `isRequired`, `status`, `statusVariant`, `indicatorPosition`, `placement`, `isDefaultOpen`, `width`, `startIcon`, `isLoading` | `changeAction`, `htmlName`, `disabledMessage`, `renderOption`, `renderValue`, `presentation`, `onClick`, `onFocus`, `onKeyDown`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `Layout` | `content`, `header`, `footer`, `start`, `end`, `height`, `contentWidth`, `padding`, `children`, `defaultHasDividers` | `ref` |
 | `LayoutHeader` | `children`, `hasDivider`, `height`, `label`, `padding`, `paddingBlockEnd`, `role` | `ref` |
 | `LayoutContent` | `children`, `padding`, `isScrollable`, `label`, `role` | `ref` |
@@ -578,7 +581,7 @@ ported (see above) or ported without a parity mapping yet:
 | `Table` | `data`, `columns`, `idKey`, `density`, `dividers`, `isStriped`, `hasHover`, `verticalAlign`, `textOverflow`, `plugins`, `rowIndexStart`, `rowCount`, `emptyState`, `children` | `virtualization`, `xstyle` |
 | `RadioListItem` | `label`, `value`, `description`, `isDisabled` | `aria-label`, `align`, `startContent`, `endContent` |
 | `AvatarStatusDot` | `variant`, `label`, `icon` | none |
-| `SegmentedControlItem` | `value`, `label`, `isLabelHidden`, `isDisabled` | `icon` |
+| `SegmentedControlItem` | `value`, `label`, `isLabelHidden`, `icon`, `isDisabled` | none |
 | `Tab` | `value`, `label` | `isLabelHidden`, `href`, `panelId`, `as`, `icon`, `selectedIcon`, `endContent`, `xstyle` |
 | `TabMenu` | `label`, `options` | none |
 | `ListItem` | `label`, `description`, `startContent`, `endContent`, `href`, `align`, `isDisabled`, `isSelected`, `itemKey` | `onClick`, `interactiveRef`, `target`, `rel`, `swipe`, `swipeActions`, `swipeBehavior` |
@@ -595,7 +598,7 @@ ported (see above) or ported without a parity mapping yet:
 | `TableRow` | `children` | none |
 | `TableCell` | `children` | none |
 | `TableHeaderCell` | `children` | none |
-| `SelectorOption` | `label`, `description`, `layout`, `endContent` | `icon` |
+| `SelectorOption` | `label`, `icon`, `description`, `layout`, `endContent` | none |
 <!-- coverage end -->
 
 ## License

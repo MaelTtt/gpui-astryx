@@ -64,7 +64,9 @@ impl SegmentedControlItem {
     }
 
     /// Drawn before the label in a box of the control's icon size (14, 16
-    /// or 18 pixels for `sm`, `md`, `lg`), centered.
+    /// or 18 pixels for `sm`, `md`, `lg`), centered. It inherits the
+    /// segment's text color, already faded in a disabled control, as
+    /// Astryx's `currentColor` icons do.
     #[must_use]
     pub fn icon(mut self, icon: impl IntoElement) -> Self {
         self.icon = Some(icon.into_any_element());
@@ -463,7 +465,6 @@ impl RenderOnce for SegmentedControl {
                                 .items_center()
                                 .justify_center()
                                 .size(px(icon_size))
-                                .when(fade.is_some(), |this| this.opacity(0.5))
                                 .child(icon),
                         )
                     })

@@ -28,7 +28,7 @@ use super::{
     Spinner, SpinnerSize, ThemedBox, Tooltip, astryx_values, drop_shadows,
     field::{CLEAR_BUTTON_HEIGHT, Field, FieldStatusVariant, Optionality, clear_button},
     focus::{ControlFocus, hover_group, is_focus_visible},
-    icon::{Glyph, icon},
+    icon::{Glyph, current_color_icon, icon},
     padding_box,
     popover::{anchor, place, toward},
     text_field::{
@@ -133,6 +133,7 @@ pub struct SelectorOption {
     description: Option<SharedString>,
     disabled: bool,
     icon: Option<AnyElement>,
+    glyph: Option<Glyph>,
     end_content: Option<AnyElement>,
     layout: SelectorOptionLayout,
 }
@@ -145,6 +146,7 @@ impl SelectorOption {
             description: None,
             disabled: false,
             icon: None,
+            glyph: None,
             end_content: None,
             layout: SelectorOptionLayout::default(),
         }
@@ -162,10 +164,32 @@ impl SelectorOption {
         self
     }
 
+    /// Drawn before the label in a 1rem box, in the secondary icon color;
+    /// the trigger shows the selected option's icon. While the list is
+    /// open the option's row draws the element, so the trigger shows none.
     #[must_use]
     pub fn icon(mut self, icon: impl IntoElement) -> Self {
         self.icon = Some(icon.into_any_element());
+        self.glyph = None;
         self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub fn icon_named(mut self, name: &str) -> Self {
+        self.glyph = Glyph::by_name(name);
+        self.icon = None;
+        self
+    }
+
+    /// The option's icon, which leaves it: an element, or a named glyph in
+    /// the current text color.
+    fn take_icon(&mut self, icons: &'static astryx_tokens::Icons, rem: f32) -> Option<AnyElement> {
+        self.icon.take().or_else(|| {
+            self.glyph
+                .take()
+                .map(|glyph| current_color_icon(glyph.of(icons), rem, 0.0).into_any_element())
+        })
     }
 
     #[must_use]
@@ -339,6 +363,7 @@ pub struct Selector {
     status_variant: Option<FieldStatusVariant>,
     width: Option<Pixels>,
     start_icon: Option<AnyElement>,
+    start_glyph: Option<Glyph>,
     indicator_position: SelectorIndicatorPosition,
     has_search: bool,
     search_placeholder: Option<SharedString>,
@@ -376,6 +401,7 @@ impl Selector {
             status_variant: None,
             width: None,
             start_icon: None,
+            start_glyph: None,
             indicator_position: SelectorIndicatorPosition::default(),
             has_search: false,
             search_placeholder: None,
@@ -521,9 +547,20 @@ impl Selector {
         self
     }
 
+    /// Drawn at the trigger's start in the secondary icon color, in place
+    /// of the selected option's icon.
     #[must_use]
     pub fn start_icon(mut self, icon: impl IntoElement) -> Self {
         self.start_icon = Some(icon.into_any_element());
+        self.start_glyph = None;
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub fn start_icon_named(mut self, name: &str) -> Self {
+        self.start_glyph = Glyph::by_name(name);
+        self.start_icon = None;
         self
     }
 
@@ -870,17 +907,32 @@ impl RenderOnce for Selector {
 
         // Icon from selected option when closed and no explicit start_icon.
         let mut entries = self.entries;
-        let selected_icon = if self.start_icon.is_none() && !open {
+        let start_icon = self.start_icon.or_else(|| {
+            self.start_glyph
+                .map(|glyph| current_color_icon(glyph.of(icons), rem, 0.0).into_any_element())
+        });
+        // The trigger shows the selected option's icon, open or closed. An
+        // element can be drawn once, so while the list shows it too, only a
+        // named glyph reaches the trigger.
+        let trigger_icon = |opt: &mut SelectorOption| {
+            if open {
+                opt.glyph
+                    .map(|glyph| current_color_icon(glyph.of(icons), rem, 0.0).into_any_element())
+            } else {
+                opt.take_icon(icons, rem)
+            }
+        };
+        let selected_icon = if start_icon.is_none() {
             self.value.as_ref().and_then(|val| {
                 for entry in &mut entries {
                     match entry {
                         SelectorEntry::Option(opt) if &opt.value == val => {
-                            return opt.icon.take();
+                            return trigger_icon(opt);
                         }
                         SelectorEntry::Section(sec) => {
                             for opt in &mut sec.options {
                                 if &opt.value == val {
-                                    return opt.icon.take();
+                                    return trigger_icon(opt);
                                 }
                             }
                         }
@@ -892,7 +944,7 @@ impl RenderOnce for Selector {
         } else {
             None
         };
-        let leading_icon = self.start_icon.or(selected_icon);
+        let leading_icon = start_icon.or(selected_icon);
 
         let on_change = self.on_change;
         let on_clear = self.on_clear;
@@ -1887,7 +1939,7 @@ struct OptionRow {
 }
 
 impl RenderOnce for OptionRow {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
         let mut props = vec![("size", self.size.astryx_name())];
         if self.highlighted {
@@ -1904,6 +1956,7 @@ impl RenderOnce for OptionRow {
         let _ = base.component(Component::SelectorCheck, &[]);
         let icons = &cx.theme().astryx().icons;
         let rem = f32::from(window.rem_size());
+        let option_icon = self.option.take_icon(icons, rem);
         let block = match self.size {
             ElementSize::Sm => t.space.s1,
             ElementSize::Md => t.space.s1_5,
@@ -1996,7 +2049,7 @@ impl RenderOnce for OptionRow {
             .min_w_0()
             .items_center()
             .gap(px(t.space.s2))
-            .when_some(self.option.icon, |this, icon_el| {
+            .when_some(option_icon, |this, icon_el| {
                 this.child(
                     div()
                         .flex()
@@ -2118,5 +2171,18 @@ mod tests {
             selector.indicator_position,
             SelectorIndicatorPosition::Start
         );
+    }
+
+    #[test]
+    fn named_icons_replace_elements() {
+        let selector = Selector::new("view", "View")
+            .start_icon("F")
+            .start_icon_named("search");
+        assert!(selector.start_icon.is_none());
+        assert_eq!(selector.start_glyph, Some(Glyph::Search));
+        let option = SelectorOption::new("list", "List").icon_named("funnel");
+        assert_eq!(option.glyph, Some(Glyph::Funnel));
+        let option = option.icon("L");
+        assert!(option.glyph.is_none() && option.icon.is_some());
     }
 }

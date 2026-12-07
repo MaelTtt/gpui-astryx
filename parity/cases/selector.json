@@ -326,6 +326,11 @@
         "isDefaultOpen": true,
         "width": 260
       }
-    }
+    },
+    {"name": "start-icon", "props": {"label": "Fruit", "options": ["Apple", "Banana"], "value": "Apple", "startIcon": "search", "width": 220}},
+    {"name": "start-icon-placeholder", "props": {"label": "Fruit", "options": ["Apple", "Banana"], "placeholder": "Pick one", "startIcon": "search", "width": 220}},
+    {"name": "option-icon", "props": {"label": "View", "options": [{"value": "list", "label": "List", "icon": "search"}, {"value": "grid", "label": "Grid", "icon": "funnel"}, {"value": "plain", "label": "Plain"}], "value": "list", "width": 220}},
+    {"name": "start-icon-wins", "props": {"label": "View", "options": [{"value": "list", "label": "List", "icon": "search"}, {"value": "grid", "label": "Grid", "icon": "funnel"}, {"value": "plain", "label": "Plain"}], "value": "list", "startIcon": "funnel", "width": 220}},
+    {"name": "option-icons-open", "overlay": true, "props": {"label": "View", "options": [{"value": "list", "label": "List", "icon": "search"}, {"value": "grid", "label": "Grid", "icon": "funnel"}, {"value": "plain", "label": "Plain"}], "value": "grid", "placement": "below", "isDefaultOpen": true, "width": 220}}
   ]
 }

@@ -78,6 +78,36 @@
      "children": [
        {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day"}},
        {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week"}}
+     ]},
+    {"name": "icons", "props": {"label": "View", "value": "week"},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day", "icon": "+"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week", "icon": "+"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Month", "value": "month", "icon": "+"}}
+     ]},
+    {"name": "sm-icons", "props": {"label": "View", "value": "week", "size": "sm"},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day", "icon": "+"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week", "icon": "+"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Month", "value": "month", "icon": "+"}}
+     ]},
+    {"name": "lg-icons", "props": {"label": "View", "value": "week", "size": "lg"},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day", "icon": "+"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week", "icon": "+"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Month", "value": "month", "icon": "+"}}
+     ]},
+    {"name": "icon-only", "props": {"label": "View", "value": "week"},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day", "icon": "+", "isLabelHidden": true}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week", "icon": "+", "isLabelHidden": true}},
+       {"component": "SegmentedControlItem", "props": {"label": "Month", "value": "month", "icon": "+", "isLabelHidden": true}}
+     ]},
+    {"name": "disabled-icons", "props": {"label": "View", "value": "week", "isDisabled": true},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "Day", "value": "day", "icon": "+"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Week", "value": "week", "icon": "+"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Month", "value": "month", "icon": "+"}}
      ]}
   ]
 }
