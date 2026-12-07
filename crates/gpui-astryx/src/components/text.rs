@@ -1,7 +1,7 @@
 use astryx_tokens::{Component, ComponentStyle, Property, Tokens, TypeStyle};
 use gpui::{
-    App, FontWeight, IntoElement, ParentElement as _, Refineable as _, RenderOnce, SharedString,
-    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
+    AnyElement, App, FontWeight, IntoElement, ParentElement as _, Refineable as _, RenderOnce,
+    SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
 };
 
 use crate::{
@@ -81,6 +81,29 @@ pub enum TextColor {
 
 astryx_values!(TextColor { Primary => "primary", Secondary => "secondary", Disabled => "disabled", Accent => "accent", Placeholder => "placeholder", Inherit => "inherit" });
 
+/// A font weight by Astryx's `TextWeight` name, read from the theme.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TextWeight {
+    Normal,
+    Medium,
+    Semibold,
+    Bold,
+}
+
+astryx_values!(TextWeight { Normal => "normal", Medium => "medium", Semibold => "semibold", Bold => "bold" });
+
+impl TextWeight {
+    pub(crate) fn of(self, t: &Tokens) -> FontWeight {
+        let w = &t.font.weight;
+        FontWeight(match self {
+            Self::Normal => w.normal,
+            Self::Medium => w.medium,
+            Self::Semibold => w.semibold,
+            Self::Bold => w.bold,
+        })
+    }
+}
+
 /// A type style with a theme's `text` or `heading` rule applied: its font
 /// family, size, weight and line height.
 fn themed_type(
@@ -112,6 +135,8 @@ pub struct Text {
     /// the font size it sets.
     size: Option<(&'static str, f32)>,
     style: StyleRefinement,
+    /// Drawn over the text in its style, as a link's underline.
+    overlay: Option<AnyElement>,
 }
 
 impl Text {
@@ -124,6 +149,7 @@ impl Text {
             weight: None,
             size: None,
             style: StyleRefinement::default(),
+            overlay: None,
         }
     }
 
@@ -147,6 +173,13 @@ impl Text {
     #[must_use]
     pub fn color(mut self, color: TextColor) -> Self {
         self.color = Some(color);
+        self
+    }
+
+    /// An element laid over the text, which paints in the text's style.
+    #[must_use]
+    pub(crate) fn overlay(mut self, overlay: AnyElement) -> Self {
+        self.overlay = Some(overlay);
         self
     }
 
@@ -210,6 +243,7 @@ impl RenderOnce for Text {
             .when_some(self.weight, |this, weight| this.font_weight(weight))
             .when_some(color, |this, color| this.text_color(color.hsla()))
             .child(self.content)
+            .when_some(self.overlay, |this, overlay| this.relative().child(overlay))
             .map(|mut this| {
                 this.style().refine(&style);
                 this

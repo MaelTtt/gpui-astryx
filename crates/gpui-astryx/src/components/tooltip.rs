@@ -718,7 +718,7 @@ fn paint_dashed_underline(
 /// ascent and descent rounded to whole pixels, a pixel moved from the
 /// ascent to a descent that rounded down, the line height cut to Blink's
 /// 1/64px layout unit and the rounded-down half of the leading on top.
-fn chrome_baseline(line_height: f32, ascent: f32, descent: f32) -> f32 {
+pub(super) fn chrome_baseline(line_height: f32, ascent: f32, descent: f32) -> f32 {
     let (mut rounded_ascent, mut rounded_descent) = (ascent.round(), descent.round());
     if rounded_descent < descent && rounded_ascent >= 1.0 {
         rounded_ascent -= 1.0;

@@ -1300,6 +1300,49 @@ impl Render for Gallery {
                     ),
             );
 
+        let links = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                row()
+                    .child(
+                        Link::new("link-docs", "Documentation")
+                            .href("https://github.com/meta/astryx"),
+                    )
+                    .child(
+                        Link::new("link-underlined", "Underlined")
+                            .href("https://github.com/meta/astryx")
+                            .underline(true),
+                    )
+                    .child(
+                        Link::new("link-external", "Astryx on GitHub")
+                            .href("https://github.com/meta/astryx")
+                            .external(true),
+                    ),
+            )
+            .child(
+                row()
+                    .child(
+                        Link::new("link-action", "Count a click")
+                            .tooltip("Runs an action instead of opening a URL")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.clicks += 1;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Link::new("link-secondary", "Secondary")
+                            .href("https://github.com/meta/astryx")
+                            .color(TextColor::Secondary),
+                    )
+                    .child(
+                        Link::new("link-disabled", "Disabled")
+                            .href("https://github.com/meta/astryx")
+                            .disabled(true),
+                    ),
+            );
+
         let status_dots = row().gap_5().children(
             [
                 (StatusDotVariant::Success, "Online"),
@@ -2492,6 +2535,11 @@ impl Render for Gallery {
                                         "StatusDot",
                                         "Statuses, a pulse for activity, and a tooltip on hover.",
                                         status_dots,
+                                    ))
+                                    .child(section(
+                                        "Link",
+                                        "URLs, actions, underlines, external and disabled links.",
+                                        links,
                                     ))
                                     .child(section(
                                         "Kbd",

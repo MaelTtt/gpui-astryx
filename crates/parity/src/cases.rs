@@ -22,7 +22,7 @@ use gpui_astryx::{
     DropdownMenuSubMenuPresentation, ElementId, ElementSize, Elevation, EnterKeyHint,
     EntryErrorBehavior, FieldStatusVariant, Heading, IconButton, InputStatus, InputStatusType,
     IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight,
-    LayoutPanel, List, ListDensity, ListEdge, ListItem, ListStyle, NumberInput, Pagination,
+    LayoutPanel, Link, List, ListDensity, ListEdge, ListItem, ListStyle, NumberInput, Pagination,
     PaginationSize, PaginationVariant, ParentElement as _, PillPlacement, Popover,
     PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
     RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
@@ -37,7 +37,7 @@ use gpui_astryx::{
     TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
     TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
     TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
-    TextRole, Toolbar, Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
+    TextRole, TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -74,6 +74,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TableSelectionToolbarProps>("TableSelectionToolbar", false, table_selection_toolbar),
     mapping::<TextProps>("Text", true, text),
     mapping::<HeadingProps>("Heading", true, heading),
+    mapping::<LinkProps>("Link", true, link),
     mapping::<SwitchProps>("Switch", false, switch),
     mapping::<CheckboxProps>("CheckboxInput", false, checkbox),
     mapping::<DividerProps>("Divider", false, divider),
@@ -877,6 +878,52 @@ fn text(
     Ok(Text::new(children.text()?)
         .role(p.role.0)
         .when_some(p.color, |text, color| text.color(color.0))
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct LinkProps {
+    label: Option<String>,
+    href: Option<String>,
+    #[serde(default)]
+    has_underline: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_external_link: bool,
+    new_tab_label: Option<String>,
+    /// Whether the case passes a click handler.
+    #[serde(default)]
+    on_click: bool,
+    tooltip: Option<String>,
+    #[serde(default)]
+    is_standalone: bool,
+    #[serde(default, rename = "type")]
+    role: Astryx<TextRole>,
+    weight: Option<Astryx<TextWeight>>,
+    color: Option<Astryx<TextColor>>,
+}
+
+fn link(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: LinkProps = parse(props)?;
+    Ok(Link::new(id, children.text()?)
+        .when_some(p.label, Link::label)
+        .when_some(p.href, Link::href)
+        .underline(p.has_underline)
+        .disabled(p.is_disabled)
+        .external(p.is_external_link)
+        .when_some(p.new_tab_label, Link::new_tab_label)
+        .when(p.on_click, |link| link.on_click(|_, _, _| {}))
+        .when_some(p.tooltip, Link::tooltip)
+        .standalone(p.is_standalone)
+        .role(p.role.0)
+        .when_some(p.weight, |link, weight| link.weight(weight.0))
+        .when_some(p.color, |link, color| link.color(color.0))
         .into_any_element())
 }
 
@@ -4110,7 +4157,7 @@ mod tests {
         SliderValueDisplay, SpinnerShade, SpinnerSize, StatusDotVariant, TabListLayout,
         TabListOverflow, TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
         TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
-        TextColor, TextRole, TooltipFocusTrigger,
+        TextColor, TextRole, TextWeight, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -4252,6 +4299,9 @@ mod tests {
             ("TableSelectionToolbar", "size", names::<ElementSize>()),
             ("Text", "type", names::<TextRole>()),
             ("Text", "color", names::<TextColor>()),
+            ("Link", "type", names::<TextRole>()),
+            ("Link", "color", names::<TextColor>()),
+            ("Link", "weight", names::<TextWeight>()),
             ("Divider", "variant", names::<DividerVariant>()),
             ("Divider", "orientation", names::<Axis>()),
             ("Switch", "size", names::<ControlSize>()),

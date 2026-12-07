@@ -18,6 +18,7 @@ mod indicator;
 mod kbd;
 mod keyboard_hint;
 mod layout;
+mod link;
 mod list;
 mod list_reorder;
 mod number_input;
@@ -67,6 +68,7 @@ pub use dropdown_menu::{
 pub use field::FieldStatusVariant;
 pub use kbd::Kbd;
 pub use layout::{Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel};
+pub use link::Link;
 pub use list::{ItemAlign, List, ListDensity, ListEdge, ListItem, ListStyle};
 pub use list_reorder::{ReorderMove, Reorderable};
 pub use number_input::{EntryErrorBehavior, NumberInput};
@@ -101,7 +103,7 @@ pub use table_pagination::{
 };
 pub use table_selection_toolbar::TableSelectionToolbar;
 pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption};
-pub use text::{Heading, Text, TextColor, TextRole};
+pub use text::{Heading, Text, TextColor, TextRole, TextWeight};
 pub use text_area::TextArea;
 pub use text_field::{AutoCapitalize, EnterKeyHint, hide_carets};
 pub use text_input::{InputStatus, InputStatusType, TextInput};

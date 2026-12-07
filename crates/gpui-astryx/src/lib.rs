@@ -64,8 +64,8 @@ pub use components::{
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize,
     Elevation, EnterKeyHint, EntryErrorBehavior, FieldStatusVariant, Heading, IconButton,
     InputStatus, InputStatusType, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutHeight, LayoutPanel, List, ListDensity, ListEdge, ListItem, ListStyle,
-    NumberInput, NumberInputEntryError, PageRangeItem, Pagination, PaginationSize,
+    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
+    ListStyle, NumberInput, NumberInputEntryError, PageRangeItem, Pagination, PaginationSize,
     PaginationVariant, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, ReorderMove, Reorderable, Resizable,
     ResizableState, ResizeHandle, ResizeHandlePosition, Section, SectionDivider, SectionVariant,
@@ -80,7 +80,8 @@ pub use components::{
     TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
     TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortDirection,
     TableSortEntry, TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea,
-    TextColor, TextInput, TextRole, Toolbar, Tooltip, TooltipFocusTrigger, page_range, paginate,
+    TextColor, TextInput, TextRole, TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, page_range,
+    paginate,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

@@ -18,10 +18,10 @@ use gpui_astryx::{
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize,
     Elevation, EnterKeyHint, Heading, IconButton, InputStatus, InteractiveElement as _,
     IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent,
-    LayoutFooter, LayoutHeader, LayoutPanel, List, ListItem, ListStyle, Modifiers, MouseButton,
-    NumberInput, Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState,
-    ResizeHandle, ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem,
+    LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem, ListStyle, Modifiers,
+    MouseButton, NumberInput, Pagination, PaginationVariant, ParentElement as _, Popover,
+    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable, Resizable,
+    ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem,
     SegmentedControlLayout, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
     SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
     SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
@@ -2121,6 +2121,43 @@ fn skeleton_pulses_after_its_delay_unless_motion_is_reduced(cx: &mut TestAppCont
     );
     cx.update(|_, cx| cx.set_reduce_motion(true));
     assert!((alpha(cx) - 0.25).abs() < 1e-3, "reduced motion holds it");
+}
+
+#[gpui::test]
+fn link_opens_its_url_runs_its_action_and_underlines_on_hover(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let disabled = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let (clicks, disabled) = (clicks.clone(), disabled.clone());
+        move || {
+            let clicks = clicks.clone();
+            Link::new("docs", "Documentation")
+                .href("https://example.com/docs")
+                .disabled(disabled.get())
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .into_any_element()
+        }
+    });
+    let underlines = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            window.rendered_scene().underlines.len()
+        })
+    };
+    hover(cx, 290.0, 290.0);
+    assert_eq!(underlines(cx), 0, "no underline at rest");
+    hover(cx, 10.0, 10.0);
+    assert_eq!(underlines(cx), 1, "one underline on hover");
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 1);
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
+
+    disabled.set(true);
+    hover(cx, 12.0, 10.0);
+    assert_eq!(underlines(cx), 0, "a disabled link does not underline");
+    click(cx, 10.0, 10.0);
+    assert_eq!(clicks.get(), 1, "nor run its action");
 }
 
 /// A popover whose content records each frame it paints in.

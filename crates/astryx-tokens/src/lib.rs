@@ -158,6 +158,8 @@ pub struct Icons {
     pub arrows_up_down: Icon,
     /// A table column's filter trigger.
     pub funnel: Icon,
+    /// An external link's new-tab mark.
+    pub external_link: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current
