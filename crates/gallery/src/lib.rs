@@ -545,6 +545,12 @@ impl Render for Gallery {
             .child(
                 Checkbox::new("terms", "I accept the terms")
                     .checked(self.terms)
+                    .required(true)
+                    .description("You can withdraw at any time.")
+                    .when(!self.terms, |this| {
+                        this.status(InputStatus::error("Accept the terms to continue."))
+                    })
+                    .width(px(280.0))
                     .on_change(cx.listener(|this, checked, _, cx| {
                         this.terms = *checked;
                         cx.notify();
@@ -559,7 +565,16 @@ impl Render for Gallery {
                         cx.notify();
                     })),
             )
-            .child(Checkbox::new("readonly", "Disabled").disabled(true))
+            .child(
+                Checkbox::new("syncing", "Syncing")
+                    .checked(true)
+                    .loading(true),
+            )
+            .child(
+                Checkbox::new("readonly", "Disabled")
+                    .disabled(true)
+                    .disabled_message("Ask an admin to turn this on."),
+            )
             .child(
                 Checkbox::new("locked-check", "Disabled, checked")
                     .checked(true)

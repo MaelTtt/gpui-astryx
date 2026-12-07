@@ -2536,6 +2536,7 @@ impl RenderOnce for MenuRow {
                         indicator_size,
                         state,
                         disabled,
+                        false,
                         fade,
                         None,
                         group.clone(),

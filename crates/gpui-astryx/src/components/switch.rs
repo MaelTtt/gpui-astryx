@@ -2,16 +2,16 @@ use astryx_tokens::{Color, Component, Property};
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
+    RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled as _,
+    Window, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{
     AstryxValue as _, ControlSize, InfoTip, InputStatus, Spinner, SpinnerSize, Tooltip,
     astryx_values,
     field::{Optionality, detached_status, marked_field_label, supporting_text},
-    focus::{ControlFocus, hover_group},
+    focus::{ControlFocus, FocusChangeHandler, hover_group, watch_focus},
     icon::{Glyph, current_color_icon},
     toggle_setters,
 };
@@ -23,7 +23,6 @@ use crate::{
 };
 
 type ChangeHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
-type FocusChangeHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// Which side of a [`Switch`] its label sits on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -221,50 +220,17 @@ impl Switch {
 
 toggle_setters!(Switch);
 
-/// The focus and blur callbacks of a switch, across frames: the current
-/// render's, which the focus subscriptions reach.
-struct FocusCallbacks {
-    on_focus: Option<FocusChangeHandler>,
-    on_blur: Option<FocusChangeHandler>,
-    _subscriptions: [Subscription; 2],
-}
-
-impl FocusCallbacks {
-    fn new(handle: &FocusHandle, window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
-        let focus_in = cx.on_focus_in(handle, window, |this, window, cx| {
-            if let Some(handler) = this.on_focus.clone() {
-                handler(window, cx);
-            }
-        });
-        let focus_out = cx.on_focus_out(handle, window, |this, _, window, cx| {
-            if let Some(handler) = this.on_blur.clone() {
-                handler(window, cx);
-            }
-        });
-        Self {
-            on_focus: None,
-            on_blur: None,
-            _subscriptions: [focus_in, focus_out],
-        }
-    }
-}
-
 impl RenderOnce for Switch {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let focus = ControlFocus::new(&self.id, self.disabled, window, cx);
-        if self.on_focus.is_some() || self.on_blur.is_some() {
-            let handle = focus.handle.clone();
-            let callbacks = window.use_keyed_state(
-                ElementId::from((self.id.clone(), "focus-callbacks")),
-                cx,
-                move |window, cx| FocusCallbacks::new(&handle, window, cx),
-            );
-            let (on_focus, on_blur) = (self.on_focus.clone(), self.on_blur.clone());
-            callbacks.update(cx, |callbacks, _| {
-                callbacks.on_focus = on_focus;
-                callbacks.on_blur = on_blur;
-            });
-        }
+        watch_focus(
+            &self.id,
+            &focus.handle,
+            self.on_focus.take(),
+            self.on_blur.take(),
+            window,
+            cx,
+        );
         let t = cx.tokens();
         let c = &t.color;
         // Track and thumb sizes from Astryx's `Switch.tsx` (`THUMB_SIZE` and

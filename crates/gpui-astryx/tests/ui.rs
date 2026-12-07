@@ -983,6 +983,96 @@ fn indeterminate_checkbox_reports_checked(cx: &mut TestAppContext) {
     assert_eq!(reported.get(), Some(true));
 }
 
+/// A checkbox whose value lives in `checked`, counting its reports in
+/// `changes`; `configure` adds the options under test.
+fn checkbox(
+    checked: &Rc<Cell<bool>>,
+    changes: &Rc<Cell<usize>>,
+    configure: impl Fn(Checkbox) -> Checkbox + 'static,
+) -> impl Fn() -> AnyElement + 'static {
+    let (checked, changes) = (checked.clone(), changes.clone());
+    move || {
+        let (store, changes) = (checked.clone(), changes.clone());
+        configure(
+            Checkbox::new("terms", "A")
+                .checked(checked.get())
+                .on_change(move |value, _, _| {
+                    store.set(*value);
+                    changes.set(changes.get() + 1);
+                }),
+        )
+        .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn a_checkbox_description_toggles_it_but_the_space_past_it_does_not(cx: &mut TestAppContext) {
+    let (checked, changes) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
+    let cx = mount(
+        cx,
+        checkbox(&checked, &changes, |checkbox| {
+            checkbox.description("Read them first").width(px(400.0))
+        }),
+    );
+    // The label column starts after the 24px box and its 8px gap; the
+    // description is its second line.
+    click(cx, 60.0, 30.0);
+    assert!(checked.get(), "a press on the description toggles");
+    click(cx, 360.0, 20.0);
+    assert_eq!(changes.get(), 1, "the field's empty end is no target");
+}
+
+#[gpui::test]
+fn loading_and_read_only_checkboxes_keep_focus_but_do_not_toggle(cx: &mut TestAppContext) {
+    for configure in [
+        (|checkbox: Checkbox| checkbox.loading(true)) as fn(Checkbox) -> Checkbox,
+        |checkbox| checkbox.read_only(true),
+    ] {
+        let (checked, changes) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
+        let view = mount(cx, checkbox(&checked, &changes, configure));
+        click(view, 8.0, 12.0);
+        let focused = view.update(|window, cx| window.focused(cx).is_some());
+        assert!(focused, "the box still takes focus");
+        press(view, "space");
+        assert_eq!(changes.get(), 0);
+    }
+}
+
+#[gpui::test]
+fn a_disabled_checkbox_shows_its_message_on_hover(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        Checkbox::new("alerts", "Alerts")
+            .disabled(true)
+            .disabled_message("Turned off for your organization")
+            .into_any_element()
+    });
+    hover(cx, 40.0, 12.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "the message shows on hover");
+}
+
+#[gpui::test]
+fn a_checkbox_reports_focus_and_blur(cx: &mut TestAppContext) {
+    let events = Rc::new(RefCell::new(Vec::<&str>::new()));
+    let cx = mount(cx, {
+        let events = events.clone();
+        move || {
+            let (focus, blur) = (events.clone(), events.clone());
+            Checkbox::new("terms", "Accept")
+                .on_focus(move |_, _| focus.borrow_mut().push("focus"))
+                .on_blur(move |_, _| blur.borrow_mut().push("blur"))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    click(cx, 8.0, 12.0);
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.draw(cx).clear(cx);
+    });
+    assert_eq!(*events.borrow(), ["focus", "blur"]);
+}
+
 #[gpui::test]
 fn radio_list_reports_the_picked_value(cx: &mut TestAppContext) {
     let value = Rc::new(RefCell::new(SharedString::from("email")));

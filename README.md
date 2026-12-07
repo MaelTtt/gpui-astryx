@@ -77,7 +77,7 @@ cargo run -- --theme matcha --mode dark
 | `Stack`, `HStack`, `VStack`, `StackItem` | horizontal, vertical; gap; padding, per axis or per edge; horizontal and vertical alignment (or main and cross axis), with between, around, evenly and stretch; no wrap, wrap, wrap reverse; scrollable; items sized static or fill, aligning themselves, scrollable |
 | `Collapsible`, `CollapsibleGroup` | controlled or uncontrolled; label or composed trigger; chevron at start or end, turning as it opens (at once under reduced motion); disabled; groups that keep one item or several open, controlled or uncontrolled, with dividers, compact, balanced or spacious density and a chevron position each item can override; unvalued items opening on their own |
 | `Switch` | controlled; sm, md; disabled, disabled message tooltip; hidden label; label before or after the switch, side by side or spread to the field's ends; description; label icon; label tooltip; optional, required marker; error, warning, success status with message; loading spinner in the thumb (no toggling while busy); width; focus and blur callbacks; a press on the track, label or description toggles it, one on the info button does not |
-| `Checkbox` | controlled; checked, indeterminate; sm, md; disabled; hidden label |
+| `Checkbox` | controlled; checked, indeterminate; sm, md; disabled, disabled message tooltip; hidden label; description; label icon; optional, required marker; error, warning, success status with message; loading spinner in place of the mark; read-only; width; focus and blur callbacks; a press on the box, label or description toggles it |
 | `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label; label tooltip; one Tab stop, arrow keys pick |
 | `SegmentedControl` | controlled; sm, md, lg; hug, fill; icons, icon-only segments; disabled group or segment; disabled message tooltip; one Tab stop, arrow keys pick, with a "← → to navigate" hint on the first keyboard entry; the selection slides between segments (reduced motion moves it at once) |
 | `TabList`, `Tab` | controlled; sm, md, lg; hug, fill; divider; icons, selected icons, end content, icon-only tabs; disabled tab; the underline and label color fade to the new tab; arrow keys, Home and End move between tabs, with a "← → to navigate" hint on the first keyboard entry; tabs that do not fit scroll, with faded edges and arrows that page smoothly, and the selected or focused tab scrolls into view; full bleed in a `Card`; an overflow menu (`TabMenu`) among the tabs, whose trigger takes the picked option's label and underline, with arrow keys, Home, End, Enter, Space, Escape and Tab in the menu and focus back on the trigger when it closes |
@@ -239,7 +239,15 @@ the pinned packages.
   `label_icon` takes an element rather than a semantic icon name. The
   thumb moves at once instead of sliding, and the touch presentation (a
   thumb that lifts and follows the finger) is not ported.
-- `Kbd` reaches screen readers ("Command + K", spelled out as on Astryx
+- A disabled `Checkbox` leaves the tab order, as a disabled `Switch` does
+  (GPUI Kit's checkbox takes it out), so its disabled message shows on
+  hover only and centers on the box and label, where Astryx anchors it on
+  the box. Its description, status message and disabled message do not
+  describe it to screen readers, a read-only checkbox is not announced as
+  read-only, and a loading one is not announced as busy (GPUI has no live
+  region). `changeAction` and its optimistic value and `htmlName` are not
+  ported, `label_icon` takes an element rather than a semantic icon name,
+  and the touch hit area around the box is not ported.- `Kbd` reaches screen readers ("Command + K", spelled out as on Astryx
   web) only when given an `id`: GPUI leaves elements without one out of its
   accessibility tree, and two identical shortcuts side by side would share a
   derived one, which GPUI rejects. A key whose glyph the body font lacks (⌫ ⇥ ↵)
@@ -522,7 +530,7 @@ ported (see above) or ported without a parity mapping yet:
 | `Heading` | `level`, `children` | `type`, `weight`, `accessibilityLevel`, `color`, `display`, `maxLines`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `justify`, `hasCapsize`, `hasStrikethrough`, `id`, `xstyle`, `className`, `style`, `ref` |
 | `Link` | `label`, `href`, `hasUnderline`, `isDisabled`, `isExternalLink`, `newTabLabel`, `onClick`, `tooltip`, `isStandalone`, `type`, `weight`, `color`, `children` | `as`, `target`, `rel`, `download`, `referrerPolicy`, `size`, `display`, `maxLines`, `ref` |
 | `Switch` | `label`, `value`, `isLoading`, `isLabelHidden`, `description`, `isDisabled`, `size`, `disabledMessage`, `isOptional`, `isRequired`, `status`, `labelIcon`, `labelTooltip`, `labelPosition`, `labelSpacing`, `width` | `ref`, `onChange`, `changeAction`, `htmlName`, `onFocus`, `onBlur` |
-| `CheckboxInput` | `label`, `isLabelHidden`, `value`, `isDisabled`, `size` | `ref`, `description`, `onChange`, `changeAction`, `isLoading`, `htmlName`, `disabledMessage`, `isReadOnly`, `isOptional`, `isRequired`, `onFocus`, `onBlur`, `labelIcon`, `status`, `width` |
+| `CheckboxInput` | `label`, `isLabelHidden`, `description`, `value`, `isLoading`, `isDisabled`, `disabledMessage`, `isReadOnly`, `isOptional`, `isRequired`, `size`, `labelIcon`, `status`, `width` | `ref`, `onChange`, `changeAction`, `htmlName`, `onFocus`, `onBlur` |
 | `Divider` | `orientation`, `label`, `variant` | `isFullBleed`, `xstyle` |
 | `RadioList` | `label`, `value`, `children`, `isLabelHidden`, `description`, `orientation`, `isDisabled`, `size`, `labelTooltip` | `onChange`, `htmlName`, `disabledMessage`, `isRequired`, `isOptional`, `status`, `width`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `ProgressBar` | `label`, `value`, `max`, `isLabelHidden`, `hasValueLabel`, `variant`, `isIndeterminate`, `marks`, `isDisabled` | `formatValueLabel`, `xstyle` |

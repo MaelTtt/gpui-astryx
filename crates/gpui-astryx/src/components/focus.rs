@@ -5,12 +5,13 @@
 //! absolutely positioned around the control, outside layout, drawn only while
 //! the control has keyboard-visible focus, like CSS `:focus-visible`.
 
-use std::cell::RefCell;
+use std::{cell::RefCell, rc::Rc};
 
 use astryx_tokens::{Color, Tokens};
 use gpui::{
-    App, Bounds, Div, ElementId, FocusHandle, IntoElement, Pixels, SharedString, Styled as _,
-    WeakFocusHandle, Window, canvas, div, prelude::FluentBuilder as _, px,
+    App, Bounds, Context, Div, ElementId, FocusHandle, IntoElement, Pixels, SharedString,
+    Styled as _, Subscription, WeakFocusHandle, Window, canvas, div, prelude::FluentBuilder as _,
+    px,
 };
 
 use crate::theme::ColorExt as _;
@@ -97,6 +98,62 @@ pub(crate) fn bounds_of(handle: &FocusHandle) -> Option<Bounds<Pixels>> {
 /// control: `kind` names the component, such as `"switch"`.
 pub(crate) fn hover_group(kind: &str, id: &ElementId) -> SharedString {
     format!("astryx-{kind}-{id}").into()
+}
+
+/// A control's focus or blur callback.
+pub(crate) type FocusChangeHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+
+/// The focus and blur callbacks of a control, across frames: the current
+/// render's, which the focus subscriptions reach.
+struct FocusCallbacks {
+    on_focus: Option<FocusChangeHandler>,
+    on_blur: Option<FocusChangeHandler>,
+    _subscriptions: [Subscription; 2],
+}
+
+impl FocusCallbacks {
+    fn new(handle: &FocusHandle, window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
+        let focus_in = cx.on_focus_in(handle, window, |this, window, cx| {
+            if let Some(handler) = this.on_focus.clone() {
+                handler(window, cx);
+            }
+        });
+        let focus_out = cx.on_focus_out(handle, window, |this, _, window, cx| {
+            if let Some(handler) = this.on_blur.clone() {
+                handler(window, cx);
+            }
+        });
+        Self {
+            on_focus: None,
+            on_blur: None,
+            _subscriptions: [focus_in, focus_out],
+        }
+    }
+}
+
+/// Calls `on_focus` and `on_blur` as the control `id`, focused through
+/// `handle`, takes and loses focus (Astryx's `onFocus` and `onBlur`).
+pub(crate) fn watch_focus(
+    id: &ElementId,
+    handle: &FocusHandle,
+    on_focus: Option<FocusChangeHandler>,
+    on_blur: Option<FocusChangeHandler>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if on_focus.is_none() && on_blur.is_none() {
+        return;
+    }
+    let handle = handle.clone();
+    let callbacks = window.use_keyed_state(
+        ElementId::from((id.clone(), "focus-callbacks")),
+        cx,
+        move |window, cx| FocusCallbacks::new(&handle, window, cx),
+    );
+    callbacks.update(cx, |callbacks, _| {
+        callbacks.on_focus = on_focus;
+        callbacks.on_blur = on_blur;
+    });
 }
 
 /// Whether GPUI would apply `focus_visible` styles to the control.

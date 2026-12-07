@@ -222,15 +222,10 @@ impl Field {
 
 /// The visible label beside a checkbox or switch, or above a field, as
 /// Astryx's `FieldLabel` draws it: label type in semibold, primary text,
-/// disabled text when the control is disabled. The control's own dimming
-/// does not reach it.
-pub(crate) fn field_label(label: SharedString, disabled: bool, cx: &App) -> Div {
-    marked_field_label(label, disabled, Optionality::Unmarked, None, cx)
-}
-
-/// [`field_label`] with its optionality marker, which stays in supporting
-/// type and the secondary color when the label is disabled, and an icon
-/// before the text (`labelIcon`), which takes the label's color.
+/// disabled text when the control is disabled (the control's own dimming
+/// does not reach it). Its optionality marker stays in supporting type and
+/// the secondary color when the label is disabled; an icon before the text
+/// (`labelIcon`) takes the label's color.
 pub(crate) fn marked_field_label(
     label: SharedString,
     disabled: bool,

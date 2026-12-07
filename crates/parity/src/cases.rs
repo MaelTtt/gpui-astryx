@@ -1034,6 +1034,19 @@ struct CheckboxProps {
     is_disabled: bool,
     #[serde(default)]
     is_label_hidden: bool,
+    description: Option<String>,
+    label_icon: Option<String>,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    status: Option<StatusProps>,
+    disabled_message: Option<String>,
+    #[serde(default)]
+    is_loading: bool,
+    #[serde(default)]
+    is_read_only: bool,
+    width: Option<f32>,
 }
 
 fn checkbox(
@@ -1052,6 +1065,19 @@ fn checkbox(
         .size(p.size.0)
         .disabled(p.is_disabled)
         .label_hidden(p.is_label_hidden)
+        .when_some(p.description, Checkbox::description)
+        .when_some(p.label_icon, |checkbox, name| {
+            checkbox.label_icon_named(&name)
+        })
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .when_some(p.status, |checkbox, status| {
+            checkbox.status(status.status())
+        })
+        .when_some(p.disabled_message, Checkbox::disabled_message)
+        .loading(p.is_loading)
+        .read_only(p.is_read_only)
+        .when_some(p.width, |checkbox, width| checkbox.width(px(width)))
         .into_any_element())
 }
 

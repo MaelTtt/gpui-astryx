@@ -45,6 +45,11 @@ impl IndicatorColors {
         }
     }
 
+    /// The fill at rest.
+    pub(crate) fn fill(&self) -> Color {
+        self.fill
+    }
+
     /// Paints the fill and border on `this`, a box with a `border_width`
     /// border and `radius` corners, hovered with `group`.
     ///
