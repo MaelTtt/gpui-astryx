@@ -11,8 +11,8 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, ElementSize, astryx_values, drop_shadows, focus::ControlFocus, padding_box,
-    paint_outside,
+    AstryxValue as _, ElementSize, Tooltip, TooltipPlacement, astryx_values, drop_shadows,
+    focus::ControlFocus, padding_box, paint_outside,
 };
 use crate::{
     AstryxStyled as _,
@@ -88,7 +88,9 @@ impl SegmentedControlItem {
 /// Controlled: `on_change` reports the value of the segment picked; store it
 /// and pass it back through [`SegmentedControl::value`] on the next render.
 /// The selected surface then slides to its new segment on the theme's motion
-/// tokens, or moves at once under reduced motion.
+/// tokens, or moves at once under reduced motion. The control is one Tab
+/// stop, on the selected segment; the arrow keys select the next or previous
+/// enabled segment, wrapping around.
 ///
 /// ```no_run
 /// # use gpui_astryx::*;
@@ -107,6 +109,7 @@ pub struct SegmentedControl {
     size: ElementSize,
     layout: SegmentedControlLayout,
     disabled: bool,
+    disabled_message: Option<SharedString>,
     on_change: Option<ChangeHandler>,
     style: StyleRefinement,
 }
@@ -122,6 +125,7 @@ impl SegmentedControl {
             size: ElementSize::default(),
             layout: SegmentedControlLayout::default(),
             disabled: false,
+            disabled_message: None,
             on_change: None,
             style: StyleRefinement::default(),
         }
@@ -163,6 +167,14 @@ impl SegmentedControl {
     #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Why the control is disabled: while [`disabled`](Self::disabled), a
+    /// tooltip above the control shows it on hover.
+    #[must_use]
+    pub fn disabled_message(mut self, message: impl Into<SharedString>) -> Self {
+        self.disabled_message = Some(message.into());
         self
     }
 
@@ -460,7 +472,17 @@ impl RenderOnce for SegmentedControl {
 
         let [top, right, bottom, left] = padding;
         let style = self.style;
-        gpui::base::RadioGroup::new(self.id)
+        let reason = self
+            .disabled_message
+            .filter(|_| self.disabled)
+            .map(|message| {
+                Tooltip::new(
+                    ElementId::Name(format!("{}-reason", self.id).into()),
+                    message,
+                )
+                .placement(TooltipPlacement::Above)
+            });
+        let control = gpui::base::RadioGroup::new(self.id)
             .axis(Axis::Horizontal)
             .aria_label(self.label)
             .flex()
@@ -490,7 +512,21 @@ impl RenderOnce for SegmentedControl {
             .map(|mut this| {
                 this.style().refine(&style);
                 this
-            })
+            });
+        match reason {
+            // The tooltip's box takes the control's place in its row.
+            Some(reason) => reason
+                .map(|this| {
+                    if fill_layout {
+                        this.w_full()
+                    } else {
+                        this.when(has_label, |this| this.max_w_full().min_w_0())
+                    }
+                })
+                .trigger(control)
+                .into_any_element(),
+            None => control.into_any_element(),
+        }
     }
 }
 
@@ -563,8 +599,13 @@ mod tests {
             .size(ElementSize::Lg)
             .layout(SegmentedControlLayout::Fill)
             .disabled(true)
+            .disabled_message("Locked while saving")
             .on_change(|_, _, _| {});
         assert_eq!(control.label.as_ref(), "View");
+        assert_eq!(
+            control.disabled_message.as_deref(),
+            Some("Locked while saving")
+        );
         assert_eq!(control.value.as_deref(), Some("week"));
         assert_eq!(control.items.len(), 2);
         assert!(control.items[0].icon.is_some());

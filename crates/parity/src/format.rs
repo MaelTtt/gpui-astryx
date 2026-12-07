@@ -140,6 +140,15 @@ pub(crate) const VIEWPORT: [f32; 2] = [1000.0, 800.0];
 /// they do around any case. `captureRect` in tools/parity-web/run.mjs is
 /// the same function.
 pub(crate) fn overlay_shot(paint: &CasePaint, margin: f32) -> [f32; 4] {
+    let [left, top, right, bottom] = painted_extent(paint);
+    let (left, top) = (left.floor() - margin, top.floor() - margin);
+    let (right, bottom) = (right.ceil() + margin, bottom.ceil() + margin);
+    [left, top, right - left, bottom - top]
+}
+
+/// The left, top, right and bottom edges of the case and every box and ink
+/// it paints, in CSS pixels from the case's top-left corner.
+pub(crate) fn painted_extent(paint: &CasePaint) -> [f32; 4] {
     let rects = paint
         .boxes
         .iter()
@@ -153,9 +162,7 @@ pub(crate) fn overlay_shot(paint: &CasePaint, margin: f32) -> [f32; 4] {
         right = f32::max(right, x + w);
         bottom = f32::max(bottom, y + h);
     }
-    let (left, top) = (left.floor() - margin, top.floor() - margin);
-    let (right, bottom) = (right.ceil() + margin, bottom.ceil() + margin);
-    [left, top, right - left, bottom - top]
+    [left, top, right, bottom]
 }
 
 /// A text element's advance width as the browser laid it out: its widest
@@ -217,6 +224,10 @@ pub(crate) struct Ink {
     /// A glyph sprite (GPUI only; the web side marks glyphs with `text`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub glyph: bool,
+    /// A glyph another element paints over, wholly or in part (web only):
+    /// its pixels show that element, not the glyph.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub covered: bool,
 }
 
 impl Ink {
@@ -311,6 +322,7 @@ mod tests {
             what: "glyph".into(),
             text: None,
             glyph: true,
+            covered: false,
         };
         let cases: [(&str, CasePaint, [f32; 4]); 4] = [
             (

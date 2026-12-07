@@ -84,25 +84,58 @@ const rectOf = (r, o) => [round(r.left - o.x), round(r.top - o.y), round(r.width
 
 // The area an SVG's shapes paint: each shape's geometry grown by half its
 // stroke, which is exact for round caps and joins. GPUI reports a path by the
-// outline it fills, not by its icon's box.
+// outline it fills, not by its icon's box. A dashed circle (Spinner's arc)
+// paints only its dash, so its area is the dash's arc. The color is the first
+// painting shape's stroke or fill, at its own opacity.
 function svgInk(svg, box) {
   const view = svg.viewBox?.baseVal;
   const scale = view && view.width > 0 ? box.width / view.width : 1;
   let ink = null;
+  let paint = null;
   for (const shape of svg.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect')) {
     const cs = getComputedStyle(shape);
     if (cs.display === 'none' || cs.visibility !== 'visible') continue;
-    const b = shape.getBoundingClientRect();
-    const grow = cs.stroke && cs.stroke !== 'none' ? (parseFloat(cs.strokeWidth) || 0) * scale / 2 : 0;
+    const stroked = cs.stroke && cs.stroke !== 'none';
+    if (!paint) {
+      paint = stroked
+        ? {css: cs.stroke, opacity: parseFloat(cs.strokeOpacity)}
+        : cs.fill && cs.fill !== 'none' ? {css: cs.fill, opacity: parseFloat(cs.fillOpacity)} : null;
+    }
+    const b = dashedCircleArc(shape, cs) ?? shape.getBoundingClientRect();
+    const grow = stroked ? (parseFloat(cs.strokeWidth) || 0) * scale / 2 : 0;
     const [left, top, right, bottom] = [b.left - grow, b.top - grow, b.right + grow, b.bottom + grow];
     ink = ink
       ? {left: Math.min(ink.left, left), top: Math.min(ink.top, top), right: Math.max(ink.right, right), bottom: Math.max(ink.bottom, bottom)}
       : {left, top, right, bottom};
   }
-  if (!ink) return box;
-  return {left: ink.left, top: ink.top, width: ink.right - ink.left, height: ink.bottom - ink.top};
+  const rect = ink ? {left: ink.left, top: ink.top, width: ink.right - ink.left, height: ink.bottom - ink.top} : box;
+  return {rect, paint};
 }
 
+// The page box of a circle's one dash, when its dash pattern draws one dash
+// per turn: the dash's arc sampled finely, through the circle's transforms.
+// SVG starts a circle at its rightmost point and runs it clockwise.
+function dashedCircleArc(shape, cs) {
+  if (!(shape instanceof SVGCircleElement) || !cs.strokeDasharray || cs.strokeDasharray === 'none') return null;
+  const lengths = cs.strokeDasharray.split(/[\s,]+/).map(parseFloat);
+  const g = shape.getBBox();
+  const r = g.width / 2;
+  if (lengths.length !== 2 || !(r > 0) || lengths[0] + lengths[1] < 2 * Math.PI * r - 0.01) return null;
+  const ctm = shape.getScreenCTM();
+  if (!ctm) return null;
+  const [cx, cy] = [g.x + r, g.y + r];
+  const start = -(parseFloat(cs.strokeDashoffset) || 0);
+  const steps = 720;
+  let box = null;
+  for (let i = 0; i <= steps; i++) {
+    const a = (start + (lengths[0] * i) / steps) / r;
+    const p = new DOMPoint(cx + r * Math.cos(a), cy + r * Math.sin(a)).matrixTransform(ctm);
+    box = box
+      ? {left: Math.min(box.left, p.x), top: Math.min(box.top, p.y), right: Math.max(box.right, p.x), bottom: Math.max(box.bottom, p.y)}
+      : {left: p.x, top: p.y, right: p.x, bottom: p.y};
+  }
+  return box;
+}
 function describe(el) {
   const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).find(c => c.startsWith('xds-')) : null;
   return `<${el.tagName.toLowerCase()}${cls ? `.${cls}` : ''}>`;
@@ -301,6 +334,17 @@ function materializePseudo(el, pseudo) {
   };
 }
 
+// The topmost element at a viewport point, which may lie outside the
+// viewport: scrolled to and straight back within one task, so nothing
+// repaints and no hover moves.
+function hitTest(x, y) {
+  const [sx, sy] = [scrollX, scrollY];
+  window.scrollTo(sx + x - innerWidth / 2, sy + y - innerHeight / 2);
+  const hit = document.elementFromPoint(x - (scrollX - sx), y - (scrollY - sy));
+  window.scrollTo(sx, sy);
+  return hit;
+}
+
 export function extractCase(root) {
   if (!root) throw new Error('no such case');
   const rr = root.getBoundingClientRect();
@@ -364,6 +408,21 @@ export function extractCase(root) {
       const top = baseline - m.actualBoundingBoxAscent / scale;
       const bottom = baseline + m.actualBoundingBoxDescent / scale;
       if (right - left <= 0 || bottom - top <= 0) return;
+      // A glyph whose advance reaches into the clip while its ink lies past
+      // it (a tab label cut at a scrolling strip's edge) paints nothing.
+      if (!ellipsis && !intersects({left, right, top, bottom}, clip)) return;
+      // Another element on top at the glyph's center or near a corner (a
+      // scroll arrow over a strip's edge tab) covers it.
+      const covered = [
+        [(left + right) / 2, (top + bottom) / 2],
+        [left + 0.5, top + 0.5],
+        [right - 0.5, top + 0.5],
+        [left + 0.5, bottom - 0.5],
+        [right - 0.5, bottom - 0.5],
+      ].some(([x, y]) => {
+        const hit = hitTest(x, y);
+        return hit != null && !hit.contains(node.parentElement) && !node.parentElement.contains(hit);
+      });
       out.ink.push({
         rect: [round(left - origin.x), round(top - origin.y), round(right - left), round(bottom - top)],
         color: c,
@@ -378,6 +437,7 @@ export function extractCase(root) {
           baseline: round(baseline - origin.y),
           run,
         },
+        ...(covered ? {covered: true} : {}),
       });
     }
   }
@@ -614,7 +674,9 @@ export function extractCase(root) {
 
     if (el instanceof SVGSVGElement) {
       if (visible && r.width > 0 && r.height > 0) {
-        out.ink.push({rect: rectOf(svgInk(el, r), origin), color: color(cs.color, opacity) ?? '#00000000', what: `${what} icon`});
+        const {rect, paint} = svgInk(el, r);
+        const ink = paint ? color(paint.css, opacity * (Number.isFinite(paint.opacity) ? paint.opacity : 1)) : color(cs.color, opacity);
+        out.ink.push({rect: rectOf(rect, origin), color: ink ?? '#00000000', what: `${what} icon`});
       }
       return;
     }

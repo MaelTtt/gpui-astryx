@@ -8,7 +8,10 @@ use image::{Rgba, RgbaImage};
 use serde::Serialize;
 
 use crate::{
-    format::{Capture, Case, CasePaint, Fuzzy, Ink, PaintBox, PaintShadow, RunWidth, parse_hex},
+    format::{
+        Capture, Case, CasePaint, Fuzzy, Ink, PaintBox, PaintShadow, RunWidth, painted_extent,
+        parse_hex,
+    },
     render::SCALE,
 };
 
@@ -91,14 +94,54 @@ pub(crate) fn compare(
             .map(|v| v * SCALE)
         };
         let gpui_origin = g.shot_origin(gpui.margin);
-        if gpui_origin != origin {
+        // Each origin is its side's painted extent rounded out to a whole
+        // pixel, so extents a few hundredths apart can round to origins a
+        // pixel apart. Only extents that differ beyond the geometry
+        // tolerance mean the overlay opened somewhere else.
+        let shifted = gpui_origin != origin && {
+            let (we, ge) = (painted_extent(w), painted_extent(g));
+            (we[0] - ge[0]).abs() <= TOLERANCE.geometry
+                && (we[1] - ge[1]).abs() <= TOLERANCE.geometry
+        };
+        if gpui_origin != origin && !shifted {
             findings.push(format!(
                 "screenshot origin: web {origin:?}, gpui {gpui_origin:?} from the case's corner"
             ));
         }
-        compare_case(w, g, &runs, origin, &mut findings, &mut notes);
+        let web_shot = load(&dir.join(&w.shot))?;
+        let shown = Shown {
+            shot: Some(&web_shot),
+            origin,
+        };
+        compare_case(w, g, &runs, origin, shown, &mut findings, &mut notes);
         let diff_image = w.shot.replacen("web-", "diff-", 1);
-        let (web_shot, gpui_shot) = (load(&dir.join(&w.shot))?, load(&dir.join(&g.shot))?);
+        let mut gpui_shot = load(&dir.join(&g.shot))?;
+        if shifted {
+            notes.push(format!(
+                "screenshot origin: web {origin:?}, gpui {gpui_origin:?}: painted extents within {} px round to different pixels; GPUI's screenshot is compared from the web side's origin",
+                TOLERANCE.geometry
+            ));
+            gpui_shot = reframe(&gpui_shot, gpui_origin, origin, web_shot.dimensions());
+        }
+        // An overlay that text rounding widened (a box check above judges
+        // that) reaches a pixel further right or down, which only adds a
+        // margin column to GPUI's screenshot.
+        let (extra_x, extra_y) = (
+            i64::from(gpui_shot.width()) - i64::from(web_shot.width()),
+            i64::from(gpui_shot.height()) - i64::from(web_shot.height()),
+        );
+        #[expect(clippy::cast_possible_truncation, reason = "a whole CSS pixel")]
+        let one_pixel = SCALE as i64;
+        if w.shot_origin.is_some()
+            && (extra_x, extra_y) != (0, 0)
+            && (0..=one_pixel).contains(&extra_x)
+            && (0..=one_pixel).contains(&extra_y)
+        {
+            notes.push(format!(
+                "screenshot size: GPUI's is {extra_x}x{extra_y} device pixels larger, as far as text rounding reaches; compared within the web side's"
+            ));
+            gpui_shot = reframe(&gpui_shot, origin, origin, web_shot.dimensions());
+        }
         let masks = text_masks(w, g, font_metrics(g));
         text_ink(
             &mut findings,
@@ -170,11 +213,79 @@ pub(crate) fn compare(
     Ok(results)
 }
 
+/// What Chrome shows on the case's page: its screenshot, which starts at
+/// `origin` (CSS pixels from the case's corner).
+#[derive(Clone, Copy)]
+struct Shown<'a> {
+    shot: Option<&'a RgbaImage>,
+    origin: [f32; 2],
+}
+
+impl Shown<'_> {
+    #[cfg(test)]
+    const NONE: Shown<'static> = Shown {
+        shot: None,
+        origin: [0.0, 0.0],
+    };
+
+    /// The screenshot's pixels within `rect` (CSS pixels on the page).
+    fn pixels(&self, [x, y, width, height]: [f32; 4]) -> Vec<[u8; 4]> {
+        let Some(shot) = self.shot else {
+            return Vec::new();
+        };
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "device pixels, clamped to the screenshot"
+        )]
+        let device = |v: f32, at: f32, limit: u32, round: fn(f32) -> f32| {
+            (round((v - at) * SCALE).max(0.0) as u32).min(limit)
+        };
+        let (left, right) = (
+            device(x, self.origin[0], shot.width(), f32::floor),
+            device(x + width, self.origin[0], shot.width(), f32::ceil),
+        );
+        let (top, bottom) = (
+            device(y, self.origin[1], shot.height(), f32::floor),
+            device(y + height, self.origin[1], shot.height(), f32::ceil),
+        );
+        (top..bottom)
+            .flat_map(|py| (left..right).map(move |px| shot.get_pixel(px, py).0))
+            .collect()
+    }
+
+    /// The pixel at the center of `rect`.
+    fn center(&self, [x, y, width, height]: [f32; 4]) -> Option<[u8; 4]> {
+        let (cx, cy) = (x + width / 2.0, y + height / 2.0);
+        self.pixels([cx, cy, 0.01, 0.01]).first().copied()
+    }
+
+    /// The pixel within `rect` furthest from its most common one: where a
+    /// mark drawn over a fill shows fully.
+    fn strongest(&self, rect: [f32; 4]) -> Option<[u8; 4]> {
+        let pixels = self.pixels(rect);
+        let mut counts = BTreeMap::<[u8; 4], u32>::new();
+        for p in &pixels {
+            *counts.entry(*p).or_default() += 1;
+        }
+        let (common, _) = counts.into_iter().max_by_key(|&(p, n)| (n, p))?;
+        let distance = |p: &[u8; 4]| (0..3).map(|k| p[k].abs_diff(common[k])).max().unwrap_or(0);
+        pixels.into_iter().max_by_key(distance)
+    }
+}
+
+/// Whether `gpui`, an opaque color, is `seen` within tolerance: what GPUI
+/// paints for a mark inside a group Chrome fades as one.
+fn paints_what_chrome_shows(gpui: Option<&str>, seen: Option<[u8; 4]>) -> bool {
+    let opaque = gpui.and_then(parse_hex).filter(|c| c[3] == 255);
+    matches!((opaque, seen), (Some(g), Some(s)) if (0..3).all(|k| g[k].abs_diff(s[k]) <= TOLERANCE.color))
+}
 fn compare_case(
     w: &CasePaint,
     g: &CasePaint,
     runs: &TextRuns,
     origin: [f32; 2],
+    shown: Shown<'_>,
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
 ) {
@@ -212,7 +323,15 @@ fn compare_case(
     let metrics = font_metrics(g);
     for (wi, gi) in &pairs.matched {
         let lift = baseline_anchor(&w.boxes[*wi], &w.ink, metrics);
-        compare_box(findings, notes, runs, &w.boxes[*wi], &g.boxes[*gi], lift);
+        compare_box(
+            findings,
+            notes,
+            runs,
+            shown,
+            &w.boxes[*wi],
+            &g.boxes[*gi],
+            lift,
+        );
     }
     for wi in &pairs.web_only {
         findings.push(format!(
@@ -267,7 +386,15 @@ fn compare_case(
         ));
     }
 
-    compare_ink(findings, notes, runs, &w.ink, &g.ink, font_metrics(g));
+    compare_ink(
+        findings,
+        notes,
+        runs,
+        shown,
+        &w.ink,
+        &g.ink,
+        font_metrics(g),
+    );
 }
 
 /// GPUI's font metrics (ascent and descent per em) when it drew the case
@@ -277,6 +404,23 @@ fn font_metrics(g: &CasePaint) -> Option<[f32; 2]> {
         [only] => Some(**only),
         _ => None,
     }
+}
+
+/// `shot`, a screenshot starting at `from` (CSS pixels from the case's
+/// corner), as one of `size` starting at `to`. What `shot` does not cover
+/// takes its top-left pixel, the page's background in the margin.
+fn reframe(shot: &RgbaImage, from: [f32; 2], to: [f32; 2], size: (u32, u32)) -> RgbaImage {
+    #[expect(clippy::cast_possible_truncation, reason = "whole device pixels")]
+    let [dx, dy] = [0, 1].map(|k| ((to[k] - from[k]) * SCALE).round() as i64);
+    let fill = *shot.get_pixel(0, 0);
+    RgbaImage::from_fn(size.0, size.1, |x, y| {
+        let (sx, sy) = (i64::from(x) + dx, i64::from(y) + dy);
+        u32::try_from(sx)
+            .ok()
+            .zip(u32::try_from(sy).ok())
+            .filter(|&(sx, sy)| sx < shot.width() && sy < shot.height())
+            .map_or(fill, |(sx, sy)| *shot.get_pixel(sx, sy))
+    })
 }
 
 fn load(path: &Path) -> Result<RgbaImage, String> {
@@ -533,6 +677,7 @@ fn compare_box(
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
     runs: &TextRuns,
+    shown: Shown<'_>,
     w: &PaintBox,
     g: &PaintBox,
     lift: Option<f32>,
@@ -588,12 +733,29 @@ fn compare_box(
         g.rect[3],
         TOLERANCE.geometry,
     );
+    let mut found = Vec::new();
     color(
-        findings,
+        &mut found,
         &format!("{what} background"),
         w.background.as_deref(),
         g.background.as_deref(),
     );
+    // A box inside a faded group (a disabled switch's thumb) composites over
+    // what the group paints under it before the group fades. GPUI has no
+    // group opacity, so such a box paints opaque in the color Chrome shows.
+    if !found.is_empty()
+        && w.opacity.is_some()
+        && paints_what_chrome_shows(g.background.as_deref(), shown.center(w.rect))
+    {
+        notes.push(format!(
+            "{what} background: web {} in a group faded to {}, gpui {}, what Chrome shows there (GPUI has no group opacity, so a box over a faded fill paints the composited color)",
+            w.background.as_deref().unwrap_or("none"),
+            w.opacity.unwrap_or(1.0),
+            g.background.as_deref().unwrap_or("none"),
+        ));
+        found.clear();
+    }
+    findings.extend(found);
     if w.gradient.is_some() || g.gradient.is_some() {
         findings.push(format!(
             "{what} gradient: web {}, gpui {} (gradients are compared by eye; see the diff image)",
@@ -827,6 +989,7 @@ fn compare_ink(
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
     runs: &TextRuns,
+    shown: Shown<'_>,
     web: &[Ink],
     gpui: &[Ink],
     metrics: Option<[f32; 2]>,
@@ -875,12 +1038,27 @@ fn compare_ink(
                 num(findings, &what, ea[k], eb[k], TOLERANCE.glyph);
             }
         }
+        let mut found = Vec::new();
         color(
-            findings,
+            &mut found,
             &format!("{what} color"),
             Some(&a.color),
             Some(&b.color),
         );
+        // A translucent mark in a faded group (a disabled checkbox's check),
+        // which GPUI paints opaque: see `compare_box`.
+        let faded = parse_hex(&a.color).is_some_and(|c| c[3] < 255);
+        if !found.is_empty()
+            && faded
+            && paints_what_chrome_shows(Some(&b.color), shown.strongest(a.rect))
+        {
+            notes.push(format!(
+                "{what} color: web {} faded, gpui {}, what Chrome shows there (GPUI has no group opacity, so a mark over a faded fill paints the composited color)",
+                a.color, b.color
+            ));
+            found.clear();
+        }
+        findings.extend(found);
     }
     if largest_shift.abs() >= 0.01 {
         notes.push(format!(
@@ -972,6 +1150,11 @@ struct TextMask {
     areas: Vec<[f32; 4]>,
     /// `baseline_shift` of its first glyph.
     shift: f32,
+    /// Partly under another element (a scroll arrow over a tab strip's
+    /// edge): its pixels show that element, beside glyphs that bleed into
+    /// their neighbors' areas, so `text_ink` cannot read its ink. Its
+    /// recorded ink still counts.
+    covered: bool,
 }
 
 /// Each text element's mask. Two text rasterizers never agree pixel for
@@ -983,6 +1166,11 @@ fn text_masks(w: &CasePaint, g: &CasePaint, metrics: Option<[f32; 2]>) -> Vec<Te
     let paired = web.len() == gpui.len();
     let grow = |[x, y, width, height]: [f32; 4]| [x - 1.0, y - 1.0, width + 2.0, height + 2.0];
     let mut masks: Vec<TextMask> = Vec::new();
+    let covered: Vec<u32> = web
+        .iter()
+        .filter(|i| i.covered)
+        .filter_map(|i| i.text.map(|t| t.run))
+        .collect();
     for (k, ink) in web.iter().enumerate() {
         let Some(line) = ink.text else { continue };
         let index = match masks.iter().position(|m| m.run == line.run) {
@@ -994,6 +1182,7 @@ fn text_masks(w: &CasePaint, g: &CasePaint, metrics: Option<[f32; 2]>) -> Vec<Te
                     bounds: ink.rect,
                     areas: Vec::new(),
                     shift: baseline_shift(ink, metrics).unwrap_or(0.0),
+                    covered: covered.contains(&line.run),
                 });
                 masks.len() - 1
             }
@@ -1124,7 +1313,7 @@ fn text_ink(
     // Chrome places glyphs at fractional positions, GPUI on whole device
     // pixels; bounds read from pixels round each to a device pixel.
     let tolerance = TOLERANCE.glyph + 1.0 / SCALE;
-    for mask in masks {
+    for mask in masks.iter().filter(|m| !m.covered) {
         let areas: Vec<[f32; 4]> = mask.areas.iter().map(|&r| to_shot(r)).collect();
         let what = format!("text {:?} screenshot ink", mask.text);
         let (a, b) = (ink_bounds(web, &areas), ink_bounds(gpui, &areas));
@@ -1577,6 +1766,7 @@ mod tests {
             bounds: [5.0 + ox, 3.0 + oy, 4.0, 4.0],
             areas: vec![[3.0 + ox, 1.0 + oy, 8.0, 10.0]],
             shift: 0.0,
+            covered: false,
         };
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
         let runs = TextRuns::new(&[], &[], &[]);
@@ -1693,6 +1883,7 @@ mod tests {
             what: "glyph 'x'".into(),
             text,
             glyph,
+            covered: false,
         };
         let w = CasePaint {
             ink: vec![ink(Some(line), false)],
@@ -1705,7 +1896,15 @@ mod tests {
         };
         let runs = TextRuns::new(&w.ink, &w.runs, &w.boxes);
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
-        compare_case(&w, &g, &runs, [0.0, 0.0], &mut findings, &mut notes);
+        compare_case(
+            &w,
+            &g,
+            &runs,
+            [0.0, 0.0],
+            Shown::NONE,
+            &mut findings,
+            &mut notes,
+        );
         assert_eq!(findings, ["fonts: gpui drew 1 glyphs but recorded no font"]);
     }
 
@@ -1731,6 +1930,7 @@ mod tests {
             what: "glyph 'x'".into(),
             text: Some(line(run)),
             glyph: false,
+            covered: false,
         }
     }
 
@@ -1741,6 +1941,7 @@ mod tests {
             what: "sprite".into(),
             text: None,
             glyph: true,
+            covered: false,
         }
     }
 
@@ -1914,7 +2115,15 @@ mod tests {
         };
         let runs = no_runs();
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
-        compare_box(&mut findings, &mut notes, &runs, &dot, &gpui, lift);
+        compare_box(
+            &mut findings,
+            &mut notes,
+            &runs,
+            Shown::NONE,
+            &dot,
+            &gpui,
+            lift,
+        );
         assert!(findings.is_empty(), "{findings:?}");
         assert!(notes[0].contains("onto Chrome's baseline"), "{notes:?}");
         assert_eq!(runs.lifted.borrow().len(), 1);
@@ -1929,6 +2138,7 @@ mod tests {
             &mut findings,
             &mut Vec::new(),
             &no_runs(),
+            Shown::NONE,
             &dot,
             &further,
             lift,
@@ -2054,7 +2264,15 @@ mod tests {
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
         let mut near = same.clone();
         near.rect[0] += 0.4;
-        compare_box(&mut findings, &mut notes, &no_runs(), &same, &near, None);
+        compare_box(
+            &mut findings,
+            &mut notes,
+            &no_runs(),
+            Shown::NONE,
+            &same,
+            &near,
+            None,
+        );
         assert!(findings.is_empty(), "{findings:?}");
         let changes: [Change<PaintBox>; 9] = [
             ("box <div> x", |b| b.rect[0] += 1.0),
@@ -2079,6 +2297,7 @@ mod tests {
                 &mut findings,
                 &mut Vec::new(),
                 &no_runs(),
+                Shown::NONE,
                 &same,
                 &gpui,
                 None,
@@ -2101,9 +2320,115 @@ mod tests {
             ..web.clone()
         };
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
-        compare_box(&mut findings, &mut notes, &no_runs(), &web, &gpui, None);
+        compare_box(
+            &mut findings,
+            &mut notes,
+            &no_runs(),
+            Shown::NONE,
+            &web,
+            &gpui,
+            None,
+        );
         assert!(findings.is_empty(), "{findings:?}");
         assert!(notes[0].contains("pre-blended"), "{notes:?}");
+    }
+
+    #[test]
+    fn a_faded_mark_may_paint_what_chrome_shows() {
+        let ink = |color: &str| Ink {
+            rect: [0.0, 0.0, 10.0, 10.0],
+            color: color.into(),
+            what: "<svg> icon".into(),
+            text: None,
+            glyph: false,
+            covered: false,
+        };
+        // A check drawn over a fill: the fill around it, the mark within.
+        let mut shot = RgbaImage::from_pixel(400, 400, Rgba([0x80, 0x90, 0xF0, 0xFF]));
+        shot.put_pixel(10, 10, Rgba([0xF8, 0xFA, 0xFC, 0xFF]));
+        let shows = Shown {
+            shot: Some(&shot),
+            origin: [0.0, 0.0],
+        };
+        let check = |web: &str, gpui: &str| {
+            let (mut findings, mut notes) = (Vec::new(), Vec::new());
+            let (web, gpui) = ([ink(web)], [ink(gpui)]);
+            compare_ink(
+                &mut findings,
+                &mut notes,
+                &no_runs(),
+                shows,
+                &web,
+                &gpui,
+                None,
+            );
+            (findings, notes)
+        };
+        let (findings, notes) = check("#FFFFFF80", "#F8FAFCFF");
+        assert!(findings.is_empty(), "{findings:?}");
+        assert!(notes[0].contains("what Chrome shows"), "{notes:?}");
+        // Opaque on the web side, or not what Chrome shows: a difference.
+        assert!(!check("#FFFFFFFF", "#F8FAFCFF").0.is_empty());
+        assert!(!check("#FFFFFF80", "#E0E0E0FF").0.is_empty());
+    }
+    #[test]
+    fn a_box_in_a_faded_group_may_paint_what_chrome_shows() {
+        let web = PaintBox {
+            background: Some("#FFFFFF80".into()),
+            opacity: Some(0.5),
+            ..paint_box()
+        };
+        let gpui = PaintBox {
+            background: Some("#F8FAFBFF".into()),
+            ..web.clone()
+        };
+        let page = |c: [u8; 4]| RgbaImage::from_pixel(400, 400, Rgba(c));
+        let (shot, other) = (
+            page([0xF8, 0xFA, 0xFC, 0xFF]),
+            page([0xE0, 0xE0, 0xE0, 0xFF]),
+        );
+        let shows = Shown {
+            shot: Some(&shot),
+            origin: [0.0, 0.0],
+        };
+        let elsewhere = Shown {
+            shot: Some(&other),
+            ..shows
+        };
+        let (mut findings, mut notes) = (Vec::new(), Vec::new());
+        compare_box(
+            &mut findings,
+            &mut notes,
+            &no_runs(),
+            shows,
+            &web,
+            &gpui,
+            None,
+        );
+        assert!(findings.is_empty(), "{findings:?}");
+        assert!(notes[0].contains("what Chrome shows"), "{notes:?}");
+
+        // Not what Chrome shows, or not in a faded group: a difference.
+        let unfaded = PaintBox {
+            opacity: None,
+            ..web.clone()
+        };
+        for (web, seen) in [(&web, elsewhere), (&unfaded, shows)] {
+            let mut findings = Vec::new();
+            compare_box(
+                &mut findings,
+                &mut Vec::new(),
+                &no_runs(),
+                seen,
+                web,
+                &gpui,
+                None,
+            );
+            assert!(
+                findings[0].starts_with("box <div> background"),
+                "{findings:?}"
+            );
+        }
     }
 
     fn shadow() -> PaintShadow {
@@ -2171,7 +2496,15 @@ mod tests {
         ];
         let check = |gpui: &[Ink]| {
             let mut findings = Vec::new();
-            compare_ink(&mut findings, &mut Vec::new(), &no_runs(), &web, gpui, None);
+            compare_ink(
+                &mut findings,
+                &mut Vec::new(),
+                &no_runs(),
+                Shown::NONE,
+                &web,
+                gpui,
+                None,
+            );
             findings
         };
         assert!(check(&gpui).is_empty());
@@ -2220,6 +2553,23 @@ mod tests {
         let diff = pixel_diff(&square(5), gpui, &out, glyphs, moved, fuzzy).unwrap();
         let _ = fs::remove_file(out);
         diff
+    }
+
+    #[test]
+    fn reframe_moves_a_screenshot_to_another_origin() {
+        let mut shot = RgbaImage::from_pixel(8, 4, Rgba([255; 4]));
+        shot.put_pixel(4, 2, Rgba([0, 0, 0, 255]));
+        // Starting a CSS pixel further left moves content right by SCALE.
+        let moved = reframe(&shot, [-2.0, 0.0], [-3.0, 0.0], (10, 4));
+        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "2")]
+        let x = 4 + SCALE as u32;
+        assert_eq!(*moved.get_pixel(x, 2), Rgba([0, 0, 0, 255]));
+        assert_eq!(*moved.get_pixel(4, 2), Rgba([255; 4]));
+        assert_eq!(
+            *moved.get_pixel(0, 0),
+            Rgba([255; 4]),
+            "filled from the margin"
+        );
     }
 
     #[test]

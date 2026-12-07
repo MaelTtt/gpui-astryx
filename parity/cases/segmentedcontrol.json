@@ -40,6 +40,11 @@
        {"component": "SegmentedControlItem", "props": {"label": "On", "value": "on"}},
        {"component": "SegmentedControlItem", "props": {"label": "Off", "value": "off"}}
      ]},
+    {"name": "disabled-message", "props": {"label": "Locked", "value": "on", "isDisabled": true, "disabledMessage": "Locked while saving"},
+     "children": [
+       {"component": "SegmentedControlItem", "props": {"label": "On", "value": "on"}},
+       {"component": "SegmentedControlItem", "props": {"label": "Off", "value": "off"}}
+     ]},
     {"name": "label-hidden", "props": {"label": "Format", "value": "text"},
      "children": [
        {"component": "SegmentedControlItem", "props": {"label": "Text", "value": "text"}},

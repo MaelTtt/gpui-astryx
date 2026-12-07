@@ -146,6 +146,12 @@ impl RenderOnce for Card {
         // Each child reads the padding, the first the top corners and the
         // last the bottom ones, as Astryx's container publishes them.
         let last = self.children.len().saturating_sub(1);
+        // A see-through card shows what is under it through its color.
+        let surface = bg.map(|bg| {
+            container::surface(cx)
+                .unwrap_or(t.color.background_body.hsla())
+                .blend(bg.hsla())
+        });
         let children = self.children.into_iter().enumerate().map(|(i, child)| {
             let (first, last) = (i == 0, i == last);
             let corners = [
@@ -154,7 +160,11 @@ impl RenderOnce for Card {
                 if last { br } else { 0.0 },
                 if last { bl } else { 0.0 },
             ];
-            container::publish(Container { padding, corners }, child)
+            let child = container::publish(Container { padding, corners }, child);
+            match surface {
+                Some(surface) => container::publish_surface(surface, child),
+                None => child,
+            }
         });
         let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))
             .into_iter()

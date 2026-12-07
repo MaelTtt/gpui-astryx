@@ -6,6 +6,7 @@ extern crate gpui_kit as gpui;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
+    time::Duration,
 };
 
 use gpui_astryx::{
@@ -13,13 +14,14 @@ use gpui_astryx::{
     BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ColorExt as _, Context,
     ControlSize, Divider, DividerVariant, Elevation, Heading, InputStatus, InteractiveElement as _,
     IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, List, ListItem, ListStyle,
-    Modifiers, ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList,
-    RadioListItem, Render, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    SharedString, Styled as _, Switch, Tab, TabList, TestAppContext, Text, TextArea, TextInput,
-    TextRole, Theme, VisualTestContext, Window,
+    Modifiers, ParentElement as _, Popover, ProgressBar, ProgressBarMark, ProgressBarVariant,
+    RadioList, RadioListItem, Render, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, SharedString, Spinner, SpinnerSize, Styled as _, Switch, Tab, TabList,
+    TabListOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Tooltip,
+    VisualTestContext, Window,
     base::Root,
     div, point, px,
-    tokens::{Mode, themes},
+    tokens::{Color, Mode, Tokens, themes},
 };
 /// One control at the window's top-left corner.
 struct Harness {
@@ -265,14 +267,57 @@ fn radio_list_reports_the_picked_value(cx: &mut TestAppContext) {
     click(cx, 8.0, 76.0);
     assert_eq!(changes.get(), 1);
 
-    // The first radio is the first tab stop; Space picks it.
+    // The group is one tab stop, entered on the selected radio. The arrow
+    // keys move to the next enabled radio, wrapping past the disabled one,
+    // and pick it.
     cx.update(|window, cx| {
         window.blur(cx);
         window.focus_next(cx);
     });
-    press(cx, "space");
+    press(cx, "down");
     assert_eq!(&*value.borrow(), "email");
-    assert_eq!(changes.get(), 2);
+    press(cx, "up");
+    assert_eq!(&*value.borrow(), "sms");
+    press(cx, "right");
+    assert_eq!(&*value.borrow(), "email");
+    assert_eq!(changes.get(), 4);
+}
+
+#[gpui::test]
+fn radio_list_is_one_tab_stop(cx: &mut TestAppContext) {
+    let picked = Rc::new(RefCell::new(None::<SharedString>));
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let (picked, clicks) = (picked.clone(), clicks.clone());
+        move || {
+            let (picked, clicks) = (picked.clone(), clicks.clone());
+            div()
+                .child(
+                    RadioList::new("contact", "Contact")
+                        .label_hidden(true)
+                        .value("sms")
+                        .item(RadioListItem::new("email", "Email"))
+                        .item(RadioListItem::new("sms", "SMS"))
+                        .item(RadioListItem::new("push", "Push"))
+                        .on_change(move |value, _, _| *picked.borrow_mut() = Some(value.clone())),
+                )
+                .child(
+                    Button::new("after", "After")
+                        .on_click(move |_, _, _| clicks.set(clicks.get() + 1)),
+                )
+                .into_any_element()
+        }
+    });
+
+    // Tab lands on the selected radio: Space there picks nothing new.
+    cx.update(|window, cx| window.focus_next(cx));
+    press(cx, "space");
+    assert_eq!(*picked.borrow(), None);
+    // The next Tab leaves the group for the button after it.
+    cx.update(|window, cx| window.focus_next(cx));
+    press(cx, "enter");
+    assert_eq!(clicks.get(), 1);
+    assert_eq!(*picked.borrow(), None);
 }
 
 /// A fill-layout segmented control across the 300px harness: Day, Week,
@@ -313,15 +358,20 @@ fn segmented_control_reports_the_picked_value(cx: &mut TestAppContext) {
     click(cx, 250.0, 16.0);
     assert_eq!(changes.get(), 1);
 
-    // Every enabled segment is a tab stop; Space picks the focused one.
+    // The control is one tab stop, entered on the selected segment. The
+    // arrow keys move to the next enabled segment, skipping the disabled
+    // one and wrapping, and pick it.
     cx.update(|window, cx| {
         window.blur(cx);
         window.focus_next(cx);
-        window.focus_next(cx);
     });
-    press(cx, "space");
+    press(cx, "right");
     assert_eq!(&*value.borrow(), "week");
-    assert_eq!(changes.get(), 2);
+    press(cx, "right");
+    assert_eq!(&*value.borrow(), "day");
+    press(cx, "left");
+    assert_eq!(&*value.borrow(), "week");
+    assert_eq!(changes.get(), 4);
 }
 
 #[gpui::test]
@@ -512,6 +562,179 @@ fn tab_indicator_fades_to_the_picked_tab(cx: &mut TestAppContext) {
     assert_eq!(after.len(), 1, "{after:?}");
     assert!(after[0].0 > rest[0].0, "under Activity: {after:?}");
 }
+
+/// The selected tab's underline, where it shows: its left and right edge,
+/// in window pixels.
+fn indicator_span(cx: &mut VisualTestContext) -> Option<(f32, f32)> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let accent = cx.tokens().color.accent.hsla();
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .find(|q| {
+                q.background.as_solid().is_some_and(|c| {
+                    (q.bounds.size.height.0 - 2.0 * scale).abs() < 0.01
+                        && (c.h - accent.h).abs() < 0.01
+                        && c.a > 0.99
+                })
+            })
+            .map(|q| {
+                let q = q.bounds.intersect(&q.content_mask.bounds);
+                (
+                    q.origin.x.0 / scale,
+                    (q.origin.x.0 + q.size.width.0) / scale,
+                )
+            })
+    })
+}
+
+/// The scroll arrows' chevrons' centers, left to right: paths in the
+/// arrow's color, or its hover color under the pointer.
+fn scroll_arrows(cx: &mut VisualTestContext) -> Vec<(f32, f32)> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let c = &cx.tokens().color;
+        let inks = [c.text_secondary, c.text_primary].map(|c| gpui::Background::from(c.hsla()));
+        let scale = window.scale_factor();
+        let mut found: Vec<(f32, f32)> = window
+            .rendered_scene()
+            .paths
+            .iter()
+            .filter_map(|path| {
+                let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
+                path.append_to(&mut paints, &mut curves, &mut tiles);
+                paints.first().filter(|p| inks.contains(&p.color)).map(|p| {
+                    let b = p.bounds;
+                    (
+                        (b.origin.x.0 + b.size.width.0 / 2.0) / scale,
+                        (b.origin.y.0 + b.size.height.0 / 2.0) / scale,
+                    )
+                })
+            })
+            .collect();
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        found.dedup_by(|a, b| (a.0 - b.0).abs() < 1.0);
+        found
+    })
+}
+
+#[gpui::test]
+fn scrolling_tab_list_reveals_the_selection_and_pages_with_its_arrows(cx: &mut TestAppContext) {
+    let picks = Rc::new(RefCell::new(Vec::<SharedString>::new()));
+    let reported = picks.clone();
+    let cx = mount(cx, move || {
+        let picks = reported.clone();
+        let labels = [
+            "Overview", "Activity", "Members", "Settings", "Billing", "Reports", "Archive",
+        ];
+        // In a row, as on a page, so the list shrinks to the window.
+        let list = labels
+            .iter()
+            .fold(TabList::new("wide").value("archive"), |list, label| {
+                list.tab(Tab::new(label.to_lowercase(), *label))
+            })
+            .overflow(TabListOverflow::Scroll)
+            .on_change(move |picked, _, _| picks.borrow_mut().push(picked.clone()));
+        div().flex().w(px(300.0)).child(list).into_any_element()
+    });
+    cx.run_until_parked();
+
+    // The last tab is selected: the strip arrives scrolled to show it, with
+    // an arrow over the start edge only.
+    let shown = indicator_span(cx).expect("the selected tab shows");
+    assert!(shown.0 > 0.0 && shown.1 <= 300.0, "{shown:?}");
+    let arrows = scroll_arrows(cx);
+    assert_eq!(arrows.len(), 1, "{arrows:?}");
+    assert!(arrows[0].0 < 50.0, "{arrows:?}");
+    let (start, end) = (arrows[0], (300.0 - arrows[0].0, arrows[0].1));
+
+    // Under reduced motion a press scrolls a page at once, and picks
+    // nothing: a page toward the start leaves an arrow over each edge, and
+    // one back toward the end shows the tab where it was.
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    click(cx, start.0, start.1);
+    assert_ne!(indicator_span(cx), Some(shown));
+    let arrows = scroll_arrows(cx);
+    assert_eq!(arrows.len(), 2, "{arrows:?}");
+    assert!((arrows[1].0 - end.0).abs() < 1.0, "{arrows:?}");
+    click(cx, end.0, end.1);
+    assert_eq!(indicator_span(cx), Some(shown));
+    assert_eq!(scroll_arrows(cx).len(), 1);
+
+    // Otherwise it glides a page, there and back.
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+    click(cx, start.0, start.1);
+    cx.executor().advance_clock(Duration::from_millis(600));
+    cx.run_until_parked();
+    assert_eq!(scroll_arrows(cx).len(), 2);
+    click(cx, end.0, end.1);
+    cx.executor().advance_clock(Duration::from_millis(60));
+    assert_ne!(indicator_span(cx), Some(shown), "still on its way");
+    assert_eq!(scroll_arrows(cx).len(), 2);
+    cx.executor().advance_clock(Duration::from_millis(600));
+    cx.run_until_parked();
+    assert_eq!(indicator_span(cx), Some(shown));
+    assert_eq!(scroll_arrows(cx).len(), 1);
+    assert!(picks.borrow().is_empty());
+
+    // A theme whose font moves the selected tab shows it again.
+    cx.update(|window, cx| {
+        Theme::set_theme(&themes::GOTHIC, cx);
+        window.refresh();
+    });
+    cx.run_until_parked();
+    // Gothic's wider labels push the last tab past the end it was scrolled
+    // to; the strip follows it there.
+    let (_, right) = indicator_span(cx).expect("the selected tab shows");
+    assert!(right <= 300.0, "{right}");
+    assert_eq!(scroll_arrows(cx).len(), 1, "scrolled to the end");
+}
+
+#[gpui::test]
+fn scrolling_tab_list_keeps_its_scroll_when_the_page_moves(cx: &mut TestAppContext) {
+    let top = Rc::new(Cell::new(0.0f32));
+    let at = top.clone();
+    let cx = mount(cx, move || {
+        let list = [
+            "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight",
+        ]
+        .iter()
+        .fold(TabList::new("moving").value("eight"), |list, label| {
+            list.tab(Tab::new(label.to_lowercase(), *label))
+        })
+        .overflow(TabListOverflow::Scroll);
+        div()
+            .flex()
+            .w(px(300.0))
+            .mt(px(at.get()))
+            .child(list)
+            .into_any_element()
+    });
+    cx.run_until_parked();
+    // Paged away from the selection, then the page moves under it.
+    let start = scroll_arrows(cx)[0];
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    click(cx, start.0, start.1);
+    let paged = scroll_arrows(cx);
+    assert!(
+        paged.iter().any(|a| a.0 > 150.0),
+        "an arrow toward the selection: {paged:?}"
+    );
+    top.set(40.0);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let moved = scroll_arrows(cx);
+    assert_eq!(moved.len(), paged.len(), "still paged away: {moved:?}");
+    for (m, p) in moved.iter().zip(&paged) {
+        assert!(
+            (m.0 - p.0).abs() < 0.5 && (m.1 - p.1 - 40.0).abs() < 0.5,
+            "{moved:?}"
+        );
+    }
+}
 /// A text input whose value lives in `value`; `accept` decides whether an
 /// edit is stored. Reports every edit to `reported`.
 fn text_input(
@@ -629,6 +852,76 @@ fn text_input_reports_enter_unless_disabled(cx: &mut TestAppContext) {
             expected,
             "disabled: {disabled}, read only: {read_only}"
         );
+    }
+}
+
+#[gpui::test]
+fn text_fields_report_focus_and_blur(cx: &mut TestAppContext) {
+    for area in [false, true] {
+        let events = Rc::new(RefCell::new(Vec::<&str>::new()));
+        let cx = mount(cx, {
+            let events = events.clone();
+            move || {
+                let (focus, blur) = (events.clone(), events.clone());
+                let on_focus = move |_: &mut Window, _: &mut gpui_astryx::App| {
+                    focus.borrow_mut().push("focus");
+                };
+                let on_blur = move |_: &mut Window, _: &mut gpui_astryx::App| {
+                    blur.borrow_mut().push("blur");
+                };
+                if area {
+                    TextArea::new("bio", "Bio")
+                        .on_focus(on_focus)
+                        .on_blur(on_blur)
+                        .into_any_element()
+                } else {
+                    TextInput::new("name", "Name")
+                        .on_focus(on_focus)
+                        .on_blur(on_blur)
+                        .into_any_element()
+                }
+            }
+        });
+
+        // Focus events reach an active window only.
+        cx.update(|window, _| window.activate_window());
+        click(cx, FIELD.0, FIELD.1);
+        assert_eq!(*events.borrow(), ["focus"], "area: {area}");
+        cx.update(|window, cx| window.blur(cx));
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        assert_eq!(*events.borrow(), ["focus", "blur"], "area: {area}");
+    }
+}
+
+#[gpui::test]
+fn text_fields_auto_focus_on_mount_only(cx: &mut TestAppContext) {
+    for area in [false, true] {
+        let value = Rc::new(RefCell::new(SharedString::default()));
+        let reported = Rc::new(RefCell::new(Vec::new()));
+        let cx = if area {
+            mount(
+                cx,
+                text_area(&value, &reported, true, |a| a.auto_focus(true)),
+            )
+        } else {
+            mount(
+                cx,
+                text_input(&value, &reported, true, |i| i.auto_focus(true)),
+            )
+        };
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+
+        cx.simulate_input("a");
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        assert_eq!(&*value.borrow(), "a", "area: {area}");
+
+        // Later renders leave focus where the user put it.
+        cx.update(|window, cx| window.blur(cx));
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.simulate_input("b");
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        assert_eq!(&*value.borrow(), "a", "area: {area}");
     }
 }
 
@@ -807,6 +1100,122 @@ fn indeterminate_progress_bar_animates_and_respects_reduced_motion(cx: &mut Test
         "under reduced motion the fill spans the track: {reduced:?}"
     );
 }
+
+/// The narrowest painted box as tall as a progress track: the fill, or the
+/// track when nothing is filled.
+fn progress_fill_width(cx: &mut VisualTestContext) -> f32 {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter(|q| (q.bounds.size.height.0 - 8.0 * scale).abs() < 0.01)
+            .map(|q| q.bounds.size.width.0 / scale)
+            .fold(f32::INFINITY, f32::min)
+    })
+}
+
+#[gpui::test]
+fn progress_bar_eases_to_a_new_value_and_respects_reduced_motion(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(20.0));
+    let cx = mount(cx, {
+        let value = value.clone();
+        move || {
+            ProgressBar::new("upload", "Upload")
+                .value(value.get())
+                .label_hidden(true)
+                .into_any_element()
+        }
+    });
+    // The first value lands at once.
+    assert!((progress_fill_width(cx) - 60.0).abs() < 0.01);
+
+    value.set(80.0);
+    assert!(
+        (progress_fill_width(cx) - 60.0).abs() < 0.01,
+        "it starts where it was"
+    );
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(120));
+    let moving = progress_fill_width(cx);
+    assert!(moving > 61.0 && moving < 239.0, "between values: {moving}");
+    // A change mid-way turns back from where the fill is.
+    value.set(20.0);
+    assert!((progress_fill_width(cx) - moving).abs() < 0.5);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(1000));
+    assert!((progress_fill_width(cx) - 60.0).abs() < 0.01, "at rest");
+
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    value.set(80.0);
+    assert!(
+        (progress_fill_width(cx) - 240.0).abs() < 0.01,
+        "moved at once"
+    );
+}
+
+#[gpui::test]
+fn progress_bar_marks_take_color_from_what_they_sit_on_and_take_focus(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        ProgressBar::new("upload", "Upload")
+            .value(50.0)
+            .label_hidden(true)
+            .mark(ProgressBarMark::new(25.0, "Goal"))
+            .mark(ProgressBarMark::new(75.0, "Stretch"))
+            .into_any_element()
+    });
+    let marks = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter(|q| {
+                (q.bounds.size.width.0 - 2.0 * scale).abs() < 0.01
+                    && (q.bounds.size.height.0 - 8.0 * scale).abs() < 0.01
+            })
+            .map(|q| (q.bounds.center().x.0 / scale, q.background))
+            .collect::<Vec<_>>()
+    });
+    let (on_fill, on_track) = cx.update(|_, cx| {
+        let t = cx.tokens();
+        (
+            gpui::Background::from(t.color.on_accent.hsla()),
+            gpui::Background::from(t.color.text_primary.hsla()),
+        )
+    });
+    assert_eq!(marks, [(75.0, on_fill), (225.0, on_track)]);
+
+    // Each mark is a tab stop, centered on its value. The scene draws a
+    // square ring as tiles in the ring color, which share its bounds; the
+    // accent fill shares the color but not the size.
+    let ring_center = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let ring = cx.tokens().focus.outline_color.hsla();
+            let mut rings = window
+                .rendered_scene()
+                .quads
+                .iter()
+                .filter(|q| {
+                    q.background == gpui::Background::from(ring)
+                        && q.bounds.size.width.0 < 20.0 * window.scale_factor()
+                })
+                .map(|q| q.bounds.center().x.0 / window.scale_factor())
+                .collect::<Vec<_>>();
+            rings.dedup();
+            assert_eq!(rings.len(), 1, "{rings:?}");
+            rings[0]
+        })
+    };
+    press(cx, "tab");
+    assert!((ring_center(cx) - 75.0).abs() < 0.01);
+    press(cx, "tab");
+    assert!((ring_center(cx) - 225.0).abs() < 0.01);
+}
 /// A popover whose content records each frame it paints in.
 fn popover(
     painted: &Rc<Cell<bool>>,
@@ -899,6 +1308,480 @@ fn controlled_popover_reports_requests(cx: &mut TestAppContext) {
     press(cx, "escape");
     assert_eq!(*requests.borrow(), [true, false]);
     assert!(popover_shown(cx, &painted));
+}
+
+/// The popover surface's top and its alpha, while it paints.
+fn popover_surface(cx: &mut VisualTestContext) -> Option<(f32, f32)> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let popover = cx.tokens().color.background_popover.hsla();
+        window.rendered_scene().quads.iter().find_map(|q| {
+            let c = q.background.as_solid()?;
+            (q.bounds.size.width.0 / scale > 100.0
+                && (c.h, c.s, c.l) == (popover.h, popover.s, popover.l)
+                && c.a > 0.0)
+                .then(|| (q.bounds.origin.y.0 / scale, c.a / popover.a))
+        })
+    })
+}
+
+#[gpui::test]
+fn popover_fades_and_slides_in_from_its_trigger(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let shown = open.clone();
+    let cx = mount(cx, move || {
+        Popover::new("entering", Button::new("trigger", "Details"))
+            .open(shown.get())
+            .content(div().w(px(200.0)).h(px(40.0)))
+            .into_any_element()
+    });
+    let entering = |cx: &mut VisualTestContext| {
+        // The popup shows its content from its second frame; the first one
+        // the surface paints in is transparent.
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.executor().advance_clock(Duration::from_millis(40));
+        popover_surface(cx)
+    };
+
+    open.set(true);
+    let (top, alpha) = entering(cx).expect("the surface paints");
+    assert!(alpha < 0.9, "fading in: {alpha}");
+    cx.executor().advance_clock(Duration::from_secs(1));
+    let (rest, alpha) = popover_surface(cx).expect("the surface paints");
+    assert!((alpha - 1.0).abs() < 1e-3, "{alpha}");
+    // Below its trigger, so it starts a little up, toward it.
+    assert!(top < rest && rest - top <= 4.0 + 0.01, "{top} -> {rest}");
+
+    // Each opening plays it again; under reduced motion it appears at once.
+    open.set(false);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    open.set(true);
+    assert!(entering(cx).expect("the surface paints").1 < 0.9);
+    open.set(false);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    open.set(true);
+    assert_eq!(entering(cx), Some((rest, 1.0)));
+}
+
+#[gpui::test]
+fn disabled_switch_thumb_shows_as_the_whole_switch_faded_over_its_surface(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .flex()
+            .flex_col()
+            .child(
+                Switch::new("page", "On the page")
+                    .checked(true)
+                    .disabled(true),
+            )
+            .child(
+                Card::new().variant(CardVariant::Muted).child(
+                    Switch::new("card", "On a card")
+                        .checked(true)
+                        .disabled(true),
+                ),
+            )
+            .into_any_element()
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let (thumbs, track, page, card, surface) = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let c = &cx.tokens().color;
+        // A checked medium switch's thumb is 20px square.
+        let mut thumbs = window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter(|q| (q.bounds.size.width.0 / scale - 20.0).abs() < 0.01)
+            .filter_map(|q| Some((q.bounds.origin.y.0, q.background.as_solid()?)))
+            .collect::<Vec<_>>();
+        thumbs.sort_by(|a, b| a.0.total_cmp(&b.0));
+        thumbs.dedup_by(|a, b| a.0 == b.0);
+        (
+            thumbs.into_iter().map(|(_, c)| c).collect::<Vec<_>>(),
+            c.accent,
+            c.background_body,
+            c.background_muted.over(c.background_body),
+            c.background_surface,
+        )
+    });
+    // Astryx fades the whole switch by half: the thumb over the track, then
+    // that over what is under the switch.
+    let faded = |under: Color| surface.over(track.over(under)).mix(under, 0.5).hsla();
+    assert_eq!(thumbs.len(), 2, "{thumbs:?}");
+    for (thumb, under) in thumbs.iter().zip([page, card]) {
+        let (got, want) = (gpui::Rgba::from(*thumb), gpui::Rgba::from(faded(under)));
+        assert_eq!(got.a, 1.0, "the thumb is opaque: {got:?}");
+        for (g, w) in [(got.r, want.r), (got.g, want.g), (got.b, want.b)] {
+            assert!((g - w).abs() <= 1.5 / 255.0, "{got:?} vs {want:?}");
+        }
+    }
+    assert_ne!(thumbs[0], thumbs[1], "each follows the surface under it");
+}
+#[gpui::test]
+fn popover_keeps_a_gutter_from_the_window_edges(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        Popover::new("wide", Button::new("trigger", "Details"))
+            .open(true)
+            .content(div().w(px(260.0)).h(px(20.0)))
+            .into_any_element()
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // At rest, past its entrance.
+    cx.executor().advance_clock(Duration::from_secs(1));
+    let (surface, gutter, viewport) = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let popover = gpui::Background::from(cx.tokens().color.background_popover.hsla());
+        let surface = window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter(|q| q.background == popover)
+            .map(|q| {
+                (
+                    q.bounds.origin.x.0 / scale,
+                    (q.bounds.origin.x.0 + q.bounds.size.width.0) / scale,
+                )
+            })
+            .collect::<Vec<_>>();
+        (
+            surface,
+            cx.tokens().space.s4,
+            f32::from(window.viewport_size().width),
+        )
+    });
+    assert!(!surface.is_empty());
+    for (left, right) in surface {
+        // Centered under the trigger it would start left of the window.
+        assert!(left >= gutter - 0.01, "{left} inside {gutter}");
+        assert!(
+            right <= viewport - gutter + 0.01,
+            "{right} inside {viewport}"
+        );
+    }
+}
+
+#[gpui::test]
+fn tall_popover_fits_the_window_and_scrolls(cx: &mut TestAppContext) {
+    let marker = gpui_astryx::red();
+    let cx = mount(cx, move || {
+        Popover::new("tall", Button::new("trigger", "Details"))
+            .open(true)
+            .content(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(div().h(px(20.0)).bg(marker))
+                    .child(div().h(px(5000.0))),
+            )
+            .into_any_element()
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.executor().advance_clock(Duration::from_secs(1));
+    let find = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            let scene = window.rendered_scene();
+            let popover = gpui::Background::from(cx.tokens().color.background_popover.hsla());
+            let surface = scene
+                .quads
+                .iter()
+                .find(|q| q.background == popover)
+                .map(|q| {
+                    (
+                        q.bounds.origin.y.0 / scale,
+                        (q.bounds.origin.y.0 + q.bounds.size.height.0) / scale,
+                    )
+                })
+                .expect("the surface paints");
+            let marker = scene
+                .quads
+                .iter()
+                .find(|q| q.background == gpui::Background::from(marker))
+                .map(|q| q.bounds.origin.y.0 / scale);
+            (
+                surface,
+                marker,
+                cx.tokens().space.s4,
+                f32::from(window.viewport_size().height),
+            )
+        })
+    };
+    let ((top, bottom), before, gutter, viewport) = find(cx);
+    assert!(top >= gutter - 0.01, "{top} inside {gutter}");
+    assert!(
+        bottom <= viewport - gutter + 0.01,
+        "{bottom} below {viewport} less {gutter}"
+    );
+    let before = before.expect("the top of the content shows");
+
+    cx.simulate_event(gpui::ScrollEvent {
+        position: point(px(40.0), px(top + 40.0)),
+        delta: gpui::ScrollDelta::Pixels(point(px(0.0), px(-200.0))),
+        ..Default::default()
+    });
+    let (_, after, _, _) = find(cx);
+    // Scrolled 200 pixels, the marker is above the surface and clipped.
+    assert!(
+        after.is_none_or(|after| after < before - 100.0),
+        "{after:?} did not scroll from {before}"
+    );
+}
+
+/// Whether the window paints a tooltip surface.
+fn tooltip_shown(cx: &mut VisualTestContext) -> bool {
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        window.draw(cx).clear(cx);
+        let surface = gpui::Background::from(cx.tokens().color.background_inverted.hsla());
+        let scale = window.scale_factor();
+        // Focus rings can share the color; they paint as thin tiles.
+        window.rendered_scene().quads.iter().any(|q| {
+            q.background == surface
+                && q.bounds.size.width.0 / scale > 10.0
+                && q.bounds.size.height.0 / scale > 10.0
+        })
+    })
+}
+
+fn hover(cx: &mut VisualTestContext, x: f32, y: f32) {
+    cx.simulate_mouse_move(point(px(x), px(y)), None, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+#[gpui::test]
+fn tooltip_shows_on_hover_after_its_delay(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .pt(px(60.0))
+            .child(Tooltip::new("hint", "Saves a copy").trigger(Button::new("save", "Save")))
+            .into_any_element()
+    });
+    hover(cx, 10.0, 70.0);
+    cx.executor().advance_clock(Duration::from_millis(150));
+    assert!(!tooltip_shown(cx), "not before the 200 ms delay");
+    cx.executor().advance_clock(Duration::from_millis(60));
+    assert!(tooltip_shown(cx));
+
+    hover(cx, 280.0, 280.0);
+    cx.executor().advance_clock(Duration::from_millis(150));
+    assert!(!tooltip_shown(cx), "gone after the grace period");
+}
+
+#[gpui::test]
+fn tooltip_shows_on_keyboard_focus_and_escape_hides_it(cx: &mut TestAppContext) {
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let requests = requests.clone();
+        move || {
+            let requests = requests.clone();
+            div()
+                .pt(px(60.0))
+                .child(
+                    Tooltip::new("hint", "Saves a copy")
+                        .delay(Duration::ZERO)
+                        .on_open_change(move |open, _, _| requests.borrow_mut().push(*open))
+                        .trigger(Button::new("save", "Save")),
+                )
+                .into_any_element()
+        }
+    });
+    cx.update(|window, _| window.activate_window());
+    press(cx, "tab");
+    assert!(tooltip_shown(cx));
+    press(cx, "escape");
+    assert!(!tooltip_shown(cx));
+    assert_eq!(*requests.borrow(), [true, false]);
+
+    // A press closes it until the pointer leaves, and the focus it gives
+    // the button does not show it again.
+    cx.update(|window, cx| window.blur(cx));
+    hover(cx, 10.0, 70.0);
+    assert!(tooltip_shown(cx));
+    click(cx, 10.0, 70.0);
+    assert!(!tooltip_shown(cx));
+    hover(cx, 12.0, 72.0);
+    assert!(!tooltip_shown(cx));
+    hover(cx, 280.0, 280.0);
+    hover(cx, 10.0, 70.0);
+    assert!(tooltip_shown(cx));
+}
+
+#[gpui::test]
+fn controlled_tooltip_shows_what_open_says(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(true));
+    let cx = mount_in_root(cx, {
+        let open = open.clone();
+        move || {
+            div()
+                .pt(px(60.0))
+                .child(
+                    Tooltip::new("hint", "Explained")
+                        .open(open.get())
+                        .text("Term"),
+                )
+                .into_any_element()
+        }
+    });
+    assert!(tooltip_shown(cx), "at once, without the delay");
+    open.set(false);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.executor().advance_clock(Duration::from_millis(150));
+    assert!(!tooltip_shown(cx));
+}
+
+#[gpui::test]
+fn button_tooltip_shows_on_hover(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .pt(px(60.0))
+            .child(Button::new("save", "Save").tooltip("Saves a copy"))
+            .into_any_element()
+    });
+    assert!(!tooltip_shown(cx));
+    hover(cx, 10.0, 70.0);
+    cx.executor().advance_clock(Duration::from_millis(250));
+    assert!(tooltip_shown(cx));
+}
+
+#[gpui::test]
+fn progress_bar_mark_shows_its_label_on_keyboard_focus(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .pt(px(60.0))
+            .w(px(300.0))
+            .child(
+                ProgressBar::new("upload", "Upload")
+                    .value(30.0)
+                    .mark(ProgressBarMark::new(80.0, "Goal")),
+            )
+            .into_any_element()
+    });
+    cx.update(|window, _| window.activate_window());
+    assert!(!tooltip_shown(cx));
+    press(cx, "tab");
+    cx.executor().advance_clock(Duration::from_millis(250));
+    assert!(tooltip_shown(cx));
+}
+
+#[gpui::test]
+fn disabled_segmented_control_explains_itself_on_hover(cx: &mut TestAppContext) {
+    let disabled = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let disabled = disabled.clone();
+        move || {
+            div()
+                .pt(px(60.0))
+                .child(
+                    SegmentedControl::new("view", "View")
+                        .value("day")
+                        .item(SegmentedControlItem::new("day", "Day"))
+                        .item(SegmentedControlItem::new("week", "Week"))
+                        .disabled(disabled.get())
+                        .disabled_message("Locked while saving"),
+                )
+                .into_any_element()
+        }
+    });
+    hover(cx, 20.0, 75.0);
+    cx.executor().advance_clock(Duration::from_millis(250));
+    assert!(!tooltip_shown(cx), "only while disabled");
+
+    disabled.set(true);
+    hover(cx, 280.0, 280.0);
+    hover(cx, 20.0, 75.0);
+    cx.executor().advance_clock(Duration::from_millis(250));
+    assert!(tooltip_shown(cx));
+}
+
+/// The center of the first icon painted in `color`.
+fn icon_center(cx: &mut VisualTestContext, color: impl Fn(&Tokens) -> Color) -> (f32, f32) {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let paint = gpui::Background::from(color(cx.tokens()).hsla());
+        let scale = window.scale_factor();
+        let b = window
+            .rendered_scene()
+            .paths
+            .iter()
+            .find_map(|path| {
+                let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
+                path.append_to(&mut paints, &mut curves, &mut tiles);
+                paints
+                    .first()
+                    .filter(|p| p.color == paint)
+                    .map(|p| p.bounds)
+            })
+            .expect("the icon paints");
+        (
+            (b.origin.x.0 + b.size.width.0 / 2.0) / scale,
+            (b.origin.y.0 + b.size.height.0 / 2.0) / scale,
+        )
+    })
+}
+
+#[gpui::test]
+fn label_tooltip_previews_on_hover_and_pins_on_press(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .p(px(60.0))
+            .child(
+                TextInput::new("name", "Name")
+                    .label_tooltip("Shown on your profile")
+                    .width(px(240.0)),
+            )
+            .into_any_element()
+    });
+    let (x, y) = icon_center(cx, |t| t.color.icon_secondary);
+    assert!(!tooltip_shown(cx));
+    hover(cx, x, y);
+    cx.executor().advance_clock(Duration::from_millis(250));
+    assert!(tooltip_shown(cx), "a hover previews it");
+    hover(cx, 290.0, 290.0);
+    cx.executor().advance_clock(Duration::from_millis(150));
+    assert!(!tooltip_shown(cx), "a preview ends with the hover");
+
+    // A press pins it past the hover; a second press closes it.
+    hover(cx, x, y);
+    click(cx, x, y);
+    hover(cx, 290.0, 290.0);
+    cx.executor().advance_clock(Duration::from_millis(150));
+    assert!(tooltip_shown(cx), "pinned");
+    hover(cx, x, y);
+    click(cx, x, y);
+    assert!(!tooltip_shown(cx), "a second press closes it");
+
+    // Escape and a press outside end the pin too.
+    hover(cx, 290.0, 290.0);
+    hover(cx, x, y);
+    click(cx, x, y);
+    assert!(tooltip_shown(cx));
+    press(cx, "escape");
+    assert!(!tooltip_shown(cx), "Escape closes it");
+    click(cx, x, y);
+    assert!(tooltip_shown(cx));
+    hover(cx, 290.0, 290.0);
+    click(cx, 290.0, 290.0);
+    cx.executor().advance_clock(Duration::from_millis(150));
+    assert!(!tooltip_shown(cx), "a press outside closes it");
+
+    // So does focus leaving.
+    hover(cx, x, y);
+    click(cx, x, y);
+    hover(cx, 290.0, 290.0);
+    assert!(tooltip_shown(cx));
+    press(cx, "tab");
+    cx.executor().advance_clock(Duration::from_millis(150));
+    assert!(!tooltip_shown(cx), "focus leaving closes it");
 }
 
 #[gpui::test]
@@ -1006,7 +1889,13 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
                     .value_label(true)
                     .variant(ProgressBarVariant::Warning),
             )
-            .child(ProgressBar::new("q", "Canceled").value(30.0).disabled(true))
+            .child(
+                ProgressBar::new("q", "Canceled")
+                    .value(30.0)
+                    .disabled(true)
+                    .mark(ProgressBarMark::new(20.0, "Goal"))
+                    .mark(ProgressBarMark::new(60.0, "Stretch")),
+            )
             .child(
                 SegmentedControl::new("v", "View")
                     .value("a")
@@ -1084,4 +1973,186 @@ fn every_component_renders_in_every_theme(cx: &mut TestAppContext) {
             });
         }
     }
+}
+
+/// The bounds of the first path painted in `color`, if any, in pixels.
+fn path_bounds(
+    cx: &mut VisualTestContext,
+    color: impl Fn(&Tokens) -> Color,
+) -> Option<(f32, f32, f32, f32)> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let paint = gpui::Background::from(color(cx.tokens()).hsla());
+        let scale = window.scale_factor();
+        window.rendered_scene().paths.iter().find_map(|path| {
+            let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
+            path.append_to(&mut paints, &mut curves, &mut tiles);
+            paints.first().filter(|p| p.color == paint).map(|p| {
+                let b = p.bounds;
+                (
+                    b.origin.x.0 / scale,
+                    b.origin.y.0 / scale,
+                    b.size.width.0 / scale,
+                    b.size.height.0 / scale,
+                )
+            })
+        })
+    })
+}
+
+fn same_place(a: (f32, f32, f32, f32), b: (f32, f32, f32, f32)) -> bool {
+    [(a.0, b.0), (a.1, b.1), (a.2, b.2), (a.3, b.3)]
+        .iter()
+        .all(|(x, y)| (x - y).abs() < 0.05)
+}
+
+#[gpui::test]
+fn spinner_turns_and_slows_under_reduced_motion(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        Spinner::new("busy")
+            .size(SpinnerSize::Xl)
+            .into_any_element()
+    });
+    let arc =
+        |cx: &mut VisualTestContext| path_bounds(cx, |t| t.color.accent).expect("the arc paints");
+    let turn = cx.update(|_, cx| cx.tokens().motion.duration.slow_min);
+
+    let start = arc(cx);
+    cx.executor().advance_clock(turn / 4);
+    let quarter = arc(cx);
+    assert!(!same_place(start, quarter), "{start:?} {quarter:?}");
+    cx.executor().advance_clock(turn * 3 / 4);
+    assert!(same_place(start, arc(cx)), "a whole turn comes back");
+
+    // Under reduced motion a turn takes three seconds.
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    let start = arc(cx);
+    cx.executor().advance_clock(turn);
+    assert!(!same_place(start, arc(cx)), "it still turns");
+    cx.executor().advance_clock(Duration::from_secs(3) - turn);
+    assert!(same_place(start, arc(cx)), "one turn in three seconds");
+}
+
+#[gpui::test]
+fn clear_button_empties_the_field_and_keeps_focus(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("Ada")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(
+        cx,
+        text_input(&value, &reported, true, |input| {
+            input.clear_button(true).loading(true)
+        }),
+    );
+    let cross = |cx: &mut VisualTestContext| path_bounds(cx, |t| t.color.icon_secondary);
+    // The spinner shows while loading.
+    assert!(path_bounds(cx, |t| t.color.accent).is_some());
+
+    let (x, y, w, h) = cross(cx).expect("the clear button shows with text");
+    click(cx, x + w / 2.0, y + h / 2.0);
+    assert_eq!(*reported.borrow(), [""]);
+    assert_eq!(&*value.borrow(), "");
+    assert!(cross(cx).is_none(), "no clear button on an empty field");
+
+    // Focus is back in the field.
+    cx.simulate_input("G");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(&*value.borrow(), "G");
+}
+
+#[gpui::test]
+fn disabled_and_read_only_fields_have_no_clear_button(cx: &mut TestAppContext) {
+    for read_only in [false, true] {
+        let value = Rc::new(RefCell::new(SharedString::from("Ada")));
+        let reported = Rc::new(RefCell::new(Vec::new()));
+        let cx = mount_in_root(
+            cx,
+            text_input(&value, &reported, true, move |input| {
+                input
+                    .clear_button(true)
+                    .disabled(!read_only)
+                    .read_only(read_only)
+            }),
+        );
+        assert!(
+            path_bounds(cx, |t| t.color.icon_secondary).is_none(),
+            "read only: {read_only}"
+        );
+    }
+}
+
+/// The bordered boxes, top to bottom, as (x, y, width, height) in logical
+/// pixels: the fields' frames.
+fn field_frames(cx: &mut VisualTestContext) -> Vec<(f32, f32, f32, f32)> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let mut frames: Vec<_> = window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter(|q| q.border_widths.top.0 > 0.0)
+            .map(|q| {
+                let b = q.bounds;
+                (
+                    b.origin.x.0 / scale,
+                    b.origin.y.0 / scale,
+                    b.size.width.0 / scale,
+                    b.size.height.0 / scale,
+                )
+            })
+            .collect();
+        frames.sort_by(|a, b| a.1.total_cmp(&b.1));
+        // A border paints as several tiles over the same box.
+        frames.dedup();
+        frames
+    })
+}
+
+/// Drag a text area's grip, inside its frame's bottom-right corner, by `dy`.
+fn drag_grip(cx: &mut VisualTestContext, (x, y, w, h): (f32, f32, f32, f32), dy: f32) {
+    let left = gpui::MouseButton::Left;
+    let start = point(px(x + w - 6.0), px(y + h - 6.0));
+    cx.simulate_mouse_down(start, left, Modifiers::default());
+    cx.simulate_mouse_move(
+        start + point(px(0.0), px(dy / 2.0)),
+        left,
+        Modifiers::default(),
+    );
+    cx.simulate_mouse_move(start + point(px(0.0), px(dy)), left, Modifiers::default());
+    cx.simulate_mouse_up(start + point(px(0.0), px(dy)), left, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+#[gpui::test]
+fn text_area_grip_drags_only_its_own_height_down_to_one_row(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .flex()
+            .flex_col()
+            .child(TextArea::new("notes", "Notes").rows(2))
+            .child(TextArea::new("bio", "Bio").rows(2))
+            .into_any_element()
+    });
+    let before = field_frames(cx);
+    assert_eq!(before.len(), 2, "{before:?}");
+    let line = cx.update(|_, cx| cx.tokens().text.body.line_height());
+
+    drag_grip(cx, before[1], 30.0);
+    let taller = field_frames(cx);
+    assert!(
+        (taller[1].3 - (before[1].3 + 30.0)).abs() < 0.5,
+        "{taller:?} from {before:?}"
+    );
+    assert_eq!(taller[0], before[0], "the other field keeps its height");
+
+    // Dragged far up, the field keeps a single row.
+    drag_grip(cx, taller[1], -200.0);
+    let shortest = field_frames(cx);
+    assert!(
+        (shortest[1].3 - (before[1].3 - line)).abs() < 0.5,
+        "{shortest:?}: one row less than two rows ({before:?})"
+    );
+    // The height survives a re-render.
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(field_frames(cx), shortest);
 }

@@ -2,6 +2,7 @@
   "component": "TextArea",
   "cases": [
     {"name": "default", "props": {"label": "Bio", "value": "Mathematician and writer.", "width": 320}},
+    {"name": "label-tooltip", "props": {"label": "Bio", "value": "Mathematician and writer.", "labelTooltip": "Shown on your profile", "width": 320}},
     {"name": "multi-line", "props": {"label": "Address", "value": "12 St James's Square\nLondon\nSW1Y 4JH", "width": 320}},
     {"name": "wrapping", "props": {"label": "Notes", "value": "a loom weaves flowers and leaves; the engine weaves algebraic patterns, wrote ada in her notes.", "width": 320}},
     {"name": "placeholder", "props": {"label": "Bio", "value": "", "placeholder": "Tell us about yourself", "width": 320}},
@@ -28,6 +29,9 @@
     {"name": "hover", "state": "hover", "props": {"label": "Bio", "value": "Ada", "isLabelHidden": true, "width": 320}},
     {"name": "hover-error", "state": "hover", "props": {"label": "Bio", "value": "Ada", "isLabelHidden": true, "status": {"type": "error"}, "width": 320}},
     {"name": "focus", "state": "focus", "props": {"label": "Bio", "value": "", "placeholder": "Tell us about yourself", "width": 320}},
-    {"name": "focus-error", "state": "focus", "props": {"label": "Bio", "value": "", "placeholder": "Tell us about yourself", "status": {"type": "error", "message": "Required."}, "width": 320}}
+    {"name": "focus-error", "state": "focus", "props": {"label": "Bio", "value": "", "placeholder": "Tell us about yourself", "status": {"type": "error", "message": "Required."}, "width": 320}},
+    {"name": "start-icon", "props": {"label": "Note", "value": "Pinned above the fold.\nThen more.", "startIcon": {"component": "Spinner", "props": {"size": "sm", "shade": "subtle"}}, "width": 320}},
+    {"name": "loading", "props": {"label": "Bio", "value": "Mathematician and writer.\nSecond line.", "isLoading": true, "width": 320}},
+    {"name": "loading-warning", "props": {"label": "Bio", "value": "Mathematician and writer.\nSecond line.", "isLoading": true, "status": {"type": "warning", "message": "Say a little more."}, "width": 320}}
   ]
 }

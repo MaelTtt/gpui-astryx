@@ -12,6 +12,14 @@
     {"name": "neutral", "width": 240, "props": {"label": "Indexing", "value": 50, "variant": "neutral"}},
     {"name": "disabled", "width": 240, "props": {"label": "Canceled", "value": 30, "hasValueLabel": true, "isDisabled": true}},
     {"name": "label-hidden", "width": 240, "props": {"label": "Hidden", "value": 55, "isLabelHidden": true}},
-    {"name": "label-hidden-value", "width": 240, "props": {"label": "Hidden", "value": 55, "isLabelHidden": true, "hasValueLabel": true}}
+    {"name": "label-hidden-value", "width": 240, "props": {"label": "Hidden", "value": 55, "isLabelHidden": true, "hasValueLabel": true}},
+    {"name": "marks", "width": 240, "props": {"label": "Fundraiser", "value": 60, "marks": [{"value": 25, "label": "Seed"}, {"value": 80, "label": "Goal"}]}},
+    {"name": "marks-success", "width": 240, "props": {"label": "Passed", "value": 60, "variant": "success", "marks": [{"value": 25, "label": "Seed"}, {"value": 80, "label": "Goal"}]}},
+    {"name": "marks-warning", "width": 240, "props": {"label": "Quota", "value": 60, "variant": "warning", "marks": [{"value": 25, "label": "Soft"}, {"value": 80, "label": "Hard"}]}},
+    {"name": "marks-error", "width": 240, "props": {"label": "Failed", "value": 60, "variant": "error", "marks": [{"value": 25, "label": "Seed"}, {"value": 80, "label": "Goal"}]}},
+    {"name": "marks-neutral", "width": 240, "props": {"label": "Indexing", "value": 60, "variant": "neutral", "marks": [{"value": 25, "label": "Seed"}, {"value": 80, "label": "Goal"}]}},
+    {"name": "marks-disabled", "width": 240, "props": {"label": "Canceled", "value": 60, "isDisabled": true, "marks": [{"value": 25, "label": "Seed"}, {"value": 80, "label": "Goal"}]}},
+    {"name": "marks-edges", "width": 240, "props": {"label": "Edges", "value": 50, "max": 200, "hasValueLabel": true, "marks": [{"value": 100, "label": "Reached"}, {"value": 300, "label": "Past the end"}, {"value": -10, "label": "Before the start"}]}},
+    {"name": "marks-empty", "width": 240, "props": {"label": "Not started", "value": 0, "marks": [{"value": 0, "label": "Start"}, {"value": 50, "label": "Half"}]}}
   ]
 }

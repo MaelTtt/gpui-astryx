@@ -5,19 +5,21 @@ use std::{any::type_name, rc::Rc, time::Instant};
 
 use astryx_tokens::{Color, TypeStyle};
 use gpui::{
-    AnyElement, App, ElementId, FocusHandle, Font, FontFeatures, FontStyle, FontWeight,
-    InteractiveElement as _, IntoElement, ParentElement as _, Refineable as _, RenderOnce,
-    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, TextRun, Window, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, Bounds, ElementId, FocusHandle, Font, FontFeatures, FontStyle, FontWeight,
+    Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Refineable as _,
+    RenderOnce, ScrollHandle, SharedString, StatefulInteractiveElement as _, StyleRefinement,
+    Styled, TextRun, Window, canvas, div, fill, linear_color_stop, linear_gradient, point,
+    prelude::FluentBuilder as _, px, size,
 };
 
 use super::{
     ElementSize, astryx_values,
     focus::{ControlFocus, hover_group, is_focus_visible},
+    icon::{Glyph, current_color_icon},
 };
 use crate::{
-    AstryxStyled as _,
-    theme::{ActiveTheme as _, ColorExt as _, FontStack},
+    AstryxStyled as _, container,
+    theme::{ActiveTheme as _, ColorExt as _, FontStack, shadows},
 };
 
 type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
@@ -39,6 +41,26 @@ pub enum TabListLayout {
 }
 
 astryx_values!(TabListLayout { Hug => "hug", Fill => "fill" });
+
+/// What a [`TabList`] does with tabs wider than itself, as Astryx's
+/// `overflow`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TabListOverflow {
+    /// The component chooses; today it scrolls, as in Astryx.
+    #[default]
+    Auto,
+    /// The tabs scroll sideways, fading out under the edges they overflow,
+    /// with a button over each such edge that scrolls a page toward it.
+    Scroll,
+    /// No overflow handling: the tabs keep their widths and spill out.
+    Visible,
+}
+
+astryx_values!(TabListOverflow { Auto => "auto", Scroll => "scroll", Visible => "visible" });
+
+/// How far a scroll button moves the strip: this much of its width, Astryx's
+/// `SCROLL_PAGE_RATIO`.
+const SCROLL_PAGE: f32 = 0.8;
 
 /// One tab of a [`TabList`]: a value, its label, and optional icons and
 /// trailing content.
@@ -131,6 +153,7 @@ pub struct TabList {
     size: ElementSize,
     layout: TabListLayout,
     divider: bool,
+    overflow: TabListOverflow,
     on_change: Option<ChangeHandler>,
     style: StyleRefinement,
 }
@@ -145,6 +168,7 @@ impl TabList {
             size: ElementSize::default(),
             layout: TabListLayout::default(),
             divider: false,
+            overflow: TabListOverflow::default(),
             on_change: None,
             style: StyleRefinement::default(),
         }
@@ -197,6 +221,15 @@ impl TabList {
         self
     }
 
+    /// What to do with tabs wider than the list; they scroll by default.
+    /// A scrolling list keeps the selected tab, and a focused one, clear
+    /// of the edge fades.
+    #[must_use]
+    pub fn overflow(mut self, overflow: TabListOverflow) -> Self {
+        self.overflow = overflow;
+        self
+    }
+
     /// Called with the value of the tab picked, by reference so
     /// `cx.listener` fits. As in Astryx, picking the selected tab calls it
     /// too.
@@ -213,6 +246,175 @@ impl TabList {
 impl Styled for TabList {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
+    }
+}
+
+/// What a scrolling list keeps across frames.
+#[derive(Default)]
+struct Strip {
+    handle: ScrollHandle,
+    glide: Option<Glide>,
+    /// The selection, strip width and selected tab's place the selected
+    /// tab was last shown for: a new theme's font moves the tab, not the
+    /// strip.
+    revealed: Option<(Option<SharedString>, Pixels, Option<Bounds<Pixels>>)>,
+    /// The tab that held focus last frame.
+    focused: Option<usize>,
+}
+
+/// A scroll button's move, from one scroll position to another.
+struct Glide {
+    from: Pixels,
+    to: Pixels,
+    started: Instant,
+}
+
+impl Strip {
+    /// Moves the strip for this frame: the glide in progress, then the tab
+    /// to show after a focus move, a new selection, a new width or a
+    /// selected tab that moved within the strip. Returns
+    /// the edges the tabs overflow, and whether the strip has settled.
+    #[allow(clippy::too_many_arguments)]
+    fn step(
+        &mut self,
+        now: Instant,
+        (glide, ease): (f32, impl Fn(f32) -> f32),
+        value: &Option<SharedString>,
+        selected: Option<usize>,
+        focused: Option<usize>,
+        inset: Pixels,
+        count: usize,
+    ) -> ((bool, bool), bool) {
+        let mut settled = true;
+        if let Some(g) = &self.glide {
+            let p = if glide > 0.0 {
+                ((now - g.started).as_secs_f32() / glide).min(1.0)
+            } else {
+                1.0
+            };
+            let x = g.from + (g.to - g.from) * ease(p);
+            self.handle.set_offset(point(-x, self.handle.offset().y));
+            if p >= 1.0 {
+                self.glide = None;
+            } else {
+                settled = false;
+            }
+        }
+        // Measured from the last frame, which a new strip has not had.
+        let width = self.handle.bounds().size.width;
+        if self.handle.children_count() != count || (count > 0 && width <= px(0.0)) {
+            return (overflow_edges(&self.handle), false);
+        }
+        if focused != self.focused {
+            self.focused = focused;
+            if let Some(ix) = focused {
+                self.show(ix, inset);
+            }
+        }
+        // Relative to the strip, so scrolling the page around it is no move.
+        let origin = self.handle.bounds().origin;
+        let shown = (
+            value.clone(),
+            width,
+            selected
+                .and_then(|ix| self.handle.bounds_for_item(ix))
+                .map(|tab| Bounds::new(tab.origin - origin, tab.size)),
+        );
+        if self.revealed.as_ref() != Some(&shown) {
+            self.revealed = Some(shown);
+            if let Some(ix) = selected {
+                self.show(ix, inset);
+            }
+        }
+        (overflow_edges(&self.handle), settled)
+    }
+
+    /// Scrolls at once so the `ix`th tab shows `inset` clear of the strip's
+    /// edges, as Astryx's `revealStop`; a tab too wide for that shows its
+    /// start.
+    fn show(&mut self, ix: usize, inset: Pixels) {
+        let h = &self.handle;
+        let (strip, offset) = (h.bounds(), h.offset());
+        let Some(tab) = h.bounds_for_item(ix) else {
+            return;
+        };
+        let past_end = tab.right() + offset.x - (strip.right() - inset);
+        let past_start = tab.left() + offset.x - (strip.left() + inset);
+        let delta = if tab.size.width > strip.size.width - inset * 2.0 {
+            past_start
+        } else if past_end > px(0.0) {
+            past_end
+        } else if past_start < px(0.0) {
+            past_start
+        } else {
+            return;
+        };
+        let x = (offset.x - delta).clamp(-h.max_offset().x, px(0.0));
+        h.set_offset(point(x, offset.y));
+        self.glide = None;
+    }
+
+    /// Moves a page toward the end or the start: gliding over `Glide`'s
+    /// duration, or at once under reduced motion, as CSS `scroll-behavior`.
+    fn page(&mut self, toward_end: bool, now: Instant, at_once: bool) {
+        let h = &self.handle;
+        let at = -h.offset().x;
+        // A press during a glide pages on from where the glide is going.
+        let from = self.glide.as_ref().map_or(at, |g| g.to);
+        let step = h.bounds().size.width * SCROLL_PAGE;
+        let to =
+            if toward_end { from + step } else { from - step }.clamp(px(0.0), h.max_offset().x);
+        if at_once {
+            h.set_offset(point(-to, h.offset().y));
+            self.glide = None;
+        } else {
+            self.glide = Some(Glide {
+                from: at,
+                to,
+                started: now,
+            });
+        }
+    }
+}
+
+/// Whether tabs lie past the strip's start and past its end.
+fn overflow_edges(h: &ScrollHandle) -> (bool, bool) {
+    let at = -h.offset().x;
+    (at > px(0.5), at < h.max_offset().x - px(0.5))
+}
+
+/// Astryx masks the strip's overflowing edges from transparent at its own
+/// edge to opaque `fade` further in. GPUI cannot mask, but over one color
+/// the same pixels come from painting that color on top, opaque at the
+/// edge and clear `fade` in; the `bleed` past the edge is covered whole.
+/// Each edge is one gradient quad: a gradient holds its first and last
+/// colors outside its stops, which covers the bleed.
+fn paint_fades(
+    bounds: Bounds<Pixels>,
+    (start, end): (bool, bool),
+    (bleed, fade): (f32, f32),
+    surface: Hsla,
+    window: &mut Window,
+) {
+    let clear = Hsla { a: 0.0, ..surface };
+    let width = bleed + fade;
+    let solid = bleed / width;
+    let band = |x: Pixels| Bounds::new(point(x, bounds.top()), size(px(width), bounds.size.height));
+    if start {
+        let ramp = linear_gradient(
+            90.0,
+            linear_color_stop(surface, solid),
+            linear_color_stop(clear, 1.0),
+        );
+        window.paint_quad(fill(band(bounds.left()), ramp));
+    }
+    if end {
+        let ramp = linear_gradient(
+            90.0,
+            linear_color_stop(clear, 0.0),
+            linear_color_stop(surface, 1.0 - solid),
+        );
+        window.paint_quad(fill(band(bounds.right() - px(width)), ramp));
     }
 }
 
@@ -287,11 +489,71 @@ impl RenderOnce for TabList {
 
         let count = self.tabs.len();
         let fill = self.layout == TabListLayout::Fill;
+        let ids: Vec<ElementId> = self
+            .tabs
+            .iter()
+            .map(|tab| ElementId::Name(format!("{}-{}", self.id, tab.value).into()))
+            .collect();
+        let handles: Vec<FocusHandle> = ids
+            .iter()
+            .map(|id| tab_focus(&self.id, id, window, cx))
+            .collect();
+        let rings: Vec<bool> = self
+            .tabs
+            .iter()
+            .zip(&handles)
+            .map(|(tab, handle)| !tab.disabled && is_focus_visible(handle, window))
+            .collect();
+
+        // A scrolling strip clips at its own box, on both axes, which would
+        // cut the focus ring and the indicator under the tabs: the strip
+        // pads out by their reach and takes it straight back with a
+        // negative margin (Astryx's `--_tab-strip-bleed`). The ring's
+        // share is taken only while a ring shows; the indicator's always.
+        let scrolls = self.overflow != TabListOverflow::Visible;
+        let bleed = if scrolls && rings.contains(&true) {
+            t.focus.outline_width + t.focus.outline_offset
+        } else {
+            0.0
+        };
+        let bleed_bottom = bleed.max(drop);
+        let fade_width = t.space.s8;
+        let strip = scrolls.then(|| {
+            let id = ElementId::Name(format!("{}-strip", self.id).into());
+            window.use_keyed_state(id, cx, |_, _| Strip::default())
+        });
+        let edges = match &strip {
+            Some(strip) => {
+                let selected = self
+                    .tabs
+                    .iter()
+                    .position(|tab| self.value.as_ref() == Some(&tab.value));
+                let focused = handles.iter().position(|handle| handle.is_focused(window));
+                // CSS leaves a smooth scroll's length to the browser; the
+                // theme's medium duration stands in for it.
+                let glide = (t.motion.duration.medium.as_secs_f32(), |p| ease.ease(p));
+                let inset = px(bleed + fade_width);
+                let (edges, settled) = strip.update(cx, |strip, _| {
+                    strip.step(now, glide, &value, selected, focused, inset, count)
+                });
+                if !settled {
+                    window.request_animation_frame();
+                }
+                edges
+            }
+            None => (false, false),
+        };
+        let handle = strip.as_ref().map(|strip| strip.read(cx).handle.clone());
+        let surface = container::surface(cx).unwrap_or(c.background_body.hsla());
+        let icons = &cx.theme().astryx().icons;
+
         let tabs: Vec<AnyElement> = self
             .tabs
             .into_iter()
+            .zip(ids)
+            .zip(handles.into_iter().zip(rings))
             .enumerate()
-            .map(|(i, tab)| {
+            .map(|(i, ((tab, id), (handle, ring)))| {
                 let is_selected = self.value.as_ref() == Some(&tab.value);
                 // How selected the tab looks, 0 to 1, while the fade runs.
                 let shown = match &fading {
@@ -299,10 +561,8 @@ impl RenderOnce for TabList {
                     Some((Some(previous), p)) if *previous == tab.value => 1.0 - p,
                     _ => f32::from(u8::from(is_selected)),
                 };
-                let id = ElementId::Name(format!("{}-{}", self.id, tab.value).into());
-                let handle = tab_focus(&self.id, &id, window, cx);
                 let focus = ControlFocus {
-                    visible: !tab.disabled && is_focus_visible(&handle, window),
+                    visible: ring,
                     handle,
                 };
                 let weight = if is_selected {
@@ -433,8 +693,93 @@ impl RenderOnce for TabList {
                     .flex_grow(1.0)
                     .flex_shrink(1.0)
                     .min_w_0()
+                    .when_some(handle.clone(), |this, handle| {
+                        this.overflow_x_scroll()
+                            .track_scroll(&handle)
+                            .px(px(bleed))
+                            .mx(px(-bleed))
+                            .pt(px(bleed))
+                            .mt(px(-bleed))
+                            .pb(px(bleed_bottom))
+                            .mb(px(-bleed_bottom))
+                    })
                     .children(tabs),
             )
+            .when_some(handle.zip(strip), |this, (handle, strip)| {
+                // Over the tabs and their indicator; with a divider, not
+                // over the border, which Astryx draws outside the strip.
+                let bottom = if self.divider {
+                    t.size.border_width
+                } else {
+                    -INDICATOR_DROP
+                };
+                let button = |toward_end: bool| {
+                    let glyph = if toward_end {
+                        Glyph::ChevronRight
+                    } else {
+                        Glyph::ChevronLeft
+                    };
+                    let strip = strip.clone();
+                    let (rest, hover) = (c.text_secondary.hsla(), c.text_primary.hsla());
+                    div()
+                        .id(if toward_end {
+                            "scroll-end"
+                        } else {
+                            "scroll-start"
+                        })
+                        .occlude()
+                        .absolute()
+                        .top_0()
+                        .map(|this| {
+                            if toward_end {
+                                this.right_0()
+                            } else {
+                                this.left_0()
+                            }
+                        })
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(element))
+                        .rounded(px(t.radius.full))
+                        // Opaque, over the tabs it scrolls.
+                        .bg(c.background_popover.hsla())
+                        .shadow(shadows(t.shadow.low))
+                        .text_color(rest)
+                        .hover(move |s| s.text_color(hover))
+                        .cursor_pointer()
+                        .child(current_color_icon(glyph.of(icons), 16.0, 0.0))
+                        .on_click(move |_, _, cx| {
+                            let now = cx.background_executor().now();
+                            let at_once = cx.reduce_motion();
+                            strip.update(cx, |strip, cx| {
+                                strip.page(toward_end, now, at_once);
+                                cx.notify();
+                            });
+                        })
+                };
+                this.child(
+                    canvas(
+                        |_, _, _| {},
+                        move |bounds, _, window, _| {
+                            // The edges are measured again now that the strip is
+                            // laid out; buttons drawn for other edges are redrawn.
+                            let now = overflow_edges(&handle);
+                            if now != edges {
+                                window.refresh();
+                            }
+                            paint_fades(bounds, now, (bleed, fade_width), surface, window);
+                        },
+                    )
+                    .absolute()
+                    .top_0()
+                    .bottom(px(bottom))
+                    .left(px(-bleed))
+                    .right(px(-bleed)),
+                )
+                .when(edges.0, |this| this.child(button(false)))
+                .when(edges.1, |this| this.child(button(true)))
+            })
             .map(|mut this| {
                 this.style().refine(&style);
                 this
@@ -522,6 +867,7 @@ mod tests {
             .size(ElementSize::Lg)
             .layout(TabListLayout::Fill)
             .divider(true)
+            .overflow(TabListOverflow::Scroll)
             .on_change(|_, _, _| {});
         assert_eq!(list.label.as_ref(), "Sections");
         assert_eq!(list.value.as_deref(), Some("b"));
@@ -532,6 +878,8 @@ mod tests {
         assert_eq!(list.size, ElementSize::Lg);
         assert_eq!(list.layout, TabListLayout::Fill);
         assert!(list.divider);
+        assert_eq!(list.overflow, TabListOverflow::Scroll);
+        assert_eq!(TabList::new("x").overflow, TabListOverflow::Auto);
         assert!(list.on_change.is_some());
     }
 }

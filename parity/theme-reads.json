@@ -159,10 +159,9 @@
       ]
     },
     "progress-bar-mark": {
-      "reads": [],
-      "unread": {
-        "background-color": "ProgressBar's marks are not ported yet (README, Known gaps)"
-      }
+      "reads": [
+        "background-color"
+      ]
     },
     "progress-bar-track": {
       "reads": [
@@ -193,6 +192,9 @@
         "box-shadow",
         "height"
       ]
+    },
+    "spinner": {
+      "reads": []
     },
     "switch": {
       "reads": [
@@ -268,6 +270,9 @@
       "unread": {
         "padding-block": "a one-line field's height is fixed by its size and its line is centered (Astryx Field/inputStyles.stylex.ts), so block padding moves nothing"
       }
+    },
+    "tooltip": {
+      "reads": []
     }
   }
 }

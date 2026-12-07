@@ -277,6 +277,10 @@ pub(crate) fn render(
             for (k, &i) in overlays.iter().enumerate() {
                 // Left drawn alone, open, for the capture.
                 let fonts = overlay_page.record_fonts(&mut cx, &text_system, k, 2)?;
+                // Past its entrance: the web side turns animations off, so it
+                // captures where the entrance ends.
+                cx.advance_clock(std::time::Duration::from_secs(1));
+                overlay_page.frame(&mut cx)?;
                 let paint = capture(&mut cx, overlay_page, k, i, &file.cases[i], fonts, &dir)?;
                 paints[position(i)] = Some(paint);
             }
@@ -758,6 +762,25 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
 }
 /// What the scene paints for the case at `case`. An overlay case is alone
 /// on its page, so all the page paints but its background is the case's.
+/// A gradient from one color to the same color, clear: a tab strip's edge
+/// fade, which Astryx web draws as a mask on the strip and so as no box.
+/// The screenshots still compare it.
+fn is_edge_fade(background: &gpui_astryx::Background) -> bool {
+    let Ok(value) = serde_json::to_value(background) else {
+        return false;
+    };
+    let stop = |i: usize| {
+        let c = value.get("colors")?.get(i)?.get("color")?.clone();
+        serde_json::from_value::<gpui_astryx::Hsla>(c)
+            .ok()
+            .map(Rgba::from)
+    };
+    value.get("tag").and_then(|t| t.as_str()) == Some("LinearGradient")
+        && stop(0).zip(stop(1)).is_some_and(|(a, b)| {
+            [a.r, a.g, a.b] == [b.r, b.g, b.b] && (a.a == 0.0) != (b.a == 0.0)
+        })
+}
+
 fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
     let scale = window.scale_factor();
     let scene = window.rendered_scene();
@@ -787,6 +810,15 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
             && y >= -MARGIN - 0.01
             && x + w <= cw + MARGIN + 0.01
             && y + h <= ch + MARGIN + 0.01
+    };
+    // Ink the screenshot's edge cuts (a label overflowing its case) still
+    // shows there.
+    let reaches = |b: &Bounds<ScaledPixels>| {
+        if overlay {
+            return *b != page;
+        }
+        let [x, y, w, h] = rect(b);
+        x < cw + MARGIN && y < ch + MARGIN && x + w > -MARGIN && y + h > -MARGIN
     };
     let shown =
         |b: &Bounds<ScaledPixels>, mask: &ContentMask<ScaledPixels>| b.intersects(&mask.bounds);
@@ -828,7 +860,10 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
         .map(|(b, mask)| b.intersect(&mask))
         .collect();
     for (n, quad) in &logical_quads(&scene.quads, &sprites) {
-        if !within(&quad.bounds) || !shown(&quad.bounds, &quad.content_mask) {
+        if !within(&quad.bounds)
+            || !shown(&quad.bounds, &quad.content_mask)
+            || is_edge_fade(&quad.background)
+        {
             continue;
         }
         let (background, gradient) = match quad.background.as_solid() {
@@ -900,7 +935,7 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
                    c: Option<String>,
                    what: String,
                    glyph: bool| {
-        if within(bounds)
+        if reaches(bounds)
             && shown(bounds, mask)
             && let Some(color) = c
         {
@@ -910,6 +945,7 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
                 what,
                 text: None,
                 glyph,
+                covered: false,
             });
         }
     };
@@ -943,7 +979,13 @@ fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
     for (n, path) in scene.paths.iter().enumerate() {
         let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
         path.append_to(&mut paints, &mut curves, &mut tiles);
-        if let Some(p) = paints.first() {
+        // A text area's resize grip is browser chrome on the web side,
+        // painted outside the DOM; the screenshots still compare it.
+        let grip = paints
+            .first()
+            .and_then(|p| p.color.as_solid())
+            .is_some_and(gpui_astryx::components::is_grip_ink);
+        if let Some(p) = paints.first().filter(|_| !grip) {
             ink(
                 &p.bounds,
                 &p.content_mask,

@@ -12,6 +12,11 @@ use crate::cases;
 const UNDOCUMENTED: &[(&str, &str, &str)] = &[
     (
         "Banner",
+        "role",
+        "Banner.tsx reads it from the HTML props it passes on: `role=\"alert\"` moves the alert role to the message",
+    ),
+    (
+        "Banner",
         "style",
         "a case widens the banner as a page would; Astryx passes it to the frame",
     ),

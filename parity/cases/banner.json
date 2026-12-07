@@ -2,6 +2,7 @@
   "component": "Banner",
   "cases": [
     {"name": "info", "props": {"style": {"width": 480}, "status": "info", "title": "New version available"}},
+    {"name": "alert", "props": {"style": {"width": 480}, "status": "error", "role": "alert", "title": "Payment failed", "description": "Update your card to keep your plan.", "isDismissable": true}},
     {"name": "warning", "props": {"style": {"width": 480}, "status": "warning", "title": "Storage almost full", "description": "You have used 90% of your storage."}},
     {"name": "error", "props": {"style": {"width": 480}, "status": "error", "title": "Something went wrong", "description": "Please try again later."}},
     {"name": "success", "props": {"style": {"width": 480}, "status": "success", "title": "Changes saved", "description": "Your profile is up to date."}},

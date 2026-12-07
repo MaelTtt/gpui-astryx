@@ -14,9 +14,10 @@ use gpui_astryx::{
     Button, ButtonVariant, Card, CardVariant, Checkbox, ControlSize, Divider, DividerVariant,
     ElementId, ElementSize, Elevation, Heading, InputStatus, InputStatusType, IntoElement as _,
     ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem, ListStyle, ParentElement as _, Popover,
-    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Styled as _, Switch, Tab,
-    TabList, TabListLayout, Text, TextArea, TextColor, TextInput, TextRole,
+    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarMark, ProgressBarVariant,
+    RadioList, RadioListItem, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    Spinner, SpinnerShade, SpinnerSize, Styled as _, Switch, Tab, TabList, TabListLayout,
+    TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip, TooltipPlacement,
     prelude::FluentBuilder as _, px,
 };
 
@@ -55,6 +56,8 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TextInputProps>("TextInput", false, text_input),
     mapping::<TextAreaProps>("TextArea", false, text_area),
     mapping::<PopoverProps>("Popover", true, popover),
+    mapping::<TooltipProps>("Tooltip", true, tooltip),
+    mapping::<SpinnerProps>("Spinner", false, spinner),
 ];
 
 const fn mapping<T: DeserializeOwned>(
@@ -194,6 +197,10 @@ struct ButtonProps {
     elevation: Astryx<Elevation>,
     #[serde(default)]
     is_disabled: bool,
+    tooltip: Option<String>,
+    #[serde(default)]
+    is_icon_only: bool,
+    icon: Option<ElementProp>,
 }
 
 fn button(
@@ -208,11 +215,20 @@ fn button(
 /// edge compensation of a ghost button).
 fn typed_button(props: &Map<String, Value>, id: ElementId) -> Result<Button, String> {
     let p: ButtonProps = parse(props)?;
+    // GPUI draws a button's children after its label, Astryx its icon
+    // before; with no label drawn the two agree.
+    if p.icon.is_some() && !p.is_icon_only {
+        return Err("an icon is mapped only on an icon-only button".into());
+    }
+    let icon = p.icon.map(|e| e.build(&id, "icon")).transpose()?;
     Ok(Button::new(id, p.label)
+        .icon_only(p.is_icon_only)
+        .children(icon)
         .variant(p.variant.0)
         .size(p.size.0)
         .elevation(p.elevation.0)
-        .disabled(p.is_disabled))
+        .disabled(p.is_disabled)
+        .when_some(p.tooltip, Button::tooltip))
 }
 
 #[derive(Deserialize)]
@@ -245,6 +261,32 @@ fn kbd(
 ) -> Result<AnyElement, String> {
     let p: KbdProps = parse(props)?;
     Ok(Kbd::new(p.keys).into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SpinnerProps {
+    #[serde(default)]
+    size: Astryx<SpinnerSize>,
+    #[serde(default)]
+    shade: Astryx<SpinnerShade>,
+    label: Option<String>,
+    #[serde(rename = "aria-label")]
+    aria_label: Option<String>,
+}
+
+fn spinner(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SpinnerProps = parse(props)?;
+    Ok(Spinner::new(id)
+        .size(p.size.0)
+        .shade(p.shade.0)
+        .when_some(p.label, Spinner::label)
+        .when_some(p.aria_label, Spinner::accessible_label)
+        .into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -407,6 +449,16 @@ struct ProgressBarProps {
     is_disabled: bool,
     #[serde(default)]
     is_label_hidden: bool,
+    #[serde(default)]
+    marks: Vec<ProgressBarMarkProps>,
+}
+
+/// One of a ProgressBar's `marks`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProgressBarMarkProps {
+    value: f32,
+    label: String,
 }
 
 fn progress_bar(
@@ -421,6 +473,11 @@ fn progress_bar(
         .indeterminate(p.is_indeterminate)
         .disabled(p.is_disabled)
         .label_hidden(p.is_label_hidden)
+        .marks(
+            p.marks
+                .into_iter()
+                .map(|mark| ProgressBarMark::new(mark.value, mark.label)),
+        )
         .when_some(p.value, ProgressBar::value)
         .when_some(p.max, ProgressBar::max)
         .into_any_element())
@@ -477,6 +534,12 @@ struct TextInputProps {
     is_required: bool,
     #[serde(default)]
     is_label_hidden: bool,
+    label_tooltip: Option<String>,
+    start_icon: Option<ElementProp>,
+    #[serde(default)]
+    has_clear: bool,
+    #[serde(default)]
+    is_loading: bool,
 }
 
 fn text_input(
@@ -485,8 +548,12 @@ fn text_input(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: TextInputProps = parse(props)?;
+    let start_icon = p.start_icon.map(|e| e.build(&id, "start")).transpose()?;
     Ok(TextInput::new(id, p.label)
         .value(p.value)
+        .clear_button(p.has_clear)
+        .loading(p.is_loading)
+        .when_some(start_icon, TextInput::start_icon)
         .masked(p.kind == InputType::Password)
         .size(p.size.0)
         .disabled(p.is_disabled)
@@ -498,6 +565,7 @@ fn text_input(
         .when_some(p.description, TextInput::description)
         .when_some(p.width, |input, width| input.width(px(width)))
         .when_some(p.status, |input, status| input.status(status.status()))
+        .when_some(p.label_tooltip, TextInput::label_tooltip)
         .into_any_element())
 }
 
@@ -524,6 +592,10 @@ struct TextAreaProps {
     is_required: bool,
     #[serde(default)]
     is_label_hidden: bool,
+    label_tooltip: Option<String>,
+    start_icon: Option<ElementProp>,
+    #[serde(default)]
+    is_loading: bool,
 }
 
 fn text_area(
@@ -532,8 +604,11 @@ fn text_area(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: TextAreaProps = parse(props)?;
+    let start_icon = p.start_icon.map(|e| e.build(&id, "start")).transpose()?;
     Ok(TextArea::new(id, p.label)
         .value(p.value)
+        .loading(p.is_loading)
+        .when_some(start_icon, TextArea::start_icon)
         .size(p.size.0)
         .disabled(p.is_disabled)
         .read_only(p.is_read_only)
@@ -546,6 +621,7 @@ fn text_area(
         .when_some(p.description, TextArea::description)
         .when_some(p.width, |area, width| area.width(px(width)))
         .when_some(p.status, |area, status| area.status(status.status()))
+        .when_some(p.label_tooltip, TextArea::label_tooltip)
         .into_any_element())
 }
 
@@ -619,6 +695,7 @@ struct SegmentedControlProps {
     layout: Astryx<SegmentedControlLayout>,
     #[serde(default)]
     is_disabled: bool,
+    disabled_message: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -642,7 +719,8 @@ fn segmented_control(
         .value(p.value)
         .size(p.size.0)
         .layout(p.layout.0)
-        .disabled(p.is_disabled);
+        .disabled(p.is_disabled)
+        .when_some(p.disabled_message, SegmentedControl::disabled_message);
     for child in children.components()? {
         if child.component != "SegmentedControlItem" {
             return Err(format!(
@@ -674,6 +752,8 @@ struct TabListProps {
     layout: Astryx<TabListLayout>,
     #[serde(default)]
     has_divider: bool,
+    #[serde(default)]
+    overflow: Astryx<TabListOverflow>,
 }
 
 #[derive(Deserialize)]
@@ -697,7 +777,8 @@ fn tab_list(
         .value(p.value)
         .size(p.size.0)
         .layout(p.layout.0)
-        .divider(p.has_divider);
+        .divider(p.has_divider)
+        .overflow(p.overflow.0);
     for child in children.components()? {
         if child.component != "Tab" {
             return Err(format!("a child must be a Tab, got {}", child.component));
@@ -830,7 +911,15 @@ struct BannerProps {
     #[serde(default)]
     elevation: Astryx<Elevation>,
     collapsible: Option<Collapsible>,
+    role: Option<BannerRole>,
     style: Option<WidthStyle>,
+}
+
+/// The one `role` Banner documents a meaning for.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum BannerRole {
+    Alert,
 }
 
 fn banner(
@@ -865,6 +954,7 @@ fn banner(
         .elevation(p.elevation.0)
         .collapsible(collapsible)
         .open(open)
+        .alert(matches!(p.role, Some(BannerRole::Alert)))
         .when_some(p.description, Banner::description)
         .when_some(p.dismiss_label, Banner::dismiss_label)
         .when_some(icon, Banner::icon)
@@ -926,6 +1016,67 @@ fn popover(
         .when_some(p.is_open, Popover::open)
         .when_some(p.width, |popover, width| popover.width(px(width)))
         .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TooltipProps {
+    content: String,
+    #[serde(default)]
+    placement: Astryx<TooltipPlacement>,
+    alignment: Option<Astryx<PopoverAlignment>>,
+    is_open: Option<bool>,
+    has_hover_indication: Option<HoverIndication>,
+}
+
+/// Astryx's `'auto' | boolean`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum HoverIndication {
+    Flag(bool),
+    Auto(AutoKeyword),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum AutoKeyword {
+    Auto,
+}
+
+fn tooltip(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TooltipProps = parse(props)?;
+    if let Some(alignment) = p.alignment
+        && alignment.0 != PopoverAlignment::Center
+    {
+        return Err(format!(
+            "alignment `{}` has no GPUI equivalent (gpui-base centers a tooltip)",
+            alignment.0.astryx_name()
+        ));
+    }
+    let tooltip = Tooltip::new(id.clone(), p.content)
+        .placement(p.placement.0)
+        .when_some(p.is_open, Tooltip::open)
+        .when_some(
+            p.has_hover_indication,
+            |tooltip, indication| match indication {
+                HoverIndication::Flag(flag) => tooltip.hover_indication(flag),
+                HoverIndication::Auto(AutoKeyword::Auto) => tooltip,
+            },
+        );
+    let tooltip = if let Some(Value::String(_)) = children.value {
+        tooltip.text(children.text()?)
+    } else {
+        let mut trigger = children.elements(&id)?;
+        match (trigger.pop(), trigger.is_empty()) {
+            (Some(trigger), true) => tooltip.trigger(trigger),
+            _ => return Err("children must be text or one trigger component".into()),
+        }
+    };
+    Ok(tooltip.into_any_element())
 }
 
 /// A divider fills its parent, which a case shrinks to fit; `style` gives
@@ -1072,7 +1223,8 @@ mod tests {
         AstryxValue, Axis, BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant,
         ControlSize, DividerVariant, ElementSize, Elevation, InputStatusType, ItemAlign,
         ListDensity, ListEdge, ListStyle, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
-        SegmentedControlLayout, TabListLayout, TextColor, TextRole,
+        SegmentedControlLayout, SpinnerShade, SpinnerSize, TabListLayout, TabListOverflow,
+        TextColor, TextRole, TooltipPlacement,
     };
     use serde_json::{Map, Value, json};
 
@@ -1120,7 +1272,16 @@ mod tests {
     fn supported_props_are_the_struct_fields() {
         assert_eq!(
             fields::<ButtonProps>(),
-            ["label", "variant", "size", "elevation", "isDisabled"]
+            [
+                "label",
+                "variant",
+                "size",
+                "elevation",
+                "isDisabled",
+                "tooltip",
+                "isIconOnly",
+                "icon"
+            ]
         );
     }
     fn names<T: AstryxValue>() -> Vec<&'static str> {
@@ -1159,6 +1320,8 @@ mod tests {
             ("RadioList", "size", names::<ControlSize>()),
             ("RadioList", "orientation", names::<Axis>()),
             ("ProgressBar", "variant", names::<ProgressBarVariant>()),
+            ("Spinner", "size", names::<SpinnerSize>()),
+            ("Spinner", "shade", names::<SpinnerShade>()),
             ("SegmentedControl", "size", names::<ElementSize>()),
             (
                 "SegmentedControl",
@@ -1167,6 +1330,7 @@ mod tests {
             ),
             ("TabList", "size", names::<ElementSize>()),
             ("TabList", "layout", names::<TabListLayout>()),
+            ("TabList", "overflow", names::<TabListOverflow>()),
             ("List", "density", names::<ListDensity>()),
             ("List", "edge", names::<ListEdge>()),
             ("List", "listStyle", names::<ListStyle>()),
@@ -1175,6 +1339,8 @@ mod tests {
             ("TextArea", "size", names::<ElementSize>()),
             ("Popover", "placement", names::<PopoverPlacement>()),
             ("Popover", "alignment", names::<PopoverAlignment>()),
+            ("Tooltip", "placement", names::<TooltipPlacement>()),
+            ("Tooltip", "alignment", names::<PopoverAlignment>()),
         ];
         let mut problems = Vec::new();
         for (component, prop, ours) in checks {

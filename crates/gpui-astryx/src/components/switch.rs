@@ -11,6 +11,7 @@ use super::{
     AstryxValue as _, ControlSize,
     field::field_label,
     focus::{ControlFocus, hover_group},
+    indicator::{faded_mark, half},
     toggle_setters,
 };
 use crate::{
@@ -94,6 +95,11 @@ impl RenderOnce for Switch {
         let track_hover = track_hover.hsla();
         let group = hover_group("switch", &self.id);
         let disabled = self.disabled;
+        let thumb_color = if disabled {
+            faded_mark(c.background_surface, track, cx)
+        } else {
+            c.background_surface.hsla()
+        };
 
         gpui::base::Switch::new(self.id)
             .group(group.clone())
@@ -118,10 +124,10 @@ impl RenderOnce for Switch {
                     .h(px(height))
                     .p(px(padding))
                     .rounded(px(t.radius.full))
-                    .bg(track.hsla())
-                    .when(disabled, |this| this.opacity(0.5))
+                    .when(disabled, |this| this.bg(half(track)))
                     .when(!disabled, |this| {
-                        this.group_hover(group.clone(), move |s| s.bg(track_hover))
+                        this.bg(track.hsla())
+                            .group_hover(group.clone(), move |s| s.bg(track_hover))
                             .group_active(group.clone(), move |s| s.bg(track_pressed))
                     })
                     .child(
@@ -131,7 +137,7 @@ impl RenderOnce for Switch {
                             .id("thumb")
                             .size(px(thumb))
                             .rounded(px(thumb / 2.0))
-                            .bg(c.background_surface.hsla())
+                            .bg(thumb_color)
                             .when(!disabled, |this| {
                                 // A hitbox, which `group_active` needs (see
                                 // `indicator::with_press_overlay`).

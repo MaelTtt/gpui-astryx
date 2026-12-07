@@ -21,11 +21,6 @@ const IGNORED: &[(&str, &str, &str)] = &[
         "Astryx's Field root is a layout wrapper with no fill, border or clip, so its radius paints nothing",
     ),
     (
-        "progress-bar-mark",
-        "background-color",
-        "ProgressBar's marks are not ported yet (README, Known gaps)",
-    ),
-    (
         "text-input",
         "padding-block",
         "a one-line field's height is fixed by its size and its line is centered (Astryx Field/inputStyles.stylex.ts), so block padding moves nothing",

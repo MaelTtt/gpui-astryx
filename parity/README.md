@@ -67,8 +67,11 @@ top-left corner:
   found from glyphs alone, then icons). A glyph's
   rect is the device pixels its outline covers at the screenshot scale, as
   GPUI's glyph sprites are. An icon's rect is what its shapes paint: geometry
-  grown by half the stroke on the web, the filled outline of each painted
-  path in GPUI.
+  grown by half the stroke on the web (only the dash, for a circle whose
+  dash pattern draws one dash per turn, such as Spinner's arc), the filled
+  outline of each painted path in GPUI. An icon's color is its first
+  painting shape's stroke or fill at that paint's opacity, so a ring drawn
+  in another color than the text around it (Spinner) is read as drawn.
 - `fonts`: the font families each side drew the case's text with, and how
   many characters each. A case whose two sides used different fonts fails,
   and so does a side that drew glyphs but recorded no font.
@@ -115,6 +118,12 @@ accepted because no port could remove them:
 - GPUI fades each quad on its own where CSS `opacity` fades a group. A
   faded box with a border paints the border already blended over its fill
   (the web side records the box's `opacity` so the two can be compared).
+  A mark over a faded fill (a disabled switch's thumb, a radio's dot, a
+  checkmark) paints opaque in the color the group composites to. Such a
+  box's background, or a translucent ink's color, matches when GPUI's
+  opaque color is what Chrome's screenshot shows there: at the box's
+  center, or at the ink's strongest pixel (the one furthest from the most
+  common color in its rect).
 
 ## Screenshots
 
@@ -163,8 +172,8 @@ undeclared budget. The diff image tints the rect blue, and the report lists
 the reason whenever the case relies on it:
 
 ```json
-{"name": "disabled-on", "props": {"isDisabled": true, "value": true},
- "fuzzy": {"pixels": 1300, "maxDelta": 68, "rect": [17, 1, 22, 22],
+{"name": "disabled", "props": {"label": "Save", "variant": "primary", "isDisabled": true},
+ "fuzzy": {"pixels": 0, "maxDelta": 68, "rect": [11, 7, 46, 20],
            "reason": "GPUI has no group opacity: ..."}}
 ```
 
@@ -182,6 +191,29 @@ its layout cache misses).
 
 Both sides report a box cut down to what an ancestor's overflow clip lets
 show, so a fill slid partly out of its track compares by its visible part.
+A glyph cut away by a clip whose advance still reaches into it records no
+ink. What a flat case paints past its screenshot margin (tabs shown past a
+`TabList` with `overflow="visible"`) is not recorded, except ink the
+screenshot's edge cuts, which still shows there.
+
+Two things the browser draws outside the DOM, where the web side cannot
+record them, GPUI paints as ordinary primitives; its side leaves them out
+of the records too, and the screenshots still compare them: a text area's
+resize grip (paths in the grip's ink, `is_grip_ink`), and a tab strip's
+edge fades, which Astryx draws as a mask (a gradient quad from one color to
+the same color, clear).
+
+Text partly under another element (a `TabList` scroll arrow over the tab
+at its edge) has no screenshot ink check: its mask shows the arrow, and
+its glyphs bleed into their neighbors' areas. The web side marks such
+glyphs `covered` (another element is on top at the glyph's center or near
+a corner); their recorded ink is still compared and their areas still skip
+the pixel diff.
+
+The web harness mounts the page, waits for the theme's fonts, and mounts it
+again, so a component that measures its text as it mounts (`TabList`
+scrolling its selected tab into view) measures the theme's font and not a
+fallback. GPUI has its fonts from the first frame.
 
 ## Overlay cases
 
@@ -205,7 +237,12 @@ A case with `"overlay": true` opens something over the page, such as an open
   `captureRect` in `run.mjs`). Each side records where its screenshot
   starts (`shotOrigin`, from the case's corner), and the comparison maps
   CSS pixels into the screenshots from the web side's. When the two origins
-  differ, the overlay opened somewhere else, which is a finding.
+  differ, the overlay opened somewhere else, which is a finding, unless the
+  painted extents they round out from are within the geometry tolerance
+  (gpui-base snaps a popup to whole pixels, so an extent at -22.06 can start
+  GPUI's screenshot at -22 and Chrome's at -23). GPUI's screenshot is then
+  compared from the web side's origin. So is one at most a pixel wider or
+  taller, as far as text rounding reaches; the box checks judge that move.
 - A popover opened by a click takes focus without a focus ring. On the web,
   focus first moves by a pointer click to a throwaway button before the case
   renders, as Chrome would otherwise ring the focus the popover takes; GPUI

@@ -11,18 +11,22 @@ mod field;
 mod focus;
 mod icon;
 mod indicator;
+mod info_tip;
 mod kbd;
 mod list;
 mod popover;
 mod progress_bar;
 mod radio;
 mod segmented;
+mod spinner;
 mod switch;
 mod tabs;
 mod text;
 mod text_area;
 mod text_field;
 mod text_input;
+mod tooltip;
+mod tween;
 
 pub use badge::{Badge, BadgeVariant};
 pub use banner::{Banner, BannerContainer, BannerStatus};
@@ -33,14 +37,19 @@ pub use divider::{Divider, DividerVariant};
 pub use kbd::Kbd;
 pub use list::{ItemAlign, List, ListDensity, ListEdge, ListItem, ListStyle};
 pub use popover::{Popover, PopoverAlignment, PopoverPlacement};
-pub use progress_bar::{ProgressBar, ProgressBarVariant};
+pub use progress_bar::{ProgressBar, ProgressBarMark, ProgressBarVariant};
 pub use radio::{RadioList, RadioListItem};
 pub use segmented::{SegmentedControl, SegmentedControlItem, SegmentedControlLayout};
+pub use spinner::{Spinner, SpinnerShade, SpinnerSize};
 pub use switch::Switch;
-pub use tabs::{Tab, TabList, TabListLayout};
+pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow};
 pub use text::{Heading, Text, TextColor, TextRole};
 pub use text_area::TextArea;
+#[doc(hidden)]
+pub use text_area::is_grip_ink;
 pub use text_input::{InputStatus, InputStatusType, TextInput};
+pub(crate) use tooltip::init as init_tooltips;
+pub use tooltip::{Tooltip, TooltipPlacement};
 
 use astryx_tokens::{Color, ComponentStyle, Property, ShadowLayer, Tokens};
 use gpui::{

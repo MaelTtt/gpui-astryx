@@ -240,6 +240,19 @@ async function capture(browser, url, spec, out, combos) {
       }
       await applyState(page, i, c.state, c.keys);
       const paint = await page.evaluate(i => window.__parityExtract(i), i);
+      if (!c.overlay) {
+        // What a flat case paints past its box and screenshot margin (tabs
+        // overflowing a TabList with `overflow="visible"`) is outside its
+        // screenshot; the GPUI side reports only what lies within, too.
+        const [cw, ch] = paint.size;
+        const within = ([x, y, w, h]) =>
+          x >= -MARGIN - 0.01 && y >= -MARGIN - 0.01 && x + w <= cw + MARGIN + 0.01 && y + h <= ch + MARGIN + 0.01;
+        // Ink the screenshot's edge cuts still shows there.
+        const reaches = ([x, y, w, h]) => x < cw + MARGIN && y < ch + MARGIN && x + w > -MARGIN && y + h > -MARGIN;
+        paint.ink = paint.ink.filter(i => reaches(i.rect));
+        paint.boxes = paint.boxes.filter(b => within(b.rect));
+        paint.shadows = paint.shadows.filter(s => within(s.cast));
+      }
       const box = await page.evaluate(i => {
         const r = document.querySelector(`[data-parity-case="${i}"]`).getBoundingClientRect();
         // The clip is in page coordinates; hovering a case can scroll it.

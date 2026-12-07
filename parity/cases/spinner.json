@@ -1,0 +1,13 @@
+{
+  "component": "Spinner",
+  "cases": [
+    {"name": "sm", "props": {"size": "sm"}},
+    {"name": "md", "props": {"aria-label": "Saving draft"}},
+    {"name": "lg", "props": {"size": "lg"}},
+    {"name": "xl", "props": {"size": "xl"}},
+    {"name": "subtle", "props": {"shade": "subtle", "size": "lg"}},
+    {"name": "on-media", "props": {"shade": "onMedia", "size": "lg"}},
+    {"name": "inherit", "props": {"shade": "inherit", "size": "lg"}},
+    {"name": "label", "props": {"label": "Loading files", "size": "xl"}}
+  ]
+}

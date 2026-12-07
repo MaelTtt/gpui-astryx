@@ -94,7 +94,7 @@ window.__parityRender = async ({component, cases, theme, mode, only}) => {
     .map((c, i) => [c, i])
     .filter(([c, i]) => (only == null ? !c.overlay : i === only));
   const at = only == null ? null : cases[only].at;
-  flushSync(() => {
+  const page = () =>
     root.render(
       h(
         Core.Theme,
@@ -118,7 +118,15 @@ window.__parityRender = async ({component, cases, theme, mode, only}) => {
         ),
       ),
     );
-  });
+  // Mounted once to load the theme's fonts, then again: a component that
+  // measures its text as it mounts (TabList revealing its selected tab)
+  // would otherwise measure fallback glyphs. GPUI has its fonts from the
+  // first frame.
+  flushSync(page);
+  void document.body.offsetHeight;
+  await document.fonts.ready;
+  flushSync(() => root.render(null));
+  flushSync(page);
   await document.fonts.ready;
   for (const slot of document.querySelectorAll('[data-parity-slot]')) {
     slot.style.height = `${Math.ceil(slot.firstElementChild.getBoundingClientRect().height)}px`;

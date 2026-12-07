@@ -38,7 +38,6 @@
        {"component": "RadioListItem", "props": {"label": "Asia", "value": "asia", "isDisabled": true}}
      ]},
     {"name": "disabled", "props": {"label": "Locked", "value": "a", "isDisabled": true},
-     "fuzzy": {"pixels": 340, "maxDelta": 68, "rect": [6, 30, 12, 18], "reason": "GPUI has no group opacity: Astryx fades the whole control by 0.5, GPUI fades each layer, so the dot blends with the faded fill under it"},
      "children": [
        {"component": "RadioListItem", "props": {"label": "Chosen", "value": "a"}},
        {"component": "RadioListItem", "props": {"label": "Other", "value": "b"}}

@@ -56,9 +56,11 @@ pub use components::{
     AstryxValue, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus, Button, ButtonVariant,
     Card, CardVariant, Checkbox, ControlSize, Divider, DividerVariant, ElementSize, Elevation,
     Heading, InputStatus, InputStatusType, ItemAlign, Kbd, List, ListDensity, ListEdge, ListItem,
-    ListStyle, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
-    RadioList, RadioListItem, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    Switch, Tab, TabList, TabListLayout, Text, TextArea, TextColor, TextInput, TextRole,
+    ListStyle, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarMark,
+    ProgressBarVariant, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, Spinner, SpinnerShade, SpinnerSize, Switch, Tab, TabList,
+    TabListLayout, TabListOverflow, Text, TextArea, TextColor, TextInput, TextRole, Tooltip,
+    TooltipPlacement,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};
@@ -72,6 +74,7 @@ pub fn init(cx: &mut App) {
     gpui_kit::base::init(cx);
     scope::init(cx);
     theme::init(cx);
+    components::init_tooltips(cx);
 }
 
 /// Open a window whose content follows the Astryx theme.

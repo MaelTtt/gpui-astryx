@@ -2,15 +2,16 @@ use std::{any::Any, rc::Rc};
 
 use astryx_tokens::{Component, Property, TypeStyle};
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, IntoElement, ParentElement, Refineable as _,
-    RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
-    px, rems,
+    AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement,
+    Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px, rems,
 };
 
 use super::{
     Button, ButtonVariant, ElementSize, Elevation, drop_shadows,
     icon::{Glyph, current_color_icon, icon},
     padding_box,
+    tween::tween,
 };
 use crate::{
     AstryxStyled as _,
@@ -92,6 +93,7 @@ pub struct Banner {
     collapsible: bool,
     open: bool,
     on_open_change: Option<OpenHandler>,
+    alert: bool,
     children: Vec<AnyElement>,
     style: StyleRefinement,
 }
@@ -118,6 +120,7 @@ impl Banner {
             collapsible: true,
             open: false,
             on_open_change: None,
+            alert: false,
             children: Vec::new(),
             style: StyleRefinement::default(),
         }
@@ -213,6 +216,16 @@ impl Banner {
         self.on_open_change = Some(Rc::new(handler));
         self
     }
+
+    /// Marks an urgent message for assistive technology, as Astryx's
+    /// `role="alert"`: the title and description are announced when the
+    /// banner appears, and the buttons, end content and content area are
+    /// not. Leave it off for messages that are not urgent.
+    #[must_use]
+    pub fn alert(mut self, alert: bool) -> Self {
+        self.alert = alert;
+        self
+    }
 }
 
 impl Styled for Banner {
@@ -229,7 +242,23 @@ impl ParentElement for Banner {
 }
 
 impl RenderOnce for Banner {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // Astryx turns the chevron with a transform transition over the fast
+        // duration, and at once under reduced motion.
+        let chevron_turn = {
+            let t = cx.tokens();
+            let (duration, ease) = (t.motion.duration.fast, t.motion.ease.standard);
+            let animate = !cx.reduce_motion();
+            tween(
+                ElementId::Name(format!("{}-chevron", self.id).into()),
+                if self.open { 1.0 } else { 0.0 },
+                duration,
+                ease,
+                animate,
+                window,
+                cx,
+            )
+        };
         let theme = cx.theme();
         let icons = &theme.astryx().icons;
         let t = cx.tokens();
@@ -330,6 +359,8 @@ impl RenderOnce for Banner {
         };
 
         let message = div()
+            .id(ElementId::Name(format!("{}-message", self.id).into()))
+            .when(self.alert, |this| this.role(Role::Alert))
             .flex()
             .flex_col()
             .flex_1()
@@ -356,6 +387,7 @@ impl RenderOnce for Banner {
             let label = if self.open { "Collapse" } else { "Expand" };
             let next = !self.open;
             Button::new(ElementId::Name(format!("{}-toggle", self.id).into()), label)
+                .tooltip(label)
                 .variant(ButtonVariant::Ghost)
                 .size(ElementSize::Sm)
                 .icon_only(true)
@@ -363,13 +395,15 @@ impl RenderOnce for Banner {
                 .child(current_color_icon(
                     Glyph::ChevronDown.of(icons),
                     CONTROL_ICON_SIZE,
-                    self.open,
+                    chevron_turn,
                 ))
                 .when_some(self.on_open_change, |this, handler| {
                     this.on_click(move |_, window, cx| handler(&next, window, cx))
                 })
         });
         let dismiss = self.dismissable.then(|| {
+            // A concise tooltip; the accessible name also names the banner.
+            let tooltip = self.dismiss_label.clone().unwrap_or("Dismiss".into());
             let label = self
                 .dismiss_label
                 .unwrap_or_else(|| format!("Dismiss {}", self.title).into());
@@ -377,6 +411,7 @@ impl RenderOnce for Banner {
                 ElementId::Name(format!("{}-dismiss", self.id).into()),
                 label,
             )
+            .tooltip(tooltip)
             .variant(ButtonVariant::Ghost)
             .size(ElementSize::Sm)
             .icon_only(true)
@@ -384,7 +419,7 @@ impl RenderOnce for Banner {
             .child(current_color_icon(
                 Glyph::Close.of(icons),
                 CONTROL_ICON_SIZE,
-                false,
+                0.0,
             ))
             .when_some(self.on_dismiss, |this, handler| {
                 this.on_click(move |event, window, cx| handler(event, window, cx))
@@ -513,6 +548,7 @@ mod tests {
             .collapsible(false)
             .open(true)
             .on_open_change(|_, _, _| {})
+            .alert(true)
             .child("details");
         assert_eq!(banner.status, BannerStatus::Error);
         assert_eq!(banner.title.as_ref(), "Upload failed");
@@ -523,7 +559,7 @@ mod tests {
         assert_eq!(banner.container, BannerContainer::Section);
         assert_eq!(banner.elevation, Elevation::Med);
         assert!(!banner.collapsible && banner.open);
-        assert!(banner.on_open_change.is_some());
+        assert!(banner.on_open_change.is_some() && banner.alert);
         assert_eq!(banner.children.len(), 1);
     }
 }

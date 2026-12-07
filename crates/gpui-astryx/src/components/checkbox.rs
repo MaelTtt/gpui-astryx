@@ -10,7 +10,7 @@ use super::{
     ControlSize,
     field::field_label,
     focus::{ControlFocus, hover_group},
-    indicator::{IndicatorColors, with_press_overlay},
+    indicator::{IndicatorColors, faded_mark, with_press_overlay},
     toggle_setters,
 };
 use crate::theme::{ActiveTheme as _, ColorExt as _};
@@ -80,6 +80,11 @@ impl RenderOnce for Checkbox {
         let filled = state != CheckboxState::Unchecked;
         let disabled = self.disabled;
         let colors = IndicatorColors::new(filled, disabled, c);
+        let mark = if disabled {
+            faded_mark(c.on_accent, colors.fill(), cx)
+        } else {
+            c.on_accent.hsla()
+        };
         let border_width = t.size.border_width;
         let group = hover_group("checkbox", &self.id);
 
@@ -110,13 +115,13 @@ impl RenderOnce for Checkbox {
                         colors.paint(this, disabled, t.radius.inner, border_width, group.clone())
                     })
                     .map(|this| match state {
-                        CheckboxState::Checked => this.child(checkmark(check, c.on_accent.hsla())),
+                        CheckboxState::Checked => this.child(checkmark(check, mark)),
                         CheckboxState::Indeterminate => this.child(
                             div()
                                 .w(px(side / 2.0))
                                 .h(px(2.0))
                                 .rounded(px(t.radius.full))
-                                .bg(c.on_accent.hsla()),
+                                .bg(mark),
                         ),
                         CheckboxState::Unchecked => this,
                     })

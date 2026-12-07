@@ -20,9 +20,11 @@ pub struct Gallery {
     range: SharedString,
     section: SharedString,
     layout: SharedString,
+    report: SharedString,
     name: SharedString,
     email: SharedString,
     password: SharedString,
+    search: SharedString,
     bio: SharedString,
     note: SharedString,
     details_open: bool,
@@ -52,9 +54,11 @@ impl Gallery {
             range: "30d".into(),
             section: "overview".into(),
             layout: "grid".into(),
+            report: "quarterly".into(),
             name: "Ada Lovelace".into(),
             email: "ada@example".into(),
             password: "hunter2".into(),
+            search: "quarterly report".into(),
             bio: "Mathematician and writer.\nFirst to publish an algorithm for a machine.".into(),
             note: "The engine weaves algebraic patterns as the loom weaves flowers.".into(),
             details_open: true,
@@ -395,6 +399,7 @@ impl Render for Gallery {
                 SegmentedControl::new("locked-segments", "Disabled")
                     .size(ElementSize::Lg)
                     .disabled(true)
+                    .disabled_message("Locked while the plan renews")
                     .value("on")
                     .item(SegmentedControlItem::new("on", "On"))
                     .item(SegmentedControlItem::new("off", "Off")),
@@ -435,6 +440,31 @@ impl Render for Gallery {
                         this.layout = value.clone();
                         cx.notify();
                     })),
+            )
+            .child(
+                [
+                    "Overview",
+                    "Daily",
+                    "Weekly",
+                    "Monthly",
+                    "Quarterly",
+                    "Yearly",
+                    "Custom range",
+                ]
+                .into_iter()
+                .fold(
+                    TabList::new("reports")
+                        .overflow(TabListOverflow::Scroll)
+                        .value(self.report.clone()),
+                    |list, label| {
+                        let value = label.to_lowercase().replace(' ', "-");
+                        list.tab(Tab::new(value, label))
+                    },
+                )
+                .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                    this.report = value.clone();
+                    cx.notify();
+                })),
             );
 
         let inputs = div()
@@ -455,6 +485,7 @@ impl Render for Gallery {
             .child(
                 TextInput::new("email", "Email")
                     .optional(true)
+                    .label_tooltip("Receipts go here.")
                     .placeholder("you@example.com")
                     .status(InputStatus::error("Add the domain, like example.com."))
                     .value(self.email.clone())
@@ -478,7 +509,15 @@ impl Render for Gallery {
                 TextInput::new("search", "Search")
                     .label_hidden(true)
                     .size(ElementSize::Lg)
-                    .placeholder("Search (large, label hidden)"),
+                    .placeholder("Search (large, label hidden)")
+                    .start_icon(Kbd::new("mod+k"))
+                    .clear_button(true)
+                    .loading(!self.search.is_empty())
+                    .value(self.search.clone())
+                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                        this.search = value.clone();
+                        cx.notify();
+                    })),
             )
             .child(
                 TextInput::new("locked-input", "Disabled")
@@ -537,6 +576,12 @@ impl Render for Gallery {
                     .value_label(true),
             )
             .child(
+                ProgressBar::new("fundraiser", "Fundraiser")
+                    .value(45.0)
+                    .mark(ProgressBarMark::new(25.0, "First milestone"))
+                    .mark(ProgressBarMark::new(80.0, "Goal")),
+            )
+            .child(
                 ProgressBar::new("disk", "Disk usage")
                     .value(3.2)
                     .max(5.0)
@@ -555,6 +600,35 @@ impl Render for Gallery {
                     .value(30.0)
                     .value_label(true)
                     .disabled(true),
+            );
+        let spinners = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(t.space.s5))
+            .child(Spinner::new("spinner-sm").size(SpinnerSize::Sm))
+            .child(Spinner::new("spinner-md"))
+            .child(Spinner::new("spinner-lg").size(SpinnerSize::Lg))
+            .child(
+                Spinner::new("spinner-subtle")
+                    .size(SpinnerSize::Lg)
+                    .shade(SpinnerShade::Subtle),
+            )
+            .child(
+                div()
+                    .p(px(t.space.s2))
+                    .rounded(px(t.radius.element))
+                    .bg(t.color.accent.hsla())
+                    .child(
+                        Spinner::new("spinner-on-media")
+                            .size(SpinnerSize::Lg)
+                            .shade(SpinnerShade::OnMedia),
+                    ),
+            )
+            .child(
+                Spinner::new("spinner-label")
+                    .size(SpinnerSize::Xl)
+                    .label("Loading files"),
             );
         let banners = div()
             .flex()
@@ -741,6 +815,33 @@ impl Render for Gallery {
                     ),
             );
 
+        let tooltips = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                row()
+                    .child(Button::new("tip-save", "Save").tooltip("Saves a copy to your drafts"))
+                    .child(
+                        Tooltip::new("tip-below", "Opens below")
+                            .placement(TooltipPlacement::Below)
+                            .trigger(Button::new("tip-below-trigger", "Below")),
+                    )
+                    .child(
+                        Tooltip::new("tip-end", "Opens at the end")
+                            .placement(TooltipPlacement::End)
+                            .trigger(Button::new("tip-end-trigger", "End")),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap_1()
+                    .child(Text::new("Every"))
+                    .child(Tooltip::new("tip-term", "A unit of work in a project").text("task"))
+                    .child(Text::new("has an owner.")),
+            );
+
         let dividers = div()
             .flex()
             .flex_col()
@@ -805,6 +906,11 @@ impl Render for Gallery {
                                         "Popover",
                                         "Click a trigger or press Enter; Escape closes.",
                                         popovers,
+                                    ))
+                                    .child(section(
+                                        "Tooltip",
+                                        "Hover or Tab to a trigger; Escape hides it.",
+                                        tooltips,
                                     )),
                             )
                             .child(
@@ -831,12 +937,12 @@ impl Render for Gallery {
                                     ))
                                     .child(section(
                                         "TabList",
-                                        "Controlled; arrows move between tabs, Enter picks.",
+                                        "Controlled; arrows move between tabs, Enter picks; a long list scrolls.",
                                         tabs,
                                     ))
                                     .child(section(
                                         "TextInput",
-                                        "Controlled; labels, statuses, sizes and masking.",
+                                        "Controlled; labels, statuses, sizes, masking, clear and loading.",
                                         inputs,
                                     ))
                                     .child(section(
@@ -846,8 +952,13 @@ impl Render for Gallery {
                                     ))
                                     .child(section(
                                         "ProgressBar",
-                                        "Determinate, variants, indeterminate and disabled.",
+                                        "Determinate, marks, variants, indeterminate and disabled.",
                                         progress,
+                                    ))
+                                    .child(section(
+                                        "Spinner",
+                                        "Sizes, shades and a label; all turn together.",
+                                        spinners,
                                     ))
                                     .child(section("Card", "Variants and elevation.", cards))
                                     .child(section(

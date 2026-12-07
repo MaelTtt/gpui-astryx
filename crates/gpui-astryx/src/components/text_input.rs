@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use astryx_tokens::Component;
 use gpui::{
-    App, ElementId, Focusable as _, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, RenderOnce, SharedString, Styled as _, Window,
+    AnyElement, App, ElementId, Focusable as _, FontWeight, InteractiveElement as _, IntoElement,
+    MouseButton, ParentElement as _, RenderOnce, SharedString, Styled as _, Window,
     base::input::{Enter, Input, InputState},
     div,
     prelude::FluentBuilder as _,
@@ -11,12 +11,13 @@ use gpui::{
 };
 
 use super::{
-    astryx_values,
+    Button, ButtonVariant, ElementSize, Spinner, SpinnerSize, astryx_values,
     field::AttachedStatus,
     focus::hover_group,
+    icon::{Glyph, icon},
     text_field::{
-        EditorSlot, EnterHandler, FieldFrame, FieldProps, Handlers, Sync, editor_style,
-        field_setters, shows_focus, status_icon,
+        EditorSlot, EnterHandler, FieldFrame, FieldProps, Sync, editor_style, field_setters,
+        shows_focus, status_icon,
     },
 };
 use crate::{
@@ -95,6 +96,9 @@ pub struct TextInput {
     field: FieldProps,
     masked: bool,
     on_enter: Option<EnterHandler>,
+    start_icon: Option<AnyElement>,
+    clear_button: bool,
+    loading: bool,
 }
 
 impl TextInput {
@@ -104,7 +108,36 @@ impl TextInput {
             field: FieldProps::new(id.into(), label.into()),
             masked: false,
             on_enter: None,
+            start_icon: None,
+            clear_button: false,
+            loading: false,
         }
+    }
+
+    /// An icon before the text, such as a search glass, drawn as given
+    /// (Astryx's `startIcon`); Astryx draws its own icons 16 pixels wide in
+    /// the theme's secondary icon color.
+    #[must_use]
+    pub fn start_icon(mut self, icon: impl IntoElement) -> Self {
+        self.start_icon = Some(icon.into_any_element());
+        self
+    }
+
+    /// Show a clear button while there is text, unless the field is
+    /// disabled or read-only (Astryx's `hasClear`). It reports an empty
+    /// value through `on_change` and returns focus to the field.
+    #[must_use]
+    pub fn clear_button(mut self, shown: bool) -> Self {
+        self.clear_button = shown;
+        self
+    }
+
+    /// Show a small spinner at the end of the field, for work in progress
+    /// on its value (Astryx's `isLoading`).
+    #[must_use]
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
+        self
     }
 
     /// Hide the text behind bullets, as Astryx's `type="password"`.
@@ -142,10 +175,8 @@ impl RenderOnce for TextInput {
             style: editor_style(t),
             paddings: Default::default(),
             value: f.value.clone(),
-            handlers: Handlers {
-                change: f.on_change.clone(),
-                enter: self.on_enter.clone().filter(|_| !f.disabled),
-            },
+            handlers: f.handlers(self.on_enter.clone().filter(|_| !f.disabled)),
+            auto_focus: f.auto_focus,
         };
         slot.update(cx, |slot, cx| slot.sync(sync, window, cx));
 
@@ -166,6 +197,39 @@ impl RenderOnce for TextInput {
             .element(t)
             .max(t.text.body.line_height() + 2.0 * border_width);
         let group = hover_group("text-input", &f.id);
+        let clear =
+            (self.clear_button && !f.value.is_empty() && !disabled && !f.read_only).then(|| {
+                let on_change = f.on_change.clone();
+                let focus = focus.clone();
+                // A ghost icon-only button, 20 pixels square, with a 16 pixel
+                // cross (`Field/InputClearButton.tsx`). The tooltip names the
+                // action; the accessible name says what it clears.
+                Button::new(
+                    ElementId::Name(format!("{}-clear", f.id).into()),
+                    format!("Clear {}", f.label),
+                )
+                .variant(ButtonVariant::Ghost)
+                .size(ElementSize::Sm)
+                .icon_only(true)
+                .tooltip("Clear")
+                .height(20.0)
+                .child(icon(
+                    Glyph::Close.of(icons),
+                    16.0,
+                    t.color.icon_secondary.hsla(),
+                ))
+                .on_click(move |_, window, cx| {
+                    if let Some(on_change) = &on_change {
+                        on_change(&SharedString::default(), window, cx);
+                    }
+                    focus.focus(window, cx);
+                })
+            });
+        let spinner = self.loading.then(|| {
+            Spinner::new(ElementId::Name(format!("{}-spinner", f.id).into()))
+                .size(SpinnerSize::Sm)
+                .decorative()
+        });
 
         let control = div()
             .id(f.id.clone())
@@ -182,7 +246,14 @@ impl RenderOnce for TextInput {
             .font_weight(FontWeight(t.font.weight.normal))
             .text_color(t.color.text_primary.hsla())
             .child(frame.render(t, group))
+            .when_some(self.start_icon, |this, start| {
+                this.child(div().flex_none().flex().items_center().child(start))
+            })
             .child(div().flex_1().min_w_0().child(Input::new(&editor)))
+            // The spinner sits inward of the clear button, so the button
+            // keeps its place when the field turns busy.
+            .children(spinner)
+            .children(clear)
             // Icon size `md`, 1.25rem (`Icon/IconSize.stylex.ts`).
             .when_some(status, |this, status| {
                 this.child(status_icon(status, t, icons, 20.0, disabled))
@@ -225,7 +296,14 @@ mod tests {
             .label_hidden(true)
             .width(px(320.0))
             .on_change(|_, _, _| {})
-            .on_enter(|_, _| {});
+            .on_enter(|_, _| {})
+            .auto_focus(true)
+            .on_focus(|_, _| {})
+            .on_blur(|_, _| {})
+            .start_icon(div())
+            .clear_button(true)
+            .loading(true);
+        assert!(input.start_icon.is_some() && input.clear_button && input.loading);
         let f = &input.field;
         assert_eq!(f.value.as_ref(), "Ada");
         assert_eq!(f.placeholder.as_ref(), "Your name");
@@ -239,5 +317,6 @@ mod tests {
         );
         assert_eq!(f.width, Some(px(320.0)));
         assert!(f.on_change.is_some() && input.on_enter.is_some());
+        assert!(f.auto_focus && f.on_focus.is_some() && f.on_blur.is_some());
     }
 }

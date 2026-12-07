@@ -139,6 +139,10 @@ pub struct Icons {
     pub close: Icon,
     /// A disclosure toggle's chevron, pointing down.
     pub chevron_down: Icon,
+    /// A scroll button's chevron toward the start, pointing left.
+    pub chevron_left: Icon,
+    /// A scroll button's chevron toward the end, pointing right.
+    pub chevron_right: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current

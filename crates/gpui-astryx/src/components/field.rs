@@ -1,10 +1,10 @@
 use astryx_tokens::{Component, Property, Tokens};
 use gpui::{
-    App, Div, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _, div,
-    prelude::FluentBuilder as _, px,
+    App, Div, ElementId, FontWeight, IntoElement, ParentElement as _, SharedString, Styled as _,
+    div, prelude::FluentBuilder as _, px,
 };
 
-use super::{AstryxValue as _, InputStatusType};
+use super::{AstryxValue as _, InputStatusType, info_tip::InfoTip};
 use crate::{
     AstryxStyled as _,
     theme::{ActiveTheme as _, ColorExt as _},
@@ -62,6 +62,9 @@ pub(crate) struct Field {
     pub disabled: bool,
     pub optionality: Optionality,
     pub status: Option<AttachedStatus>,
+    /// Help an info button after the label reveals (`labelTooltip`), with
+    /// the button's id.
+    pub label_tooltip: Option<(ElementId, SharedString)>,
 }
 
 impl Field {
@@ -73,6 +76,7 @@ impl Field {
             disabled: false,
             optionality: Optionality::Unmarked,
             status: None,
+            label_tooltip: None,
         }
     }
 
@@ -90,6 +94,17 @@ impl Field {
                 .child(control)
                 .into_any_element(),
         };
+        let label = self.label;
+        // `FieldLabel`'s row: the label, then its info button.
+        let label_row = |row: Div| match self.label_tooltip {
+            None => row,
+            Some((id, help)) => div()
+                .flex()
+                .items_center()
+                .gap(px(t.space.s1))
+                .child(row)
+                .child(InfoTip::new(id, help, format!("About {label}"))),
+        };
         div()
             .flex()
             .flex_col()
@@ -99,12 +114,12 @@ impl Field {
                     div()
                         .flex()
                         .flex_col()
-                        .child(marked_field_label(
-                            self.label,
+                        .child(label_row(marked_field_label(
+                            label.clone(),
                             self.disabled,
                             self.optionality,
                             cx,
-                        ))
+                        )))
                         .when_some(self.description, |this, description| {
                             this.child(supporting_text(description, t, cx))
                         }),

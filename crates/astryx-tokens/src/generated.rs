@@ -93,6 +93,8 @@ pub enum Component {
     SegmentedControl,
     /// `segmented-control-item`
     SegmentedControlItem,
+    /// `spinner`
+    Spinner,
     /// `switch`
     Switch,
     /// `switch-field`
@@ -127,11 +129,13 @@ pub enum Component {
     TextAreaCounter,
     /// `text-input`
     TextInput,
+    /// `tooltip`
+    Tooltip,
 }
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 56;
+    pub const COUNT: usize = 58;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -174,6 +178,7 @@ impl Component {
         Self::RadioListItem,
         Self::SegmentedControl,
         Self::SegmentedControlItem,
+        Self::Spinner,
         Self::Switch,
         Self::SwitchField,
         Self::SwitchLabel,
@@ -191,6 +196,7 @@ impl Component {
         Self::TextAreaControl,
         Self::TextAreaCounter,
         Self::TextInput,
+        Self::Tooltip,
     ];
 
     /// The Astryx theme target name, such as `"button"`.
@@ -236,6 +242,7 @@ impl Component {
             Self::RadioListItem => "radio-list-item",
             Self::SegmentedControl => "segmented-control",
             Self::SegmentedControlItem => "segmented-control-item",
+            Self::Spinner => "spinner",
             Self::Switch => "switch",
             Self::SwitchField => "switch-field",
             Self::SwitchLabel => "switch-label",
@@ -253,6 +260,7 @@ impl Component {
             Self::TextAreaControl => "text-area-control",
             Self::TextAreaCounter => "text-area-counter",
             Self::TextInput => "text-input",
+            Self::Tooltip => "tooltip",
         }
     }
 }
@@ -1152,8 +1160,28 @@ const DEFAULT_ICONS: Icons = Icons {
         },
         paths: &["M6 9l6 6 6-6"],
     },
+    chevron_left: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M15 6l-6 6 6 6"],
+    },
+    chevron_right: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M9 6l6 6-6 6"],
+    },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -2048,6 +2076,24 @@ const BUTTER_ICONS: Icons = Icons {
             join: StrokeJoin::Round,
         },
         paths: &["m6 9 6 6 6-6"],
+    },
+    chevron_left: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["m15 18-6-6 6-6"],
+    },
+    chevron_right: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["m9 18 6-6-6-6"],
     },
 };
 const BADGE_0: &[Declaration] = &[
@@ -3448,11 +3494,13 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     BUTTER_TEXT_RULES,
     BUTTER_LIGHT_TEXT_AREA_RULES,
     &[],
     &[],
     BUTTER_LIGHT_TEXT_AREA_RULES,
+    &[],
 ];
 const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_BADGE_RULES,
@@ -3506,11 +3554,13 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     BUTTER_TEXT_RULES,
     BUTTER_DARK_TEXT_AREA_RULES,
     &[],
     &[],
     BUTTER_DARK_TEXT_AREA_RULES,
+    &[],
 ];
 const BUTTER_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0x225BFFFF),
@@ -4742,7 +4792,9 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     CHOCOLATE_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -4800,7 +4852,9 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     CHOCOLATE_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -6397,11 +6451,13 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     GOTHIC_TEXT_RULES,
     GOTHIC_BANNER_CONTENT_RULES,
     &[],
     &[],
     GOTHIC_BANNER_CONTENT_RULES,
+    &[],
 ];
 const GOTHIC_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0xE8F1F6FF),
@@ -7647,7 +7703,9 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     MATCHA_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -7705,7 +7763,9 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     MATCHA_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -9409,6 +9469,7 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     NEUTRAL_SEGMENTED_CONTROL_RULES,
     NEUTRAL_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
+    &[],
     NEUTRAL_LIGHT_SWITCH_RULES,
     &[],
     &[],
@@ -9422,6 +9483,7 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -9467,6 +9529,7 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     NEUTRAL_SEGMENTED_CONTROL_RULES,
     NEUTRAL_DARK_SEGMENTED_CONTROL_ITEM_RULES,
+    &[],
     NEUTRAL_DARK_SWITCH_RULES,
     &[],
     &[],
@@ -9480,6 +9543,7 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -11424,6 +11488,7 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     STONE_LIGHT_SWITCH_RULES,
     &[],
     &[],
@@ -11441,6 +11506,7 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_LIGHT_TEXT_AREA_RULES,
+    &[],
 ];
 const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     STONE_DARK_BADGE_RULES,
@@ -11482,6 +11548,7 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     STONE_DARK_SWITCH_RULES,
     &[],
     &[],
@@ -11499,6 +11566,7 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_DARK_TEXT_AREA_RULES,
+    &[],
 ];
 const STONE_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0x25252AFF),
@@ -13312,11 +13380,13 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     Y2K_TEXT_RULES,
     Y2K_LIGHT_BANNER_CONTENT_RULES,
     &[],
     &[],
     Y2K_LIGHT_BANNER_CONTENT_RULES,
+    &[],
 ];
 const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     Y2K_DARK_BADGE_RULES,
@@ -13370,11 +13440,13 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     Y2K_TEXT_RULES,
     Y2K_DARK_BANNER_CONTENT_RULES,
     &[],
     &[],
     Y2K_DARK_BANNER_CONTENT_RULES,
+    &[],
 ];
 const Y2K_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0x2D241BFF),

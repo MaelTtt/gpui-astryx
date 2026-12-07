@@ -8,7 +8,7 @@ use gpui::{
 };
 
 use super::{
-    ElementSize, Elevation, ThemedBox, drop_shadows, focus::ControlFocus, padding_box,
+    ElementSize, Elevation, ThemedBox, Tooltip, drop_shadows, focus::ControlFocus, padding_box,
     themed_padding_inline,
 };
 use crate::{
@@ -56,7 +56,9 @@ pub struct Button {
     disabled: bool,
     selected: bool,
     icon_only: bool,
+    height: Option<f32>,
     text_primary: Option<Color>,
+    tooltip: Option<SharedString>,
     on_click: Option<ClickHandler>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
@@ -73,7 +75,9 @@ impl Button {
             disabled: false,
             selected: false,
             icon_only: false,
+            height: None,
             text_primary: None,
+            tooltip: None,
             on_click: None,
             children: Vec::new(),
             style: StyleRefinement::default(),
@@ -117,6 +121,23 @@ impl Button {
     #[must_use]
     pub fn icon_only(mut self, icon_only: bool) -> Self {
         self.icon_only = icon_only;
+        self
+    }
+
+    /// A [`Tooltip`] with this text, shown on hover and keyboard focus;
+    /// icon-only buttons should have one.
+    #[must_use]
+    pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(tooltip.into());
+        self
+    }
+
+    /// A height other than the size's, which an icon-only button's width
+    /// follows, as a caller's `height` does under Astryx's square aspect
+    /// ratio (the inputs' 20 pixel clear button).
+    #[must_use]
+    pub(crate) fn height(mut self, height: f32) -> Self {
+        self.height = Some(height);
         self
     }
 
@@ -192,8 +213,14 @@ impl RenderOnce for Button {
             .hsla();
         let selected = c.overlay_pressed.over(fill_in(&[":active"])).hsla();
         let frame = ThemedBox::new(&themed, t.radius.element, on_fill);
-        let [pad_start, pad_end] = themed_padding_inline(&themed).unwrap_or([t.space.s3; 2]);
-        let height = px(self.size.element(t));
+        let themed_padding = themed_padding_inline(&themed);
+        let [pad_start, pad_end] = themed_padding.unwrap_or([t.space.s3; 2]);
+        let height = self.height.unwrap_or_else(|| self.size.element(t));
+        // Icon-only, Astryx zeroes the padding under a square aspect ratio,
+        // but a theme's padding outranks that, and a box never gets
+        // narrower than its padding; the icon stays centered.
+        let icon_only_width = themed_padding.map_or(height, |[start, end]| height.max(start + end));
+        let height = px(height);
         let label_style = TypeStyle {
             weight: t.font.weight.medium,
             ..t.text.label
@@ -208,11 +235,16 @@ impl RenderOnce for Button {
             .into_iter()
             .partition(|shadow| shadow.inset);
         let style = self.style;
+        let tooltip = self
+            .tooltip
+            .map(|text| Tooltip::new(ElementId::Name(format!("{}-tooltip", self.id).into()), text));
 
-        gpui::base::Button::new(self.id)
+        let button = gpui::base::Button::new(self.id)
             .flex_none()
             .h(height)
-            .when(self.icon_only, |this| this.w(height))
+            .when(self.icon_only, |this| {
+                this.w(px(icon_only_width)).justify_center()
+            })
             .when(!self.icon_only, |this| {
                 this.pl(px(pad_start)).pr(px(pad_end))
             })
@@ -249,7 +281,11 @@ impl RenderOnce for Button {
             .map(|mut this| {
                 this.style().refine(&style);
                 this
-            })
+            });
+        match tooltip {
+            Some(tooltip) => tooltip.flex_none().trigger(button).into_any_element(),
+            None => button.into_any_element(),
+        }
     }
 }
 
@@ -266,6 +302,7 @@ mod tests {
             .disabled(true)
             .selected(true)
             .icon_only(true)
+            .tooltip("Saves a copy")
             .on_click(|_, _, _| {});
         assert_eq!(button.label.as_ref(), "Save");
         assert_eq!(button.variant, ButtonVariant::Primary);
@@ -273,5 +310,6 @@ mod tests {
         assert_eq!(button.elevation, Elevation::Med);
         assert!(button.disabled && button.selected && button.icon_only);
         assert!(button.on_click.is_some());
+        assert_eq!(button.tooltip.as_deref(), Some("Saves a copy"));
     }
 }

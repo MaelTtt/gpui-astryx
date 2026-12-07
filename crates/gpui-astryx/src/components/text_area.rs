@@ -1,22 +1,23 @@
 use astryx_tokens::{Component, Property, TypeStyle};
 use gpui::{
-    App, Edges, ElementId, Focusable as _, Font, FontWeight, Hsla, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, Pixels, RenderOnce, SharedString, Styled as _,
-    TextRun, Window,
+    AnyElement, App, AppContext as _, Bounds, CursorStyle, Edges, ElementId, EmptyView,
+    Focusable as _, Font, FontWeight, Hsla, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, PathBuilder, Pixels, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled as _, TextRun, Window,
     base::input::{IndentInline, OutdentInline, Textarea, TextareaState},
-    div,
+    canvas, div, point,
     prelude::FluentBuilder as _,
     px,
 };
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{
-    ElementSize,
+    ElementSize, Spinner, SpinnerSize,
     focus::hover_group,
     icon::{Glyph, icon},
     text_field::{
-        EditorSlot, FieldFrame, FieldProps, Handlers, Sync, editor_style, field_setters,
-        shows_focus, status_icon,
+        EditorSlot, FieldFrame, FieldProps, Sync, editor_style, field_setters, shows_focus,
+        status_icon,
     },
 };
 use crate::{
@@ -37,6 +38,8 @@ pub struct TextArea {
     field: FieldProps,
     rows: usize,
     max_length: Option<usize>,
+    start_icon: Option<AnyElement>,
+    loading: bool,
 }
 
 impl TextArea {
@@ -46,7 +49,26 @@ impl TextArea {
             field: FieldProps::new(id.into(), label.into()),
             rows: 3,
             max_length: None,
+            start_icon: None,
+            loading: false,
         }
+    }
+
+    /// An icon at the start of the first line, drawn as given (Astryx's
+    /// `startIcon`); Astryx draws its own icons 16 pixels wide in the
+    /// theme's secondary icon color. The text keeps clear of it.
+    #[must_use]
+    pub fn start_icon(mut self, icon: impl IntoElement) -> Self {
+        self.start_icon = Some(icon.into_any_element());
+        self
+    }
+
+    /// Show a small spinner at the end of the first line, for work in
+    /// progress on the value (Astryx's `isLoading`).
+    #[must_use]
+    pub fn loading(mut self, loading: bool) -> Self {
+        self.loading = loading;
+        self
     }
 
     /// The visible text rows, which set the field's height. Defaults to 3.
@@ -71,6 +93,87 @@ field_setters!(TextArea);
 /// gpui-base's `RIGHT_MARGIN`: the room its multi-line layout leaves after
 /// the longest wrapped line.
 const ENGINE_WRAP_MARGIN: f32 = 10.0;
+
+/// The corner Chrome draws a textarea's resizer in. Astryx leaves its
+/// `resize: vertical` grip to the browser, so the grip here is Chromium's
+/// (`ScrollableAreaPainter::DrawPlatformResizerImage`): two strokes across
+/// this corner, a pixel in from its edges, in 60% black, each with a 60%
+/// white copy a pixel below so it shows on any background.
+const GRIP_CORNER: f32 = 16.0;
+
+/// A hue no gray carries. A gray paints the same whatever its hue, so it
+/// marks the grip's strokes, which `is_grip_ink` tells from the same black
+/// and white another component paints (a spinner track at 30% black).
+const GRIP_HUE: f32 = 0.271_828;
+
+/// The grip's two stroke colors, at full strength.
+const GRIP_INK: [Hsla; 2] = [
+    Hsla {
+        h: GRIP_HUE,
+        s: 0.0,
+        l: 0.0,
+        a: 0.6,
+    },
+    Hsla {
+        h: GRIP_HUE,
+        s: 0.0,
+        l: 1.0,
+        a: 0.6,
+    },
+];
+
+/// A disabled field dims its grip by half, as Astryx's opacity does.
+const DISABLED_GRIP: f32 = 0.5;
+
+/// Whether `color` is one of the grip's strokes, at full or disabled
+/// strength. Public for the parity renderer: Chrome paints its grip outside
+/// the DOM, where the web side's extractor cannot see it.
+#[doc(hidden)]
+pub fn is_grip_ink(color: Hsla) -> bool {
+    GRIP_INK.iter().any(|ink| {
+        [1.0, DISABLED_GRIP].iter().any(|strength| {
+            color
+                == Hsla {
+                    a: ink.a * strength,
+                    ..*ink
+                }
+        })
+    })
+}
+
+/// The height a dragged grip gave the text, and where the drag started.
+#[derive(Default)]
+struct Grip {
+    height: Option<f32>,
+    press: Option<(Pixels, f32)>,
+}
+
+/// A grip drag's payload, naming the field it resizes: every text area
+/// listens for the same payload type.
+struct GripDrag(ElementId);
+
+/// Chrome's resizer strokes, in a box one pixel larger than its corner,
+/// hugging the field's inner bottom-right corner.
+fn paint_grip(bounds: Bounds<Pixels>, strength: f32, window: &mut Window) {
+    let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
+    let c = GRIP_CORNER;
+    for (dx, color) in [0.0, 1.0].into_iter().zip(GRIP_INK) {
+        let mut path = PathBuilder::stroke(px(1.0));
+        path.move_to(at(c - 1.0 + dx, c / 2.0));
+        path.line_to(at(c / 2.0 + dx, c - 1.0));
+        path.move_to(at(c - 1.0 + dx, c * 0.75));
+        path.line_to(at(c * 0.75 + dx, c - 1.0));
+        if let Ok(path) = path.build() {
+            window.paint_path(
+                path,
+                Hsla {
+                    a: color.a * strength,
+                    ..color
+                },
+            );
+        }
+    }
+}
 
 /// Move focus as Tab and Shift-Tab do: through gpui-base's window root,
 /// which keeps focus inside an open dialog, or straight on without one.
@@ -149,14 +252,30 @@ impl RenderOnce for TextArea {
             ElementSize::Sm | ElementSize::Md => s.s1,
             ElementSize::Lg => s.s2,
         };
-        let [pad_start, pad_inline] = themed.pair(Property::PaddingInline).unwrap_or([s.s2; 2]);
-        let pad_end = pad_inline + if status.is_some() { s.s6 } else { 0.0 };
+        let [inset_start, pad_inline] = themed.pair(Property::PaddingInline).unwrap_or([s.s2; 2]);
+        // Room for a 16 pixel start icon and its gap, and at the end for the
+        // spinner, the status icon, or both.
+        let pad_start = inset_start + if self.start_icon.is_some() { s.s6 } else { 0.0 };
+        let pad_end = pad_inline
+            + match (self.loading, status.is_some()) {
+                (true, true) => s.s12,
+                (true, false) | (false, true) => s.s6,
+                (false, false) => 0.0,
+            };
         let pad_bottom = if self.max_length.is_some() {
             s.s7
         } else {
             pad_block
         };
-        let text_height = self.rows as f32 * t.text.body.line_height() + pad_block + pad_bottom;
+        let line_height = t.text.body.line_height();
+        // Dragging the grip sets the height, down to a single row.
+        let min_height = line_height + pad_block + pad_bottom;
+        let grip_id = ElementId::Name(format!("{}-resize", f.id).into());
+        let grip = window.use_keyed_state(grip_id.clone(), cx, |_, _| Grip::default());
+        let text_height = grip
+            .read(cx)
+            .height
+            .unwrap_or(self.rows as f32 * line_height + pad_block + pad_bottom);
         // The engine keeps a margin clear at the end of every wrapped line,
         // which a <textarea> does not: it comes out of the end padding, and
         // the engine's box reaches past a narrower padding.
@@ -175,10 +294,8 @@ impl RenderOnce for TextArea {
                 left: px(pad_start),
             },
             value: f.value.clone(),
-            handlers: Handlers {
-                change: f.on_change.clone(),
-                enter: None,
-            },
+            handlers: f.handlers(None),
+            auto_focus: f.auto_focus,
         };
         slot.update(cx, |slot, cx| slot.sync(sync, window, cx));
 
@@ -235,7 +352,17 @@ impl RenderOnce for TextArea {
             )
             // Overlays sit in the wrapper's padding box, at the text's
             // inline inset; the status icon is size `md`, 1.25rem.
-            .when_some(status, |this, status| {
+            .when_some(self.start_icon, |this, start| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top(px(border_width + s.s2))
+                        .left(px(border_width + inset_start))
+                        .flex()
+                        .child(start),
+                )
+            })
+            .when(self.loading || status.is_some(), |this| {
                 this.child(
                     div()
                         .absolute()
@@ -243,7 +370,17 @@ impl RenderOnce for TextArea {
                         .right(px(border_width + pad_inline))
                         .flex()
                         .items_center()
-                        .child(status_icon(status, t, icons, 20.0, disabled)),
+                        .gap(px(s.s2))
+                        .when(self.loading, |this| {
+                            this.child(
+                                Spinner::new(ElementId::Name(format!("{}-spinner", f.id).into()))
+                                    .size(SpinnerSize::Sm)
+                                    .decorative(),
+                            )
+                        })
+                        .when_some(status, |this, status| {
+                            this.child(status_icon(status, t, icons, 20.0, disabled))
+                        }),
                 )
             })
             .when_some(counter, |this, (label, width, over)| {
@@ -272,6 +409,51 @@ impl RenderOnce for TextArea {
                         .child(div().w(width).whitespace_nowrap().child(label)),
                 )
             })
+            // Chrome's resizer, last so it takes the press over the text.
+            .child(
+                div()
+                    .id(grip_id.clone())
+                    .occlude()
+                    .absolute()
+                    .right(px(border_width + wrap_end))
+                    .bottom(px(border_width + wrap_bottom))
+                    .size(px(GRIP_CORNER + 1.0))
+                    .cursor(CursorStyle::ResizeUpDown)
+                    .child(
+                        canvas(
+                            |_, _, _| {},
+                            move |bounds, _, window, _| {
+                                let strength = if disabled { DISABLED_GRIP } else { 1.0 };
+                                paint_grip(bounds, strength, window);
+                            },
+                        )
+                        .size_full(),
+                    )
+                    .on_mouse_down(MouseButton::Left, {
+                        let grip = grip.clone();
+                        move |event, _, cx| {
+                            cx.stop_propagation();
+                            grip.update(cx, |grip, _| {
+                                grip.press = Some((event.position.y, text_height))
+                            });
+                        }
+                    })
+                    .on_drag(GripDrag(grip_id.clone()), |_, _, _, cx| {
+                        cx.new(|_| EmptyView)
+                    })
+                    .on_drag_move::<GripDrag>(move |event, _, cx| {
+                        if event.drag(cx).0 != grip_id {
+                            return;
+                        }
+                        grip.update(cx, |grip, cx| {
+                            if let Some((y, height)) = grip.press {
+                                let moved = f32::from(event.event.position.y - y);
+                                grip.height = Some((height + moved).max(min_height));
+                                cx.notify();
+                            }
+                        });
+                    }),
+            )
             // A <textarea> leaves Tab to focus navigation, where the engine
             // would indent; the capture phase reaches it first.
             .capture_action(|_: &IndentInline, window, cx| {
@@ -282,9 +464,9 @@ impl RenderOnce for TextArea {
                 cx.stop_propagation();
                 tab_away(false, window, cx);
             })
-            .when(!disabled, |this| {
+            .when(!disabled && !self.loading, |this| {
                 // A press anywhere on the frame (padding, icons) focuses the
-                // field, as Astryx's `useInputContainer`.
+                // field, as Astryx's `useInputContainer`, unless it is busy.
                 this.on_mouse_down(MouseButton::Left, move |_, window, cx| {
                     focus.focus(window, cx);
                 })
@@ -314,7 +496,13 @@ mod tests {
             .status(InputStatus::error("Too long"))
             .label_hidden(true)
             .width(px(320.0))
-            .on_change(|_, _, _| {});
+            .on_change(|_, _, _| {})
+            .auto_focus(true)
+            .on_focus(|_, _| {})
+            .on_blur(|_, _| {})
+            .start_icon(div())
+            .loading(true);
+        assert!(area.start_icon.is_some() && area.loading);
         let f = &area.field;
         assert_eq!(f.value.as_ref(), "Ada");
         assert_eq!(f.placeholder.as_ref(), "About you");
@@ -326,6 +514,7 @@ mod tests {
         assert_eq!(f.status, Some(InputStatus::error("Too long")));
         assert_eq!(f.width, Some(px(320.0)));
         assert!(f.on_change.is_some());
+        assert!(f.auto_focus && f.on_focus.is_some() && f.on_blur.is_some());
         assert_eq!(TextArea::new("a", "A").rows(0).rows, 1);
     }
 

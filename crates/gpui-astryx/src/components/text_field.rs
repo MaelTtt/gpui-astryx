@@ -26,6 +26,7 @@ use crate::theme::{ColorExt as _, shadows};
 
 pub(super) type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 pub(super) type EnterHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+pub(super) type FocusHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// The engine settings that notify when set, so they are pushed only when
 /// they change.
@@ -56,7 +57,11 @@ pub(super) struct FieldProps {
     pub(super) required: bool,
     pub(super) status: Option<InputStatus>,
     pub(super) width: Option<Pixels>,
+    pub(super) label_tooltip: Option<SharedString>,
+    pub(super) auto_focus: bool,
     pub(super) on_change: Option<ChangeHandler>,
+    pub(super) on_focus: Option<FocusHandler>,
+    pub(super) on_blur: Option<FocusHandler>,
 }
 
 impl FieldProps {
@@ -75,7 +80,11 @@ impl FieldProps {
             required: false,
             status: None,
             width: None,
+            label_tooltip: None,
+            auto_focus: false,
             on_change: None,
+            on_focus: None,
+            on_blur: None,
         }
     }
 
@@ -98,6 +107,16 @@ impl FieldProps {
         self.status.as_ref().map(InputStatus::status_type)
     }
 
+    /// The callbacks the engine's events reach; `enter` is the field's own.
+    pub(super) fn handlers(&self, enter: Option<EnterHandler>) -> Handlers {
+        Handlers {
+            change: self.on_change.clone(),
+            enter,
+            focus: self.on_focus.clone(),
+            blur: self.on_blur.clone(),
+        }
+    }
+
     /// The engine settings; `masked` is a one-line field's, `rows` a
     /// multi-line field's.
     pub(super) fn engine_config(&self, masked: bool, rows: usize) -> EngineConfig {
@@ -115,7 +134,14 @@ impl FieldProps {
     /// under it (Astryx's `Field`), at the field's width.
     pub(super) fn wrap(self, control: impl IntoElement, t: &Tokens, cx: &App) -> Div {
         let overlap = self.size.element(t) / 2.0;
+        let label_tooltip = self.label_tooltip.map(|help| {
+            (
+                ElementId::Name(format!("{}-label-help", self.id).into()),
+                help,
+            )
+        });
         Field {
+            label_tooltip,
             description: self.description,
             label_hidden: self.label_hidden,
             disabled: self.disabled,
@@ -204,6 +230,15 @@ macro_rules! field_setters {
                 self
             }
 
+            /// Help an info button after the label reveals on hover and
+            /// keyboard focus, and pins open on a press (Astryx's
+            /// `labelTooltip`). A hidden label hides it too.
+            #[must_use]
+            pub fn label_tooltip(mut self, help: impl Into<::gpui::SharedString>) -> Self {
+                self.field.label_tooltip = Some(help.into());
+                self
+            }
+
             /// Keep the label as the accessible name without drawing it (or the
             /// description).
             #[must_use]
@@ -224,6 +259,34 @@ macro_rules! field_setters {
                 + 'static,
             ) -> Self {
                 self.field.on_change = Some(::std::rc::Rc::new(handler));
+                self
+            }
+
+            /// Focus the field when it first renders, as Astryx's
+            /// `hasAutoFocus`.
+            #[must_use]
+            pub fn auto_focus(mut self, auto_focus: bool) -> Self {
+                self.field.auto_focus = auto_focus;
+                self
+            }
+
+            /// Called when the field gains focus.
+            #[must_use]
+            pub fn on_focus(
+                mut self,
+                handler: impl Fn(&mut ::gpui::Window, &mut ::gpui::App) + 'static,
+            ) -> Self {
+                self.field.on_focus = Some(::std::rc::Rc::new(handler));
+                self
+            }
+
+            /// Called when the field loses focus.
+            #[must_use]
+            pub fn on_blur(
+                mut self,
+                handler: impl Fn(&mut ::gpui::Window, &mut ::gpui::App) + 'static,
+            ) -> Self {
+                self.field.on_blur = Some(::std::rc::Rc::new(handler));
                 self
             }
         }
@@ -322,6 +385,9 @@ pub(super) struct EditorSlot<E: Engine> {
     pub(super) editor: Entity<E>,
     handlers: Rc<RefCell<Handlers>>,
     applied: Option<EngineConfig>,
+    /// Whether the field has rendered once, so auto focus happens on mount
+    /// only.
+    mounted: bool,
     _events: Subscription,
 }
 
@@ -330,6 +396,8 @@ pub(super) struct EditorSlot<E: Engine> {
 pub(super) struct Handlers {
     pub(super) change: Option<ChangeHandler>,
     pub(super) enter: Option<EnterHandler>,
+    pub(super) focus: Option<FocusHandler>,
+    pub(super) blur: Option<FocusHandler>,
 }
 
 /// What one render asks of the engine.
@@ -339,6 +407,7 @@ pub(super) struct Sync {
     pub(super) paddings: Edges<Pixels>,
     pub(super) value: SharedString,
     pub(super) handlers: Handlers,
+    pub(super) auto_focus: bool,
 }
 
 impl<E: Engine> EditorSlot<E> {
@@ -362,13 +431,25 @@ impl<E: Engine> EditorSlot<E> {
                         handler(window, cx);
                     }
                 }
-                InputEvent::Focus | InputEvent::Blur => {}
+                InputEvent::Focus => {
+                    let handler = current.borrow().focus.clone();
+                    if let Some(handler) = handler {
+                        handler(window, cx);
+                    }
+                }
+                InputEvent::Blur => {
+                    let handler = current.borrow().blur.clone();
+                    if let Some(handler) = handler {
+                        handler(window, cx);
+                    }
+                }
             }
         });
         Self {
             editor,
             handlers,
             applied: None,
+            mounted: false,
             _events: events,
         }
     }
@@ -391,6 +472,11 @@ impl<E: Engine> EditorSlot<E> {
         });
         if changed {
             self.applied = Some(sync.config);
+        }
+        if !std::mem::replace(&mut self.mounted, true) && sync.auto_focus {
+            // After the frame, so the field is in the focus tree.
+            let focus = self.editor.read(cx).focus_handle(cx);
+            window.defer(cx, move |window, cx| focus.focus(window, cx));
         }
     }
 }

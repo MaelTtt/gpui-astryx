@@ -17,6 +17,8 @@ pub(crate) enum Glyph {
     Info,
     Close,
     ChevronDown,
+    ChevronLeft,
+    ChevronRight,
 }
 
 impl Glyph {
@@ -29,6 +31,8 @@ impl Glyph {
             Self::Info => &icons.info,
             Self::Close => &icons.close,
             Self::ChevronDown => &icons.chevron_down,
+            Self::ChevronLeft => &icons.chevron_left,
+            Self::ChevronRight => &icons.chevron_right,
         }
     }
 }
@@ -36,22 +40,31 @@ impl Glyph {
 /// `icon` painted with `color` in a `size` pixel square, as an SVG at
 /// `width`/`height` `size` scales its view box.
 pub(crate) fn icon(icon: &'static Icon, size: f32, color: Hsla) -> impl IntoElement {
-    painted(icon, size, Some(color), false)
+    painted(icon, size, Some(color), 0.0)
 }
 
 /// [`icon`] in the inherited text color, as Astryx's `color="inherit"`
-/// paints `currentColor`, turned half a turn about its center when
-/// `turned`, as CSS `rotate(180deg)` turns it.
-pub(crate) fn current_color_icon(icon: &'static Icon, size: f32, turned: bool) -> impl IntoElement {
-    painted(icon, size, None, turned)
+/// paints `currentColor`, turned `half_turns` of a half turn clockwise
+/// about its center, as CSS `rotate(180deg)` turns it at 1.
+pub(crate) fn current_color_icon(
+    icon: &'static Icon,
+    size: f32,
+    half_turns: f32,
+) -> impl IntoElement {
+    painted(icon, size, None, half_turns)
 }
 
-fn painted(icon: &'static Icon, size: f32, color: Option<Hsla>, turned: bool) -> impl IntoElement {
+fn painted(
+    icon: &'static Icon,
+    size: f32,
+    color: Option<Hsla>,
+    half_turns: f32,
+) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |bounds, (), window, _| {
             let color = color.unwrap_or_else(|| window.text_style().color);
-            paint(icon, bounds, size, color, turned, window);
+            paint(icon, bounds, size, color, half_turns, window);
         },
     )
     .flex_none()
@@ -63,7 +76,7 @@ fn paint(
     bounds: Bounds<Pixels>,
     size: f32,
     color: Hsla,
-    turned: bool,
+    half_turns: f32,
     window: &mut Window,
 ) {
     let scale = size / icon.view_box;
@@ -93,14 +106,17 @@ fn paint(
         }),
     };
     let origin = bounds.origin;
-    // A half turn keeps an arc's sweep direction, so only points move.
-    let at = |[x, y]: [f32; 2]| {
-        let [x, y] = if turned {
-            [icon.view_box - x, icon.view_box - y]
-        } else {
-            [x, y]
-        };
+    // Turning keeps an arc's sweep direction, so only points and the arc's
+    // own rotation move.
+    let at = |p: [f32; 2]| {
+        let [x, y] = turn(p, icon.view_box, half_turns);
         point(origin.x + px(x * scale), origin.y + px(y * scale))
+    };
+    // A half turn maps an ellipse onto itself.
+    let degrees = if half_turns == 1.0 {
+        0.0
+    } else {
+        half_turns * 180.0
     };
     let trace = |path: &mut PathBuilder, data: &str| {
         for command in parse(data) {
@@ -116,7 +132,7 @@ fn paint(
                     to,
                 } => path.arc_to(
                     Point::new(px(radii[0] * scale), px(radii[1] * scale)),
-                    px(rotation),
+                    px(rotation + degrees),
                     large_arc,
                     sweep,
                     at(to),
@@ -147,6 +163,23 @@ fn paint(
         }
     }
 }
+
+/// `p` turned `half_turns` of a half turn clockwise (on screen, where y
+/// grows down) about the center of a square `view_box` wide. Rest positions
+/// are exact, so a resting icon paints as it did before it could turn.
+fn turn([x, y]: [f32; 2], view_box: f32, half_turns: f32) -> [f32; 2] {
+    if half_turns == 0.0 {
+        return [x, y];
+    }
+    if half_turns == 1.0 {
+        return [view_box - x, view_box - y];
+    }
+    let center = view_box / 2.0;
+    let (sin, cos) = (half_turns * core::f32::consts::PI).sin_cos();
+    let (dx, dy) = (x - center, y - center);
+    [center + dx * cos - dy * sin, center + dx * sin + dy * cos]
+}
+
 /// An SVG path command in absolute view-box coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Command {
@@ -308,6 +341,21 @@ impl Reader<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn turns_clockwise_about_the_center() {
+        let close = |[ax, ay]: [f32; 2], [bx, by]: [f32; 2]| {
+            (ax - bx).abs() < 1e-4 && (ay - by).abs() < 1e-4
+        };
+        assert_eq!(turn([3.0, 5.0], 24.0, 0.0), [3.0, 5.0]);
+        assert_eq!(turn([3.0, 5.0], 24.0, 1.0), [21.0, 19.0]);
+        // A quarter turn takes the right edge's middle to the bottom's.
+        assert!(close(turn([24.0, 12.0], 24.0, 0.5), [12.0, 24.0]));
+        assert!(close(turn([12.0, 24.0], 24.0, 0.5), [0.0, 12.0]));
+        // Close to a half turn, it meets the exact one.
+        let [x, y] = turn([3.0, 5.0], 24.0, 0.9999);
+        assert!((x - 21.0).abs() < 1e-2 && (y - 19.0).abs() < 1e-2);
+    }
 
     #[test]
     fn parses_compact_path_data() {

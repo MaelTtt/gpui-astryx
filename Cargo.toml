@@ -6,10 +6,9 @@ resolver = "3"
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/maelttt/gpui-astryx"
-homepage = "https://github.com/maelttt/gpui-astryx"
 authors = ["gpui-astryx contributors"]
 categories = ["gui"]
 keywords = ["gpui", "astryx", "design-system", "ui", "desktop"]
@@ -23,11 +22,11 @@ gpui-astryx = { path = "crates/gpui-astryx", version = "0.1.0" }
 # (`gpui-base`) is used: Astryx owns every pixel. When official GPUI crates
 # ship, GPUI Kit migrates internally and imports here stay `gpui_astryx::*`.
 # Pin exactly: a GPUI Kit release may move to a newer GPUI snapshot.
-gpui-kit = { version = "=0.11.0", default-features = false }
+gpui-kit = { version = "=0.12.0", default-features = false, features = ["gpui-pre"] }
 # The GPUI snapshot that GPUI Kit pins, used directly only for its
 # `bench-support` feature (`Window::rendered_scene`) in tests and the parity
 # check. Keep it equal to GPUI Kit's own `gpui-pre` pin.
-gpui-pre = "=0.3.14"
+gpui-pre = "=0.3.15"
 # Linux only, and already linked by GPUI's font loader (through
 # yeslogic-fontconfig-sys): this is its safe wrapper.
 fontconfig = "0.11.0"
@@ -64,7 +63,7 @@ gpui-pre = { opt-level = 3 }
 gpui-pre-platform = { opt-level = 3 }
 gpui-pre-sum-tree = { opt-level = 3 }
 taffy = { opt-level = 3 }
-rustybuzz = { opt-level = 3 }
+harfrust = { opt-level = 3 }
 ttf-parser = { opt-level = 3 }
 resvg = { opt-level = 3 }
 smol = { opt-level = 3 }
