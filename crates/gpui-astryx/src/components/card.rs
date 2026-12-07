@@ -198,13 +198,15 @@ impl RenderOnce for Card {
         // box that clips, rather than the card itself clipping, so the drop
         // shadows, which paint outside the card, stay whole. That layer lays
         // the children out, so it takes the flow the caller set on the card.
-        let mut flow = StyleRefinement::default();
-        flow.flex_direction = style.flex_direction.take();
-        flow.flex_wrap = style.flex_wrap.take();
-        flow.align_items = style.align_items.take();
-        flow.align_content = style.align_content.take();
-        flow.justify_content = style.justify_content.take();
-        flow.gap = std::mem::take(&mut style.gap);
+        let flow = StyleRefinement {
+            flex_direction: style.flex_direction.take(),
+            flex_wrap: style.flex_wrap.take(),
+            align_items: style.align_items.take(),
+            align_content: style.align_content.take(),
+            justify_content: style.justify_content.take(),
+            gap: std::mem::take(&mut style.gap),
+            ..StyleRefinement::default()
+        };
         let content = div()
             .flex()
             .flex_col()
