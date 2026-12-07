@@ -27,8 +27,8 @@ use gpui_astryx::{
     SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
     StatefulInteractiveElement as _, Styled as _, Switch, Tab, TabList, TabListOverflow, TabMenu,
     TabMenuOption, Table, TableCell, TableColumn, TablePagination, TablePaginationPosition,
-    TableRow, TableRowStatus, TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole,
-    Theme, Toolbar, Tooltip, VisualTestContext, Window,
+    TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text,
+    TextArea, TextInput, TextRole, Theme, Toolbar, Tooltip, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -507,6 +507,44 @@ fn toolbar_arrows_move_across_its_lanes(cx: &mut TestAppContext) {
         *clicks.borrow(),
         ["cut", "copy", "save", "cut", "save"],
         "arrows cross from the start lane to the end lane and wrap"
+    );
+}
+
+#[gpui::test]
+fn the_selection_toolbar_clears_and_hides_without_a_selection(cx: &mut TestAppContext) {
+    let selected = Rc::new(Cell::new(3usize));
+    let cx = mount_in_root(cx, {
+        let selected = selected.clone();
+        move || {
+            div()
+                .w(px(400.0))
+                .child(
+                    TableSelectionToolbar::new("bulk", selected.get())
+                        .start(Button::new("archive", "Archive"))
+                        .on_clear({
+                            let selected = selected.clone();
+                            move |_, _, _| selected.set(0)
+                        }),
+                )
+                .into_any_element()
+        }
+    });
+    let painted = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            window.rendered_scene().quads.len()
+        })
+    };
+    let shown = painted(cx);
+    // Tab reaches Archive, Right the clear button.
+    press(cx, "tab");
+    press(cx, "right");
+    press(cx, "enter");
+    assert_eq!(selected.get(), 0, "the clear button clears the selection");
+    let hidden = painted(cx);
+    assert!(
+        hidden < shown,
+        "nothing paints without a selection ({hidden} vs {shown})"
     );
 }
 

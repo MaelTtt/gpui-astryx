@@ -1835,6 +1835,7 @@ impl Render for Gallery {
         let table_density = self.table_density;
         let table_sort = self.table_sort.clone();
         let table_selected = self.table_selected.clone();
+        let selected_count = table_selected.len();
         let table_expanded = self.table_expanded.clone();
         let mut people = [
             (
@@ -2192,65 +2193,81 @@ impl Render for Gallery {
                 ),
             )
             .child(
-                Card::new().child(
-                    Table::new("gallery-table")
-                        .density(table_density)
-                        .striped(true)
-                        .hover(true)
-                        .selectable(true)
-                        .expandable(true)
-                        .multi_sort(true)
-                        .sort(table_sort)
-                        .on_sort_change(cx.listener(|this, next: &[TableSortEntry], _, cx| {
-                            this.table_sort = next.to_vec();
-                            cx.notify();
-                        }))
-                        .on_select_row(cx.listener(
-                            |this, (key, next): &(SharedString, bool), _, cx| {
-                                if *next {
-                                    if !this.table_selected.contains(key) {
-                                        this.table_selected.push(key.clone());
-                                    }
-                                } else {
-                                    this.table_selected.retain(|k| k != key);
-                                }
-                                cx.notify();
-                            },
-                        ))
-                        .on_select_all(cx.listener(move |this, next_all: &bool, _, cx| {
-                            if *next_all {
-                                this.table_selected = all_keys.clone();
-                            } else {
+                Card::new()
+                    .child(
+                        TableSelectionToolbar::new("gallery-bulk", selected_count)
+                            .dividers([SectionDivider::Bottom])
+                            .start(
+                                Button::new("bulk-archive", "Archive")
+                                    .variant(ButtonVariant::Ghost),
+                            )
+                            .start(
+                                Button::new("bulk-export", "Export").variant(ButtonVariant::Ghost),
+                            )
+                            .on_clear(cx.listener(|this, _, _, cx| {
                                 this.table_selected.clear();
-                            }
-                            cx.notify();
-                        }))
-                        .on_toggle_expand(cx.listener(
-                            |this, (key, next): &(SharedString, bool), _, cx| {
-                                if *next {
-                                    if !this.table_expanded.contains(key) {
-                                        this.table_expanded.push(key.clone());
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Table::new("gallery-table")
+                            .density(table_density)
+                            .striped(true)
+                            .hover(true)
+                            .selectable(true)
+                            .expandable(true)
+                            .multi_sort(true)
+                            .sort(table_sort)
+                            .on_sort_change(cx.listener(|this, next: &[TableSortEntry], _, cx| {
+                                this.table_sort = next.to_vec();
+                                cx.notify();
+                            }))
+                            .on_select_row(cx.listener(
+                                |this, (key, next): &(SharedString, bool), _, cx| {
+                                    if *next {
+                                        if !this.table_selected.contains(key) {
+                                            this.table_selected.push(key.clone());
+                                        }
+                                    } else {
+                                        this.table_selected.retain(|k| k != key);
                                     }
+                                    cx.notify();
+                                },
+                            ))
+                            .on_select_all(cx.listener(move |this, next_all: &bool, _, cx| {
+                                if *next_all {
+                                    this.table_selected = all_keys.clone();
                                 } else {
-                                    this.table_expanded.retain(|k| k != key);
+                                    this.table_selected.clear();
                                 }
                                 cx.notify();
-                            },
-                        ))
-                        .columns([
-                            TableColumn::new("name", "Name")
-                                .width(ColumnWidth::proportional_min(2.0, 140.0))
-                                .sortable(true),
-                            TableColumn::new("role", "Role")
-                                .width(ColumnWidth::proportional_min(1.0, 100.0))
-                                .sortable(true),
-                            TableColumn::new("score", "Score")
-                                .width(ColumnWidth::pixel(96.0))
-                                .align(TableColumnAlign::End)
-                                .sortable(true),
-                        ])
-                        .rows(table_rows),
-                ),
+                            }))
+                            .on_toggle_expand(cx.listener(
+                                |this, (key, next): &(SharedString, bool), _, cx| {
+                                    if *next {
+                                        if !this.table_expanded.contains(key) {
+                                            this.table_expanded.push(key.clone());
+                                        }
+                                    } else {
+                                        this.table_expanded.retain(|k| k != key);
+                                    }
+                                    cx.notify();
+                                },
+                            ))
+                            .columns([
+                                TableColumn::new("name", "Name")
+                                    .width(ColumnWidth::proportional_min(2.0, 140.0))
+                                    .sortable(true),
+                                TableColumn::new("role", "Role")
+                                    .width(ColumnWidth::proportional_min(1.0, 100.0))
+                                    .sortable(true),
+                                TableColumn::new("score", "Score")
+                                    .width(ColumnWidth::pixel(96.0))
+                                    .align(TableColumnAlign::End)
+                                    .sortable(true),
+                            ])
+                            .rows(table_rows),
+                    ),
             )
             .child(grouped_table)
             .child(tree_table)

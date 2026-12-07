@@ -99,6 +99,15 @@
         {"component": "Button", "props": {"label": "Italic", "variant": "secondary"}}
       ],
       "endContent": {"component": "Button", "props": {"label": "Publish", "variant": "primary"}}}},
+    {"name": "wrap-ghost-end", "props": {"label": "Editing", "style": {"width": 220},
+      "startContent": [
+        {"component": "Button", "props": {"label": "Bold", "variant": "ghost"}},
+        {"component": "Button", "props": {"label": "Italic", "variant": "secondary"}}
+      ],
+      "endContent": [
+        {"component": "Text", "props": {"type": "label"}, "children": "Saved"},
+        {"component": "Button", "props": {"label": "Undo", "variant": "ghost"}}
+      ]}},
     {"name": "hover", "state": "hover", "pointer": [30, 24], "props": {"label": "Editing", "style": {"width": 320},
       "startContent": {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},
       "endContent": {"component": "Button", "props": {"label": "Save", "variant": "secondary"}}}},

@@ -36,6 +36,7 @@ mod spinner;
 mod switch;
 mod table;
 mod table_pagination;
+mod table_selection_toolbar;
 mod table_sticky;
 mod tabs;
 mod text;
@@ -92,6 +93,7 @@ pub use table_pagination::{
     TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
     paginate,
 };
+pub use table_selection_toolbar::TableSelectionToolbar;
 pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption};
 pub use text::{Heading, Text, TextColor, TextRole};
 pub use text_area::TextArea;

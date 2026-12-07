@@ -271,8 +271,27 @@ function ResizeHandleCase({rawProps}) {
     parts,
   );
 }
+// A TableSelectionToolbar case writes the selection as its count, and a
+// `renderSelectionLabel` as a template whose `{count}` takes the count.
+function selectionToolbarProps({selection, renderSelectionLabel, ...rest}) {
+  const count = selection?.selectedCount ?? 0;
+  return {
+    ...props(rest),
+    selection: {
+      selectedKeys: new Set(Array.from({length: count}, (_, i) => String(i))),
+      selectedCount: count,
+      hasSelection: count > 0,
+      clearSelection: () => {},
+    },
+    ...(renderSelectionLabel == null
+      ? {}
+      : {renderSelectionLabel: n => renderSelectionLabel.replace('{count}', String(n))}),
+  };
+}
+
 function caseProps(component, raw) {
   if (component === 'Selector') return selectorProps(raw);
+  if (component === 'TableSelectionToolbar') return selectionToolbarProps(raw);
   if (component === 'List') return listProps(raw);
   return props(raw);
 }

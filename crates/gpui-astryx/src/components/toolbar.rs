@@ -90,6 +90,13 @@ impl Toolbar {
         }
     }
 
+    /// The same toolbar named `label`, for a composed toolbar whose
+    /// default name is translated as it renders.
+    pub(crate) fn labelled(mut self, label: SharedString) -> Self {
+        self.label = label;
+        self
+    }
+
     /// Adds a control to the start lane.
     #[must_use]
     pub fn start(mut self, child: impl IntoElement + 'static) -> Self {
@@ -220,16 +227,29 @@ impl RenderOnce for Toolbar {
             );
         } else {
             // A lane keeps its controls on one line up to the toolbar's width
-            // (CSS `min-width: fit-content`), so the row wraps first.
-            let fit = |lane: Div| lane.flex_wrap().flex_shrink_0().max_w_full();
+            // (CSS `min-width: fit-content`), so the row wraps first. CSS caps
+            // it at the width its margins leave, which edge compensation
+            // widens by the pull; a holder capped at the toolbar's width gives
+            // the lane inside it that pull back.
+            let two_lane = has_start && has_end && !vertical;
+            let fit = |lane: Div, grow: bool| {
+                div()
+                    .flex()
+                    .flex_shrink_0()
+                    .max_w_full()
+                    .when(grow, |this| this.flex_grow(1.0))
+                    .child(lane.flex_wrap().when(grow, |this| this.flex_grow(1.0)))
+                    .into_any_element()
+            };
             if has_start {
                 let (start, _) = lane(self.start, gap, inset);
-                lanes.push(
+                lanes.push(if two_lane {
+                    fit(start, false)
+                } else {
                     start
                         .when(!has_end, |this| this.flex_1())
-                        .when(has_end && !vertical, fit)
-                        .into_any_element(),
-                );
+                        .into_any_element()
+                });
             }
             if has_end {
                 let (end, _) = lane(self.end, gap, inset);
@@ -237,11 +257,12 @@ impl RenderOnce for Toolbar {
                 // undone by the edge compensation applied after it, whose
                 // unmatched margin is `null`: an end lane alone sits at
                 // the start, as there.
-                lanes.push(
-                    end.justify_end()
-                        .when(has_start && !vertical, |this| fit(this).flex_grow(1.0))
-                        .into_any_element(),
-                );
+                let end = end.justify_end();
+                lanes.push(if two_lane {
+                    fit(end, true)
+                } else {
+                    end.into_any_element()
+                });
             }
         }
 

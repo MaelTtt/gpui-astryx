@@ -1202,7 +1202,10 @@ fn compare_shadow(
 /// the shorter of the two overlaps: text centered beside two lines (a key
 /// hint next to a label and a description) overlaps each by a pixel or so,
 /// which Chrome's whole-pixel ink edges and GPUI's fractional ones would put
-/// on either side of a fixed threshold. Lines come from glyphs alone: an
+/// on either side of a fixed threshold. A mark at most half a line tall (a
+/// comma) belongs to a line it overlaps at all: it hangs below the baseline
+/// by about as much as it rises above it, so the half rule would split it
+/// off on one side only. Lines come from glyphs alone: an
 /// icon beside a line would stretch it, and a glyph near the stretched edge
 /// (an underscore) could then fall on either side of it on the two sides.
 fn reading_order(ink: &[Ink]) -> Vec<&Ink> {
@@ -1220,7 +1223,8 @@ fn lines(ink: Vec<&Ink>) -> Vec<&Ink> {
         let (top, bottom) = (glyph.rect[1], glyph.rect[1] + glyph.rect[3]);
         let joins = |[line_top, line_bottom]: [f32; 2]| {
             let overlap = bottom.min(line_bottom) - top.max(line_top);
-            overlap > 0.0 && overlap >= 0.5 * (bottom - top).min(line_bottom - line_top)
+            let mark = bottom - top <= 0.5 * (line_bottom - line_top);
+            overlap > 0.0 && (mark || overlap >= 0.5 * (bottom - top).min(line_bottom - line_top))
         };
         match lines.last_mut() {
             Some((extent, glyphs)) if joins(*extent) => {
@@ -2818,6 +2822,24 @@ mod tests {
                 .map(|i| i.what.as_str())
                 .collect();
             assert_eq!(order, ["label", "hint"], "label bottom {label_bottom}");
+        }
+
+        // A comma after digits reads on their line whether the digits' ink
+        // ends at Chrome's whole pixel or half a pixel above it.
+        for digits_bottom in [27.5, 27.0] {
+            let mut ink = vec![
+                web_glyph([17.0, 17.0, 6.5, digits_bottom - 17.0], 0),
+                web_glyph([24.5, 25.5, 2.0, 3.5], 0),
+                web_glyph([28.0, 17.0, 7.0, digits_bottom - 17.0], 0),
+            ];
+            for (k, name) in ["1", ",", "5"].iter().enumerate() {
+                ink[k].what = (*name).into();
+            }
+            let order: Vec<&str> = reading_order(&ink)
+                .iter()
+                .map(|i| i.what.as_str())
+                .collect();
+            assert_eq!(order, ["1", ",", "5"], "digits bottom {digits_bottom}");
         }
     }
 

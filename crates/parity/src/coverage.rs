@@ -26,6 +26,21 @@ const UNDOCUMENTED: &[(&str, &str, &str)] = &[
         "a case widens the toolbar as a page would; Astryx passes it to the section",
     ),
     (
+        "TableSelectionToolbar",
+        "style",
+        "a case widens the toolbar as a page would; Astryx passes it to the Toolbar",
+    ),
+    (
+        "TableSelectionToolbar",
+        "centerContent",
+        "its props extend Toolbar's and pass it through; the contract lists only its own",
+    ),
+    (
+        "TableSelectionToolbar",
+        "dividers",
+        "its props extend Toolbar's and pass it through; the contract lists only its own",
+    ),
+    (
         "List",
         "style",
         "a case widens the list as a page would; Astryx passes it to the list",

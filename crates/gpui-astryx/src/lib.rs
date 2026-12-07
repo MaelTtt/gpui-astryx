@@ -77,9 +77,9 @@ pub use components::{
     Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableColumnOption,
     TableColumnSettings, TableDensity, TableDividers, TableFooter, TableHeader, TableHeaderCell,
     TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
-    TableRow, TableRowStatus, TableSortDirection, TableSortEntry, TableTextOverflow,
-    TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, Toolbar,
-    Tooltip, TooltipFocusTrigger, page_range, paginate,
+    TableRow, TableRowStatus, TableSelectionToolbar, TableSortDirection, TableSortEntry,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
+    TextRole, Toolbar, Tooltip, TooltipFocusTrigger, page_range, paginate,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};
