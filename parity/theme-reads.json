@@ -445,6 +445,12 @@
     "spinner": {
       "reads": []
     },
+    "stack": {
+      "reads": []
+    },
+    "stack-item": {
+      "reads": []
+    },
     "status-dot": {
       "reads": [
         "background-color",

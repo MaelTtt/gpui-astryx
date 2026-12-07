@@ -35,6 +35,7 @@ mod side_nav;
 mod skeleton;
 mod slider;
 mod spinner;
+mod stack;
 mod status_dot;
 mod switch;
 mod table;
@@ -88,6 +89,9 @@ pub use side_nav::{SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, 
 pub use skeleton::{Skeleton, SkeletonRadius};
 pub use slider::{Slider, SliderMark, SliderValue, SliderValueDisplay};
 pub use spinner::{Spinner, SpinnerShade, SpinnerSize};
+pub use stack::{
+    HStack, SpacingStep, Stack, StackAlign, StackItem, StackItemSize, StackWrap, VStack,
+};
 pub use status_dot::{StatusDot, StatusDotVariant};
 pub use switch::Switch;
 pub use table::{

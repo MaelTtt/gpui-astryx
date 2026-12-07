@@ -20,24 +20,25 @@ use gpui_astryx::{
     DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
     DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, ElementId, ElementSize, Elevation, EnterKeyHint,
-    EntryErrorBehavior, FieldStatusVariant, Heading, IconButton, InputStatus, InputStatusType,
-    IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight,
-    LayoutPanel, Link, List, ListDensity, ListEdge, ListItem, ListStyle, NumberInput, Pagination,
-    PaginationSize, PaginationVariant, ParentElement as _, PillPlacement, Popover,
-    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
-    RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
-    Section, SectionDivider, SectionVariant, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
-    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
-    SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize, StatusDot,
-    StatusDotVariant, Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu,
-    TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity,
-    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader,
-    TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
+    EntryErrorBehavior, FieldStatusVariant, HStack, Heading, IconButton, InputStatus,
+    InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
+    ListStyle, NumberInput, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
+    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
+    ResizeHandlePosition, Section, SectionDivider, SectionVariant, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
+    StatusDot, StatusDotVariant, Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow,
+    TabMenu, TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
+    TableDensity, TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter,
+    TableHeader, TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
     TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
     TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
-    TextRole, TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, ViewElement, Window, div,
+    TextRole, TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -83,6 +84,10 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<SkeletonProps>("Skeleton", false, skeleton),
     mapping::<SpinnerProps>("Spinner", false, spinner),
     mapping::<StatusDotProps>("StatusDot", false, status_dot),
+    mapping::<StackProps>("Stack", true, stack),
+    mapping::<DirectedStackProps>("HStack", true, h_stack),
+    mapping::<DirectedStackProps>("VStack", true, v_stack),
+    mapping::<StackItemProps>("StackItem", true, stack_item),
     mapping::<SegmentedControlProps>("SegmentedControl", true, segmented_control),
     mapping::<TabListProps>("TabList", true, tab_list),
     mapping::<ListProps>("List", true, list),
@@ -1207,6 +1212,149 @@ fn skeleton(
         .when_some(height, Skeleton::height)
         .radius(radius)
         .index(p.index)
+        .into_any_element())
+}
+
+/// A step of the spacing scale, which Astryx's props take as a number.
+struct Step(SpacingStep);
+
+impl<'de> Deserialize<'de> for Step {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let step = f32::deserialize(deserializer)?;
+        SpacingStep::from_astryx_name(&step.to_string())
+            .map(Self)
+            .ok_or_else(|| D::Error::custom(format!("{step}: not a step of the spacing scale")))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct StackProps {
+    direction: Option<Astryx<Axis>>,
+    gap: Option<Step>,
+    padding: Option<Step>,
+    padding_inline: Option<Step>,
+    padding_inline_start: Option<Step>,
+    padding_inline_end: Option<Step>,
+    padding_block: Option<Step>,
+    padding_block_start: Option<Step>,
+    padding_block_end: Option<Step>,
+    #[serde(default)]
+    is_scrollable: bool,
+    width: Option<CssLength>,
+    height: Option<CssLength>,
+    max_width: Option<CssLength>,
+    min_height: Option<CssLength>,
+    h_align: Option<Astryx<StackAlign>>,
+    v_align: Option<Astryx<StackAlign>>,
+    justify: Option<Astryx<StackAlign>>,
+    align: Option<Astryx<StackAlign>>,
+    wrap: Option<Astryx<StackWrap>>,
+}
+
+fn stack(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: StackProps = parse(props)?;
+    // A rem is the root font size, which Astryx leaves at the browser's.
+    let rem = 16.0;
+    let length = |l: Option<CssLength>| l.map(|l| l.length(rem)).transpose();
+    let (width, height) = (length(p.width)?, length(p.height)?);
+    let (max_width, min_height) = (length(p.max_width)?, length(p.min_height)?);
+    Ok(Stack::new()
+        .direction(p.direction.map_or(Axis::Vertical, |d| d.0))
+        .when_some(p.gap, |s, g| s.gap(g.0))
+        .when_some(p.padding, |s, g| s.padding(g.0))
+        .when_some(p.padding_inline, |s, g| s.padding_inline(g.0))
+        .when_some(p.padding_inline_start, |s, g| s.padding_inline_start(g.0))
+        .when_some(p.padding_inline_end, |s, g| s.padding_inline_end(g.0))
+        .when_some(p.padding_block, |s, g| s.padding_block(g.0))
+        .when_some(p.padding_block_start, |s, g| s.padding_block_start(g.0))
+        .when_some(p.padding_block_end, |s, g| s.padding_block_end(g.0))
+        .when(p.is_scrollable, |s| s.scrollable(id.clone()))
+        .when_some(width, |s, w| s.w(w))
+        .when_some(height, |s, h| s.h(h))
+        .when_some(max_width, |s, w| s.max_w(w))
+        .when_some(min_height, |s, h| s.min_h(h))
+        .when_some(p.h_align, |s, a| s.h_align(a.0))
+        .when_some(p.v_align, |s, a| s.v_align(a.0))
+        .when_some(p.justify, |s, a| s.justify(a.0))
+        .when_some(p.align, |s, a| s.align(a.0))
+        .when_some(p.wrap, |s, w| s.wrap(w.0))
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+/// `HStack` and `VStack`: a [`Stack`] with its direction fixed; their other
+/// props reach the same `Stack` setters.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DirectedStackProps {
+    gap: Option<Step>,
+    padding: Option<Step>,
+    h_align: Option<Astryx<StackAlign>>,
+    v_align: Option<Astryx<StackAlign>>,
+    justify: Option<Astryx<StackAlign>>,
+    align: Option<Astryx<StackAlign>>,
+}
+
+fn directed_stack(
+    stack: Stack,
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: &ElementId,
+) -> Result<AnyElement, String> {
+    let p: DirectedStackProps = parse(props)?;
+    Ok(stack
+        .when_some(p.gap, |s, g| s.gap(g.0))
+        .when_some(p.padding, |s, g| s.padding(g.0))
+        .when_some(p.h_align, |s, a| s.h_align(a.0))
+        .when_some(p.v_align, |s, a| s.v_align(a.0))
+        .when_some(p.justify, |s, a| s.justify(a.0))
+        .when_some(p.align, |s, a| s.align(a.0))
+        .children(children.elements(id)?)
+        .into_any_element())
+}
+
+fn h_stack(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    directed_stack(HStack::new(), props, children, &id)
+}
+
+fn v_stack(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    directed_stack(VStack::new(), props, children, &id)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct StackItemProps {
+    #[serde(default)]
+    size: Astryx<StackItemSize>,
+    #[serde(default)]
+    is_scrollable: bool,
+    cross_align_self: Option<Astryx<StackAlign>>,
+}
+
+fn stack_item(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: StackItemProps = parse(props)?;
+    Ok(StackItem::new()
+        .size(p.size.0)
+        .when(p.is_scrollable, |s| s.scrollable(id.clone()))
+        .when_some(p.cross_align_self, |s, a| s.cross_align_self(a.0))
+        .children(children.elements(&id)?)
         .into_any_element())
 }
 
@@ -4154,10 +4302,11 @@ mod tests {
         ListStyle, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
         PopoverPlacement, ProgressBarVariant, SectionVariant, SegmentedControlLayout,
         SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SkeletonRadius,
-        SliderValueDisplay, SpinnerShade, SpinnerSize, StatusDotVariant, TabListLayout,
-        TabListOverflow, TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
-        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
-        TextColor, TextRole, TextWeight, TooltipFocusTrigger,
+        SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign, StackItemSize,
+        StackWrap, StatusDotVariant, TabListLayout, TabListOverflow, TableDensity, TableDividers,
+        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+        TableTextOverflow, TableVerticalAlign, TextColor, TextRole, TextWeight,
+        TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -4254,7 +4403,21 @@ mod tests {
     fn numbered_scales_match_astryx_contracts() {
         let contracts: Value =
             serde_json::from_str(include_str!("../../../parity/contracts.json")).expect("json");
-        let checks = [("Skeleton", "radius", names::<SkeletonRadius>())];
+        let mut checks = vec![("Skeleton", "radius", names::<SkeletonRadius>())];
+        for component in ["Stack", "HStack", "VStack"] {
+            for prop in [
+                "gap",
+                "padding",
+                "paddingInline",
+                "paddingInlineStart",
+                "paddingInlineEnd",
+                "paddingBlock",
+                "paddingBlockStart",
+                "paddingBlockEnd",
+            ] {
+                checks.push((component, prop, names::<SpacingStep>()));
+            }
+        }
         for (component, prop, ours) in checks {
             let ours: BTreeSet<&str> = ours.into_iter().collect();
             assert_eq!(
@@ -4263,6 +4426,34 @@ mod tests {
                 "{component} `{prop}`"
             );
         }
+    }
+
+    /// Astryx narrows its alignment props per axis; one enum carries their
+    /// union, so each documented value must be in it.
+    #[test]
+    fn stack_alignments_are_within_astryx_contracts() {
+        let contracts: Value =
+            serde_json::from_str(include_str!("../../../parity/contracts.json")).expect("json");
+        let ours: BTreeSet<&str> = names::<StackAlign>().into_iter().collect();
+        let mut union = BTreeSet::new();
+        for (component, prop) in [
+            ("Stack", "hAlign"),
+            ("Stack", "vAlign"),
+            ("Stack", "justify"),
+            ("Stack", "align"),
+            ("HStack", "hAlign"),
+            ("HStack", "vAlign"),
+            ("VStack", "hAlign"),
+            ("VStack", "vAlign"),
+            ("StackItem", "crossAlignSelf"),
+        ] {
+            let theirs: BTreeSet<&str> = literals(contract_type(&contracts, component, prop))
+                .into_iter()
+                .collect();
+            assert!(theirs.is_subset(&ours), "{component} `{prop}`: {theirs:?}");
+            union.extend(theirs);
+        }
+        assert_eq!(union, ours);
     }
     /// Every option enum offers exactly the values Astryx documents for its
     /// prop, so an Astryx release that adds one fails here.
@@ -4288,6 +4479,11 @@ mod tests {
                 names::<AvatarStatusDotVariant>(),
             ),
             ("StatusDot", "variant", names::<StatusDotVariant>()),
+            ("Stack", "direction", names::<Axis>()),
+            ("Stack", "wrap", names::<StackWrap>()),
+            ("HStack", "wrap", names::<StackWrap>()),
+            ("VStack", "wrap", names::<StackWrap>()),
+            ("StackItem", "size", names::<StackItemSize>()),
             ("Banner", "status", names::<BannerStatus>()),
             ("Banner", "container", names::<BannerContainer>()),
             ("Banner", "elevation", names::<Elevation>()),

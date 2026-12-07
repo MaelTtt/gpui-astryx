@@ -1391,6 +1391,42 @@ impl Render for Gallery {
                     .child(Skeleton::new("skeleton-line").height(px(12.0)).index(2)),
             );
 
+        let tile = |label: &'static str| {
+            div()
+                .px(px(t.space.s3))
+                .py(px(t.space.s2))
+                .rounded(px(t.radius.element))
+                .bg(t.color.background_muted.hsla())
+                .child(Text::new(label))
+        };
+        let stacks = VStack::new()
+            .gap(SpacingStep::S3)
+            .child(
+                HStack::new()
+                    .gap(SpacingStep::S2)
+                    .child(tile("One"))
+                    .child(tile("Two"))
+                    .child(tile("Three")),
+            )
+            .child(
+                HStack::new()
+                    .justify(StackAlign::Between)
+                    .v_align(StackAlign::Center)
+                    .child(Text::new("Spread to the edges"))
+                    .child(Button::new("stack-action", "Action").size(ElementSize::Sm)),
+            )
+            .child(
+                HStack::new()
+                    .gap(SpacingStep::S2)
+                    .child(tile("Static"))
+                    .child(
+                        StackItem::new()
+                            .size(StackItemSize::Fill)
+                            .child(tile("Fills the rest")),
+                    )
+                    .child(tile("Static")),
+            );
+
         let dividers = div()
             .flex()
             .flex_col()
@@ -2679,6 +2715,11 @@ impl Render for Gallery {
                                         "Divider",
                                         "Subtle, strong, labelled and vertical.",
                                         dividers,
+                                    ))
+                                    .child(section(
+                                        "Stack",
+                                        "Gaps, alignment, and items that fill the rest.",
+                                        stacks,
                                     ))
                                     .child(section(
                                         "Skeleton",

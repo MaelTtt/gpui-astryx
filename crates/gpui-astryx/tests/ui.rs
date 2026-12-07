@@ -24,12 +24,12 @@ use gpui_astryx::{
     ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem,
     SegmentedControlLayout, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
     SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
-    SliderMark, SliderValue, SliderValueDisplay, Spinner, SpinnerShade, SpinnerSize,
-    StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch, Tab,
-    TabList, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
-    TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
-    TextInput, TextRole, Theme, Toolbar, Tooltip, VisualTestContext, Window,
+    SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
+    StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
+    Tab, TabList, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn,
+    TableFilter, TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition,
+    TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text,
+    TextArea, TextInput, TextRole, Theme, Toolbar, Tooltip, VStack, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -2123,6 +2123,56 @@ fn skeleton_pulses_after_its_delay_unless_motion_is_reduced(cx: &mut TestAppCont
     assert!((alpha(cx) - 0.25).abs() < 1e-3, "reduced motion holds it");
 }
 
+#[gpui::test]
+fn stack_spaces_its_children_and_scrolls_what_overflows(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        let block = |width: f32| {
+            StackItem::new().child(div().w(px(width)).h(px(30.0)).bg(gpui_astryx::red()))
+        };
+        VStack::new()
+            .gap(SpacingStep::S2)
+            .padding(SpacingStep::S1)
+            .h(px(90.0))
+            .scrollable("blocks")
+            .children([51.0, 52.0, 53.0].map(block))
+            .into_any_element()
+    });
+    let tops = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            [51.0, 52.0, 53.0].map(|width: f32| {
+                window
+                    .rendered_scene()
+                    .quads
+                    .iter()
+                    .find(|q| (q.bounds.size.width.0 / scale - width).abs() < 0.01)
+                    .map(|q| q.bounds.origin.y.0 / scale)
+                    .expect("each block paints")
+            })
+        })
+    };
+    let (gap, padding) = cx.update(|_, cx| (cx.tokens().space.s2, cx.tokens().space.s1));
+    let before = tops(cx);
+    assert!(
+        (before[1] - before[0] - (30.0 + gap)).abs() < 0.01,
+        "a gap apart"
+    );
+    assert!((before[2] - before[1] - (30.0 + gap)).abs() < 0.01);
+    let origin = before[0] - padding;
+    cx.simulate_event(ScrollEvent {
+        position: point(px(20.0), px(origin + 45.0)),
+        delta: ScrollDelta::Pixels(point(px(0.0), px(-20.0))),
+        ..Default::default()
+    });
+    let after = tops(cx);
+    for (b, a) in before.iter().zip(after) {
+        assert!(
+            (b - a - 20.0).abs() < 0.01,
+            "the overflow scrolls: {before:?} -> {after:?}"
+        );
+    }
+}
 #[gpui::test]
 fn link_opens_its_url_runs_its_action_and_underlines_on_hover(cx: &mut TestAppContext) {
     let clicks = Rc::new(Cell::new(0));
