@@ -9,6 +9,9 @@
     {"name": "blue", "props": {"label": "Blue", "variant": "blue"}},
     {"name": "green", "props": {"label": "Green", "variant": "green"}},
     {"name": "purple", "props": {"label": "Engineering", "variant": "purple"}},
-    {"name": "yellow", "props": {"label": "Yellow", "variant": "yellow"}}
+    {"name": "yellow", "props": {"label": "Yellow", "variant": "yellow"}},
+    {"name": "icon-spinner", "props": {"label": "Syncing", "variant": "info", "icon": {"component": "Spinner", "props": {"size": "sm", "shade": "inherit"}}}},
+    {"name": "icon-dot", "props": {"label": "Live", "variant": "success", "icon": {"component": "StatusDot", "props": {"variant": "neutral", "label": "Live"}}}},
+    {"name": "icon-only", "props": {"label": "", "variant": "neutral", "icon": {"component": "StatusDot", "props": {"variant": "accent", "label": "New"}}}}
   ]
 }

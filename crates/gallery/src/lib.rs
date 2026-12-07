@@ -329,6 +329,13 @@ impl Render for Gallery {
                     .child(Badge::new("Info").variant(BadgeVariant::Info))
                     .child(Badge::new("Success").variant(BadgeVariant::Success))
                     .child(Badge::new("Warning").variant(BadgeVariant::Warning))
+                    .child(
+                        Badge::new("Syncing").variant(BadgeVariant::Info).icon(
+                            Spinner::new("badge-sync")
+                                .size(SpinnerSize::Sm)
+                                .shade(SpinnerShade::Inherit),
+                        ),
+                    )
                     .child(Badge::new("Error").variant(BadgeVariant::Error)),
             )
             .child(

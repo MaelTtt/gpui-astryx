@@ -391,15 +391,20 @@ struct BadgeProps {
     label: String,
     #[serde(default)]
     variant: Astryx<BadgeVariant>,
+    icon: Option<ElementProp>,
 }
 
 fn badge(
     props: &Map<String, Value>,
     _: &mut Children<'_>,
-    _: ElementId,
+    id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: BadgeProps = parse(props)?;
-    Ok(Badge::new(p.label).variant(p.variant.0).into_any_element())
+    let mut badge = Badge::new(p.label).variant(p.variant.0);
+    if let Some(icon) = p.icon {
+        badge = badge.icon(icon.build(&id, "icon")?);
+    }
+    Ok(badge.into_any_element())
 }
 
 #[derive(Deserialize)]

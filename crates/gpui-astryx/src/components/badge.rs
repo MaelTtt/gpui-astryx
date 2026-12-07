@@ -1,6 +1,6 @@
 use astryx_tokens::{Component, Property, TypeStyle};
 use gpui::{
-    App, IntoElement, ParentElement as _, Refineable as _, RenderOnce, SharedString,
+    AnyElement, App, IntoElement, ParentElement as _, Refineable as _, RenderOnce, SharedString,
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
@@ -38,6 +38,7 @@ astryx_values!(BadgeVariant { Neutral => "neutral", Info => "info", Success => "
 pub struct Badge {
     label: SharedString,
     variant: BadgeVariant,
+    icon: Option<AnyElement>,
     style: StyleRefinement,
 }
 
@@ -46,6 +47,7 @@ impl Badge {
         Self {
             label: label.into(),
             variant: BadgeVariant::default(),
+            icon: None,
             style: StyleRefinement::default(),
         }
     }
@@ -53,6 +55,15 @@ impl Badge {
     #[must_use]
     pub fn variant(mut self, variant: BadgeVariant) -> Self {
         self.variant = variant;
+        self
+    }
+
+    /// Drawn before the label, a spacing-1 gap away, in the badge's text
+    /// color (a [`Spinner`](crate::Spinner) with an inherited shade, an
+    /// icon that paints in the current color).
+    #[must_use]
+    pub fn icon(mut self, icon: impl IntoElement) -> Self {
+        self.icon = Some(icon.into_any_element());
         self
     }
 }
@@ -115,6 +126,7 @@ impl RenderOnce for Badge {
                 weight,
                 ..t.text.supporting
             })
+            .children(self.icon)
             .child(self.label)
             .map(|mut this| {
                 this.style().refine(&style);
@@ -132,5 +144,7 @@ mod tests {
         let badge = Badge::new("New").variant(BadgeVariant::Teal);
         assert_eq!(badge.label.as_ref(), "New");
         assert_eq!(badge.variant, BadgeVariant::Teal);
+        assert!(badge.icon.is_none());
+        assert!(Badge::new("Syncing").icon(gpui::div()).icon.is_some());
     }
 }

@@ -62,7 +62,7 @@ cargo run -- --theme matcha --mode dark
 | `Text` | body, large, label, supporting, code, display 1-3; primary, secondary, disabled, accent, inherit; weight |
 | `Heading` | levels 1-6 |
 | `Link` | a URL opened with the platform, a click action, or both; underlined on hover or always; pressed overlay; disabled; external links with an icon and a translated "opens in new tab" name; accessible label; tooltip; standalone or inside a run of text; `Text` roles, weights and colors |
-| `Badge` | neutral, info, success, warning, error, nine hues |
+| `Badge` | neutral, info, success, warning, error, nine hues; icon |
 | `StatusDot` | success, warning, error, accent, neutral; pulsing (held still under reduced motion); accessible label; tooltip; icon |
 | `Skeleton` | width, height (filling its container by default); none, radius 0-4 and rounded; pulse staggered by index (held still under reduced motion) |
 | `Kbd` | shortcut strings joined by `+`; mod, ctrl, alt, shift, meta (⌘ ⌃ ⌥ ⇧ on macOS, Ctrl, Alt, Shift, Win elsewhere); enter, backspace, tab, escape, arrows, plus |
@@ -525,7 +525,7 @@ ported (see above) or ported without a parity mapping yet:
 | --- | --- | --- |
 | `Button` | `label`, `variant`, `size`, `elevation`, `isLoading`, `isInterruptible`, `isDisabled`, `icon`, `isIconOnly`, `tooltip`, `href` | `type`, `name`, `value`, `form`, `width`, `children`, `endContent`, `onClick`, `clickAction`, `as`, `ref`, `target`, `rel` |
 | `IconButton` | `label`, `icon`, `variant`, `size`, `elevation`, `isLoading`, `isDisabled`, `tooltip`, `isInterruptible`, `href` | `onClick`, `clickAction`, `width`, `type`, `name`, `value`, `form`, `as`, `target`, `rel` |
-| `Badge` | `variant`, `label` | `icon` |
+| `Badge` | `variant`, `label`, `icon` | none |
 | `Kbd` | `keys` | `xstyle`, `className`, `style`, `ref` |
 | `Avatar` | `name`, `alt`, `size`, `shape`, `status`, `tooltip`, `href`, `onClick` | `src`, `fallbackSrc`, `as`, `target`, `rel` |
 | `AvatarGroup` | `children`, `size`, `shape` | `ref`, `xstyle`, `data-testid` |
