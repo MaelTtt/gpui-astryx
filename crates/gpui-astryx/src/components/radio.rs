@@ -3,13 +3,13 @@ use std::rc::Rc;
 
 use gpui::{
     App, Axis, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, SharedString, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px,
+    ParentElement as _, Pixels, RenderOnce, SharedString, StyleRefinement, Styled as _, Window,
+    div, prelude::FluentBuilder as _, px,
 };
 
 use super::{
-    AstryxValue as _, ControlSize,
-    field::{Field, supporting_text},
+    AstryxValue as _, ControlSize, InputStatus, Tooltip,
+    field::{Field, FieldStatusBox, Optionality, supporting_text},
     focus::{ControlFocus, hover_group},
     indicator::{IndicatorColors, with_press_overlay},
 };
@@ -75,6 +75,11 @@ pub struct RadioList {
     size: ControlSize,
     disabled: bool,
     on_change: Option<ChangeHandler>,
+    disabled_message: Option<SharedString>,
+    optional: bool,
+    required: bool,
+    status: Option<InputStatus>,
+    width: Option<Pixels>,
 }
 
 impl RadioList {
@@ -92,6 +97,11 @@ impl RadioList {
             size: ControlSize::default(),
             disabled: false,
             on_change: None,
+            disabled_message: None,
+            optional: false,
+            required: false,
+            status: None,
+            width: None,
         }
     }
 
@@ -147,6 +157,44 @@ impl RadioList {
     #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Why a disabled group is disabled, shown in a tooltip above the
+    /// options while the pointer is over them.
+    #[must_use]
+    pub fn disabled_message(mut self, message: impl Into<SharedString>) -> Self {
+        self.disabled_message = Some(message.into());
+        self
+    }
+
+    /// Mark the label " ∙ Optional". Takes precedence over
+    /// [`RadioList::required`].
+    #[must_use]
+    pub fn optional(mut self, optional: bool) -> Self {
+        self.optional = optional;
+        self
+    }
+
+    /// Mark the label " ∙ Required".
+    #[must_use]
+    pub fn required(mut self, required: bool) -> Self {
+        self.required = required;
+        self
+    }
+
+    /// A validation status. Its message shows in a box below the options; a
+    /// status without one shows nothing.
+    #[must_use]
+    pub fn status(mut self, status: InputStatus) -> Self {
+        self.status = Some(status);
+        self
+    }
+
+    /// The width of the whole field: label, options and status.
+    #[must_use]
+    pub fn width(mut self, width: Pixels) -> Self {
+        self.width = Some(width);
         self
     }
 
@@ -255,6 +303,7 @@ impl RenderOnce for RadioList {
         let label_tooltip = self
             .label_tooltip
             .map(|help| ((self.id.clone(), "label-tooltip").into(), help));
+        let id = self.id.clone();
         let group = gpui::base::RadioGroup::new(self.id)
             .axis(self.orientation)
             .flex()
@@ -263,14 +312,32 @@ impl RenderOnce for RadioList {
                 Axis::Horizontal => this.flex_row().gap(px(t.space.s5)),
             })
             .children(rows);
+        // Astryx's disabled-reason tooltip, on the radio group.
+        let group = match self.disabled_message.filter(|_| self.disabled) {
+            Some(message) => Tooltip::new(ElementId::from((id, "disabled-message")), group)
+                .content(message)
+                .trigger_style(StyleRefinement::default().flex().flex_col())
+                .into_any_element(),
+            None => group.into_any_element(),
+        };
+        let status = self.status.and_then(|status| {
+            let message = status.message_text().cloned()?;
+            Some(FieldStatusBox::Detached {
+                status: status.status_type(),
+                message,
+            })
+        });
         Field {
             description: self.description,
             label_tooltip,
             label_hidden: self.label_hidden,
             disabled: self.disabled,
+            optionality: Optionality::new(self.optional, self.required),
+            status,
             ..Field::new(self.label)
         }
         .render(group, cx)
+        .when_some(self.width, |this, width| this.w(width))
     }
 }
 
@@ -338,7 +405,12 @@ mod tests {
             .size(ControlSize::Sm)
             .disabled(true)
             .label_hidden(true)
-            .on_change(|_, _, _| {});
+            .on_change(|_, _, _| {})
+            .disabled_message("Set by your organization")
+            .optional(true)
+            .required(true)
+            .status(InputStatus::error("Pick one"))
+            .width(px(320.0));
         assert_eq!(list.value.as_deref(), Some("sms"));
         assert_eq!(list.items.len(), 2);
         assert_eq!(list.items[0].description.as_deref(), Some("Daily digest"));
@@ -348,5 +420,12 @@ mod tests {
         assert_eq!(list.size, ControlSize::Sm);
         assert!(list.disabled && list.label_hidden);
         assert!(list.on_change.is_some());
+        assert_eq!(
+            list.disabled_message.as_deref(),
+            Some("Set by your organization")
+        );
+        assert!(list.optional && list.required);
+        assert_eq!(list.status, Some(InputStatus::error("Pick one")));
+        assert_eq!(list.width, Some(px(320.0)));
     }
 }

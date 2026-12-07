@@ -67,6 +67,51 @@
      "children": [{"component": "RadioListItem", "props": {"label": "Press me", "value": "x"}}]},
     {"name": "focus-checked", "props": {"label": "Focus", "value": "x", "isLabelHidden": true}, "state": "focus",
      "fuzzy": {"pixels": 150, "maxDelta": 84, "rect": [-1, -3, 30, 31], "reason": "Chrome antialiases a circle's edge softer than GPUI, and an accent circle alone on the page shows it all around its rim"},
-     "children": [{"component": "RadioListItem", "props": {"label": "Focused", "value": "x"}}]}
+     "children": [{"component": "RadioListItem", "props": {"label": "Focused", "value": "x"}}]},
+    {"name": "optional", "props": {"label": "Notify me by", "value": "", "isOptional": true},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}}
+     ]},
+    {"name": "required", "props": {"label": "Notify me by", "value": "", "isRequired": true},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}}
+     ]},
+    {"name": "error", "props": {"label": "Notify me by", "value": "", "status": {"type": "error", "message": "Pick how we reach you."}, "width": 320},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}}
+     ]},
+    {"name": "warning", "props": {"label": "Notify me by", "value": "", "status": {"type": "warning", "message": "SMS may cost extra."}, "width": 320},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}}
+     ]},
+    {"name": "success", "props": {"label": "Notify me by", "value": "", "status": {"type": "success", "message": "Saved."}, "width": 320},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}}
+     ]},
+    {"name": "error-no-message", "props": {"label": "Notify me by", "value": "", "status": {"type": "error"}},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}}
+     ]},
+    {"name": "disabled-message", "props": {"label": "Notify me by", "value": "", "isDisabled": true, "disabledMessage": "Set by your organization."},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}}
+     ]},
+    {"name": "horizontal-status", "props": {"label": "Notify me by", "value": "", "orientation": "horizontal", "isRequired": true, "status": {"type": "error", "message": "Pick how we reach you."}},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}}
+     ]},
+    {"name": "width", "props": {"label": "Notify me by", "value": "", "width": 320, "description": "Choose one."},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}}
+     ]}
   ]
 }

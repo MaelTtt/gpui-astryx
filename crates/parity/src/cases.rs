@@ -1852,6 +1852,13 @@ struct RadioListProps {
     is_disabled: bool,
     #[serde(default)]
     is_label_hidden: bool,
+    disabled_message: Option<String>,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    status: Option<StatusProps>,
+    width: Option<f32>,
 }
 
 #[derive(Deserialize)]
@@ -1877,7 +1884,12 @@ fn radio_list(
         .size(p.size.0)
         .disabled(p.is_disabled)
         .label_hidden(p.is_label_hidden)
-        .when_some(p.description, RadioList::description);
+        .when_some(p.description, RadioList::description)
+        .when_some(p.disabled_message, RadioList::disabled_message)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .when_some(p.status, |list, status| list.status(status.status()))
+        .when_some(p.width, |list, width| list.width(px(width)));
     for child in children.components()? {
         if child.component != "RadioListItem" {
             return Err(format!(

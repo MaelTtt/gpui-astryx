@@ -588,6 +588,11 @@ impl Render for Gallery {
             .child(
                 RadioList::new("contact", "Contact me by")
                     .description("We only use it for your orders.")
+                    .required(true)
+                    .when(self.contact == "sms", |this| {
+                        this.status(InputStatus::warning("Texts may cost extra."))
+                    })
+                    .width(px(280.0))
                     .value(self.contact.clone())
                     .item(RadioListItem::new("email", "Email").description("A daily digest"))
                     .item(RadioListItem::new("sms", "SMS"))
@@ -612,6 +617,7 @@ impl Render for Gallery {
             .child(
                 RadioList::new("locked-radio", "Disabled")
                     .disabled(true)
+                    .disabled_message("Ask an admin to change this.")
                     .value("on")
                     .item(RadioListItem::new("on", "Chosen"))
                     .item(RadioListItem::new("off", "Other")),
