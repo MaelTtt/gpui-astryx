@@ -272,6 +272,37 @@
        {"component": "Tab", "props": {"label": "Security", "value": "security"}},
        {"component": "Tab", "props": {"label": "Integrations", "value": "integrations"}},
        {"component": "TabMenu", "props": {"label": "More", "options": [{"value": "settings", "label": "Settings"}, {"value": "billing", "label": "Billing"}, {"value": "security", "label": "Security"}]}}
+     ]},
+    {"name": "icons", "props": {"value": "home"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home", "icon": {"component": "StatusDot", "props": {"variant": "neutral", "label": "Neutral"}}, "selectedIcon": {"component": "StatusDot", "props": {"variant": "success", "label": "Success"}}}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity", "icon": {"component": "StatusDot", "props": {"variant": "neutral", "label": "Neutral"}}, "selectedIcon": {"component": "StatusDot", "props": {"variant": "success", "label": "Success"}}}},
+       {"component": "Tab", "props": {"label": "Team", "value": "team", "icon": {"component": "Text", "children": "T"}}}
+     ]},
+    {"name": "icons-sm", "props": {"value": "activity", "size": "sm"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home", "icon": {"component": "StatusDot", "props": {"variant": "neutral", "label": "Neutral"}}}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity", "icon": {"component": "StatusDot", "props": {"variant": "accent", "label": "Accent"}}}}
+     ]},
+    {"name": "icons-lg", "props": {"value": "activity", "size": "lg"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Home", "value": "home", "icon": {"component": "StatusDot", "props": {"variant": "neutral", "label": "Neutral"}}}},
+       {"component": "Tab", "props": {"label": "Activity", "value": "activity", "icon": {"component": "StatusDot", "props": {"variant": "accent", "label": "Accent"}}}}
+     ]},
+    {"name": "label-hidden", "props": {"value": "grid"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Grid", "value": "grid", "isLabelHidden": true, "icon": {"component": "Text", "children": "G"}}},
+       {"component": "Tab", "props": {"label": "List", "value": "list", "isLabelHidden": true, "icon": {"component": "Text", "children": "L"}}}
+     ]},
+    {"name": "end-content", "props": {"value": "inbox"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Inbox", "value": "inbox", "endContent": {"component": "StatusDot", "props": {"variant": "error", "label": "Unread"}}}},
+       {"component": "Tab", "props": {"label": "Archive", "value": "archive", "endContent": {"component": "StatusDot", "props": {"variant": "warning", "label": "Stale"}}}}
+     ]},
+    {"name": "label-hidden-end-content", "props": {"value": "inbox", "size": "sm"},
+     "children": [
+       {"component": "Tab", "props": {"label": "Inbox", "value": "inbox", "isLabelHidden": true, "icon": {"component": "StatusDot", "props": {"variant": "accent", "label": "Accent"}}, "endContent": {"component": "StatusDot", "props": {"variant": "error", "label": "Unread"}}}},
+       {"component": "Tab", "props": {"label": "Archive", "value": "archive"}}
      ]}
   ]
 }

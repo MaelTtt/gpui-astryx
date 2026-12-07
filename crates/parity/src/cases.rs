@@ -1997,6 +1997,11 @@ struct TabProps {
     /// props it passes on.
     #[serde(default, rename = "aria-disabled")]
     aria_disabled: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+    icon: Option<ElementProp>,
+    selected_icon: Option<ElementProp>,
+    end_content: Option<ElementProp>,
 }
 
 #[derive(Deserialize)]
@@ -2034,7 +2039,19 @@ fn tab_list(
         match child.component {
             "Tab" => {
                 let tab: TabProps = parse(child.props).map_err(|e| format!("Tab: {e}"))?;
-                list = list.tab(Tab::new(tab.value, tab.label).disabled(tab.aria_disabled));
+                let mut entry = Tab::new(tab.value, tab.label)
+                    .disabled(tab.aria_disabled)
+                    .label_hidden(tab.is_label_hidden);
+                if let Some(el) = tab.icon {
+                    entry = entry.icon(el.build(&id, &format!("tab-{n}-icon"))?);
+                }
+                if let Some(el) = tab.selected_icon {
+                    entry = entry.selected_icon(el.build(&id, &format!("tab-{n}-selected-icon"))?);
+                }
+                if let Some(el) = tab.end_content {
+                    entry = entry.end_content(el.build(&id, &format!("tab-{n}-end"))?);
+                }
+                list = list.tab(entry);
             }
             "TabMenu" => {
                 let menu: TabMenuProps = parse(child.props).map_err(|e| format!("TabMenu: {e}"))?;

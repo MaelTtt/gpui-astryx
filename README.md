@@ -582,7 +582,7 @@ ported (see above) or ported without a parity mapping yet:
 | `RadioListItem` | `label`, `value`, `description`, `isDisabled` | `aria-label`, `align`, `startContent`, `endContent` |
 | `AvatarStatusDot` | `variant`, `label`, `icon` | none |
 | `SegmentedControlItem` | `value`, `label`, `isLabelHidden`, `icon`, `isDisabled` | none |
-| `Tab` | `value`, `label` | `isLabelHidden`, `href`, `panelId`, `as`, `icon`, `selectedIcon`, `endContent`, `xstyle` |
+| `Tab` | `value`, `label`, `isLabelHidden`, `icon`, `selectedIcon`, `endContent` | `href`, `panelId`, `as`, `xstyle` |
 | `TabMenu` | `label`, `options` | none |
 | `ListItem` | `label`, `description`, `startContent`, `endContent`, `href`, `align`, `isDisabled`, `isSelected`, `itemKey` | `onClick`, `interactiveRef`, `target`, `rel`, `swipe`, `swipeActions`, `swipeBehavior` |
 | `DropdownMenuItem` | `icon`, `label`, `description`, `href`, `isDisabled`, `endContent`, `hasCloseOnSelect`, `variant` | `onClick`, `target`, `rel`, `xstyle`, `ref` |
