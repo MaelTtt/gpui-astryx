@@ -2657,6 +2657,7 @@ struct DropdownMenuProps {
 struct DropdownMenuItemProps {
     label: String,
     description: Option<String>,
+    icon: Option<String>,
     end_content: Option<ElementProp>,
     href: Option<String>,
     #[serde(default)]
@@ -2671,6 +2672,7 @@ struct DropdownMenuItemProps {
 struct DropdownMenuCheckboxItemProps {
     label: String,
     description: Option<String>,
+    icon: Option<String>,
     end_content: Option<ElementProp>,
     #[serde(default)]
     value: bool,
@@ -2695,6 +2697,7 @@ struct DropdownMenuRadioItemProps {
     value: String,
     label: String,
     description: Option<String>,
+    icon: Option<String>,
     end_content: Option<ElementProp>,
     #[serde(default)]
     is_disabled: bool,
@@ -2715,6 +2718,7 @@ struct DropdownMenuDividerProps {}
 struct DropdownMenuSubMenuProps {
     label: String,
     description: Option<String>,
+    icon: Option<String>,
     #[serde(default)]
     is_disabled: bool,
     #[serde(default)]
@@ -2788,6 +2792,7 @@ fn menu_entries(
                         .variant(p.variant.0)
                         .disabled(p.is_disabled)
                         .when_some(p.description, DropdownMenuItem::description)
+                        .when_some(p.icon, |item, name| item.icon_named(&name))
                         .when_some(p.href, DropdownMenuItem::href)
                         .when_some(end, DropdownMenuItem::end_content)
                         .when_some(p.has_close_on_select, DropdownMenuItem::close_on_select)
@@ -2801,6 +2806,7 @@ fn menu_entries(
                         .checked(p.value)
                         .disabled(p.is_disabled)
                         .when_some(p.description, DropdownMenuCheckboxItem::description)
+                        .when_some(p.icon, |item, name| item.icon_named(&name))
                         .when_some(end, DropdownMenuCheckboxItem::end_content)
                         .when_some(
                             p.has_close_on_select,
@@ -2840,6 +2846,7 @@ fn menu_entries(
                             DropdownMenuRadioItem::new(p.value, p.label)
                                 .disabled(p.is_disabled)
                                 .when_some(p.description, DropdownMenuRadioItem::description)
+                                .when_some(p.icon, |item, name| item.icon_named(&name))
                                 .when_some(end, DropdownMenuRadioItem::end_content),
                         );
                     }
@@ -2872,6 +2879,7 @@ fn menu_entries(
                         .has_spinner(p.has_spinner)
                         .presentation(p.presentation.0)
                         .when_some(p.description, DropdownMenuSubMenu::description)
+                        .when_some(p.icon, |item, name| item.icon_named(&name))
                         .when_some(p.menu_width, |sub, width| sub.menu_width(px(width)))
                         .when(p.on_open_change == Some(true), |sub| {
                             sub.on_open_change(|_, _, _| {})

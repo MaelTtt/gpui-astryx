@@ -5,9 +5,11 @@
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use astryx_tokens::{Icon, IconPaint, Icons, StrokeCap, StrokeJoin};
+
+use crate::theme::ActiveTheme as _;
 use gpui::{
-    Bounds, FillOptions, FillRule, Hsla, IntoElement, LineCap, LineJoin, PathBuilder, PathStyle,
-    Pixels, Point, StrokeOptions, Styled as _, Window, canvas, point, px,
+    AnyElement, App, Bounds, FillOptions, FillRule, Hsla, IntoElement, LineCap, LineJoin,
+    PathBuilder, PathStyle, Pixels, Point, StrokeOptions, Styled as _, Window, canvas, point, px,
 };
 
 /// An icon every theme's registry provides.
@@ -88,6 +90,36 @@ impl Glyph {
 /// `width`/`height` `size` scales its view box.
 pub(crate) fn icon(icon: &'static Icon, size: f32, color: Hsla) -> impl IntoElement {
     painted(icon, size, Some(color), 0.0)
+}
+
+/// An icon a component draws in a slot: an element, or a named glyph drawn
+/// in the slot's text color (Astryx's `renderIconSlot` with an icon name).
+pub(crate) enum IconSlot {
+    Element(AnyElement),
+    Glyph(Glyph),
+}
+
+impl IconSlot {
+    pub(crate) fn element(icon: impl IntoElement) -> Self {
+        Self::Element(icon.into_any_element())
+    }
+
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        Glyph::by_name(name).map(Self::Glyph)
+    }
+
+    /// The element to draw, a glyph at the window's 1rem.
+    pub(crate) fn resolve(self, window: &Window, cx: &App) -> AnyElement {
+        match self {
+            Self::Element(icon) => icon,
+            Self::Glyph(glyph) => current_color_icon(
+                glyph.of(&cx.theme().astryx().icons),
+                f32::from(window.rem_size()),
+                0.0,
+            )
+            .into_any_element(),
+        }
+    }
 }
 
 /// [`icon`] in the inherited text color, as Astryx's `color="inherit"`

@@ -585,13 +585,13 @@ ported (see above) or ported without a parity mapping yet:
 | `Tab` | `value`, `label` | `isLabelHidden`, `href`, `panelId`, `as`, `icon`, `selectedIcon`, `endContent`, `xstyle` |
 | `TabMenu` | `label`, `options` | none |
 | `ListItem` | `label`, `description`, `startContent`, `endContent`, `href`, `align`, `isDisabled`, `isSelected`, `itemKey` | `onClick`, `interactiveRef`, `target`, `rel`, `swipe`, `swipeActions`, `swipeBehavior` |
-| `DropdownMenuItem` | `label`, `description`, `href`, `isDisabled`, `endContent`, `hasCloseOnSelect`, `variant` | `icon`, `onClick`, `target`, `rel`, `xstyle`, `ref` |
-| `DropdownMenuCheckboxItem` | `label`, `description`, `value`, `isDisabled`, `hasCloseOnSelect`, `endContent` | `icon`, `onChange`, `ref` |
+| `DropdownMenuItem` | `icon`, `label`, `description`, `href`, `isDisabled`, `endContent`, `hasCloseOnSelect`, `variant` | `onClick`, `target`, `rel`, `xstyle`, `ref` |
+| `DropdownMenuCheckboxItem` | `label`, `description`, `icon`, `value`, `isDisabled`, `hasCloseOnSelect`, `endContent` | `onChange`, `ref` |
 | `DropdownMenuRadioGroup` | `value`, `onChange`, `label`, `hasCloseOnSelect`, `children` | `ref` |
-| `DropdownMenuRadioItem` | `value`, `label`, `description`, `isDisabled`, `endContent` | `icon`, `ref` |
+| `DropdownMenuRadioItem` | `value`, `label`, `description`, `icon`, `isDisabled`, `endContent` | `ref` |
 | `DropdownMenuGroup` | `title`, `children` | `xstyle`, `className`, `style`, `ref` |
 | `DropdownMenuDivider` | none | `xstyle` |
-| `DropdownMenuSubMenu` | `label`, `description`, `children`, `isDisabled`, `hasSpinner`, `menuWidth`, `onOpenChange`, `presentation`, `delay`, `hideDelay`, `header`, `footer` | `icon`, `menuDataTestId`, `xstyle`, `ref` |
+| `DropdownMenuSubMenu` | `label`, `icon`, `description`, `children`, `isDisabled`, `hasSpinner`, `menuWidth`, `onOpenChange`, `presentation`, `delay`, `hideDelay`, `header`, `footer` | `menuDataTestId`, `xstyle`, `ref` |
 | `TableHeader` | `children` | `xstyle` |
 | `TableBody` | `children` | `xstyle` |
 | `TableFooter` | `children` | `xstyle` |

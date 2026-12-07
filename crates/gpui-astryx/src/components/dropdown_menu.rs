@@ -36,7 +36,7 @@ use super::{
     Button, ControlSize, Divider, ElementSize, PopoverAlignment, PopoverPlacement, Spinner,
     SpinnerSize, checkbox, drop_shadows,
     focus::{ControlFocus, hover_group, is_focus_visible},
-    icon::{Glyph, current_color_icon},
+    icon::{Glyph, IconSlot, current_color_icon},
     padding_box,
     popover::{Placed, anchor, place, toward},
     radio,
@@ -119,7 +119,7 @@ type SelectHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 pub struct DropdownMenuItem {
     label: SharedString,
     description: Option<SharedString>,
-    icon: Option<AnyElement>,
+    icon: Option<IconSlot>,
     end_content: Option<AnyElement>,
     on_click: Option<ClickHandler>,
     href: Option<SharedString>,
@@ -154,7 +154,14 @@ impl DropdownMenuItem {
     /// (the error color for a destructive row).
     #[must_use]
     pub fn icon(mut self, icon: impl IntoElement) -> Self {
-        self.icon = Some(icon.into_any_element());
+        self.icon = Some(IconSlot::element(icon));
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub fn icon_named(mut self, name: &str) -> Self {
+        self.icon = IconSlot::named(name);
         self
     }
 
@@ -207,7 +214,7 @@ impl DropdownMenuItem {
 pub struct DropdownMenuCheckboxItem {
     label: SharedString,
     description: Option<SharedString>,
-    icon: Option<AnyElement>,
+    icon: Option<IconSlot>,
     end_content: Option<AnyElement>,
     checked: bool,
     on_change: Option<OpenChange>,
@@ -251,7 +258,14 @@ impl DropdownMenuCheckboxItem {
 
     #[must_use]
     pub fn icon(mut self, icon: impl IntoElement) -> Self {
-        self.icon = Some(icon.into_any_element());
+        self.icon = Some(IconSlot::element(icon));
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub fn icon_named(mut self, name: &str) -> Self {
+        self.icon = IconSlot::named(name);
         self
     }
 
@@ -281,7 +295,7 @@ pub struct DropdownMenuRadioItem {
     value: SharedString,
     label: SharedString,
     description: Option<SharedString>,
-    icon: Option<AnyElement>,
+    icon: Option<IconSlot>,
     end_content: Option<AnyElement>,
     disabled: bool,
 }
@@ -306,7 +320,14 @@ impl DropdownMenuRadioItem {
 
     #[must_use]
     pub fn icon(mut self, icon: impl IntoElement) -> Self {
-        self.icon = Some(icon.into_any_element());
+        self.icon = Some(IconSlot::element(icon));
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub fn icon_named(mut self, name: &str) -> Self {
+        self.icon = IconSlot::named(name);
         self
     }
 
@@ -454,7 +475,7 @@ astryx_values!(DropdownMenuSubMenuPresentation {
 pub struct DropdownMenuSubMenu {
     label: SharedString,
     description: Option<SharedString>,
-    icon: Option<AnyElement>,
+    icon: Option<IconSlot>,
     disabled: bool,
     has_spinner: bool,
     menu_width: Option<Pixels>,
@@ -494,7 +515,14 @@ impl DropdownMenuSubMenu {
 
     #[must_use]
     pub fn icon(mut self, icon: impl IntoElement) -> Self {
-        self.icon = Some(icon.into_any_element());
+        self.icon = Some(IconSlot::element(icon));
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub fn icon_named(mut self, name: &str) -> Self {
+        self.icon = IconSlot::named(name);
         self
     }
 
@@ -1457,7 +1485,7 @@ impl Build {
                         kind: RowKind::Item,
                         label: item.label,
                         description: item.description,
-                        icon: item.icon,
+                        icon: item.icon.map(|icon| icon.resolve(window, cx)),
                         end: item.end_content,
                         disabled: item.disabled,
                         destructive,
@@ -1480,7 +1508,7 @@ impl Build {
                         kind: RowKind::Checkbox(checked),
                         label: item.label,
                         description: item.description,
-                        icon: item.icon,
+                        icon: item.icon.map(|icon| icon.resolve(window, cx)),
                         end: item.end_content,
                         disabled: item.disabled,
                         destructive: false,
@@ -1509,7 +1537,7 @@ impl Build {
                                 kind: RowKind::Radio(checked),
                                 label: item.label,
                                 description: item.description,
-                                icon: item.icon,
+                                icon: item.icon.map(|icon| icon.resolve(window, cx)),
                                 end: item.end_content,
                                 disabled: item.disabled,
                                 destructive: false,
@@ -1602,6 +1630,7 @@ impl Build {
             footer,
             entries,
         } = sub;
+        let icon = icon.map(|icon| icon.resolve(window, cx));
         let ordinal = self.submenus;
         self.submenus += 1;
         let id = self.row_id();
@@ -2504,6 +2533,13 @@ impl RenderOnce for MenuRow {
         } else {
             (c.text_primary, c.text_secondary)
         };
+        // A named icon is Astryx's `Icon` in the secondary or error icon
+        // color, not the text's.
+        let icon_color = if destructive {
+            c.icon_error
+        } else {
+            c.icon_secondary
+        };
         let handle = focus.handle;
         let focused = !disabled && handle.is_focused(window);
         let ring = ControlFocus {
@@ -2628,7 +2664,7 @@ impl RenderOnce for MenuRow {
                             .justify_center()
                             .size(px(rem))
                             .text_size(px(rem))
-                            .text_color(secondary.hsla())
+                            .text_color(icon_color.hsla())
                             .child(icon),
                     ))
                 })
@@ -2748,6 +2784,18 @@ mod tests {
         assert!(radios.close_on_select, "a choice closes the menu");
         assert_eq!(radios.value.as_deref(), Some("grid"));
         assert!(DropdownMenuGroup::new().title("").title.is_none());
+    }
+
+    #[test]
+    fn rows_take_named_icons() {
+        let item = DropdownMenuItem::new("Find").icon_named("search");
+        assert!(matches!(item.icon, Some(IconSlot::Glyph(Glyph::Search))));
+        let item = DropdownMenuCheckboxItem::new("Filters").icon_named("nope");
+        assert!(item.icon.is_none(), "an unknown name draws nothing");
+        let item = DropdownMenuRadioItem::new("done", "Done").icon_named("check");
+        assert!(matches!(item.icon, Some(IconSlot::Glyph(Glyph::Check))));
+        let sub = DropdownMenuSubMenu::new("Sort").icon_named("funnel");
+        assert!(matches!(sub.icon, Some(IconSlot::Glyph(Glyph::Funnel))));
     }
 
     #[test]

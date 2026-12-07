@@ -101,6 +101,43 @@
       ]
     },
     {
+      "name": "icons",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "File"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Find", "icon": "search"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Filter", "icon": "funnel", "description": "Narrow the list"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Open", "icon": "externalLink", "isDisabled": true}},
+        {"component": "DropdownMenuDivider"},
+        {"component": "DropdownMenuItem", "props": {"label": "Delete", "icon": "close", "variant": "destructive"}},
+        {"component": "DropdownMenuSubMenu", "props": {"label": "Sort", "icon": "arrowsUpDown"}, "children": [
+          {"component": "DropdownMenuItem", "props": {"label": "Name"}}
+        ]}
+      ]
+    },
+    {
+      "name": "icons-small",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "File", "size": "sm"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Find", "icon": "search"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Filter", "icon": "funnel"}}
+      ]
+    },
+    {
+      "name": "checkbox-radio-icons",
+      "overlay": true,
+      "props": {"isMenuOpen": true, "button": {"label": "View"}},
+      "children": [
+        {"component": "DropdownMenuCheckboxItem", "props": {"label": "Filters", "value": true, "icon": "funnel"}},
+        {"component": "DropdownMenuCheckboxItem", "props": {"label": "Search", "value": false, "icon": "search"}},
+        {"component": "DropdownMenuDivider"},
+        {"component": "DropdownMenuRadioGroup", "props": {"label": "Show", "onChange": true}, "children": [
+          {"component": "DropdownMenuRadioItem", "props": {"value": "details", "label": "Details", "icon": "info"}},
+          {"component": "DropdownMenuRadioItem", "props": {"value": "done", "label": "Done only", "icon": "check"}}
+        ]}
+      ]
+    },    {
       "name": "menu-width",
       "overlay": true,
       "props": {"isMenuOpen": true, "menuWidth": 220, "button": {"label": "More"}},
