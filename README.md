@@ -76,7 +76,7 @@ cargo run -- --theme matcha --mode dark
 | `Divider` | horizontal, vertical; subtle, strong; label |
 | `Stack`, `HStack`, `VStack`, `StackItem` | horizontal, vertical; gap; padding, per axis or per edge; horizontal and vertical alignment (or main and cross axis), with between, around, evenly and stretch; no wrap, wrap, wrap reverse; scrollable; items sized static or fill, aligning themselves, scrollable |
 | `Collapsible`, `CollapsibleGroup` | controlled or uncontrolled; label or composed trigger; chevron at start or end, turning as it opens (at once under reduced motion); disabled; groups that keep one item or several open, controlled or uncontrolled, with dividers, compact, balanced or spacious density and a chevron position each item can override; unvalued items opening on their own |
-| `Switch` | controlled; sm, md; disabled; hidden label |
+| `Switch` | controlled; sm, md; disabled, disabled message tooltip; hidden label; label before or after the switch, side by side or spread to the field's ends; description; label icon; label tooltip; optional, required marker; error, warning, success status with message; loading spinner in the thumb (no toggling while busy); width; focus and blur callbacks; a press on the track, label or description toggles it, one on the info button does not |
 | `Checkbox` | controlled; checked, indeterminate; sm, md; disabled; hidden label |
 | `RadioList` | controlled; options with descriptions; vertical, horizontal; sm, md; disabled group or option; group description; hidden label; label tooltip; one Tab stop, arrow keys pick |
 | `SegmentedControl` | controlled; sm, md, lg; hug, fill; icons, icon-only segments; disabled group or segment; disabled message tooltip; one Tab stop, arrow keys pick, with a "← → to navigate" hint on the first keyboard entry; the selection slides between segments (reduced motion moves it at once) |
@@ -227,6 +227,18 @@ the pinned packages.
   to screen readers, for the reason given under `Tooltip`. The selection
   slides for pointer and keyboard changes; touch drags and their spring are
   not ported.
+- A disabled `Switch` leaves the tab order, where Astryx web keeps it
+  focusable with `aria-disabled`: GPUI Kit's switch takes a disabled
+  switch out of the tab order itself. Its disabled message therefore shows
+  on hover only, and does not describe the switch to screen readers, for
+  the reason given under `Tooltip`; nor do its description and status
+  message. The message centers on the switch's row, where Astryx anchors
+  it on the switch (`Tooltip` has no separate anchor). A loading switch
+  is not announced ("Loading": GPUI has no live region), `changeAction`
+  and its optimistic value and `htmlName` are not ported, and
+  `label_icon` takes an element rather than a semantic icon name. The
+  thumb moves at once instead of sliding, and the touch presentation (a
+  thumb that lifts and follows the finger) is not ported.
 - `Kbd` reaches screen readers ("Command + K", spelled out as on Astryx
   web) only when given an `id`: GPUI leaves elements without one out of its
   accessibility tree, and two identical shortcuts side by side would share a
@@ -322,9 +334,9 @@ the pinned packages.
   half of one, and the glyphs snap to the next device pixel.
 - `InfoTip`'s tooltip has the gaps given under `Tooltip`. A field's
   `label_tooltip` puts one after the label of `TextInput`, `TextArea`,
-  `NumberInput`, `Selector`, `Slider` and `RadioList`; beside a hidden
+  `NumberInput`, `Selector`, `Slider`, `RadioList` and `Switch`; beside a hidden
   label it sits before the control and shows only while it has keyboard
-  focus, as Astryx's does. `Switch`'s `labelTooltip` is not ported. Parity
+  focus, as Astryx's does. Parity
   shows a label tooltip open beside a hidden label only: beside a visible
   label, the button's focus ring touches the label's last glyph, so ring
   pixels read as the label's ink. The button follows the label, at a
@@ -509,7 +521,7 @@ ported (see above) or ported without a parity mapping yet:
 | `Text` | `type`, `children`, `color`, `display` | `size`, `weight`, `as`, `maxLines`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `justify`, `hasCapsize`, `hasStrikethrough`, `hasTabularNumbers`, `id`, `xstyle` |
 | `Heading` | `level`, `children` | `type`, `weight`, `accessibilityLevel`, `color`, `display`, `maxLines`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `justify`, `hasCapsize`, `hasStrikethrough`, `id`, `xstyle`, `className`, `style`, `ref` |
 | `Link` | `label`, `href`, `hasUnderline`, `isDisabled`, `isExternalLink`, `newTabLabel`, `onClick`, `tooltip`, `isStandalone`, `type`, `weight`, `color`, `children` | `as`, `target`, `rel`, `download`, `referrerPolicy`, `size`, `display`, `maxLines`, `ref` |
-| `Switch` | `label`, `value`, `isLabelHidden`, `isDisabled`, `size` | `ref`, `onChange`, `changeAction`, `isLoading`, `description`, `htmlName`, `disabledMessage`, `isOptional`, `isRequired`, `status`, `onFocus`, `onBlur`, `labelIcon`, `labelTooltip`, `labelPosition`, `labelSpacing`, `width` |
+| `Switch` | `label`, `value`, `isLoading`, `isLabelHidden`, `description`, `isDisabled`, `size`, `disabledMessage`, `isOptional`, `isRequired`, `status`, `labelIcon`, `labelTooltip`, `labelPosition`, `labelSpacing`, `width` | `ref`, `onChange`, `changeAction`, `htmlName`, `onFocus`, `onBlur` |
 | `CheckboxInput` | `label`, `isLabelHidden`, `value`, `isDisabled`, `size` | `ref`, `description`, `onChange`, `changeAction`, `isLoading`, `htmlName`, `disabledMessage`, `isReadOnly`, `isOptional`, `isRequired`, `onFocus`, `onBlur`, `labelIcon`, `status`, `width` |
 | `Divider` | `orientation`, `label`, `variant` | `isFullBleed`, `xstyle` |
 | `RadioList` | `label`, `value`, `children`, `isLabelHidden`, `description`, `orientation`, `isDisabled`, `size`, `labelTooltip` | `onChange`, `htmlName`, `disabledMessage`, `isRequired`, `isOptional`, `status`, `width`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |

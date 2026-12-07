@@ -33,13 +33,14 @@ use gpui_astryx::{
     SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
     Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
     Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
-    StatusDot, StatusDotVariant, Styled as _, Switch, Tab, TabList, TabListLayout, TabListOverflow,
-    TabMenu, TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
-    TableDensity, TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter,
-    TableHeader, TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
-    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
-    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
-    TextRole, TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
+    TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
+    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
+    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, TextWeight, Toolbar,
+    Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -965,6 +966,22 @@ struct SwitchProps {
     is_disabled: bool,
     #[serde(default)]
     is_label_hidden: bool,
+    description: Option<String>,
+    label_tooltip: Option<String>,
+    label_icon: Option<String>,
+    #[serde(default)]
+    label_position: Astryx<SwitchLabelPosition>,
+    #[serde(default)]
+    label_spacing: Astryx<SwitchLabelSpacing>,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    status: Option<StatusProps>,
+    disabled_message: Option<String>,
+    #[serde(default)]
+    is_loading: bool,
+    width: Option<f32>,
 }
 
 fn switch(
@@ -978,6 +995,17 @@ fn switch(
         .size(p.size.0)
         .disabled(p.is_disabled)
         .label_hidden(p.is_label_hidden)
+        .when_some(p.description, Switch::description)
+        .when_some(p.label_tooltip, Switch::label_tooltip)
+        .when_some(p.label_icon, |switch, name| switch.label_icon_named(&name))
+        .label_position(p.label_position.0)
+        .label_spacing(p.label_spacing.0)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .when_some(p.status, |switch, status| switch.status(status.status()))
+        .when_some(p.disabled_message, Switch::disabled_message)
+        .loading(p.is_loading)
+        .when_some(p.width, |switch, width| switch.width(px(width)))
         .into_any_element())
 }
 
@@ -4460,10 +4488,10 @@ mod tests {
         PopoverPlacement, ProgressBarVariant, SectionVariant, SegmentedControlLayout,
         SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SkeletonRadius,
         SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign, StackItemSize,
-        StackWrap, StatusDotVariant, TabListLayout, TabListOverflow, TableDensity, TableDividers,
-        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
-        TableTextOverflow, TableVerticalAlign, TextColor, TextRole, TextWeight,
-        TooltipFocusTrigger,
+        StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing, TabListLayout,
+        TabListOverflow, TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
+        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
+        TextColor, TextRole, TextWeight, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -4671,6 +4699,8 @@ mod tests {
             ("Divider", "variant", names::<DividerVariant>()),
             ("Divider", "orientation", names::<Axis>()),
             ("Switch", "size", names::<ControlSize>()),
+            ("Switch", "labelPosition", names::<SwitchLabelPosition>()),
+            ("Switch", "labelSpacing", names::<SwitchLabelSpacing>()),
             ("CheckboxInput", "size", names::<ControlSize>()),
             ("RadioList", "size", names::<ControlSize>()),
             ("RadioList", "orientation", names::<Axis>()),

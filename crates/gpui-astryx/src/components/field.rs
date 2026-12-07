@@ -171,7 +171,7 @@ impl Field {
             ),
             Some(FieldStatusBox::Detached { status, message }) => (
                 control.into_any_element(),
-                Some(detached_status(status, message, cx)),
+                Some(detached_status(status, message, t.space.s1, cx)),
             ),
         };
         // Astryx's `FieldLabel` puts the info button beside the label, not
@@ -194,7 +194,8 @@ impl Field {
                 if self.label_hidden {
                     return this.children(info_tip);
                 }
-                let label = marked_field_label(self.label, self.disabled, self.optionality, cx);
+                let label =
+                    marked_field_label(self.label, self.disabled, self.optionality, None, cx);
                 let label = match info_tip {
                     Some(info_tip) => div()
                         .flex()
@@ -224,15 +225,17 @@ impl Field {
 /// disabled text when the control is disabled. The control's own dimming
 /// does not reach it.
 pub(crate) fn field_label(label: SharedString, disabled: bool, cx: &App) -> Div {
-    marked_field_label(label, disabled, Optionality::Unmarked, cx)
+    marked_field_label(label, disabled, Optionality::Unmarked, None, cx)
 }
 
 /// [`field_label`] with its optionality marker, which stays in supporting
-/// type and the secondary color when the label is disabled.
-fn marked_field_label(
+/// type and the secondary color when the label is disabled, and an icon
+/// before the text (`labelIcon`), which takes the label's color.
+pub(crate) fn marked_field_label(
     label: SharedString,
     disabled: bool,
     optionality: Optionality,
+    icon: Option<AnyElement>,
     cx: &App,
 ) -> Div {
     let theme = cx.theme();
@@ -247,22 +250,27 @@ fn marked_field_label(
         .type_style(&t.text.label)
         .font_weight(FontWeight(t.font.weight.semibold))
         .text_color(color.hsla())
-        .map(|this| match optionality.text(cx) {
-            None => this.child(label),
+        .map(|this| {
+            let marker = optionality.text(cx);
+            if marker.is_none() && icon.is_none() {
+                return this.child(label);
+            }
             // Astryx's label is a flex row; its marker span starts with
             // " ∙ ", whose leading space collapses at the start of the span.
-            Some(marker) => this
-                .flex()
+            this.flex()
                 .items_center()
                 .gap(px(t.space.s1))
+                .children(icon)
                 .child(label)
-                .child(
-                    div()
-                        .type_style(&t.text.supporting)
-                        .font_weight(FontWeight(t.font.weight.normal))
-                        .text_color(t.color.text_secondary.hsla())
-                        .child(format!("∙ {marker}")),
-                ),
+                .when_some(marker, |this, marker| {
+                    this.child(
+                        div()
+                            .type_style(&t.text.supporting)
+                            .font_weight(FontWeight(t.font.weight.normal))
+                            .text_color(t.color.text_secondary.hsla())
+                            .child(format!("∙ {marker}")),
+                    )
+                })
         })
 }
 
@@ -310,7 +318,14 @@ fn attached_status(status: AttachedStatus, cx: &App) -> Div {
         .child(status.message)
 }
 
-fn detached_status(status: InputStatusType, message: SharedString, cx: &App) -> Div {
+/// Astryx's detached `FieldStatus`: a rounded box with the status icon,
+/// `margin_top` below the control.
+pub(crate) fn detached_status(
+    status: InputStatusType,
+    message: SharedString,
+    margin_top: f32,
+    cx: &App,
+) -> Div {
     let t = cx.tokens();
     let c = &t.color;
     let (fill, on_fill, glyph) = match status {
@@ -332,7 +347,7 @@ fn detached_status(status: InputStatusType, message: SharedString, cx: &App) -> 
     let icon_size = icon_themed.length(Property::FontSize).unwrap_or(16.0);
     let icons = &cx.theme().astryx().icons;
     div()
-        .mt(px(t.space.s1))
+        .mt(px(margin_top))
         .py(px(t.space.s2))
         .px(px(t.space.s2))
         .rounded(px(t.radius.element))

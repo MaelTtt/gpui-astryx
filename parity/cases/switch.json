@@ -11,6 +11,27 @@
     {"name": "hover-off", "props": {"label": "Hover me", "value": false}, "state": "hover"},
     {"name": "pressed-off", "props": {"label": "Press me", "value": false}, "state": "pressed"},
     {"name": "pressed-on", "props": {"label": "Press me", "value": true}, "state": "pressed"},
-    {"name": "focus-on", "props": {"label": "Focused", "value": true}, "state": "focus"}
+    {"name": "focus-on", "props": {"label": "Focused", "value": true}, "state": "focus"},
+    {"name": "description", "props": {"label": "Wi-Fi", "value": true, "description": "Join known networks nearby."}},
+    {"name": "sm-description", "props": {"label": "Compact", "value": false, "size": "sm", "description": "Fits more on screen."}},
+    {"name": "disabled-description", "props": {"label": "Locked on", "value": true, "isDisabled": true, "isOptional": true, "description": "Set by your organization."}},
+    {"name": "label-start", "props": {"label": "Wi-Fi", "value": true, "labelPosition": "start"}},
+    {"name": "spread", "props": {"label": "Wi-Fi", "value": true, "labelSpacing": "spread", "width": 320}},
+    {"name": "spread-start", "props": {"label": "Wi-Fi", "value": false, "labelPosition": "start", "labelSpacing": "spread", "width": 320}},
+    {"name": "label-icon", "props": {"label": "Search", "value": true, "labelIcon": "search"}},
+    {"name": "optional", "props": {"label": "Newsletter", "value": false, "isOptional": true}},
+    {"name": "required", "props": {"label": "Terms", "value": false, "isRequired": true}},
+    {"name": "label-tooltip", "props": {"label": "Sync", "value": true, "labelTooltip": "Syncs every hour"},
+     "fuzzy": {"pixels": 260, "maxDelta": 224, "rect": [82, 2, 36, 20], "reason": "The info button follows the label, so in Chrome it sits at a fractional pixel (the label's width is fractional) and its icon antialiases there (most along the outlined icon of the published themes); GPUI rounds the label's width up to a whole pixel and draws the icon on whole pixels"}},
+    {"name": "label-tooltip-hidden", "props": {"label": "Sync", "value": true, "isLabelHidden": true, "labelTooltip": "Syncs every hour"}},
+    {"name": "error", "props": {"label": "Backups", "value": false, "status": {"type": "error", "message": "Turn on backups to continue."}, "width": 320}},
+    {"name": "warning", "props": {"label": "Backups", "value": true, "status": {"type": "warning", "message": "The last backup failed."}, "width": 320}},
+    {"name": "success", "props": {"label": "Backups", "value": true, "status": {"type": "success", "message": "Backed up today."}, "width": 320}},
+    {"name": "error-no-message", "props": {"label": "Backups", "value": false, "status": {"type": "error"}}},
+    {"name": "disabled-message", "props": {"label": "Notifications", "value": false, "isDisabled": true, "disabledMessage": "Turned off for your organization."}},
+    {"name": "loading-off", "props": {"label": "Saving", "value": false, "isLoading": true}},
+    {"name": "loading-on", "props": {"label": "Saving", "value": true, "isLoading": true}},
+    {"name": "sm-loading", "props": {"label": "Saving", "value": true, "size": "sm", "isLoading": true}},
+    {"name": "width", "props": {"label": "Wi-Fi", "value": true, "width": 320}}
   ]
 }

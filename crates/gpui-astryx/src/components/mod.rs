@@ -100,7 +100,7 @@ pub use stack::{
     HStack, SpacingStep, Stack, StackAlign, StackItem, StackItemSize, StackWrap, VStack,
 };
 pub use status_dot::{StatusDot, StatusDotVariant};
-pub use switch::Switch;
+pub use switch::{Switch, SwitchLabelPosition, SwitchLabelSpacing};
 pub use table::{
     ColumnWidth, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableColumnOption,
     TableColumnSettings, TableDensity, TableDividers, TableFooter, TableHeader, TableHeaderCell,

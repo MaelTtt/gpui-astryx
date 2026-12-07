@@ -12,6 +12,7 @@ pub struct Gallery {
     clicks: usize,
     notifications: bool,
     compact: bool,
+    backups: bool,
     terms: bool,
     newsletter: bool,
     contact: SharedString,
@@ -82,6 +83,7 @@ impl Gallery {
             clicks: 0,
             notifications: true,
             compact: false,
+            backups: false,
             terms: true,
             newsletter: false,
             contact: "email".into(),
@@ -491,6 +493,8 @@ impl Render for Gallery {
             .gap_3()
             .child(
                 Switch::new("notifications", "Notifications")
+                    .description("Mentions and replies")
+                    .label_tooltip("Sent to this device only.")
                     .checked(self.notifications)
                     .on_change(cx.listener(|this, checked, _, cx| {
                         this.notifications = *checked;
@@ -507,9 +511,25 @@ impl Render for Gallery {
                     })),
             )
             .child(
+                Switch::new("backups", "Back up nightly")
+                    .label_position(SwitchLabelPosition::Start)
+                    .label_spacing(SwitchLabelSpacing::Spread)
+                    .width(px(280.0))
+                    .checked(self.backups)
+                    .when(!self.backups, |this| {
+                        this.status(InputStatus::warning("Nothing is backed up yet."))
+                    })
+                    .on_change(cx.listener(|this, checked, _, cx| {
+                        this.backups = *checked;
+                        cx.notify();
+                    })),
+            )
+            .child(Switch::new("saving", "Saving").checked(true).loading(true))
+            .child(
                 Switch::new("locked", "Disabled")
                     .checked(true)
-                    .disabled(true),
+                    .disabled(true)
+                    .disabled_message("Managed by your organization."),
             )
             .child(Divider::horizontal())
             .child(

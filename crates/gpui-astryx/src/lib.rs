@@ -76,14 +76,15 @@ pub use components::{
     SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
     Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
     Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
-    StatusDot, StatusDotVariant, Switch, Tab, TabList, TabListLayout, TabListOverflow, TabMenu,
-    TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableColumnOption,
-    TableColumnSettings, TableDensity, TableDividers, TableFilter, TableFilterValue,
-    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
-    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortDirection, TableSortEntry, TableTextOverflow,
-    TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole,
-    TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack, page_range, paginate,
+    StatusDot, StatusDotVariant, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList,
+    TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableColumnOption, TableColumnSettings, TableDensity,
+    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader,
+    TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
+    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortDirection,
+    TableSortEntry, TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea,
+    TextColor, TextInput, TextRole, TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack,
+    page_range, paginate,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

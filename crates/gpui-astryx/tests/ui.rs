@@ -26,11 +26,11 @@ use gpui_astryx::{
     SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
     SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
     Spinner, SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _, StatusDot,
-    StatusDotVariant, Styled as _, Switch, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
-    Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
-    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
-    TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Toolbar, Tooltip,
-    VStack, VisualTestContext, Window,
+    StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList,
+    TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
+    TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
+    TextInput, TextRole, Theme, Toolbar, Tooltip, VStack, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -813,6 +813,138 @@ fn disabled_switch_does_not_change(cx: &mut TestAppContext) {
     assert_eq!(changes.get(), 0);
 }
 
+/// A switch whose value lives in `checked`, counting its reports in
+/// `changes`; `configure` adds the options under test.
+fn switch(
+    checked: &Rc<Cell<bool>>,
+    changes: &Rc<Cell<usize>>,
+    configure: impl Fn(Switch) -> Switch + 'static,
+) -> impl Fn() -> AnyElement + 'static {
+    let (checked, changes) = (checked.clone(), changes.clone());
+    move || {
+        let (store, changes) = (checked.clone(), changes.clone());
+        configure(
+            Switch::new("wifi", "A")
+                .checked(checked.get())
+                .on_change(move |value, _, _| {
+                    store.set(*value);
+                    changes.set(changes.get() + 1);
+                }),
+        )
+        .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn the_label_and_description_toggle_a_switch_but_its_info_button_does_not(cx: &mut TestAppContext) {
+    let (checked, changes) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
+    let cx = mount(
+        cx,
+        switch(&checked, &changes, |switch| {
+            switch
+                .description("Join known networks nearby")
+                .label_tooltip("Turns off in flight mode")
+        }),
+    );
+    // The label "A" starts after the 40px track and its 8px gap, on the
+    // first line of the label column; the description is under it.
+    click(cx, 52.0, 10.0);
+    assert!(checked.get(), "a press on the label toggles");
+    click(cx, 80.0, 30.0);
+    assert!(!checked.get(), "a press on the description toggles");
+    assert_eq!(changes.get(), 2);
+    // The info button follows the label, 4px after it.
+    click(cx, 70.0, 10.0);
+    assert_eq!(
+        changes.get(),
+        2,
+        "a press on the info button does not toggle"
+    );
+    assert!(settled_tooltip(cx).is_some(), "it pins its help instead");
+}
+
+#[gpui::test]
+fn a_loading_switch_keeps_focus_but_does_not_toggle(cx: &mut TestAppContext) {
+    let (checked, changes) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
+    let cx = mount(
+        cx,
+        switch(&checked, &changes, |switch| switch.loading(true)),
+    );
+    click(cx, 10.0, 12.0);
+    click(cx, 52.0, 12.0);
+    let focused = cx.update(|window, cx| window.focused(cx).is_some());
+    assert!(focused, "the track still takes focus");
+    press(cx, "space");
+    assert_eq!(changes.get(), 0);
+}
+
+#[gpui::test]
+fn a_spread_switch_ignores_presses_between_its_label_and_track(cx: &mut TestAppContext) {
+    let (checked, changes) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
+    let cx = mount(
+        cx,
+        switch(&checked, &changes, |switch| {
+            switch
+                .label_position(SwitchLabelPosition::Start)
+                .label_spacing(SwitchLabelSpacing::Spread)
+                .width(px(300.0))
+        }),
+    );
+    click(cx, 150.0, 12.0);
+    assert_eq!(changes.get(), 0, "the space between them is no target");
+    // The label comes first; the track sits at the field's far end.
+    click(cx, 280.0, 12.0);
+    assert!(checked.get());
+    click(cx, 4.0, 12.0);
+    assert!(!checked.get());
+}
+
+#[gpui::test]
+fn a_disabled_switch_shows_its_message_on_hover(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        Switch::new("alerts", "Alerts")
+            .disabled(true)
+            .disabled_message("Turned off for your organization")
+            .into_any_element()
+    });
+    hover(cx, 60.0, 12.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_some(), "the message shows on hover");
+}
+
+#[gpui::test]
+fn an_enabled_switch_shows_no_disabled_message(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        Switch::new("alerts", "Alerts")
+            .disabled_message("Turned off for your organization")
+            .into_any_element()
+    });
+    hover(cx, 60.0, 12.0);
+    wait(cx, 250);
+    assert!(tooltip_surface(cx).is_none());
+}
+
+#[gpui::test]
+fn a_switch_reports_focus_and_blur(cx: &mut TestAppContext) {
+    let events = Rc::new(RefCell::new(Vec::<&str>::new()));
+    let cx = mount(cx, {
+        let events = events.clone();
+        move || {
+            let (focus, blur) = (events.clone(), events.clone());
+            Switch::new("wifi", "Wi-Fi")
+                .on_focus(move |_, _| focus.borrow_mut().push("focus"))
+                .on_blur(move |_, _| blur.borrow_mut().push("blur"))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    click(cx, 10.0, 12.0);
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.draw(cx).clear(cx);
+    });
+    assert_eq!(*events.borrow(), ["focus", "blur"]);
+}
 #[gpui::test]
 fn checkbox_reports_the_next_value(cx: &mut TestAppContext) {
     let checked = Rc::new(Cell::new(false));
