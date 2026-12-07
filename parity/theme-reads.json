@@ -120,6 +120,18 @@
     "checkbox-label": {
       "reads": []
     },
+    "collapsible": {
+      "reads": []
+    },
+    "collapsible-content": {
+      "reads": []
+    },
+    "collapsible-group": {
+      "reads": []
+    },
+    "collapsible-trigger": {
+      "reads": []
+    },
     "dialog": {
       "reads": [
         "--*"

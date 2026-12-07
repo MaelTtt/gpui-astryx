@@ -1,0 +1,16 @@
+{
+  "component": "Collapsible",
+  "cases": [
+    {"name":"open","props":{"trigger":"Shipping details","style":{"width":320}},"children":{"component":"Text","props":{},"children":"Ships in two business days from our warehouse."}},
+    {"name":"closed","props":{"trigger":"Shipping details","defaultIsOpen":false,"style":{"width":320}},"children":{"component":"Text","props":{},"children":"Ships in two business days from our warehouse."}},
+    {"name":"controlled-closed","props":{"trigger":"Shipping details","isOpen":false,"style":{"width":320}},"children":{"component":"Text","props":{},"children":"Ships in two business days from our warehouse."}},
+    {"name":"chevron-start","props":{"trigger":"Shipping details","chevronPosition":"start","style":{"width":320}},"children":{"component":"Text","props":{},"children":"Ships in two business days from our warehouse."}},
+    {"name":"chevron-start-closed","props":{"trigger":"Shipping details","chevronPosition":"start","defaultIsOpen":false,"style":{"width":320}},"children":{"component":"Text","props":{},"children":"Ships in two business days from our warehouse."}},
+    {"name":"chevron-end","props":{"trigger":"Shipping details","chevronPosition":"end","defaultIsOpen":false,"style":{"width":320}},"children":{"component":"Text","props":{},"children":"Ships in two business days from our warehouse."}},
+    {"name":"disabled","props":{"trigger":"Shipping details","isDisabled":true,"defaultIsOpen":false,"style":{"width":320}},"children":{"component":"Text","props":{},"children":"Ships in two business days from our warehouse."}},
+    {"name":"pressed","props":{"trigger":"Shipping details","defaultIsOpen":false,"style":{"width":320}},"children":{"component":"Text","props":{},"children":"Ships in two business days from our warehouse."},"state":"pressed"},
+    {"name":"focus","props":{"trigger":"Shipping details","defaultIsOpen":false,"style":{"width":320}},"children":{"component":"Text","props":{},"children":"Ships in two business days from our warehouse."},"state":"focus"},
+    {"name":"wrapping-trigger","props":{"trigger":"Delivery options for orders placed on weekends or holidays","style":{"width":240}},"children":{"component":"Text","props":{},"children":"Ships in two business days from our warehouse."}},
+    {"name":"value","props":{"trigger":"Standalone with a value","value":"a","style":{"width":320}},"children":{"component":"Text","props":{},"children":"Ships in two business days from our warehouse."}}
+  ]
+}

@@ -8,6 +8,7 @@ mod banner;
 mod button;
 mod card;
 mod checkbox;
+mod collapsible;
 mod dialog;
 mod divider;
 mod dropdown_menu;
@@ -59,6 +60,10 @@ pub use banner::{Banner, BannerContainer, BannerStatus};
 pub use button::{Button, ButtonVariant, IconButton};
 pub use card::{Card, CardVariant};
 pub use checkbox::Checkbox;
+pub use collapsible::{
+    Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
+    CollapsibleGroupType,
+};
 pub use dialog::{Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant};
 pub use divider::{Divider, DividerVariant};
 pub use dropdown_menu::{

@@ -12,24 +12,25 @@ use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Avatar, AvatarGroup,
     AvatarGroupOverflow, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge, BadgeVariant,
     Banner, BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem,
-    ColorExt as _, ColumnWidth, Context, ControlSize, Dialog, DialogHeader, DialogPosition,
-    DialogPurpose, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
-    DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
-    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize,
-    Elevation, EnterKeyHint, Heading, IconButton, InputStatus, InteractiveElement as _,
-    IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent,
-    LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem, ListStyle, Modifiers,
-    MouseButton, NumberInput, Pagination, PaginationVariant, ParentElement as _, Popover,
-    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable, Resizable,
-    ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
-    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
-    SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
-    StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
-    Tab, TabList, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn,
-    TableFilter, TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition,
-    TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text,
-    TextArea, TextInput, TextRole, Theme, Toolbar, Tooltip, VStack, VisualTestContext, Window,
+    Collapsible, CollapsibleGroup, CollapsibleGroupType, ColorExt as _, ColumnWidth, Context,
+    ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, Divider, DividerVariant,
+    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
+    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, Heading, IconButton,
+    InputStatus, InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent,
+    Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List,
+    ListItem, ListStyle, Modifiers, MouseButton, NumberInput, Pagination, PaginationVariant,
+    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
+    Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
+    SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _, StatusDot,
+    StatusDotVariant, Styled as _, Switch, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
+    Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
+    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
+    TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Toolbar, Tooltip,
+    VStack, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -2172,6 +2173,137 @@ fn stack_spaces_its_children_and_scrolls_what_overflows(cx: &mut TestAppContext)
             "the overflow scrolls: {before:?} -> {after:?}"
         );
     }
+}
+/// Whether the `width`-wide marker block paints.
+fn shows_block(cx: &mut VisualTestContext, width: f32) -> bool {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .any(|q| (q.bounds.size.width.0 / scale - width).abs() < 0.01)
+    })
+}
+
+fn marker(width: f32) -> impl IntoElement {
+    div().w(px(width)).h(px(10.0)).bg(gpui_astryx::red())
+}
+
+#[gpui::test]
+fn collapsible_toggles_its_content_unless_disabled(cx: &mut TestAppContext) {
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let disabled = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let (reports, disabled) = (reports.clone(), disabled.clone());
+        move || {
+            let reports = reports.clone();
+            Collapsible::new("shipping", "Shipping")
+                .disabled(disabled.get())
+                .on_open_change(move |open, _, _| reports.borrow_mut().push(*open))
+                .child(marker(41.0))
+                .into_any_element()
+        }
+    });
+    assert!(shows_block(cx, 41.0), "it starts open");
+    click(cx, 10.0, 10.0);
+    assert!(!shows_block(cx, 41.0), "a click on the trigger closes it");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(
+        shows_block(cx, 41.0),
+        "Enter on the focused trigger opens it"
+    );
+    assert_eq!(*reports.borrow(), [false, true]);
+
+    disabled.set(true);
+    click(cx, 10.0, 10.0);
+    assert!(shows_block(cx, 41.0), "a disabled trigger does nothing");
+    assert_eq!(reports.borrow().len(), 2);
+}
+
+#[gpui::test]
+fn controlled_collapsible_only_reports(cx: &mut TestAppContext) {
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, {
+        let reports = reports.clone();
+        move || {
+            let reports = reports.clone();
+            Collapsible::new("shipping", "Shipping")
+                .open(false)
+                .on_open_change(move |open, _, _| reports.borrow_mut().push(*open))
+                .child(marker(41.0))
+                .into_any_element()
+        }
+    });
+    assert!(!shows_block(cx, 41.0));
+    click(cx, 10.0, 10.0);
+    assert!(!shows_block(cx, 41.0), "the caller keeps it closed");
+    assert_eq!(*reports.borrow(), [true]);
+}
+
+fn faq(
+    kind: CollapsibleGroupType,
+    reports: &Rc<RefCell<Vec<Vec<SharedString>>>>,
+) -> impl Fn() -> AnyElement + 'static {
+    let reports = reports.clone();
+    move || {
+        let reports = reports.clone();
+        CollapsibleGroup::new("faq")
+            .kind(kind)
+            .default_value([SharedString::from("a")])
+            .on_change(move |open, _, _| reports.borrow_mut().push(open.to_vec()))
+            .child(
+                Collapsible::new("a", "Shipping")
+                    .value("a")
+                    .child(marker(41.0)),
+            )
+            .child(
+                Collapsible::new("b", "Returns")
+                    .value("b")
+                    .child(marker(42.0)),
+            )
+            .child(Collapsible::new("c", "Warranty").child(marker(43.0)))
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn a_single_collapsible_group_keeps_one_item_open(cx: &mut TestAppContext) {
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, faq(CollapsibleGroupType::Single, &reports));
+    assert!(shows_block(cx, 41.0) && !shows_block(cx, 42.0));
+    assert!(shows_block(cx, 43.0), "an unvalued item opens on its own");
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(!shows_block(cx, 41.0), "opening one closes the other");
+    assert!(shows_block(cx, 42.0) && shows_block(cx, 43.0));
+    press(cx, "enter");
+    assert!(!shows_block(cx, 42.0), "the open one closes again");
+    assert_eq!(
+        *reports.borrow(),
+        [vec![SharedString::from("b")], Vec::new()]
+    );
+}
+
+#[gpui::test]
+fn a_multiple_collapsible_group_opens_items_together(cx: &mut TestAppContext) {
+    let reports = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, faq(CollapsibleGroupType::Multiple, &reports));
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(shows_block(cx, 41.0) && shows_block(cx, 42.0));
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(!shows_block(cx, 43.0), "the unvalued item toggles alone");
+    assert!(shows_block(cx, 41.0) && shows_block(cx, 42.0));
+    assert_eq!(
+        *reports.borrow(),
+        [vec![SharedString::from("a"), SharedString::from("b")]]
+    );
 }
 #[gpui::test]
 fn link_opens_its_url_runs_its_action_and_underlines_on_hover(cx: &mut TestAppContext) {

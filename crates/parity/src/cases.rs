@@ -15,10 +15,11 @@ use gpui_astryx::{
     AnyElement, App, AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow,
     AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis, Badge, BadgeVariant,
     Banner, BannerContainer, BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox,
-    ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant,
-    Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
-    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
-    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
+    CollapsibleGroupType, ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition,
+    DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
+    DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
+    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, ElementId, ElementSize, Elevation, EnterKeyHint,
     EntryErrorBehavior, FieldStatusVariant, HStack, Heading, IconButton, InputStatus,
     InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
@@ -85,6 +86,8 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<SpinnerProps>("Spinner", false, spinner),
     mapping::<StatusDotProps>("StatusDot", false, status_dot),
     mapping::<StackProps>("Stack", true, stack),
+    mapping::<CollapsibleProps>("Collapsible", true, collapsible),
+    mapping::<CollapsibleGroupProps>("CollapsibleGroup", true, collapsible_group),
     mapping::<DirectedStackProps>("HStack", true, h_stack),
     mapping::<DirectedStackProps>("VStack", true, v_stack),
     mapping::<StackItemProps>("StackItem", true, stack_item),
@@ -1360,6 +1363,126 @@ fn stack_item(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CollapsibleProps {
+    trigger: String,
+    default_is_open: Option<bool>,
+    is_open: Option<bool>,
+    #[serde(default)]
+    is_disabled: bool,
+    chevron_position: Option<Astryx<CollapsibleChevronPosition>>,
+    value: Option<String>,
+    style: Option<WidthStyle>,
+}
+
+fn typed_collapsible(
+    props: &Map<String, Value>,
+    children: Option<&Value>,
+    id: ElementId,
+) -> Result<(Collapsible, Option<f32>), String> {
+    let p: CollapsibleProps = parse(props)?;
+    let content = Children {
+        value: children,
+        used: false,
+    }
+    .elements(&id)?;
+    let item = Collapsible::new(id, p.trigger)
+        .when_some(p.default_is_open, Collapsible::default_open)
+        .when_some(p.is_open, Collapsible::open)
+        .disabled(p.is_disabled)
+        .when_some(p.chevron_position, |c, position| {
+            c.chevron_position(position.0)
+        })
+        .when_some(p.value, Collapsible::value)
+        .children(content);
+    Ok((item, p.style.map(|s| s.width)))
+}
+
+/// A width a case gives a full-width component, as a page's column would.
+fn sized(element: impl IntoElement, width: Option<f32>) -> AnyElement {
+    match width {
+        Some(width) => div().w(px(width)).child(element).into_any_element(),
+        None => element.into_any_element(),
+    }
+}
+
+fn collapsible(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    children.used = true;
+    let (item, width) = typed_collapsible(props, children.value, id)?;
+    Ok(sized(item, width))
+}
+
+/// Astryx takes one value or a list.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum OneOrMany {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl OneOrMany {
+    fn values(self) -> Vec<String> {
+        match self {
+            Self::One(value) if value.is_empty() => Vec::new(),
+            Self::One(value) => vec![value],
+            Self::Many(values) => values,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CollapsibleGroupProps {
+    #[serde(rename = "type", default)]
+    kind: Astryx<CollapsibleGroupType>,
+    default_value: Option<OneOrMany>,
+    value: Option<OneOrMany>,
+    #[serde(default)]
+    has_dividers: bool,
+    density: Option<Astryx<CollapsibleDensity>>,
+    chevron_position: Option<Astryx<CollapsibleChevronPosition>>,
+    style: Option<WidthStyle>,
+}
+
+fn collapsible_group(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CollapsibleGroupProps = parse(props)?;
+    if p.style.is_some() && !p.has_dividers {
+        return Err("a group without dividers renders no element to style; size the case".into());
+    }
+    let mut group = CollapsibleGroup::new(id.clone())
+        .kind(p.kind.0)
+        .when_some(p.default_value, |g, v| g.default_value(v.values()))
+        .when_some(p.value, |g, v| g.value(v.values()))
+        .dividers(p.has_dividers)
+        .when_some(p.density, |g, d| g.density(d.0))
+        .when_some(p.chevron_position, |g, c| g.chevron_position(c.0));
+    for (i, child) in children.components()?.into_iter().enumerate() {
+        if child.component != "Collapsible" {
+            return Err(format!(
+                "a child must be a Collapsible, got {}",
+                child.component
+            ));
+        }
+        let child_id = ElementId::Name(format!("{id}-{i}").into());
+        let (item, width) = typed_collapsible(child.props, child.children, child_id)
+            .map_err(|e| format!("Collapsible: {e}"))?;
+        if width.is_some() {
+            return Err("size the group, not its items".into());
+        }
+        group = group.child(item);
+    }
+    Ok(sized(group, p.style.map(|s| s.width)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct SpinnerProps {
     #[serde(default)]
     size: Astryx<SpinnerSize>,
@@ -1966,7 +2089,7 @@ fn list(
 /// Astryx's `collapsible`: on or off, or a `CollapsibleConfig`.
 #[derive(Deserialize)]
 #[serde(untagged)]
-enum Collapsible {
+enum BannerCollapsible {
     Enabled(bool),
     Config(CollapsibleConfig),
 }
@@ -1993,7 +2116,7 @@ struct BannerProps {
     container: Astryx<BannerContainer>,
     #[serde(default)]
     elevation: Astryx<Elevation>,
-    collapsible: Option<Collapsible>,
+    collapsible: Option<BannerCollapsible>,
     style: Option<WidthStyle>,
 }
 
@@ -2004,9 +2127,9 @@ fn banner(
 ) -> Result<AnyElement, String> {
     let p: BannerProps = parse(props)?;
     let (collapsible, open, default_open) = match p.collapsible {
-        None | Some(Collapsible::Enabled(true)) => (true, None, false),
-        Some(Collapsible::Enabled(false)) => (false, None, false),
-        Some(Collapsible::Config(config)) => (
+        None | Some(BannerCollapsible::Enabled(true)) => (true, None, false),
+        Some(BannerCollapsible::Enabled(false)) => (false, None, false),
+        Some(BannerCollapsible::Config(config)) => (
             true,
             config.is_open,
             config.default_is_open.unwrap_or(false),
@@ -4295,7 +4418,8 @@ mod tests {
 
     use gpui_astryx::{
         AstryxValue, AutoCapitalize, AvatarShape, AvatarSize, AvatarStatusDotVariant, Axis,
-        BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant, ControlSize,
+        BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant,
+        CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType, ControlSize,
         DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
         DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
         FieldStatusVariant, InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge,
@@ -4480,6 +4604,18 @@ mod tests {
             ),
             ("StatusDot", "variant", names::<StatusDotVariant>()),
             ("Stack", "direction", names::<Axis>()),
+            (
+                "Collapsible",
+                "chevronPosition",
+                names::<CollapsibleChevronPosition>(),
+            ),
+            (
+                "CollapsibleGroup",
+                "chevronPosition",
+                names::<CollapsibleChevronPosition>(),
+            ),
+            ("CollapsibleGroup", "density", names::<CollapsibleDensity>()),
+            ("CollapsibleGroup", "type", names::<CollapsibleGroupType>()),
             ("Stack", "wrap", names::<StackWrap>()),
             ("HStack", "wrap", names::<StackWrap>()),
             ("VStack", "wrap", names::<StackWrap>()),

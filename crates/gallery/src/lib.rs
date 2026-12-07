@@ -1427,6 +1427,34 @@ impl Render for Gallery {
                     .child(tile("Static")),
             );
 
+        let collapsibles = VStack::new()
+            .gap(SpacingStep::S5)
+            .child(
+                CollapsibleGroup::new("faq")
+                    .dividers(true)
+                    .default_value(["shipping"])
+                    .child(
+                        Collapsible::new("faq-shipping", "Shipping")
+                            .value("shipping")
+                            .child(Text::new("Orders ship in two business days.")),
+                    )
+                    .child(
+                        Collapsible::new("faq-returns", "Returns")
+                            .value("returns")
+                            .child(Text::new("Return anything within thirty days, free.")),
+                    )
+                    .child(
+                        Collapsible::new("faq-warranty", "Warranty")
+                            .value("warranty")
+                            .child(Text::new("Every product carries a one-year warranty.")),
+                    ),
+            )
+            .child(
+                Collapsible::new("collapsible-start", "Chevron at the start")
+                    .chevron_position(CollapsibleChevronPosition::Start)
+                    .default_open(false)
+                    .child(Text::new("Opens and closes on its own.")),
+            );
         let dividers = div()
             .flex()
             .flex_col()
@@ -2725,6 +2753,11 @@ impl Render for Gallery {
                                         "Skeleton",
                                         "Placeholders pulsing in turn while content loads.",
                                         skeletons,
+                                    ))
+                                    .child(section(
+                                        "Collapsible",
+                                        "A group keeping one item open, and a standalone item.",
+                                        collapsibles,
                                     )),
                             ),
                     ),

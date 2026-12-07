@@ -327,6 +327,12 @@ function caseElement(component, c, i) {
   // The slot's height is rounded up to a whole pixel once laid out, so every
   // case starts on whole pixels: Chrome snaps paint to the device pixel grid
   // by page position, and GPUI's capture does the same.
+  // A CollapsibleGroup without dividers renders its items as siblings in a
+  // fragment; a page puts them in a block, not the case frame's row.
+  const placed =
+    component === 'CollapsibleGroup' && !c.props?.hasDividers
+      ? h('div', {style: {width: '100%'}}, el)
+      : el;
   return h(
     'div',
     {key: i, 'data-parity-slot': i},
@@ -340,7 +346,7 @@ function caseElement(component, c, i) {
           width: c.width == null ? 'max-content' : `${c.width}px`,
         },
       },
-      el,
+      placed,
     ),
   );
 }
