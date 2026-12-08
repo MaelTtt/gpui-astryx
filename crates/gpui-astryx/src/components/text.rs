@@ -1,14 +1,19 @@
 use std::sync::Arc;
 
-use astryx_tokens::{Component, ComponentStyle, Property, Tokens, TypeStyle};
+use astryx_tokens::{Color, Component, ComponentStyle, Property, Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, FontFeatures, FontWeight, IntoElement, ParentElement as _, Refineable as _,
-    RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
+    AnyElement, App, Div, FontFeatures, FontWeight, IntoElement, ParentElement as _,
+    Refineable as _, RenderOnce, SharedString, StyleRefinement, Styled, Window, div,
+    prelude::FluentBuilder as _,
 };
 
 use crate::{
     AstryxStyled as _,
-    components::{AstryxValue as _, astryx_values, truncate::truncated_line},
+    components::{
+        AstryxValue as _, astryx_values,
+        link::{Decoration, paint_chrome_decoration},
+        truncate::truncated_line,
+    },
     theme::{ActiveTheme as _, ColorExt as _, FontStack, Theme},
 };
 
@@ -82,6 +87,19 @@ pub enum TextColor {
 }
 
 astryx_values!(TextColor { Primary => "primary", Secondary => "secondary", Disabled => "disabled", Accent => "accent", Placeholder => "placeholder", Inherit => "inherit" });
+
+impl TextColor {
+    /// The color token this role draws in; `None` keeps the parent's.
+    fn of(self, t: &Tokens) -> Option<Color> {
+        match self {
+            Self::Primary => Some(t.color.text_primary),
+            Self::Secondary | Self::Placeholder => Some(t.color.text_secondary),
+            Self::Disabled => Some(t.color.text_disabled),
+            Self::Accent => Some(t.color.text_accent),
+            Self::Inherit => None,
+        }
+    }
+}
 
 /// A font weight by Astryx's `TextWeight` name, read from the theme.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -322,13 +340,7 @@ impl RenderOnce for Text {
                 None => (font, type_style),
             }
         });
-        let color = match color {
-            TextColor::Primary => Some(t.color.text_primary),
-            TextColor::Secondary | TextColor::Placeholder => Some(t.color.text_secondary),
-            TextColor::Disabled => Some(t.color.text_disabled),
-            TextColor::Accent => Some(t.color.text_accent),
-            TextColor::Inherit => None,
-        };
+        let color = color.of(t);
         let style = self.style;
         div()
             .when_some(typed, |this, (font, type_style)| {
@@ -336,19 +348,17 @@ impl RenderOnce for Text {
             })
             .when_some(self.weight, |this, weight| this.font_weight(weight.of(t)))
             .when_some(color, |this, color| this.text_color(color.hsla()))
-            .map(|this| match self.justify {
-                TextJustify::Start => this,
-                TextJustify::Center => this.text_center(),
-                TextJustify::End => this.text_right(),
-            })
-            .when(self.strikethrough, |this| this.line_through())
             .when(self.tabular_numbers, |this| {
                 this.font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
             })
-            .map(|this| match self.max_lines {
-                0 => this.child(self.content),
-                1 => this.overflow_hidden().child(truncated_line(self.content)),
-                lines => this.line_clamp(lines).text_ellipsis().child(self.content),
+            .map(|this| {
+                lines(
+                    this,
+                    self.content,
+                    self.justify,
+                    self.max_lines,
+                    self.strikethrough,
+                )
             })
             .when_some(self.overlay, |this, overlay| this.relative().child(overlay))
             .map(|mut this| {
@@ -358,11 +368,61 @@ impl RenderOnce for Text {
     }
 }
 
+/// Astryx's `justify`, `hasStrikethrough` and `maxLines` on a text
+/// element, which then takes `content`.
+fn lines(
+    this: Div,
+    content: SharedString,
+    justify: TextJustify,
+    max_lines: usize,
+    strikethrough: bool,
+) -> Div {
+    let strike = strikethrough.then(|| {
+        let text = content.clone();
+        gpui::canvas(
+            |_, _, _| {},
+            move |bounds, (), window, _| {
+                paint_chrome_decoration(&text, bounds, Decoration::LineThrough, window);
+            },
+        )
+        .absolute()
+        .inset_0()
+    });
+    this.map(|this| match justify {
+        TextJustify::Start => this,
+        TextJustify::Center => this.text_center(),
+        TextJustify::End => this.text_right(),
+    })
+    .map(|this| match max_lines {
+        0 => this.child(content),
+        1 => this.overflow_hidden().child(truncated_line(content)),
+        lines => this.line_clamp(lines).text_ellipsis().child(content),
+    })
+    .when_some(strike, |this, strike| this.relative().child(strike))
+}
+
+/// A display style a [`Heading`] can take in place of its level's
+/// (Astryx's heading `type`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HeadingType {
+    Display1,
+    Display2,
+    Display3,
+}
+
+astryx_values!(HeadingType { Display1 => "display-1", Display2 => "display-2", Display3 => "display-3" });
+
 /// An Astryx heading, levels 1 (largest) to 6.
 #[derive(IntoElement)]
 pub struct Heading {
     level: u8,
     content: SharedString,
+    kind: Option<HeadingType>,
+    color: TextColor,
+    weight: Option<TextWeight>,
+    justify: TextJustify,
+    max_lines: usize,
+    strikethrough: bool,
     style: StyleRefinement,
 }
 
@@ -372,8 +432,57 @@ impl Heading {
         Self {
             level: level.clamp(1, 6),
             content: content.into(),
+            kind: None,
+            color: TextColor::Primary,
+            weight: None,
+            justify: TextJustify::Start,
+            max_lines: 0,
+            strikethrough: false,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// Take a display style's size and weight in place of the level's; the
+    /// level still names the heading.
+    #[must_use]
+    pub fn kind(mut self, kind: HeadingType) -> Self {
+        self.kind = Some(kind);
+        self
+    }
+
+    /// The text color (primary by default).
+    #[must_use]
+    pub fn color(mut self, color: TextColor) -> Self {
+        self.color = color;
+        self
+    }
+
+    /// Overrides the level's weight.
+    #[must_use]
+    pub fn weight(mut self, weight: TextWeight) -> Self {
+        self.weight = Some(weight);
+        self
+    }
+
+    /// Align the lines start, center or end in the heading's width.
+    #[must_use]
+    pub fn justify(mut self, justify: TextJustify) -> Self {
+        self.justify = justify;
+        self
+    }
+
+    /// Show at most this many lines, as [`Text::max_lines`].
+    #[must_use]
+    pub fn max_lines(mut self, lines: usize) -> Self {
+        self.max_lines = lines;
+        self
+    }
+
+    /// Draw a line through the heading.
+    #[must_use]
+    pub fn strikethrough(mut self, strikethrough: bool) -> Self {
+        self.strikethrough = strikethrough;
+        self
     }
 }
 
@@ -395,15 +504,38 @@ impl RenderOnce for Heading {
             5 => ("5", t.text.heading_5),
             _ => ("6", t.text.heading_6),
         };
-        let props = [("level", level)];
+        let type_style = match self.kind {
+            Some(HeadingType::Display1) => t.text.display_1,
+            Some(HeadingType::Display2) => t.text.display_2,
+            Some(HeadingType::Display3) => t.text.display_3,
+            None => type_style,
+        };
+        let mut props = vec![("level", level), ("color", self.color.astryx_name())];
+        if let Some(kind) = self.kind {
+            props.push(("type", kind.astryx_name()));
+        }
+        if let Some(weight) = self.weight {
+            props.push(("weight", weight.astryx_name()));
+        }
         let themed = t.component(Component::Heading, &props);
         let (font, type_style) = themed_type(&themed, theme, theme.heading_font(), type_style);
         let style = self.style;
         div()
             .font_stack(&font)
             .type_style(&type_style)
-            .text_color(t.color.text_primary.hsla())
-            .child(self.content)
+            .when_some(self.weight, |this, weight| this.font_weight(weight.of(t)))
+            .when_some(self.color.of(t), |this, color| {
+                this.text_color(color.hsla())
+            })
+            .map(|this| {
+                lines(
+                    this,
+                    self.content,
+                    self.justify,
+                    self.max_lines,
+                    self.strikethrough,
+                )
+            })
             .map(|mut this| {
                 this.style().refine(&style);
                 this
@@ -428,6 +560,24 @@ mod tests {
         assert_eq!(text.weight, Some(TextWeight::Bold));
         assert_eq!(text.size, Some(TextSize::Lg));
         assert_eq!(text.max_lines, 2);
+    }
+
+    #[test]
+    fn heading_builder() {
+        let heading = Heading::new(9, "Revenue")
+            .kind(HeadingType::Display2)
+            .color(TextColor::Secondary)
+            .weight(TextWeight::Normal)
+            .justify(TextJustify::Center)
+            .max_lines(1)
+            .strikethrough(true);
+        assert_eq!(heading.level, 6);
+        assert_eq!(heading.kind, Some(HeadingType::Display2));
+        assert_eq!(heading.color, TextColor::Secondary);
+        assert_eq!(heading.weight, Some(TextWeight::Normal));
+        assert_eq!(heading.justify, TextJustify::Center);
+        assert_eq!(heading.max_lines, 1);
+        assert!(heading.strikethrough);
     }
 
     #[test]

@@ -6,6 +6,16 @@
     {"name": "level-3", "props": {"level": 3}, "children": "Subsection"},
     {"name": "level-4", "props": {"level": 4}, "children": "Group heading"},
     {"name": "level-5", "props": {"level": 5}, "children": "Minor heading"},
-    {"name": "level-6", "props": {"level": 6}, "children": "Smallest heading"}
+    {"name": "level-6", "props": {"level": 6}, "children": "Smallest heading"},
+    {"name": "type-display-1", "props": {"level": 1, "type": "display-1"}, "children": "$1.2M"},
+    {"name": "type-display-3", "props": {"level": 2, "type": "display-3"}, "children": "Revenue"},
+    {"name": "color-secondary", "props": {"level": 3, "color": "secondary"}, "children": "Muted heading"},
+    {"name": "color-accent", "props": {"level": 4, "color": "accent"}, "children": "Accent heading"},
+    {"name": "weight-normal", "props": {"level": 2, "weight": "normal"}, "children": "Light title"},
+    {"name": "justify-center", "props": {"level": 3, "justify": "center", "style": {"width": 280}}, "children": "Centered"},
+    {"name": "justify-end", "props": {"level": 4, "justify": "end", "style": {"width": 280}}, "children": "At the end"},
+    {"name": "strikethrough", "props": {"level": 3, "hasStrikethrough": true}, "children": "Retired plan"},
+    {"name": "max-lines-1", "props": {"level": 2, "maxLines": 1, "style": {"width": 160}}, "children": "Quarterly revenue report"},
+    {"name": "max-lines-2", "props": {"level": 4, "maxLines": 2, "style": {"width": 200}}, "children": "One two three four five six seven eight nine ten eleven twelve"}
   ]
 }

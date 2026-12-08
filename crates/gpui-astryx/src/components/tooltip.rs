@@ -753,13 +753,20 @@ fn paint_dashed_underline(
 /// ascent to a descent that rounded down, the line height cut to Blink's
 /// 1/64px layout unit and the rounded-down half of the leading on top.
 pub(super) fn chrome_baseline(line_height: f32, ascent: f32, descent: f32) -> f32 {
+    let (rounded_ascent, rounded_descent) = chrome_ascent_descent(ascent, descent);
+    let line_height = (line_height * 64.0 + 1e-3).floor() / 64.0;
+    ((line_height - rounded_ascent - rounded_descent) / 2.0).floor() + rounded_ascent
+}
+
+/// A font's ascent and descent as Chrome rounds them on Linux: to whole
+/// pixels, a pixel moved from the ascent to a descent that rounded down.
+pub(super) fn chrome_ascent_descent(ascent: f32, descent: f32) -> (f32, f32) {
     let (mut rounded_ascent, mut rounded_descent) = (ascent.round(), descent.round());
     if rounded_descent < descent && rounded_ascent >= 1.0 {
         rounded_ascent -= 1.0;
         rounded_descent += 1.0;
     }
-    let line_height = (line_height * 64.0 + 1e-3).floor() / 64.0;
-    ((line_height - rounded_ascent - rounded_descent) / 2.0).floor() + rounded_ascent
+    (rounded_ascent, rounded_descent)
 }
 
 /// The dashes, `(x, length)`, Blink strokes from `left` to `right` with a

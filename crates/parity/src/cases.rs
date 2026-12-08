@@ -21,14 +21,14 @@ use gpui_astryx::{
     DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
     DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, ElementId, ElementSize, Elevation, EnterKeyHint,
-    EntryErrorBehavior, FieldStatusVariant, HStack, Heading, IconButton, InfoTip, InfoTipSize,
-    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
-    ListStyle, NumberInput, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
-    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
-    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
-    ResizeHandlePosition, Section, SectionDivider, SectionVariant, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    EntryErrorBehavior, FieldStatusVariant, HStack, Heading, HeadingType, IconButton, InfoTip,
+    InfoTipSize, InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent,
+    LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge,
+    ListItem, ListStyle, NumberInput, Pagination, PaginationSize, PaginationVariant,
+    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
+    ResizableState, ResizeHandle, ResizeHandlePosition, Section, SectionDivider, SectionVariant,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
     SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
     SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
     Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
@@ -974,6 +974,15 @@ fn link(
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct HeadingProps {
     level: u8,
+    #[serde(rename = "type")]
+    kind: Option<Astryx<HeadingType>>,
+    color: Option<Astryx<TextColor>>,
+    weight: Option<Astryx<TextWeight>>,
+    justify: Option<Astryx<TextJustify>>,
+    max_lines: Option<usize>,
+    #[serde(default)]
+    has_strikethrough: bool,
+    style: Option<WidthStyle>,
 }
 
 fn heading(
@@ -985,7 +994,15 @@ fn heading(
     if !(1..=6).contains(&p.level) {
         return Err(format!("level {} is not 1 to 6", p.level));
     }
-    Ok(Heading::new(p.level, children.text()?).into_any_element())
+    Ok(Heading::new(p.level, children.text()?)
+        .when_some(p.kind, |heading, kind| heading.kind(kind.0))
+        .when_some(p.color, |heading, color| heading.color(color.0))
+        .when_some(p.weight, |heading, weight| heading.weight(weight.0))
+        .when_some(p.justify, |heading, justify| heading.justify(justify.0))
+        .when_some(p.max_lines, Heading::max_lines)
+        .strikethrough(p.has_strikethrough)
+        .when_some(p.style, |heading, style| heading.w(px(style.width)))
+        .into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -4596,15 +4613,16 @@ mod tests {
         CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType, ControlSize,
         DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
         DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
-        FieldStatusVariant, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight, ListDensity,
-        ListEdge, ListStyle, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
-        PopoverPlacement, ProgressBarVariant, SectionVariant, SegmentedControlLayout,
-        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SkeletonRadius,
-        SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign, StackItemSize,
-        StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing, TabListLayout,
-        TabListOverflow, TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
-        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
-        TextColor, TextJustify, TextRole, TextSize, TextWeight, TooltipFocusTrigger,
+        FieldStatusVariant, HeadingType, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight,
+        ListDensity, ListEdge, ListStyle, PaginationSize, PaginationVariant, PillPlacement,
+        PopoverAlignment, PopoverPlacement, ProgressBarVariant, SectionVariant,
+        SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
+        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
+        StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing,
+        TabListLayout, TabListOverflow, TableDensity, TableDividers, TableFilterVariant,
+        TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableTextOverflow,
+        TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize, TextWeight,
+        TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -4810,6 +4828,10 @@ mod tests {
             ("Text", "size", names::<TextSize>()),
             ("Text", "weight", names::<TextWeight>()),
             ("Text", "justify", names::<TextJustify>()),
+            ("Heading", "type", names::<HeadingType>()),
+            ("Heading", "color", names::<TextColor>()),
+            ("Heading", "weight", names::<TextWeight>()),
+            ("Heading", "justify", names::<TextJustify>()),
             ("Link", "type", names::<TextRole>()),
             ("Link", "color", names::<TextColor>()),
             ("Link", "weight", names::<TextWeight>()),

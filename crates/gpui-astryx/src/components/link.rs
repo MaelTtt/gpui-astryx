@@ -14,7 +14,7 @@ use super::{
     AstryxValue as _, Text, TextColor, TextRole, TextWeight, Tooltip,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
-    tooltip::chrome_baseline,
+    tooltip::{chrome_ascent_descent, chrome_baseline},
 };
 use crate::{
     AstryxStyled as _,
@@ -231,7 +231,12 @@ impl RenderOnce for Link {
                                 .as_ref()
                                 .is_some_and(|hitbox| hitbox.is_hovered(window));
                         if underline || hovered {
-                            paint_chrome_underline(&content, bounds, window);
+                            paint_chrome_decoration(
+                                &content,
+                                bounds,
+                                Decoration::Underline,
+                                window,
+                            );
                         }
                     },
                 )
@@ -311,28 +316,45 @@ impl RenderOnce for Link {
     }
 }
 
-/// Paints `text`'s solid underline in the current text style as Chrome
-/// does on Linux: `text-decoration-thickness: auto` is a tenth of the font
-/// size, `text-underline-offset: auto` puts the line that thickness's half
-/// (at least a pixel) below the baseline (`ComputeUnderlineOffsetAuto` in
-/// Blink's text_decoration_offset.cc), and the rect is snapped to whole
-/// pixels with its thickness rounded down (`SnapYAxis` in
-/// decoration_line_painter.cc). Each wrapped line gets its own, without
-/// the spaces it ends with.
-fn paint_chrome_underline(text: &SharedString, bounds: Bounds<Pixels>, window: &mut Window) {
+/// A solid line [`paint_chrome_decoration`] draws.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Decoration {
+    Underline,
+    LineThrough,
+}
+
+/// Paints `text`'s solid underline or line-through in the current text
+/// style as Chrome does on Linux: `text-decoration-thickness: auto` is a
+/// tenth of the font size, `text-underline-offset: auto` puts an underline
+/// that thickness's half (at least a pixel) below the baseline
+/// (`ComputeUnderlineOffsetAuto` in Blink's text_decoration_offset.cc), a
+/// line-through is centered two thirds of the font's rounded ascent below
+/// the text's top (`SetLineThroughLineData` in text_decoration_info.cc), and
+/// the rect is snapped to whole pixels with its thickness rounded down
+/// (`SnapYAxis` in decoration_line_painter.cc). Each wrapped line gets its
+/// own, without the spaces it ends with.
+pub(super) fn paint_chrome_decoration(
+    text: &SharedString,
+    bounds: Bounds<Pixels>,
+    decoration: Decoration,
+    window: &mut Window,
+) {
     let style = window.text_style();
     let rem = window.rem_size();
     let font_size = style.font_size.to_pixels(rem);
     let line_height = f32::from(style.line_height_in_pixels(rem));
     let text_system = window.text_system().clone();
     let font_id = text_system.resolve_font(&style.font());
-    let baseline = chrome_baseline(
-        line_height,
-        f32::from(text_system.ascent(font_id, font_size)),
-        f32::from(text_system.descent(font_id, font_size)).abs(),
-    );
+    let ascent = f32::from(text_system.ascent(font_id, font_size));
+    let descent = f32::from(text_system.descent(font_id, font_size)).abs();
+    let baseline = chrome_baseline(line_height, ascent, descent);
     let thickness = (f32::from(font_size) / 10.0).max(1.0);
-    let gap = (thickness / 2.0).ceil().max(1.0);
+    let offset = match decoration {
+        Decoration::Underline => baseline + (thickness / 2.0).ceil().max(1.0),
+        Decoration::LineThrough => {
+            baseline - chrome_ascent_descent(ascent, descent).0 / 3.0 - thickness / 2.0
+        }
+    };
     let Ok(lines) = text_system.shape_text(
         text.clone(),
         font_size,
@@ -356,7 +378,7 @@ fn paint_chrome_underline(text: &SharedString, bounds: Bounds<Pixels>, window: &
     let mut row = 0.0;
     for line in &lines {
         for width in line_widths(line) {
-            let top = (f32::from(bounds.top()) + row * line_height + baseline + gap + 0.5).floor();
+            let top = (f32::from(bounds.top()) + row * line_height + offset + 0.5).floor();
             if width > 0.0 {
                 window.paint_underline(point(bounds.left(), px(top)), px(width), &underline);
             }
