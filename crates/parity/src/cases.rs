@@ -1373,13 +1373,23 @@ fn stack(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: StackProps = parse(props)?;
+    let stack = Stack::new().direction(p.direction.map_or(Axis::Vertical, |d| d.0));
+    stack_with(stack, p, children, &id)
+}
+
+/// `stack` with `p`'s props but its direction.
+fn stack_with(
+    stack: Stack,
+    p: StackProps,
+    children: &mut Children<'_>,
+    id: &ElementId,
+) -> Result<AnyElement, String> {
     // A rem is the root font size, which Astryx leaves at the browser's.
     let rem = 16.0;
     let length = |l: Option<CssLength>| l.map(|l| l.length(rem)).transpose();
     let (width, height) = (length(p.width)?, length(p.height)?);
     let (max_width, min_height) = (length(p.max_width)?, length(p.min_height)?);
-    Ok(Stack::new()
-        .direction(p.direction.map_or(Axis::Vertical, |d| d.0))
+    Ok(stack
         .when_some(p.gap, |s, g| s.gap(g.0))
         .when_some(p.padding, |s, g| s.padding(g.0))
         .when_some(p.padding_inline, |s, g| s.padding_inline(g.0))
@@ -1398,7 +1408,7 @@ fn stack(
         .when_some(p.justify, |s, a| s.justify(a.0))
         .when_some(p.align, |s, a| s.align(a.0))
         .when_some(p.wrap, |s, w| s.wrap(w.0))
-        .children(children.elements(&id)?)
+        .children(children.elements(id)?)
         .into_any_element())
 }
 
@@ -1409,10 +1419,49 @@ fn stack(
 struct DirectedStackProps {
     gap: Option<Step>,
     padding: Option<Step>,
+    padding_inline: Option<Step>,
+    padding_inline_start: Option<Step>,
+    padding_inline_end: Option<Step>,
+    padding_block: Option<Step>,
+    padding_block_start: Option<Step>,
+    padding_block_end: Option<Step>,
+    #[serde(default)]
+    is_scrollable: bool,
+    width: Option<CssLength>,
+    height: Option<CssLength>,
+    max_width: Option<CssLength>,
+    min_height: Option<CssLength>,
     h_align: Option<Astryx<StackAlign>>,
     v_align: Option<Astryx<StackAlign>>,
     justify: Option<Astryx<StackAlign>>,
     align: Option<Astryx<StackAlign>>,
+    wrap: Option<Astryx<StackWrap>>,
+}
+
+impl From<DirectedStackProps> for StackProps {
+    fn from(p: DirectedStackProps) -> Self {
+        Self {
+            direction: None,
+            gap: p.gap,
+            padding: p.padding,
+            padding_inline: p.padding_inline,
+            padding_inline_start: p.padding_inline_start,
+            padding_inline_end: p.padding_inline_end,
+            padding_block: p.padding_block,
+            padding_block_start: p.padding_block_start,
+            padding_block_end: p.padding_block_end,
+            is_scrollable: p.is_scrollable,
+            width: p.width,
+            height: p.height,
+            max_width: p.max_width,
+            min_height: p.min_height,
+            h_align: p.h_align,
+            v_align: p.v_align,
+            justify: p.justify,
+            align: p.align,
+            wrap: p.wrap,
+        }
+    }
 }
 
 fn directed_stack(
@@ -1422,15 +1471,7 @@ fn directed_stack(
     id: &ElementId,
 ) -> Result<AnyElement, String> {
     let p: DirectedStackProps = parse(props)?;
-    Ok(stack
-        .when_some(p.gap, |s, g| s.gap(g.0))
-        .when_some(p.padding, |s, g| s.padding(g.0))
-        .when_some(p.h_align, |s, a| s.h_align(a.0))
-        .when_some(p.v_align, |s, a| s.v_align(a.0))
-        .when_some(p.justify, |s, a| s.justify(a.0))
-        .when_some(p.align, |s, a| s.align(a.0))
-        .children(children.elements(id)?)
-        .into_any_element())
+    stack_with(stack, p.into(), children, id)
 }
 
 fn h_stack(
