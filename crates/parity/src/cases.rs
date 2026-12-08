@@ -321,6 +321,7 @@ struct ButtonProps {
     tooltip: Option<String>,
     href: Option<String>,
     width: Option<f32>,
+    end_content: Option<ElementProp>,
 }
 
 fn button(
@@ -335,6 +336,7 @@ fn button(
 /// edge compensation of a ghost button).
 fn typed_button(props: &Map<String, Value>, id: ElementId) -> Result<Button, String> {
     let p: ButtonProps = parse(props)?;
+    let end = p.end_content.map(|el| el.build(&id, "end")).transpose()?;
     Ok(Button::new(id, p.label)
         .variant(p.variant.0)
         .when_some(p.size, |b, s| b.size(s.0))
@@ -346,7 +348,8 @@ fn typed_button(props: &Map<String, Value>, id: ElementId) -> Result<Button, Str
         .when_some(p.icon, Button::icon)
         .when_some(p.tooltip, Button::tooltip)
         .when_some(p.href, Button::href)
-        .when_some(p.width, |b, width| b.w(px(width))))
+        .when_some(p.width, |b, width| b.w(px(width)))
+        .when_some(end, |b, end| b.child(end)))
 }
 
 #[derive(Deserialize)]
@@ -4696,9 +4699,9 @@ mod tests {
 
     #[test]
     fn props_reject_what_gpui_does_not_map() {
-        let unknown = parse::<ButtonProps>(&props(json!({"label": "Go", "endContent": "x"})));
+        let unknown = parse::<ButtonProps>(&props(json!({"label": "Go", "form": "x"})));
         let error = unknown.err().expect("an unmapped prop fails");
-        assert!(error.contains("unknown field `endContent`"), "{error}");
+        assert!(error.contains("unknown field `form`"), "{error}");
 
         let value = parse::<ButtonProps>(&props(json!({"label": "Go", "size": "xl"})));
         let error = value.err().expect("an unmapped option value fails");
@@ -4741,7 +4744,8 @@ mod tests {
                 "isIconOnly",
                 "tooltip",
                 "href",
-                "width"
+                "width",
+                "endContent"
             ]
         );
     }

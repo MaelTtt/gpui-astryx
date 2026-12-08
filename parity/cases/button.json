@@ -34,6 +34,9 @@
     {"name": "width", "props": {"label": "Save", "variant": "primary", "width": 200}},
     {"name": "width-icon-secondary", "props": {"label": "Add", "icon": "+", "variant": "secondary", "size": "lg", "width": 240}},
     {"name": "width-loading", "props": {"label": "Save", "variant": "primary", "isLoading": true, "width": 200}},
-    {"name": "width-narrow", "props": {"label": "Save changes now", "width": 80}}
+    {"name": "width-narrow", "props": {"label": "Save changes now", "width": 80}},
+    {"name": "end-content-dot", "props": {"label": "Deploy", "variant": "primary", "endContent": {"component": "StatusDot", "props": {"variant": "success", "label": "Ready"}}}},
+    {"name": "end-content-spinner", "props": {"label": "Syncing", "size": "sm", "endContent": {"component": "Spinner", "props": {"size": "sm", "shade": "inherit"}}}},
+    {"name": "end-content-disabled", "fuzzy": {"pixels": 200, "maxDelta": 56, "rect": [79, 14, 12, 12], "reason": "GPUI has no group opacity: Astryx fades the disabled button and its end content as one group over the page, GPUI fades the dot on its own over the button's faded fill, so over y2k's dark page the dot shows lighter"}, "props": {"label": "Deploy", "isDisabled": true, "endContent": {"component": "StatusDot", "props": {"variant": "warning", "label": "Paused"}}}}
   ]
 }

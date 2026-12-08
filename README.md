@@ -56,7 +56,7 @@ cargo run -- --theme matcha --mode dark
 
 | Component | Astryx options |
 | --- | --- |
-| `Button` | primary, secondary, ghost, destructive; sm, md, lg; elevation; selected; loading; click action, interruptible; icon, icon-only; tooltip; link; children; a label that ends in an ellipsis when the button is narrower |
+| `Button` | primary, secondary, ghost, destructive; sm, md, lg; elevation; selected; loading; click action, interruptible; icon, icon-only; end content; tooltip; link; children; a label that ends in an ellipsis when the button is narrower |
 | `IconButton` | primary, secondary, ghost, destructive; sm, md, lg; elevation; selected; loading; click action, interruptible; label as accessible name; tooltip; link |
 | `Spinner` | sm, md, lg, xl; default, on media, subtle, inherit shades; visible or accessible-only label |
 | `Text` | body, large, label, supporting, code, display 1-3; primary, secondary, disabled, accent, inherit; size 4xs-4xl, weight, justify, max lines, strikethrough, tabular numbers |
@@ -529,7 +529,7 @@ ported (see above) or ported without a parity mapping yet:
 
 | Component | Checked by parity | Other Astryx props |
 | --- | --- | --- |
-| `Button` | `label`, `variant`, `size`, `elevation`, `isLoading`, `isInterruptible`, `isDisabled`, `icon`, `isIconOnly`, `width`, `tooltip`, `href` | `type`, `name`, `value`, `form`, `children`, `endContent`, `onClick`, `clickAction`, `as`, `ref`, `target`, `rel` |
+| `Button` | `label`, `variant`, `size`, `elevation`, `isLoading`, `isInterruptible`, `isDisabled`, `icon`, `isIconOnly`, `width`, `endContent`, `tooltip`, `href` | `type`, `name`, `value`, `form`, `children`, `onClick`, `clickAction`, `as`, `ref`, `target`, `rel` |
 | `IconButton` | `label`, `icon`, `variant`, `size`, `elevation`, `isLoading`, `isDisabled`, `tooltip`, `isInterruptible`, `width`, `href` | `onClick`, `clickAction`, `type`, `name`, `value`, `form`, `as`, `target`, `rel` |
 | `Badge` | `variant`, `label`, `icon` | none |
 | `Kbd` | `keys` | `xstyle`, `className`, `style`, `ref` |
