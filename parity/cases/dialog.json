@@ -46,6 +46,35 @@
       ]
     },
     {
+      "name": "header-edge-inline",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Settings", "endContentEdgeCompensation": "inline",
+          "endContent": {"component": "IconButton", "props": {"label": "More", "icon": "+", "variant": "ghost"}}}},
+        {"component": "Text", "children": "Notifications are on."}
+      ]
+    },
+    {
+      "name": "header-edge-block",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Settings", "onOpenChange": true, "endContentEdgeCompensation": "block"}},
+        {"component": "Text", "children": "Notifications are on."}
+      ]
+    },
+    {
+      "name": "header-edge-all",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Settings", "endContentEdgeCompensation": "all",
+          "endContent": {"component": "IconButton", "props": {"label": "More", "icon": "+", "variant": "ghost"}}}},
+        {"component": "Text", "children": "Notifications are on."}
+      ]
+    },
+    {
       "name": "header-end-subtitle",
       "overlay": true,
       "props": {"isOpen": true, "onOpenChange": true},

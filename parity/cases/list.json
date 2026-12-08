@@ -34,6 +34,11 @@
        {"component": "ListItem", "props": {"label": "Solstice mug", "description": "Ceramic, 12 oz"}},
        {"component": "ListItem", "props": {"label": "Tea towel", "description": "Linen"}}
      ]},
+    {"name": "edge-compensation-inline", "props": {"edgeCompensation": "inline", "style": {"width": 240}},
+     "children": [
+       {"component": "ListItem", "props": {"label": "Inbox", "isSelected": true}},
+       {"component": "ListItem", "props": {"label": "Drafts"}}
+     ]},
     {"name": "bleed-alone", "props": {"edge": "bleed", "style": {"width": 240}},
      "children": [
        {"component": "ListItem", "props": {"label": "Inbox", "isSelected": true}},

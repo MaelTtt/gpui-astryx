@@ -20,11 +20,11 @@ use gpui_astryx::{
     DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
     DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
     DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
-    DropdownMenuSubMenuPresentation, ElementId, ElementSize, Elevation, EnterKeyHint,
-    EntryErrorBehavior, FieldStatusVariant, HStack, Heading, HeadingType, IconButton, InfoTip,
-    InfoTipSize, InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent,
-    LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge,
-    ListItem, ListStyle, NumberInput, Pagination, PaginationSize, PaginationVariant,
+    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
+    EnterKeyHint, EntryErrorBehavior, FieldStatusVariant, HStack, Heading, HeadingType, IconButton,
+    InfoTip, InfoTipSize, InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout,
+    LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity,
+    ListEdge, ListItem, ListStyle, NumberInput, Pagination, PaginationSize, PaginationVariant,
     ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
     ResizableState, ResizeHandle, ResizeHandlePosition, Section, SectionDivider, SectionVariant,
@@ -2204,8 +2204,9 @@ struct ListProps {
     density: Astryx<ListDensity>,
     #[serde(default)]
     has_dividers: bool,
-    #[serde(default)]
-    edge: Astryx<ListEdge>,
+    edge: Option<Astryx<ListEdge>>,
+    /// Astryx's deprecated spelling of `edge: "outset"`; `edge` wins.
+    edge_compensation: Option<ListEdgeCompensation>,
     header: Option<ElementProp>,
     #[serde(default)]
     list_style: Astryx<ListStyle>,
@@ -2258,7 +2259,11 @@ fn list(
     let mut list = List::new(id.clone())
         .density(p.density.0)
         .dividers(p.has_dividers)
-        .edge(p.edge.0)
+        .edge(match (p.edge, p.edge_compensation) {
+            (Some(edge), _) => edge.0,
+            (None, Some(ListEdgeCompensation::Inline)) => ListEdge::Outset,
+            (None, None) => ListEdge::Padded,
+        })
         .list_style(p.list_style.0)
         .when_some(p.start, List::start)
         .when_some(header, List::header)
@@ -2499,6 +2504,13 @@ struct DialogHeaderProps {
     has_divider: Option<bool>,
     start_content: Option<ElementProp>,
     end_content: Option<ElementProp>,
+    end_content_edge_compensation: Option<Astryx<EdgeCompensation>>,
+}
+
+#[derive(Deserialize)]
+enum ListEdgeCompensation {
+    #[serde(rename = "inline")]
+    Inline,
 }
 
 fn dialog_header(
@@ -2520,6 +2532,9 @@ fn typed_dialog_header(props: &Map<String, Value>, id: ElementId) -> Result<Dial
         .when_some(p.subtitle, DialogHeader::subtitle)
         .when_some(start, DialogHeader::start_content)
         .when_some(end, DialogHeader::end_content)
+        .when_some(p.end_content_edge_compensation, |header, edges| {
+            header.end_content_edge_compensation(edges.0)
+        })
         .when(p.on_open_change == Some(true), |header| {
             header.on_open_change(|_, _, _| {})
         })
@@ -4694,17 +4709,17 @@ mod tests {
         BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant,
         CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType, ControlSize,
         DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
-        DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
-        FieldStatusVariant, HeadingType, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight,
-        ListDensity, ListEdge, ListStyle, PaginationSize, PaginationVariant, PillPlacement,
-        PopoverAlignment, PopoverPlacement, ProgressBarVariant, SectionVariant,
-        SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
-        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
-        StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing,
-        TabListLayout, TabListOverflow, TableDensity, TableDividers, TableFilterVariant,
-        TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableTextOverflow,
-        TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize, TextWeight,
-        TooltipFocusTrigger,
+        DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
+        EntryErrorBehavior, FieldStatusVariant, HeadingType, InfoTipSize, InputStatusType,
+        ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, PaginationSize,
+        PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
+        SectionVariant, SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout,
+        SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade,
+        SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition,
+        SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity, TableDividers,
+        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+        TableTextOverflow, TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize,
+        TextWeight, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -4942,6 +4957,11 @@ mod tests {
             ("TabList", "overflow", names::<TabListOverflow>()),
             ("List", "density", names::<ListDensity>()),
             ("List", "edge", names::<ListEdge>()),
+            (
+                "DialogHeader",
+                "endContentEdgeCompensation",
+                names::<EdgeCompensation>(),
+            ),
             ("List", "listStyle", names::<ListStyle>()),
             ("ListItem", "align", names::<ItemAlign>()),
             ("RadioListItem", "align", names::<ItemAlign>()),

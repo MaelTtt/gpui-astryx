@@ -65,7 +65,9 @@ pub use collapsible::{
     Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
     CollapsibleGroupType,
 };
-pub use dialog::{Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant};
+pub use dialog::{
+    Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, EdgeCompensation,
+};
 pub use divider::{Divider, DividerVariant};
 pub use dropdown_menu::{
     DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,

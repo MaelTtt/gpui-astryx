@@ -59,6 +59,21 @@ pub enum DialogPurpose {
 astryx_values!(DialogVariant { Standard => "standard", Fullscreen => "fullscreen" });
 astryx_values!(DialogPurpose { Required => "required", Form => "form", Info => "info" });
 
+/// Which edges of a [`DialogHeader`]'s end content reach into the header's
+/// padding by a spacing step, so a ghost button's edge lines up with the
+/// padding instead of its glyph sitting a step inside it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EdgeCompensation {
+    /// The end edge.
+    Inline,
+    /// The top edge.
+    Block,
+    /// Both.
+    All,
+}
+
+astryx_values!(EdgeCompensation { Inline => "inline", Block => "block", All => "all" });
+
 /// Astryx's default `width`, in pixels (`Dialog.tsx`).
 const DEFAULT_WIDTH: f32 = 400.0;
 /// Astryx's default `maxHeight`, `75dvh`, as a fraction of the window.
@@ -514,6 +529,7 @@ pub struct DialogHeader {
     on_open_change: Option<OpenChange>,
     start_content: Option<AnyElement>,
     end_content: Option<AnyElement>,
+    end_content_edge_compensation: Option<EdgeCompensation>,
     pub(super) has_divider: Option<bool>,
 }
 
@@ -526,6 +542,7 @@ impl DialogHeader {
             on_open_change: None,
             start_content: None,
             end_content: None,
+            end_content_edge_compensation: None,
             has_divider: None,
         }
     }
@@ -558,6 +575,14 @@ impl DialogHeader {
     #[must_use]
     pub fn end_content(mut self, content: impl IntoElement) -> Self {
         self.end_content = Some(content.into_any_element());
+        self
+    }
+
+    /// Which edges of the end slot reach into the padding. Defaults to
+    /// both with a close button, else neither.
+    #[must_use]
+    pub fn end_content_edge_compensation(mut self, edges: EdgeCompensation) -> Self {
+        self.end_content_edge_compensation = Some(edges);
         self
     }
 
@@ -603,7 +628,13 @@ impl RenderOnce for DialogHeader {
         let heading = t.text.heading_2;
         let title_offset =
             t.size.element_md / 2.0 - t.space.s2 - heading.size * heading.leading / 2.0;
-        let end_offset = if has_close { -t.space.s2 } else { 0.0 };
+        let (block, inline) = match self.end_content_edge_compensation {
+            None => (has_close, has_close),
+            Some(EdgeCompensation::Inline) => (false, true),
+            Some(EdgeCompensation::Block) => (true, false),
+            Some(EdgeCompensation::All) => (true, true),
+        };
+        let end_offset = if block && has_end { -t.space.s2 } else { 0.0 };
         let row = title_offset.min(end_offset).min(0.0);
         let subtitle_style = TypeStyle {
             size: t.font.size.sm,
@@ -656,7 +687,7 @@ impl RenderOnce for DialogHeader {
                                 .items_center()
                                 .gap(px(t.space.s2))
                                 .my(px(end_offset - row))
-                                .when(has_close, |this| this.mr(px(-t.space.s2)))
+                                .when(inline, |this| this.mr(px(-t.space.s2)))
                                 .children(self.end_content)
                                 .children(close),
                         )
@@ -710,10 +741,15 @@ mod tests {
             .on_open_change(|_, _, _| {})
             .start_content("Back")
             .end_content("Act")
+            .end_content_edge_compensation(EdgeCompensation::Block)
             .has_divider(true);
         assert_eq!(header.subtitle.as_deref(), Some("Sub"));
         assert!(header.on_open_change.is_some());
         assert!(header.start_content.is_some() && header.end_content.is_some());
+        assert_eq!(
+            header.end_content_edge_compensation,
+            Some(EdgeCompensation::Block)
+        );
         assert_eq!(header.has_divider, Some(true));
         assert_eq!(DialogHeader::new("h", "T").subtitle("").subtitle, None);
     }
