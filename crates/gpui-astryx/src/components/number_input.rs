@@ -22,7 +22,7 @@ use super::{
     ElementSize, InputStatus, InputStatusType, Tooltip, astryx_values,
     field::{FieldStatusVariant, clear_button},
     focus::hover_group,
-    icon::{Glyph, current_color_icon, icon},
+    icon::{Glyph, IconSlot, current_color_icon, icon},
     number_parse::{
         Commit, NumberInputEntryError, Rules, format_editable, js_number, parse_number_input,
         rejection, resolve_commit, stepped,
@@ -86,6 +86,7 @@ pub struct NumberInput {
     entry_error_behavior: EntryErrorBehavior,
     start_icon: Option<AnyElement>,
     start_glyph: Option<Glyph>,
+    label_icon: Option<IconSlot>,
     has_clear: bool,
     status_variant: FieldStatusVariant,
     disabled_message: Option<SharedString>,
@@ -114,6 +115,7 @@ impl NumberInput {
             entry_error_behavior: EntryErrorBehavior::default(),
             start_icon: None,
             start_glyph: None,
+            label_icon: None,
             has_clear: false,
             status_variant: FieldStatusVariant::default(),
             disabled_message: None,
@@ -250,6 +252,21 @@ impl NumberInput {
     pub fn start_icon_named(mut self, name: &str) -> Self {
         self.start_glyph = Glyph::by_name(name);
         self.start_icon = None;
+        self
+    }
+
+    /// An icon before the label text, in the label's color. Astryx draws a
+    /// semantic icon at its `sm` size (1rem).
+    #[must_use]
+    pub fn label_icon(mut self, icon: impl IntoElement) -> Self {
+        self.label_icon = Some(IconSlot::element(icon));
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub fn label_icon_named(mut self, name: &str) -> Self {
+        self.label_icon = IconSlot::named(name);
         self
     }
 
@@ -1114,6 +1131,7 @@ impl RenderOnce for NumberInput {
                 .into_any_element(),
             None => element.into_any_element(),
         };
+        self.field.label_icon = self.label_icon.take().map(|icon| icon.resolve(window, cx));
         self.field.wrap(element, self.status_variant, t, cx)
     }
 }
@@ -1162,6 +1180,11 @@ mod tests {
         );
         assert!(input.integer_only && input.has_number_steppers && input.has_clear);
         assert!(!input.wheel_enabled && input.start_icon.is_some());
+        let named = NumberInput::new("n", "N").label_icon_named("info");
+        assert!(matches!(
+            named.label_icon,
+            Some(IconSlot::Glyph(Glyph::Info))
+        ));
         assert_eq!(input.units.as_deref(), Some("seats"));
         assert!(input.on_change.is_some());
         assert!(input.on_entry_error_change.is_some() && input.on_enter.is_some());

@@ -44,6 +44,10 @@
     {"name": "focus", "state": "focus", "props": {"label": "Quantity", "value": null, "placeholder": "0", "width": 240}},
     {"name": "focus-steppers", "state": "focus", "props": {"label": "Quantity", "value": null, "placeholder": "0", "hasNumberSteppers": true, "width": 240}},
     {"name": "stepper-hover", "state": "hover", "pointer": [231, 8], "props": {"label": "Quantity", "value": 5, "isLabelHidden": true, "hasNumberSteppers": true, "width": 240}},
-    {"name": "stepper-pressed", "state": "pressed", "reducedMotion": true, "pointer": [231, 24], "props": {"label": "Quantity", "value": 5, "isLabelHidden": true, "hasNumberSteppers": true, "onChange": true, "width": 240}}
+    {"name": "stepper-pressed", "state": "pressed", "reducedMotion": true, "pointer": [231, 24], "props": {"label": "Quantity", "value": 5, "isLabelHidden": true, "hasNumberSteppers": true, "onChange": true, "width": 240}},
+    {"name": "label-icon", "props": {"label": "Seats", "value": 4, "labelIcon": "info", "width": 240}},
+    {"name": "label-icon-required-disabled", "props": {"label": "Seats", "value": 4, "labelIcon": "search", "isRequired": true, "isDisabled": true, "width": 240}},
+    {"name": "label-icon-tooltip", "props": {"label": "Seats", "value": 4, "labelIcon": "info", "labelTooltip": "Shown to editors only", "size": "sm", "width": 240},
+     "fuzzy": {"pixels": 240, "maxDelta": 224, "rect": [60, 0, 26, 20], "reason": "The info button follows the label, so in Chrome it sits at a fractional pixel (the label's width is fractional) and its icon antialiases there; GPUI rounds the label's width up to a whole pixel and draws the icon on whole pixels"}}
   ]
 }

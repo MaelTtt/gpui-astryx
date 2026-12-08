@@ -132,6 +132,7 @@ pub(super) struct FieldProps {
     pub(super) label_hidden: bool,
     pub(super) description: Option<SharedString>,
     pub(super) label_tooltip: Option<SharedString>,
+    pub(super) label_icon: Option<gpui::AnyElement>,
     pub(super) value: SharedString,
     pub(super) placeholder: SharedString,
     pub(super) size: ElementSize,
@@ -154,6 +155,7 @@ impl FieldProps {
             label_hidden: false,
             description: None,
             label_tooltip: None,
+            label_icon: None,
             value: SharedString::default(),
             placeholder: SharedString::default(),
             size: ElementSize::default(),
@@ -217,6 +219,7 @@ impl FieldProps {
         Field {
             description: self.description,
             label_tooltip,
+            label_icon: self.label_icon,
             label_hidden: self.label_hidden,
             disabled: self.disabled,
             optionality: Optionality::new(self.optional, self.required),

@@ -138,6 +138,8 @@ pub(crate) struct Field {
     /// Help for an info button after the label (`labelTooltip`), with the
     /// button's id.
     pub label_tooltip: Option<(ElementId, SharedString)>,
+    /// An icon before the label text (`labelIcon`), in the label's color.
+    pub label_icon: Option<AnyElement>,
 }
 
 impl Field {
@@ -150,6 +152,7 @@ impl Field {
             optionality: Optionality::Unmarked,
             status: None,
             label_tooltip: None,
+            label_icon: None,
         }
     }
 
@@ -194,8 +197,13 @@ impl Field {
                 if self.label_hidden {
                     return this.children(info_tip);
                 }
-                let label =
-                    marked_field_label(self.label, self.disabled, self.optionality, None, cx);
+                let label = marked_field_label(
+                    self.label,
+                    self.disabled,
+                    self.optionality,
+                    self.label_icon,
+                    cx,
+                );
                 let label = match info_tip {
                     Some(info_tip) => div()
                         .flex()

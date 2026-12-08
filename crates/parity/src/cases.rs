@@ -1651,6 +1651,7 @@ fn text_input(
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct NumberInputProps {
     label: String,
+    label_icon: Option<String>,
     value: Option<f64>,
     placeholder: Option<String>,
     description: Option<String>,
@@ -1700,6 +1701,7 @@ fn number_input(
     let p: NumberInputProps = parse(props)?;
     Ok(NumberInput::new(id, p.label)
         .when_some(p.label_tooltip, NumberInput::label_tooltip)
+        .when_some(p.label_icon, |input, name| input.label_icon_named(&name))
         .value(p.value)
         .size(p.size.0)
         .disabled(p.is_disabled)
