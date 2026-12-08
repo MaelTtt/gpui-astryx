@@ -414,6 +414,7 @@ impl Render for Gallery {
 
         let empty_states = div()
             .flex()
+            .flex_col()
             .gap_4()
             .child(
                 Card::new().child(
