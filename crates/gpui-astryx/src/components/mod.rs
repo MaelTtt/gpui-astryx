@@ -14,6 +14,7 @@ mod collapsible;
 mod dialog;
 mod divider;
 mod dropdown_menu;
+mod empty_state;
 mod field;
 mod focus;
 mod icon;
@@ -78,6 +79,7 @@ pub use dropdown_menu::{
     DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation,
 };
+pub use empty_state::EmptyState;
 pub use field::FieldStatusVariant;
 pub use info_tip::{InfoTip, InfoTipSize};
 pub use kbd::Kbd;

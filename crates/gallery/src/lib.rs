@@ -412,6 +412,27 @@ impl Render for Gallery {
             .child(Code::new("--theme matcha").color(CodeColor::Secondary))
             .child(Code::new("fn main()").size(CodeSize::Inherit));
 
+        let empty_states = div()
+            .flex()
+            .gap_4()
+            .child(
+                Card::new().child(
+                    EmptyState::new("No projects yet")
+                        .description("A project keeps your files and your team in one place.")
+                        .action(Button::new("empty-create", "Create project"))
+                        .action(
+                            Button::new("empty-import", "Import").variant(ButtonVariant::Secondary),
+                        ),
+                ),
+            )
+            .child(
+                Card::new().child(
+                    EmptyState::new("No results")
+                        .description("Try another search.")
+                        .compact(true),
+                ),
+            );
+
         let avatars = div()
             .flex()
             .flex_col()
@@ -2727,6 +2748,11 @@ impl Render for Gallery {
                                         "Code",
                                         "Code in running text: primary, secondary, inherited size.",
                                         codes,
+                                    ))
+                                    .child(section(
+                                        "EmptyState",
+                                        "What a view shows with nothing in it; default and compact.",
+                                        empty_states,
                                     ))
                                     .child(section(
                                         "Avatar",

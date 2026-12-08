@@ -1,0 +1,19 @@
+{
+  "component": "EmptyState",
+  "cases": [
+    {"name": "title", "props": {"title": "No messages"}},
+    {"name": "description", "props": {"title": "No messages", "description": "Messages you receive show up here."}},
+    {"name": "full", "props": {"title": "No projects yet", "description": "A project keeps your files and your team in one place. Create one to get started.",
+       "icon": {"component": "Skeleton", "props": {"width": 48, "height": 48, "radius": 3}},
+       "actions": [
+         {"component": "Button", "props": {"label": "Create project", "variant": "primary"}},
+         {"component": "Button", "props": {"label": "Import", "variant": "secondary"}}
+       ]}},
+    {"name": "compact", "props": {"title": "No results", "description": "Try another search.", "isCompact": true,
+       "actions": [
+         {"component": "Button", "props": {"label": "Clear filters", "variant": "secondary", "size": "sm"}},
+         {"component": "Button", "props": {"label": "Reset", "variant": "ghost", "size": "sm"}}
+       ]}},
+    {"name": "wide", "props": {"title": "Nothing here", "description": "This folder is empty.", "style": {"width": 480}}}
+  ]
+}

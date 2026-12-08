@@ -21,6 +21,11 @@ const UNDOCUMENTED: &[(&str, &str, &str)] = &[
         "a case widens the banner as a page would; Astryx passes it to the frame",
     ),
     (
+        "EmptyState",
+        "style",
+        "a case widens the empty state as a page would; Astryx passes it to the root",
+    ),
+    (
         "Blockquote",
         "style",
         "a case gives the quote a width to wrap in; Astryx passes it to the element",

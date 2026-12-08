@@ -21,27 +21,27 @@ use gpui_astryx::{
     DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
     DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
-    ElementId, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior, FieldStatusVariant,
-    HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize, InputStatus, InputStatusType,
-    IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight,
-    LayoutPanel, Link, List, ListDensity, ListEdge, ListItem, ListStyle, NumberInput, Pagination,
-    PaginationSize, PaginationVariant, ParentElement as _, PillPlacement, Popover,
-    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
-    RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
-    Section, SectionDivider, SectionVariant, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
-    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
-    SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
-    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, Styled as _,
-    Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListLayout, TabListOverflow,
-    TabMenu, TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
-    TableDensity, TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter,
-    TableHeader, TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
-    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
-    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
-    TextJustify, TextRole, TextSize, TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack,
-    ViewElement, Window, div,
+    ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior,
+    FieldStatusVariant, HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize,
+    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
+    ListStyle, NumberInput, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
+    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
+    ResizeHandlePosition, Section, SectionDivider, SectionVariant, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
+    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
+    TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
+    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
+    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
+    TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -70,6 +70,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<KbdProps>("Kbd", false, kbd),
     mapping::<BlockquoteProps>("Blockquote", true, blockquote),
     mapping::<CodeProps>("Code", true, code),
+    mapping::<EmptyStateProps>("EmptyState", false, empty_state),
     mapping::<AvatarProps>("Avatar", false, avatar),
     mapping::<AvatarGroupProps>("AvatarGroup", true, avatar_group),
     mapping::<AvatarGroupOverflowProps>("AvatarGroupOverflow", true, avatar_group_overflow),
@@ -630,6 +631,40 @@ fn code(
         None => code,
     }
     .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct EmptyStateProps {
+    title: String,
+    description: Option<String>,
+    icon: Option<ElementProp>,
+    actions: Option<ElementProps>,
+    #[serde(default)]
+    is_compact: bool,
+    style: Option<WidthStyle>,
+}
+
+fn empty_state(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: EmptyStateProps = parse(props)?;
+    let mut empty = EmptyState::new(p.title).compact(p.is_compact);
+    if let Some(description) = p.description {
+        empty = empty.description(description);
+    }
+    if let Some(icon) = p.icon {
+        empty = empty.icon(icon.build(&id, "icon")?);
+    }
+    let actions = p.actions.map(ElementProps::into_vec).unwrap_or_default();
+    for (i, action) in actions.into_iter().enumerate() {
+        empty = empty.action(action.build(&id, &format!("action-{i}"))?);
+    }
+    Ok(empty
+        .when_some(p.style, |empty, style| empty.w(px(style.width)))
+        .into_any_element())
 }
 
 /// A `ReactNode` prop: text, or one element.

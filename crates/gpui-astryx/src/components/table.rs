@@ -1,6 +1,6 @@
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-use astryx_tokens::{Color, Component, Property, Tokens, TypeStyle};
+use astryx_tokens::{Color, Component, Tokens, TypeStyle};
 use gpui::{
     AnyElement, App, ClickEvent, CursorStyle, DispatchPhase, ElementId, Entity, FocusHandle,
     HighlightStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
@@ -15,7 +15,7 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, Button, Checkbox, ControlSize, astryx_values,
+    AstryxValue as _, Button, Checkbox, ControlSize, EmptyState, astryx_values,
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon, icon},
     snap_border_width,
@@ -69,8 +69,6 @@ const STATUS_DOT_SIZE: f32 = 8.0;
 /// 150ms (`useTableTreeData.tsx`).
 const TREE_EXPANDER_SIZE: f32 = 24.0;
 const TREE_CHEVRON_TURN: std::time::Duration = std::time::Duration::from_millis(150);
-/// EmptyState text-group max width (`EmptyState/EmptyState.tsx`).
-const EMPTY_STATE_MAX_TEXT_WIDTH: f32 = 360.0;
 
 /// Row density controlling cell padding.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -2581,53 +2579,11 @@ fn render_resize_overlay(
         .children(follow)
         .into_any_element()
 }
-/// Renders the compact default empty state (`<EmptyState title="No data" isCompact />`).
-fn render_default_empty_state(t: &Tokens, cx: &App) -> AnyElement {
-    let root_style = t.component(Component::EmptyState, &[("variant", "compact")]);
-    let title_style = t.component(Component::EmptyStateTitle, &[("variant", "compact")]);
-    let _ = t.component(Component::EmptyStateDescription, &[("variant", "compact")]);
-
-    let title_text = i18n::translate(cx, "@astryx.table.noData", &[]);
-    let title_type = TypeStyle {
-        size: title_style
-            .length(Property::FontSize)
-            .unwrap_or(t.text.label.size),
-        weight: title_style
-            .number(Property::FontWeight)
-            .unwrap_or(t.font.weight.semibold),
-        leading: title_style
-            .number(Property::LineHeight)
-            .unwrap_or(t.text.label.leading),
-    };
-    let title_color = title_style
-        .color(Property::Color, t.color.text_primary)
-        .unwrap_or(t.color.text_primary);
-    let bg = root_style.color(Property::BackgroundColor, t.color.text_primary);
-
-    div()
+/// The compact default empty state (`<EmptyState title="No data" isCompact />`).
+fn render_default_empty_state(cx: &App) -> AnyElement {
+    EmptyState::new(i18n::translate(cx, "@astryx.table.noData", &[]))
+        .compact(true)
         .w_full()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(t.space.s2))
-        .py(px(t.space.s4))
-        .px(px(t.space.s4))
-        .when_some(bg, |this, bg| this.bg(bg.hsla()))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .items_center()
-                .max_w(px(EMPTY_STATE_MAX_TEXT_WIDTH))
-                .child(
-                    div()
-                        .type_style(&title_type)
-                        .text_color(title_color.hsla())
-                        .text_center()
-                        .child(title_text),
-                ),
-        )
         .into_any_element()
 }
 
@@ -4881,7 +4837,7 @@ impl RenderOnce for Table {
             } else if self.has_data_rows {
                 let empty_el = match self.empty_state {
                     EmptyStateMode::Default if loading_rows => None,
-                    EmptyStateMode::Default => Some(render_default_empty_state(t, cx)),
+                    EmptyStateMode::Default => Some(render_default_empty_state(cx)),
                     EmptyStateMode::Custom(el) => Some(el),
                     EmptyStateMode::Hidden => None,
                 };
