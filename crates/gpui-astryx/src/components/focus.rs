@@ -42,6 +42,20 @@ impl ControlFocus {
         self.visible.then(|| focus_ring(t, color, radius, border))
     }
 
+    /// The outline of a box whose corners (top-left, top-right,
+    /// bottom-right, bottom-left) and border widths (top, right, bottom,
+    /// left) differ, such as a button inside a `ButtonGroup`.
+    pub(crate) fn ring_edges(
+        &self,
+        t: &Tokens,
+        color: Color,
+        corners: [f32; 4],
+        borders: [f32; 4],
+    ) -> Option<Div> {
+        self.visible
+            .then(|| focus_ring_edges(t, color, corners, borders))
+    }
+
     /// While the control has focus, a box that notes where the control is,
     /// so a dialog it opens can enter from its side (`bounds_of`). Add it
     /// with `children`.
@@ -164,16 +178,26 @@ pub(crate) fn is_focus_visible(handle: &FocusHandle, window: &Window) -> bool {
 /// An outline `focus.outline_offset` outside a box with corner `radius` and a
 /// border of `border` pixels. Add it as the last child of the box.
 fn focus_ring(t: &Tokens, color: Color, radius: f32, border: f32) -> Div {
-    let outset = border + t.focus.outline_offset + t.focus.outline_width;
+    focus_ring_edges(t, color, [radius; 4], [border; 4])
+}
+
+/// The outline around a box with its own radius per corner (top-left,
+/// top-right, bottom-right, bottom-left) and border width per side (top,
+/// right, bottom, left). As in CSS, a square corner keeps a square outline.
+fn focus_ring_edges(t: &Tokens, color: Color, corners: [f32; 4], borders: [f32; 4]) -> Div {
+    let ring = t.focus.outline_offset + t.focus.outline_width;
+    let [top, right, bottom, left] = borders.map(|border| px(-(border + ring)));
+    let [tl, tr, br, bl] = corners.map(|radius| px(if radius > 0.0 { radius + ring } else { 0.0 }));
     div()
         .absolute()
-        .top(px(-outset))
-        .left(px(-outset))
-        .right(px(-outset))
-        .bottom(px(-outset))
-        .when(radius > 0.0, |this| {
-            this.rounded(px(radius + t.focus.outline_offset + t.focus.outline_width))
-        })
+        .top(top)
+        .left(left)
+        .right(right)
+        .bottom(bottom)
+        .rounded_tl(tl)
+        .rounded_tr(tr)
+        .rounded_br(br)
+        .rounded_bl(bl)
         .border(px(t.focus.outline_width))
         .border_color(color.hsla())
 }

@@ -11,10 +11,10 @@ use std::{
 use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Avatar, AvatarGroup,
     AvatarGroupOverflow, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge, BadgeVariant,
-    Banner, BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, ClipboardItem,
-    Collapsible, CollapsibleGroup, CollapsibleGroupType, ColorExt as _, ColumnWidth, Context,
-    ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, Divider, DividerVariant,
-    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
+    Banner, BannerStatus, Button, ButtonGroup, ButtonVariant, Card, CardVariant, Checkbox,
+    ClipboardItem, Collapsible, CollapsibleGroup, CollapsibleGroupType, ColorExt as _, ColumnWidth,
+    Context, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, Divider,
+    DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
     DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, Heading, IconButton,
     InfoTip, InputStatus, InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent,
@@ -509,6 +509,93 @@ fn toolbar_arrows_move_across_its_lanes(cx: &mut TestAppContext) {
         *clicks.borrow(),
         ["cut", "copy", "save", "cut", "save"],
         "arrows cross from the start lane to the end lane and wrap"
+    );
+}
+
+#[gpui::test]
+fn button_group_arrows_move_between_its_buttons(cx: &mut TestAppContext) {
+    let clicks = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let button = |name: &'static str| {
+                let clicks = clicks.clone();
+                Button::new(name, name).on_click(move |_, _, _| clicks.borrow_mut().push(name))
+            };
+            div()
+                .flex()
+                .gap_2()
+                .child(
+                    ButtonGroup::new("clipboard", "Clipboard")
+                        .child(button("copy"))
+                        .child(button("cut").tooltip("Cut the selection"))
+                        .child(button("paste")),
+                )
+                .child(
+                    ButtonGroup::new("history", "History")
+                        .orientation(gpui::Axis::Vertical)
+                        .child(button("undo"))
+                        .child(button("redo")),
+                )
+                .into_any_element()
+        }
+    });
+    press(cx, "tab");
+    for key in ["right", "right", "right", "left"] {
+        press(cx, "enter");
+        press(cx, key);
+    }
+    press(cx, "enter");
+    assert_eq!(
+        *clicks.borrow(),
+        ["copy", "cut", "paste", "copy", "paste"],
+        "arrows move along a horizontal group, through a tooltip's button, and wrap"
+    );
+    clicks.borrow_mut().clear();
+    press(cx, "tab");
+    press(cx, "enter");
+    press(cx, "down");
+    press(cx, "enter");
+    press(cx, "up");
+    press(cx, "enter");
+    assert_eq!(
+        *clicks.borrow(),
+        ["undo", "redo", "undo"],
+        "up and down move along a vertical group"
+    );
+}
+
+#[gpui::test]
+fn a_disabled_button_group_disables_its_buttons(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let disabled = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let (clicks, disabled) = (clicks.clone(), disabled.clone());
+        move || {
+            let button = |name: &'static str| {
+                let clicks = clicks.clone();
+                Button::new(name, name).on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+            };
+            ButtonGroup::new("clipboard", "Clipboard")
+                .disabled(disabled.get())
+                .child(button("copy"))
+                .child(button("paste"))
+                .into_any_element()
+        }
+    });
+    click(cx, 10.0, 16.0);
+    assert_eq!(
+        clicks.get(),
+        1,
+        "a member of an enabled group takes a press"
+    );
+    disabled.set(true);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    click(cx, 10.0, 16.0);
+    assert_eq!(
+        clicks.get(),
+        1,
+        "a member of a disabled group takes no press"
     );
 }
 

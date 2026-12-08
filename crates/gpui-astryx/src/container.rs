@@ -276,3 +276,128 @@ impl Element for Published {
         self.child.paint(window, cx);
     }
 }
+
+/// Where a button sits in a `ButtonGroup`, which the group hands to the
+/// first button each of its children renders (Astryx's
+/// `ButtonGroupContext`, with the member's place that CSS reads from
+/// `:first-child` and the last-member selector).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ButtonGroupMember {
+    pub vertical: bool,
+    pub disabled: bool,
+    pub first: bool,
+    pub last: bool,
+}
+
+impl ButtonGroupMember {
+    /// The member's corners, top-left, top-right, bottom-right and
+    /// bottom-left: `radius` on the group's outer corners, square inside.
+    pub(crate) fn corners(self, radius: f32) -> [f32; 4] {
+        let (first, last) = (
+            if self.first { radius } else { 0.0 },
+            if self.last { radius } else { 0.0 },
+        );
+        if self.vertical {
+            [first, first, last, last]
+        } else {
+            [first, last, last, first]
+        }
+    }
+
+    /// The member's border widths, top, right, bottom and left: `width`
+    /// on the edge it shares with the member before it, as a divider.
+    pub(crate) fn dividers(self, width: f32) -> [f32; 4] {
+        match (self.first, self.vertical) {
+            (true, _) => [0.0; 4],
+            (false, true) => [width, 0.0, 0.0, 0.0],
+            (false, false) => [0.0, 0.0, 0.0, width],
+        }
+    }
+}
+
+#[derive(Default)]
+struct ButtonGroupScope {
+    stack: RefCell<Vec<Option<ButtonGroupMember>>>,
+}
+
+impl gpui::Global for ButtonGroupScope {}
+
+/// The place of the button rendering now in the group around it, taken so
+/// that buttons rendered after it in the same member (in a popover the
+/// member opens, say) are not grouped too.
+pub(crate) fn take_button_group_member(cx: &App) -> Option<ButtonGroupMember> {
+    cx.try_global::<ButtonGroupScope>()
+        .and_then(|scope| scope.stack.borrow_mut().last_mut().and_then(Option::take))
+}
+
+/// Wraps one child of a `ButtonGroup` so the first button in it takes
+/// `member`. Adds no layout node.
+pub(crate) fn publish_button_group_member(
+    member: ButtonGroupMember,
+    child: impl IntoElement,
+) -> AnyElement {
+    PublishedMember {
+        member,
+        child: child.into_any_element(),
+    }
+    .into_any_element()
+}
+
+struct PublishedMember {
+    member: ButtonGroupMember,
+    child: AnyElement,
+}
+
+impl Element for PublishedMember {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        cx.default_global::<ButtonGroupScope>()
+            .stack
+            .borrow_mut()
+            .push(Some(self.member));
+        let layout_id = self.child.request_layout(window, cx);
+        cx.global::<ButtonGroupScope>().stack.borrow_mut().pop();
+        (layout_id, ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
+}

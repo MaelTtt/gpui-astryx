@@ -1,0 +1,73 @@
+{
+  "component": "ButtonGroup",
+  "cases": [
+    {"name": "secondary", "props": {"label": "Clipboard"}, "children": [
+      {"component": "Button", "props": {"label": "Copy"}},
+      {"component": "Button", "props": {"label": "Cut"}},
+      {"component": "Button", "props": {"label": "Paste"}}
+    ]},
+    {"name": "primary", "props": {"label": "Approve"}, "children": [
+      {"component": "Button", "props": {"label": "Allow", "variant": "primary"}},
+      {"component": "IconButton", "props": {"label": "Options", "icon": "+", "variant": "primary"}}
+    ]},
+    {"name": "ghost", "props": {"label": "History"}, "children": [
+      {"component": "Button", "props": {"label": "Undo", "variant": "ghost"}},
+      {"component": "Button", "props": {"label": "Redo", "variant": "ghost"}}
+    ]},
+    {"name": "destructive", "fuzzy": {"pixels": 200, "maxDelta": 80, "rect": [0, 0, 140, 40], "reason": "Chrome and GPUI antialias the curved edges of solid rounded buttons, and the on-accent divider that curves along them, a little differently; one such button stays under the default budget, but in matcha, chocolate and stone the members' curves add up past it"}, "props": {"label": "Delete"}, "children": [
+      {"component": "Button", "props": {"label": "Delete", "variant": "destructive"}},
+      {"component": "Button", "props": {"label": "All", "variant": "destructive"}}
+    ]},
+    {"name": "single", "props": {"label": "Save"}, "children": [
+      {"component": "Button", "props": {"label": "Save"}}
+    ]},
+    {"name": "sm", "props": {"label": "Clipboard", "size": "sm"}, "children": [
+      {"component": "Button", "props": {"label": "Copy"}},
+      {"component": "Button", "props": {"label": "Paste"}}
+    ]},
+    {"name": "lg", "props": {"label": "Clipboard", "size": "lg"}, "children": [
+      {"component": "Button", "props": {"label": "Copy"}},
+      {"component": "Button", "props": {"label": "Paste", "size": "sm"}}
+    ]},
+    {"name": "icons", "props": {"label": "Zoom"}, "children": [
+      {"component": "IconButton", "props": {"label": "Zoom in", "icon": "+"}},
+      {"component": "IconButton", "props": {"label": "Zoom out", "icon": "-"}},
+      {"component": "IconButton", "props": {"label": "Reset", "icon": "×"}}
+    ]},
+    {"name": "vertical", "props": {"label": "Clipboard", "orientation": "vertical"}, "children": [
+      {"component": "Button", "props": {"label": "Copy"}},
+      {"component": "Button", "props": {"label": "Cut"}},
+      {"component": "Button", "props": {"label": "Paste"}}
+    ]},
+    {"name": "vertical-primary", "fuzzy": {"pixels": 150, "maxDelta": 72, "rect": [0, 0, 78, 80], "reason": "Chrome and GPUI antialias the curved edges of solid rounded buttons, and the on-accent divider that curves along them, a little differently; one such button stays under the default budget, but in matcha, chocolate and stone the members' curves add up past it"}, "props": {"label": "Approve", "orientation": "vertical"}, "children": [
+      {"component": "Button", "props": {"label": "Allow", "variant": "primary"}},
+      {"component": "Button", "props": {"label": "Deny", "variant": "primary"}}
+    ]},
+    {"name": "elevation-low", "props": {"label": "Clipboard", "elevation": "low"}, "children": [
+      {"component": "Button", "props": {"label": "Copy"}},
+      {"component": "Button", "props": {"label": "Paste"}}
+    ]},
+    {"name": "elevation-high", "props": {"label": "Approve", "elevation": "high"}, "children": [
+      {"component": "Button", "props": {"label": "Allow", "variant": "primary", "elevation": "low"}},
+      {"component": "Button", "props": {"label": "Deny", "variant": "primary"}}
+    ]},
+    {"name": "disabled", "props": {"label": "Clipboard", "isDisabled": true}, "children": [
+      {"component": "Button", "props": {"label": "Copy"}},
+      {"component": "Button", "props": {"label": "Paste", "variant": "primary"}}
+    ]},
+    {"name": "hover", "state": "hover", "props": {"label": "Clipboard"}, "children": [
+      {"component": "Button", "props": {"label": "Copy"}},
+      {"component": "Button", "props": {"label": "Cut"}},
+      {"component": "Button", "props": {"label": "Paste"}}
+    ]},
+    {"name": "pressed", "fuzzy": {"pixels": 180, "maxDelta": 72, "rect": [0, 0, 215, 40], "reason": "Chrome and GPUI antialias the curved edges of solid rounded buttons, and the on-accent divider that curves along them, a little differently; one such button stays under the default budget, but in matcha, chocolate and stone the members' curves add up past it"}, "state": "pressed", "reducedMotion": true, "props": {"label": "Approve"}, "children": [
+      {"component": "Button", "props": {"label": "Allow", "variant": "primary"}},
+      {"component": "Button", "props": {"label": "Deny", "variant": "primary"}},
+      {"component": "Button", "props": {"label": "Ask", "variant": "primary"}}
+    ]},
+    {"name": "focus", "state": "focus", "props": {"label": "Clipboard"}, "children": [
+      {"component": "Button", "props": {"label": "Copy"}},
+      {"component": "Button", "props": {"label": "Paste"}}
+    ]}
+  ]
+}

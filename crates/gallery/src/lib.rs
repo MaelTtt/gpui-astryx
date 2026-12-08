@@ -298,6 +298,43 @@ impl Render for Gallery {
                     .color(TextColor::Secondary),
             );
 
+        let button_groups = row()
+            .items_start()
+            .child(
+                ButtonGroup::new("clipboard", "Clipboard")
+                    .child(Button::new("copy", "Copy"))
+                    .child(Button::new("cut", "Cut"))
+                    .child(Button::new("paste", "Paste")),
+            )
+            .child(
+                ButtonGroup::new("approve", "Approve")
+                    .elevation(Elevation::Low)
+                    .child(Button::new("allow", "Allow once").variant(ButtonVariant::Primary))
+                    .child(
+                        IconButton::new("allow-options", "Allow options", "▾")
+                            .variant(ButtonVariant::Primary)
+                            .tooltip("More ways to allow"),
+                    ),
+            )
+            .child(
+                ButtonGroup::new("zoom", "Zoom")
+                    .size(ElementSize::Sm)
+                    .child(IconButton::new("zoom-in", "Zoom in", "+"))
+                    .child(IconButton::new("zoom-out", "Zoom out", "−")),
+            )
+            .child(
+                ButtonGroup::new("history", "History")
+                    .orientation(Axis::Vertical)
+                    .child(Button::new("undo", "Undo").variant(ButtonVariant::Ghost))
+                    .child(Button::new("redo", "Redo").variant(ButtonVariant::Ghost)),
+            )
+            .child(
+                ButtonGroup::new("align", "Alignment")
+                    .disabled(true)
+                    .child(Button::new("left", "Left"))
+                    .child(Button::new("right", "Right")),
+            );
+
         let typography = div()
             .flex()
             .flex_col()
@@ -2756,6 +2793,11 @@ impl Render for Gallery {
                                         "Button",
                                         "Variants, sizes, icons, loading and children.",
                                         buttons,
+                                    ))
+                                    .child(section(
+                                        "ButtonGroup",
+                                        "Related actions joined into one control; arrow keys move between them.",
+                                        button_groups,
                                     ))
                                     .child(section(
                                         "Badge",

@@ -272,7 +272,9 @@ impl ParentElement for Button {
 
 impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let focus = ControlFocus::new(&self.id, self.disabled, window, cx);
+        let member = crate::container::take_button_group_member(cx);
+        let disabled = self.disabled || member.is_some_and(|m| m.disabled);
+        let focus = ControlFocus::new(&self.id, disabled, window, cx);
         let state = window.use_keyed_state(
             ElementId::NamedChild(Arc::new(self.id.clone()), "loading".into()),
             cx,
@@ -339,7 +341,6 @@ impl RenderOnce for Button {
         } else {
             t.focus.outline_color
         };
-        let disabled = self.disabled;
         // Astryx fades the whole button with `opacity: 0.5`; GPUI paints what
         // that shows for the fill, border and label. Extra children fade on
         // their own, as GPUI fades any element.
@@ -365,10 +366,40 @@ impl RenderOnce for Button {
             None => (fill, on_fill, selected),
         };
         let mut frame = frame;
+        // In a group, the button rounds only the group's outer corners and
+        // draws a divider on the edge it shares with the member before it,
+        // unless the theme sets its radius or border: theme rules sit in a
+        // layer above Astryx's own styles, so they win on every member.
+        let mut borders = [frame.border.0; 4];
+        if let Some(member) = member {
+            if themed.edges(Property::BorderRadius).is_none() {
+                frame.corners = member.corners(t.radius.element);
+            }
+            // A theme's `border-width` or `border-style` shorthand covers the
+            // divider's edge too; a `border-color` alone only recolors it.
+            if themed.length(Property::BorderWidth).is_none()
+                && themed.keyword(Property::BorderStyle).is_none()
+            {
+                borders = member.dividers(t.size.border_width);
+                let divider = match self.variant {
+                    ButtonVariant::Primary | ButtonVariant::Destructive => c.on_accent,
+                    ButtonVariant::Secondary | ButtonVariant::Ghost => c.border,
+                };
+                frame.border.1 = themed
+                    .color(Property::BorderColor, on_fill)
+                    .unwrap_or(divider);
+            }
+        }
         if let Some(fade) = fade {
             frame.border.1 = fade.over(frame.border.1, fill_in(&[]));
         }
-        let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))
+        // A group owns its members' elevation, lifting them as one surface.
+        let elevation = if member.is_some() {
+            Elevation::None
+        } else {
+            self.elevation
+        };
+        let (inset, outset): (Vec<_>, Vec<_>) = shadows(elevation.layers(t))
             .into_iter()
             .map(|mut shadow| {
                 if let Some(fade) = fade {
@@ -435,6 +466,14 @@ impl RenderOnce for Button {
             })
             .gap(px(t.space.s2))
             .map(|this| frame.apply(this))
+            .when(member.is_some() && borders != [frame.border.0; 4], |this| {
+                let [top, right, bottom, left] = borders.map(px);
+                this.border_t(top)
+                    .border_r(right)
+                    .border_b(bottom)
+                    .border_l(left)
+                    .border_color(frame.border.1.hsla())
+            })
             .bg(fill.hsla())
             .text_color(on_fill.hsla())
             .font_stack(theme.body_font())
@@ -554,7 +593,7 @@ impl RenderOnce for Button {
                         ),
                 )
             })
-            .children(focus.ring(t, ring_color, frame.corners[0], frame.border.0))
+            .children(focus.ring_edges(t, ring_color, frame.corners, borders))
             .children(focus.locator(window))
             .map(|mut this| {
                 this.style().refine(&style);

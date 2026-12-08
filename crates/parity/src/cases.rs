@@ -14,13 +14,13 @@ use serde_json::{Map, Value};
 use gpui_astryx::{
     AnyElement, App, AspectRatio, AspectRatioFit, AstryxValue, AutoCapitalize, Avatar, AvatarGroup,
     AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis,
-    Badge, BadgeVariant, Banner, BannerContainer, BannerStatus, Blockquote, Button, ButtonVariant,
-    Card, CardVariant, Center, CenterAxis, Checkbox, Code, CodeColor, CodeSize, Collapsible,
-    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
-    ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant,
-    Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
-    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
-    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    Badge, BadgeVariant, Banner, BannerContainer, BannerStatus, Blockquote, Button, ButtonGroup,
+    ButtonVariant, Card, CardVariant, Center, CenterAxis, Checkbox, Code, CodeColor, CodeSize,
+    Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
+    CollapsibleGroupType, ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition,
+    DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
+    DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
+    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
     EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatusVariant, HStack, Heading, HeadingType,
     IconButton, InfoTip, InfoTipSize, InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd,
@@ -67,6 +67,7 @@ struct Mapping {
 const MAPPINGS: &[Mapping] = &[
     mapping::<ButtonProps>("Button", false, button),
     mapping::<IconButtonProps>("IconButton", false, icon_button),
+    mapping::<ButtonGroupProps>("ButtonGroup", true, button_group),
     mapping::<BadgeProps>("Badge", false, badge),
     mapping::<KbdProps>("Kbd", false, kbd),
     mapping::<BlockquoteProps>("Blockquote", true, blockquote),
@@ -337,6 +338,33 @@ fn button(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     Ok(typed_button(props, id)?.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ButtonGroupProps {
+    label: String,
+    orientation: Option<Astryx<Axis>>,
+    size: Option<Astryx<ElementSize>>,
+    #[serde(default)]
+    elevation: Astryx<Elevation>,
+    #[serde(default)]
+    is_disabled: bool,
+}
+
+fn button_group(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ButtonGroupProps = parse(props)?;
+    Ok(ButtonGroup::new(id.clone(), p.label)
+        .when_some(p.orientation, |g, o| g.orientation(o.0))
+        .when_some(p.size, |g, s| g.size(s.0))
+        .elevation(p.elevation.0)
+        .disabled(p.is_disabled)
+        .children(children.elements(&id)?)
+        .into_any_element())
 }
 
 /// A `Button` kept as one, for a slot that reads what it is given (Banner's
