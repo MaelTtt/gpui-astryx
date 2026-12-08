@@ -15,33 +15,34 @@ use gpui_astryx::{
     AnyElement, App, AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow,
     AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis, Badge, BadgeVariant,
     Banner, BannerContainer, BannerStatus, Blockquote, Button, ButtonVariant, Card, CardVariant,
-    Checkbox, Code, CodeColor, CodeSize, Collapsible, CollapsibleChevronPosition,
-    CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType, ColumnWidth, ControlSize, Dialog,
-    DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant,
-    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
-    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
-    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
-    ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior,
-    FieldStatusVariant, HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize,
-    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
-    ListStyle, NumberInput, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
-    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
-    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
-    ResizeHandlePosition, Section, SectionDivider, SectionVariant, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
-    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
-    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
-    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
-    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
-    TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
-    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
-    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
-    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
-    TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    Center, CenterAxis, Checkbox, Code, CodeColor, CodeSize, Collapsible,
+    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
+    ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant,
+    Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
+    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
+    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
+    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatusVariant, HStack, Heading, HeadingType,
+    IconButton, InfoTip, InfoTipSize, InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd,
+    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Link, List,
+    ListDensity, ListEdge, ListItem, ListStyle, NumberInput, Pagination, PaginationSize,
+    PaginationVariant, ParentElement as _, PillPlacement, Popover, PopoverAlignment,
+    PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, RenderOnce,
+    Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition, Section,
+    SectionDivider, SectionVariant, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout,
+    SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
+    SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay,
+    SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize,
+    StackWrap, StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition,
+    SwitchLabelSpacing, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption,
+    Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers,
+    TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader, TableHeaderCell,
+    TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+    TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow,
+    TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify,
+    TextRole, TextSize, TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement,
+    Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -70,6 +71,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<KbdProps>("Kbd", false, kbd),
     mapping::<BlockquoteProps>("Blockquote", true, blockquote),
     mapping::<CodeProps>("Code", true, code),
+    mapping::<CenterProps>("Center", true, center),
     mapping::<EmptyStateProps>("EmptyState", false, empty_state),
     mapping::<AvatarProps>("Avatar", false, avatar),
     mapping::<AvatarGroupProps>("AvatarGroup", true, avatar_group),
@@ -664,6 +666,60 @@ fn empty_state(
     }
     Ok(empty
         .when_some(p.style, |empty, style| empty.w(px(style.width)))
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CenterProps {
+    #[serde(default)]
+    axis: Astryx<CenterAxis>,
+    width: Option<CssLength>,
+    height: Option<CssLength>,
+    max_width: Option<CssLength>,
+    min_height: Option<CssLength>,
+    padding: Option<Step>,
+    padding_inline: Option<Step>,
+    padding_inline_start: Option<Step>,
+    padding_inline_end: Option<Step>,
+    padding_block: Option<Step>,
+    padding_block_start: Option<Step>,
+    padding_block_end: Option<Step>,
+}
+
+fn center(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CenterProps = parse(props)?;
+    let rem = 16.0;
+    let length = |l: Option<CssLength>| l.map(|l| l.length(rem)).transpose();
+    let (width, height) = (length(p.width)?, length(p.height)?);
+    let (max_width, min_height) = (length(p.max_width)?, length(p.min_height)?);
+    let mut center = Center::new().axis(p.axis.0);
+    for (step, set) in [
+        (
+            p.padding,
+            Center::padding as fn(Center, SpacingStep) -> Center,
+        ),
+        (p.padding_inline, Center::padding_inline),
+        (p.padding_inline_start, Center::padding_inline_start),
+        (p.padding_inline_end, Center::padding_inline_end),
+        (p.padding_block, Center::padding_block),
+        (p.padding_block_start, Center::padding_block_start),
+        (p.padding_block_end, Center::padding_block_end),
+    ] {
+        if let Some(step) = step {
+            center = set(center, step.0);
+        }
+    }
+    Ok(center
+        .when_some(width, |c, w| c.w(w))
+        .when_some(height, |c, h| c.h(h))
+        .when_some(max_width, |c, w| c.max_w(w))
+        .when_some(min_height, |c, h| c.min_h(h))
+        .children(children.elements(&id)?)
         .into_any_element())
 }
 
@@ -4802,8 +4858,8 @@ mod tests {
 
     use gpui_astryx::{
         AstryxValue, AutoCapitalize, AvatarShape, AvatarSize, AvatarStatusDotVariant, Axis,
-        BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant, CodeColor,
-        CodeSize, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType,
+        BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant, CenterAxis,
+        CodeColor, CodeSize, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType,
         ControlSize, DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
         DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
         EntryErrorBehavior, FieldStatusVariant, HeadingType, InfoTipSize, InputStatusType,
@@ -5054,6 +5110,7 @@ mod tests {
             ("List", "density", names::<ListDensity>()),
             ("List", "edge", names::<ListEdge>()),
             ("Code", "color", names::<CodeColor>()),
+            ("Center", "axis", names::<CenterAxis>()),
             ("Code", "size", names::<CodeSize>()),
             (
                 "DialogHeader",

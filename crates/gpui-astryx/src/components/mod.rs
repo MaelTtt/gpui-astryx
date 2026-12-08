@@ -8,6 +8,7 @@ mod banner;
 mod blockquote;
 mod button;
 mod card;
+mod center;
 mod checkbox;
 mod code;
 mod collapsible;
@@ -64,6 +65,7 @@ pub use banner::{Banner, BannerContainer, BannerStatus};
 pub use blockquote::Blockquote;
 pub use button::{Button, ButtonVariant, IconButton};
 pub use card::{Card, CardVariant};
+pub use center::{Center, CenterAxis};
 pub use checkbox::Checkbox;
 pub use code::{Code, CodeColor, CodeSize};
 pub use collapsible::{

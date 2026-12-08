@@ -1,0 +1,20 @@
+{
+  "component": "Center",
+  "cases": [
+    {"name": "both", "props": {"width": 200, "height": 120},
+     "children": {"component": "Skeleton", "props": {"width": 48, "height": 32}}},
+    {"name": "horizontal", "props": {"axis": "horizontal", "width": 200, "height": 120},
+     "children": {"component": "Skeleton", "props": {"width": 48, "height": 32}}},
+    {"name": "vertical", "props": {"axis": "vertical", "width": 200, "height": 120},
+     "children": {"component": "Skeleton", "props": {"width": 48, "height": 32}}},
+    {"name": "padding", "props": {"padding": 4, "paddingInlineStart": 8, "paddingBlockEnd": 2},
+     "children": [
+       {"component": "Skeleton", "props": {"width": 40, "height": 40}},
+       {"component": "Skeleton", "props": {"width": 24, "height": 16}}
+     ]},
+    {"name": "padding-axes", "props": {"paddingInline": 6, "paddingBlock": 1, "paddingInlineEnd": 2, "paddingBlockStart": 3},
+     "children": {"component": "Skeleton", "props": {"width": 40, "height": 24}}},
+    {"name": "max-min", "props": {"maxWidth": 160, "minHeight": 80, "width": "100%"},
+     "children": {"component": "Skeleton", "props": {"width": 64, "height": 24}}}
+  ]
+}

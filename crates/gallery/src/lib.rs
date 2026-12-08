@@ -412,6 +412,24 @@ impl Render for Gallery {
             .child(Code::new("--theme matcha").color(CodeColor::Secondary))
             .child(Code::new("fn main()").size(CodeSize::Inherit));
 
+        let centers = row()
+            .child(
+                Center::new()
+                    .w(px(160.0))
+                    .h(px(80.0))
+                    .bg(cx.tokens().color.background_muted.hsla())
+                    .child(Spinner::new("center-spinner")),
+            )
+            .child(
+                Center::new()
+                    .axis(CenterAxis::Vertical)
+                    .w(px(160.0))
+                    .h(px(80.0))
+                    .padding(SpacingStep::S3)
+                    .bg(cx.tokens().color.background_muted.hsla())
+                    .child(Badge::new("Vertical")),
+            );
+
         let empty_states = div()
             .flex()
             .flex_col()
@@ -2754,6 +2772,11 @@ impl Render for Gallery {
                                         "EmptyState",
                                         "What a view shows with nothing in it; default and compact.",
                                         empty_states,
+                                    ))
+                                    .child(section(
+                                        "Center",
+                                        "Content centered on both axes or one, with spacing-step padding.",
+                                        centers,
                                     ))
                                     .child(section(
                                         "Avatar",
