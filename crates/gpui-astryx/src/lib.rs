@@ -57,7 +57,7 @@ pub use astryx_tokens as tokens;
 pub use components::{
     AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow, AvatarShape, AvatarSize,
     AvatarStatusDot, AvatarStatusDotVariant, Badge, BadgeVariant, Banner, BannerContainer,
-    BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox, Collapsible,
+    BannerStatus, Blockquote, Button, ButtonVariant, Card, CardVariant, Checkbox, Collapsible,
     CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
     ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant,
     Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,

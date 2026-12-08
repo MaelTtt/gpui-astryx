@@ -14,8 +14,8 @@ use serde_json::{Map, Value};
 use gpui_astryx::{
     AnyElement, App, AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow,
     AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis, Badge, BadgeVariant,
-    Banner, BannerContainer, BannerStatus, Button, ButtonVariant, Card, CardVariant, Checkbox,
-    Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
+    Banner, BannerContainer, BannerStatus, Blockquote, Button, ButtonVariant, Card, CardVariant,
+    Checkbox, Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
     CollapsibleGroupType, ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition,
     DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
     DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
@@ -67,6 +67,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<IconButtonProps>("IconButton", false, icon_button),
     mapping::<BadgeProps>("Badge", false, badge),
     mapping::<KbdProps>("Kbd", false, kbd),
+    mapping::<BlockquoteProps>("Blockquote", true, blockquote),
     mapping::<AvatarProps>("Avatar", false, avatar),
     mapping::<AvatarGroupProps>("AvatarGroup", true, avatar_group),
     mapping::<AvatarGroupOverflowProps>("AvatarGroupOverflow", true, avatar_group_overflow),
@@ -605,6 +606,42 @@ fn typed_avatar_group_overflow(
     Ok(AvatarGroupOverflow::new(id, p.count)
         .when_some(content, AvatarGroupOverflow::content)
         .when(p.on_click, |overflow| overflow.on_click(|_, _, _| {})))
+}
+
+/// A `ReactNode` prop: text, or one element.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum NodeProp {
+    Text(String),
+    Element(ElementProp),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct BlockquoteProps {
+    cite: Option<NodeProp>,
+    style: Option<WidthStyle>,
+}
+
+fn blockquote(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: BlockquoteProps = parse(props)?;
+    let cite = match p.cite {
+        Some(NodeProp::Text(text)) => Some(text.into_any_element()),
+        Some(NodeProp::Element(el)) => Some(el.build(&id, "cite")?),
+        None => None,
+    };
+    let quote = match children.value {
+        Some(Value::String(_)) => Blockquote::new().child(children.text()?),
+        _ => Blockquote::new().children(children.elements(&id)?),
+    };
+    Ok(quote
+        .when_some(cite, Blockquote::cite)
+        .when_some(p.style, |quote, style| quote.w(px(style.width)))
+        .into_any_element())
 }
 
 #[derive(Deserialize)]

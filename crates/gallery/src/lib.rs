@@ -392,6 +392,21 @@ impl Render for Gallery {
                     .child(Kbd::new("tab")),
             );
 
+        let quotes = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .max_w(px(420.0))
+            .child(Blockquote::new().child("Simplicity is prerequisite for reliability."))
+            .child(
+                Blockquote::new()
+                    .child(
+                        "Perfection is achieved not when there is nothing more to add, \
+                         but when there is nothing left to take away.",
+                    )
+                    .cite("Antoine de Saint-Exupéry"),
+            );
+
         let avatars = div()
             .flex()
             .flex_col()
@@ -2697,6 +2712,11 @@ impl Render for Gallery {
                                         "Kbd",
                                         "Keyboard shortcuts; modifiers follow the platform.",
                                         shortcuts,
+                                    ))
+                                    .child(section(
+                                        "Blockquote",
+                                        "Quotations beside a rule, with an attribution.",
+                                        quotes,
                                     ))
                                     .child(section(
                                         "Avatar",

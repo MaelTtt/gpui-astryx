@@ -5,6 +5,7 @@ mod avatar;
 mod avatar_group;
 mod badge;
 mod banner;
+mod blockquote;
 mod button;
 mod card;
 mod checkbox;
@@ -58,6 +59,7 @@ pub use avatar::{Avatar, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusD
 pub use avatar_group::{AvatarGroup, AvatarGroupOverflow};
 pub use badge::{Badge, BadgeVariant};
 pub use banner::{Banner, BannerContainer, BannerStatus};
+pub use blockquote::Blockquote;
 pub use button::{Button, ButtonVariant, IconButton};
 pub use card::{Card, CardVariant};
 pub use checkbox::Checkbox;

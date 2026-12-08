@@ -1,0 +1,16 @@
+{
+  "component": "Blockquote",
+  "cases": [
+    {"name": "default", "children": "Simplicity is prerequisite for reliability."},
+    {"name": "cite", "props": {"cite": "Edsger W. Dijkstra"},
+     "children": "Simplicity is prerequisite for reliability."},
+    {"name": "wrapped", "props": {"style": {"width": 280}, "cite": "Antoine de Saint-Exupéry"},
+     "children": "Perfection is achieved not when there is nothing more to add, but when there is nothing left to take away."},
+    {"name": "elements", "props": {"style": {"width": 320},
+       "cite": {"component": "Text", "props": {"type": "supporting", "weight": "semibold", "color": "inherit"}, "children": "The Mythical Man-Month"}},
+     "children": [
+       {"component": "Text", "props": {"color": "inherit", "display": "block"}, "children": "Adding manpower to a late software project makes it later."},
+       {"component": "Text", "props": {"type": "supporting", "color": "inherit", "display": "block"}, "children": "Brooks's law"}
+     ]}
+  ]
+}
