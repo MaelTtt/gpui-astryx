@@ -219,7 +219,7 @@ impl RenderOnce for Link {
         let label = Text::new(self.content)
             .role(self.role)
             .color(TextColor::Inherit)
-            .when_some(self.weight, |text, weight| text.weight(weight.of(t)))
+            .when_some(self.weight, Text::weight)
             .min_w_0()
             .overlay(
                 canvas(

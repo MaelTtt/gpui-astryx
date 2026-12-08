@@ -1,13 +1,13 @@
 use std::time::{Duration, Instant};
 
 use gpui::{
-    App, Bounds, ElementId, FontWeight, Global, Hsla, IntoElement, LineCap, LineJoin,
-    ParentElement, PathBuilder, PathStyle, Pixels, Point, Refineable as _, RenderOnce,
-    SharedString, StrokeOptions, StyleRefinement, Styled, Window, canvas, div, point, px,
+    App, Bounds, ElementId, Global, Hsla, IntoElement, LineCap, LineJoin, ParentElement,
+    PathBuilder, PathStyle, Pixels, Point, Refineable as _, RenderOnce, SharedString,
+    StrokeOptions, StyleRefinement, Styled, Window, canvas, div, point, px,
 };
 
 use crate::{
-    components::{Text, astryx_values},
+    components::{Text, TextWeight, astryx_values},
     i18n,
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -260,7 +260,7 @@ impl RenderOnce for Spinner {
                     .items_center()
                     .gap(px(t.space.s2))
                     .child(spinner)
-                    .child(Text::new(label).weight(FontWeight(t.font.weight.bold))),
+                    .child(Text::new(label).weight(TextWeight::Bold)),
                 Some(&style),
             )
             .into_any_element(),

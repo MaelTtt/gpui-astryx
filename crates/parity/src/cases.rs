@@ -39,8 +39,8 @@ use gpui_astryx::{
     TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
     TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
     TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextRole, TextWeight, Toolbar,
-    Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
+    TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -894,6 +894,15 @@ struct TextProps {
     #[serde(default, rename = "type")]
     role: Astryx<TextRole>,
     color: Option<Astryx<TextColor>>,
+    size: Option<Astryx<TextSize>>,
+    weight: Option<Astryx<TextWeight>>,
+    justify: Option<Astryx<TextJustify>>,
+    max_lines: Option<usize>,
+    #[serde(default)]
+    has_strikethrough: bool,
+    #[serde(default)]
+    has_tabular_numbers: bool,
+    style: Option<WidthStyle>,
 }
 
 fn text(
@@ -905,6 +914,13 @@ fn text(
     Ok(Text::new(children.text()?)
         .role(p.role.0)
         .when_some(p.color, |text, color| text.color(color.0))
+        .when_some(p.size, |text, size| text.size(size.0))
+        .when_some(p.weight, |text, weight| text.weight(weight.0))
+        .when_some(p.justify, |text, justify| text.justify(justify.0))
+        .when_some(p.max_lines, Text::max_lines)
+        .strikethrough(p.has_strikethrough)
+        .tabular_numbers(p.has_tabular_numbers)
+        .when_some(p.style, |text, style| text.w(px(style.width)))
         .into_any_element())
 }
 
@@ -4588,7 +4604,7 @@ mod tests {
         StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing, TabListLayout,
         TabListOverflow, TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
         TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
-        TextColor, TextRole, TextWeight, TooltipFocusTrigger,
+        TextColor, TextJustify, TextRole, TextSize, TextWeight, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -4791,6 +4807,9 @@ mod tests {
             ("TableSelectionToolbar", "size", names::<ElementSize>()),
             ("Text", "type", names::<TextRole>()),
             ("Text", "color", names::<TextColor>()),
+            ("Text", "size", names::<TextSize>()),
+            ("Text", "weight", names::<TextWeight>()),
+            ("Text", "justify", names::<TextJustify>()),
             ("Link", "type", names::<TextRole>()),
             ("Link", "color", names::<TextColor>()),
             ("Link", "weight", names::<TextWeight>()),

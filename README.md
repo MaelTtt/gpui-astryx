@@ -59,7 +59,7 @@ cargo run -- --theme matcha --mode dark
 | `Button` | primary, secondary, ghost, destructive; sm, md, lg; elevation; selected; loading; click action, interruptible; icon, icon-only; tooltip; link; children; a label that ends in an ellipsis when the button is narrower |
 | `IconButton` | primary, secondary, ghost, destructive; sm, md, lg; elevation; selected; loading; click action, interruptible; label as accessible name; tooltip; link |
 | `Spinner` | sm, md, lg, xl; default, on media, subtle, inherit shades; visible or accessible-only label |
-| `Text` | body, large, label, supporting, code, display 1-3; primary, secondary, disabled, accent, inherit; weight |
+| `Text` | body, large, label, supporting, code, display 1-3; primary, secondary, disabled, accent, inherit; size 4xs-4xl, weight, justify, max lines, strikethrough, tabular numbers |
 | `Heading` | levels 1-6 |
 | `Link` | a URL opened with the platform, a click action, or both; underlined on hover or always; pressed overlay; disabled; external links with an icon and a translated "opens in new tab" name; accessible label; tooltip; standalone or inside a run of text; `Text` roles, weights and colors |
 | `Badge` | neutral, info, success, warning, error, nine hues; icon |
@@ -210,6 +210,8 @@ the pinned packages.
 - GPUI cannot transform an element, so a pressed `Button` does not shrink
   to 98% as on Astryx web; it looks as Astryx's does under reduced motion
   (the pressed overlay alone). Its parity cases press it with reduced motion.
+- A `Text` cut by `max_lines` shows no tooltip with its full text, where
+  Astryx's `hasTruncateTooltip` (on by default) adds one.
 - `Button`'s `click_action` takes a GPUI `Task` where Astryx's
   `clickAction` takes a promise. Parity covers `isInterruptible` at rest
   only: its web side turns animations off, which leaves Astryx's delayed
@@ -539,7 +541,7 @@ ported (see above) or ported without a parity mapping yet:
 | `Section` | `variant`, `width`, `height`, `maxWidth`, `minHeight`, `children`, `dividers`, `padding`, `paddingInline`, `paddingInlineStart`, `paddingInlineEnd`, `paddingBlock`, `paddingBlockStart`, `paddingBlockEnd` | `xstyle` |
 | `Toolbar` | `label`, `startContent`, `centerContent`, `endContent`, `size`, `gap`, `orientation`, `variant`, `dividers` | `xstyle` |
 | `TableSelectionToolbar` | `selection`, `startContent`, `label`, `renderSelectionLabel`, `clearLabel`, `size`, `variant` | `xstyle` |
-| `Text` | `type`, `children`, `color`, `display` | `size`, `weight`, `as`, `maxLines`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `justify`, `hasCapsize`, `hasStrikethrough`, `hasTabularNumbers`, `id`, `xstyle` |
+| `Text` | `type`, `children`, `size`, `color`, `weight`, `display`, `maxLines`, `justify`, `hasStrikethrough`, `hasTabularNumbers` | `as`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `hasCapsize`, `id`, `xstyle` |
 | `Heading` | `level`, `children` | `type`, `weight`, `accessibilityLevel`, `color`, `display`, `maxLines`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `justify`, `hasCapsize`, `hasStrikethrough`, `id`, `xstyle`, `className`, `style`, `ref` |
 | `Link` | `label`, `href`, `hasUnderline`, `isDisabled`, `isExternalLink`, `newTabLabel`, `onClick`, `tooltip`, `isStandalone`, `type`, `weight`, `color`, `children` | `as`, `target`, `rel`, `download`, `referrerPolicy`, `size`, `display`, `maxLines`, `ref` |
 | `Switch` | `label`, `value`, `isLoading`, `isLabelHidden`, `description`, `isDisabled`, `size`, `disabledMessage`, `isOptional`, `isRequired`, `status`, `labelIcon`, `labelTooltip`, `labelPosition`, `labelSpacing`, `width` | `ref`, `onChange`, `changeAction`, `htmlName`, `onFocus`, `onBlur` |

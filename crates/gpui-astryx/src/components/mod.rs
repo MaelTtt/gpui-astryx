@@ -114,7 +114,7 @@ pub use table_pagination::{
 };
 pub use table_selection_toolbar::TableSelectionToolbar;
 pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption};
-pub use text::{Heading, Text, TextColor, TextRole, TextWeight};
+pub use text::{Heading, Text, TextColor, TextJustify, TextRole, TextSize, TextWeight};
 pub use text_area::{TextArea, is_grip_ink};
 pub use text_field::{AutoCapitalize, EnterKeyHint, hide_carets};
 pub use text_input::{InputStatus, InputStatusType, TextInput};

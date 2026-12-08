@@ -1,12 +1,14 @@
+use std::sync::Arc;
+
 use astryx_tokens::{Component, ComponentStyle, Property, Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, FontWeight, IntoElement, ParentElement as _, Refineable as _, RenderOnce,
-    SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
+    AnyElement, App, FontFeatures, FontWeight, IntoElement, ParentElement as _, Refineable as _,
+    RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
 };
 
 use crate::{
     AstryxStyled as _,
-    components::{AstryxValue as _, astryx_values},
+    components::{AstryxValue as _, astryx_values, truncate::truncated_line},
     theme::{ActiveTheme as _, ColorExt as _, FontStack, Theme},
 };
 
@@ -106,6 +108,55 @@ impl TextWeight {
 
 /// A type style with a theme's `text` or `heading` rule applied: its font
 /// family, size, weight and line height.
+/// A font size by Astryx's `TextSize` name, from the `--font-size-*`
+/// tokens. It replaces the type's size and keeps its line height.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TextSize {
+    S4xs,
+    S3xs,
+    S2xs,
+    Xsm,
+    Sm,
+    Base,
+    Lg,
+    Xl,
+    S2xl,
+    S3xl,
+    S4xl,
+}
+
+astryx_values!(TextSize { S4xs => "4xs", S3xs => "3xs", S2xs => "2xs", Xsm => "xsm", Sm => "sm", Base => "base", Lg => "lg", Xl => "xl", S2xl => "2xl", S3xl => "3xl", S4xl => "4xl" });
+
+impl TextSize {
+    pub(crate) fn of(self, t: &Tokens) -> f32 {
+        let s = &t.font.size;
+        match self {
+            Self::S4xs => s.s4xs,
+            Self::S3xs => s.s3xs,
+            Self::S2xs => s.s2xs,
+            Self::Xsm => s.xs,
+            Self::Sm => s.sm,
+            Self::Base => s.base,
+            Self::Lg => s.lg,
+            Self::Xl => s.xl,
+            Self::S2xl => s.s2xl,
+            Self::S3xl => s.s3xl,
+            Self::S4xl => s.s4xl,
+        }
+    }
+}
+
+/// How a [`Text`]'s lines align in its width (Astryx's `justify`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TextJustify {
+    #[default]
+    Start,
+    Center,
+    End,
+}
+
+astryx_values!(TextJustify { Start => "start", Center => "center", End => "end" });
+
 fn themed_type(
     style: &ComponentStyle<'_>,
     theme: &Theme,
@@ -130,10 +181,13 @@ pub struct Text {
     role: TextRole,
     /// `None` for the role's default color.
     color: Option<TextColor>,
-    weight: Option<FontWeight>,
-    /// Astryx's `size` override: its name, which a theme rule reads, and
-    /// the font size it sets.
-    size: Option<(&'static str, f32)>,
+    weight: Option<TextWeight>,
+    /// Astryx's `size` override, which a theme rule also reads.
+    size: Option<TextSize>,
+    justify: TextJustify,
+    max_lines: usize,
+    strikethrough: bool,
+    tabular_numbers: bool,
     style: StyleRefinement,
     /// Drawn over the text in its style, as a link's underline.
     overlay: Option<AnyElement>,
@@ -148,17 +202,51 @@ impl Text {
             color: None,
             weight: None,
             size: None,
+            justify: TextJustify::Start,
+            max_lines: 0,
+            strikethrough: false,
+            tabular_numbers: false,
             style: StyleRefinement::default(),
             overlay: None,
         }
     }
 
-    /// Astryx's `size` prop: the font size named `name` (`"sm"`,
-    /// `--font-size-sm`) over the role's and a theme's, keeping the line
-    /// height.
+    /// A font size from Astryx's scale over the role's and a theme's,
+    /// keeping the line height.
     #[must_use]
-    pub(crate) fn size(mut self, name: &'static str, size: f32) -> Self {
-        self.size = Some((name, size));
+    pub fn size(mut self, size: TextSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Align the lines start, center or end in the text's width.
+    #[must_use]
+    pub fn justify(mut self, justify: TextJustify) -> Self {
+        self.justify = justify;
+        self
+    }
+
+    /// Show at most this many lines, the last ending in an ellipsis when
+    /// the text is cut; 0 (the default) shows every line. One line keeps
+    /// the text on a single line.
+    #[must_use]
+    pub fn max_lines(mut self, lines: usize) -> Self {
+        self.max_lines = lines;
+        self
+    }
+
+    /// Draw a line through the text.
+    #[must_use]
+    pub fn strikethrough(mut self, strikethrough: bool) -> Self {
+        self.strikethrough = strikethrough;
+        self
+    }
+
+    /// Give every digit the same width (`tabular-nums`), so numbers line
+    /// up in columns.
+    #[must_use]
+    pub fn tabular_numbers(mut self, tabular: bool) -> Self {
+        self.tabular_numbers = tabular;
         self
     }
 
@@ -185,7 +273,7 @@ impl Text {
 
     /// Override the role's weight.
     #[must_use]
-    pub fn weight(mut self, weight: FontWeight) -> Self {
+    pub fn weight(mut self, weight: TextWeight) -> Self {
         self.weight = Some(weight);
         self
     }
@@ -215,8 +303,8 @@ impl RenderOnce for Text {
             ("type", self.role.astryx_name()),
             ("color", color.astryx_name()),
         ];
-        if let Some((name, _)) = self.size {
-            props.push(("size", name));
+        if let Some(size) = self.size {
+            props.push(("size", size.astryx_name()));
         }
         let themed = t.component(Component::Text, &props);
         // An explicit size outranks a theme's `text` rule for the type, as
@@ -224,7 +312,13 @@ impl RenderOnce for Text {
         let typed = self.role.style(t).map(|base| {
             let (font, type_style) = themed_type(&themed, theme, font, base);
             match self.size {
-                Some((_, size)) => (font, TypeStyle { size, ..type_style }),
+                Some(size) => (
+                    font,
+                    TypeStyle {
+                        size: size.of(t),
+                        ..type_style
+                    },
+                ),
                 None => (font, type_style),
             }
         });
@@ -240,9 +334,22 @@ impl RenderOnce for Text {
             .when_some(typed, |this, (font, type_style)| {
                 this.font_stack(&font).type_style(&type_style)
             })
-            .when_some(self.weight, |this, weight| this.font_weight(weight))
+            .when_some(self.weight, |this, weight| this.font_weight(weight.of(t)))
             .when_some(color, |this, color| this.text_color(color.hsla()))
-            .child(self.content)
+            .map(|this| match self.justify {
+                TextJustify::Start => this,
+                TextJustify::Center => this.text_center(),
+                TextJustify::End => this.text_right(),
+            })
+            .when(self.strikethrough, |this| this.line_through())
+            .when(self.tabular_numbers, |this| {
+                this.font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
+            })
+            .map(|this| match self.max_lines {
+                0 => this.child(self.content),
+                1 => this.overflow_hidden().child(truncated_line(self.content)),
+                lines => this.line_clamp(lines).text_ellipsis().child(self.content),
+            })
             .when_some(self.overlay, |this, overlay| this.relative().child(overlay))
             .map(|mut this| {
                 this.style().refine(&style);
@@ -313,10 +420,14 @@ mod tests {
         let text = Text::new("Hi")
             .role(TextRole::Code)
             .color(TextColor::Secondary)
-            .weight(FontWeight::BOLD);
+            .weight(TextWeight::Bold)
+            .size(TextSize::Lg)
+            .max_lines(2);
         assert_eq!(text.role, TextRole::Code);
         assert_eq!(text.color, Some(TextColor::Secondary));
-        assert_eq!(text.weight, Some(FontWeight::BOLD));
+        assert_eq!(text.weight, Some(TextWeight::Bold));
+        assert_eq!(text.size, Some(TextSize::Lg));
+        assert_eq!(text.max_lines, 2);
     }
 
     #[test]

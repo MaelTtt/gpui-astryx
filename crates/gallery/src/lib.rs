@@ -317,6 +317,24 @@ impl Render for Gallery {
             .child(Text::new("Disabled text").color(TextColor::Disabled))
             .child(
                 Text::new("let tokens = themes::DEFAULT.tokens(Mode::Dark);").role(TextRole::Code),
+            )
+            .child(
+                row()
+                    .child(
+                        Text::new("Was $40")
+                            .strikethrough(true)
+                            .color(TextColor::Secondary),
+                    )
+                    .child(Text::new("$32").weight(TextWeight::Bold).size(TextSize::Lg))
+                    .child(Text::new("1,111.11").tabular_numbers(true)),
+            )
+            .child(
+                Text::new(
+                    "Long descriptions can stop after two lines and end in an ellipsis, so a \
+                     list of cards keeps an even height however much each one says.",
+                )
+                .max_lines(2)
+                .w(px(280.)),
             );
 
         let badges = div()

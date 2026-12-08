@@ -521,6 +521,22 @@ export function extractCase(root) {
       const end = Math.min(...lines.map(r => r.right));
       if (Math.max(...lines.map(r => r.right)) > end + 0.01) limit = end;
     }
+    // `-webkit-line-clamp` ends the last line it shows with an ellipsis
+    // when lines follow it. A line cut short reports both the whole line
+    // and the part painted before the ellipsis; a line that ends on a whole
+    // word gets the ellipsis after its last glyph.
+    let clampLine = null;
+    if (limit === Infinity && cs.webkitLineClamp && cs.webkitLineClamp !== 'none' && owner) {
+      const bottom = owner.getBoundingClientRect().bottom;
+      const shown = lines.filter(r => r.bottom <= bottom + 0.5);
+      const last = shown.length ? Math.max(...shown.map(r => r.top)) : null;
+      if (last != null && lines.some(r => r.top > last + 0.01)) {
+        const same = shown.filter(r => Math.abs(r.top - last) < 0.01);
+        const end = Math.min(...same.map(r => r.right));
+        const cut = same.length > 1 && Math.max(...same.map(r => r.right)) > end + 0.01;
+        clampLine = {top: last, end: cut ? end : null};
+      }
+    }
     let i = 0;
     for (const ch of text) {
       const at = i;
@@ -530,9 +546,14 @@ export function extractCase(root) {
       range.setEnd(node, at + ch.length);
       const r = [...range.getClientRects()].find(r => r.width > 0 || r.height > 0);
       if (r && r.right > limit + 0.01) break;
+      if (r && clampLine && Math.abs(r.top - clampLine.top) < 0.01) {
+        if (clampLine.end != null && r.right > clampLine.end + 0.01) continue;
+        clampLine.after = r.right;
+      }
       pushGlyph(ch, r);
     }
     if (limit !== Infinity) pushGlyph('\u2026', {left: limit, top: lines[0].top}, true);
+    if (clampLine) pushGlyph('\u2026', {left: clampLine.end ?? clampLine.after, top: clampLine.top}, true);
     function pushGlyph(ch, r, ellipsis = false) {
       if (!r) return;
       const glyph = ellipsis ? ch : transformed(ch, cs.textTransform);

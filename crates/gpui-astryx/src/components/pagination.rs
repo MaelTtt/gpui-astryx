@@ -12,7 +12,7 @@ use gpui::{
 
 use super::{
     Button, ButtonVariant, ElementSize, EntryErrorBehavior, FieldStatusVariant, NumberInput,
-    Selector, Text, TextColor,
+    Selector, Text, TextColor, TextSize,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
 };
@@ -404,7 +404,7 @@ impl RenderOnce for Pagination {
                 .whitespace_nowrap()
                 .child(
                     Text::new(text)
-                        .size("sm", t.font.size.sm)
+                        .size(TextSize::Sm)
                         .color(TextColor::Secondary),
                 )
                 .into_any_element()

@@ -12,6 +12,18 @@
     {"name": "secondary", "props": {"color": "secondary"}, "children": "Secondary color"},
     {"name": "accent", "props": {"color": "accent"}, "children": "Accent color"},
     {"name": "disabled", "props": {"color": "disabled"}, "children": "Disabled color"},
-    {"name": "placeholder", "props": {"color": "placeholder"}, "children": "Placeholder color"}
+    {"name": "placeholder", "props": {"color": "placeholder"}, "children": "Placeholder color"},
+    {"name": "size-sm", "props": {"size": "sm"}, "children": "Small body text"},
+    {"name": "size-2xl-label", "props": {"type": "label", "size": "2xl"}, "children": "Large label"},
+    {"name": "size-xsm-supporting", "props": {"type": "supporting", "size": "xsm"}, "children": "Tiny supporting"},
+    {"name": "weight-bold", "props": {"weight": "bold"}, "children": "Bold body"},
+    {"name": "weight-semibold-supporting", "props": {"type": "supporting", "weight": "semibold"}, "children": "Semibold supporting"},
+    {"name": "weight-normal-label", "props": {"type": "label", "weight": "normal"}, "children": "Normal label"},
+    {"name": "justify-center", "props": {"display": "block", "justify": "center", "style": {"width": 240}}, "children": "Centered"},
+    {"name": "justify-end", "props": {"display": "block", "justify": "end", "style": {"width": 240}}, "children": "At the end"},
+    {"name": "strikethrough", "props": {"hasStrikethrough": true}, "children": "Was $40"},
+    {"name": "tabular-numbers", "props": {"hasTabularNumbers": true}, "children": "1,111.11 / 8,808.10"},
+    {"name": "max-lines-1", "props": {"maxLines": 1, "style": {"width": 120}}, "children": "Quarterly revenue report"},
+    {"name": "max-lines-2", "props": {"maxLines": 2, "style": {"width": 160}}, "children": "One two three four five six seven eight nine ten eleven twelve"}
   ]
 }
