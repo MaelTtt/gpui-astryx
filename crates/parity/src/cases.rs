@@ -2474,6 +2474,8 @@ struct DialogHeaderProps {
     /// shows.
     on_open_change: Option<bool>,
     has_divider: Option<bool>,
+    start_content: Option<ElementProp>,
+    end_content: Option<ElementProp>,
 }
 
 fn dialog_header(
@@ -2486,8 +2488,15 @@ fn dialog_header(
 
 fn typed_dialog_header(props: &Map<String, Value>, id: ElementId) -> Result<DialogHeader, String> {
     let p: DialogHeaderProps = parse(props)?;
+    let start = p
+        .start_content
+        .map(|el| el.build(&id, "start"))
+        .transpose()?;
+    let end = p.end_content.map(|el| el.build(&id, "end")).transpose()?;
     Ok(DialogHeader::new(id, p.title)
         .when_some(p.subtitle, DialogHeader::subtitle)
+        .when_some(start, DialogHeader::start_content)
+        .when_some(end, DialogHeader::end_content)
         .when(p.on_open_change == Some(true), |header| {
             header.on_open_change(|_, _, _| {})
         })

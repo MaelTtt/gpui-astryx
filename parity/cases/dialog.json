@@ -35,6 +35,27 @@
       ]
     },
     {
+      "name": "header-start-end",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Settings", "onOpenChange": true,
+          "startContent": {"component": "IconButton", "props": {"label": "Back", "icon": "+", "variant": "ghost", "size": "sm"}},
+          "endContent": {"component": "Button", "props": {"label": "Reset", "variant": "secondary", "size": "sm"}}}},
+        {"component": "Text", "children": "Notifications are on."}
+      ]
+    },
+    {
+      "name": "header-end-subtitle",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true},
+      "children": [
+        {"component": "DialogHeader", "props": {"title": "Invite people", "subtitle": "They get an email with a link.",
+          "endContent": {"component": "StatusDot", "props": {"variant": "success", "label": "Online"}}}},
+        {"component": "Text", "children": "Add a name or an email."}
+      ]
+    },
+    {
       "name": "wide",
       "overlay": true,
       "props": {"isOpen": true, "onOpenChange": true, "width": 560},
