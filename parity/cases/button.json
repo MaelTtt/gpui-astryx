@@ -30,6 +30,10 @@
     {"name": "loading-hover", "props": {"label": "Save", "isLoading": true}, "state": "hover"},
     {"name": "loading-focus", "props": {"label": "Save", "variant": "primary", "isLoading": true}, "state": "focus"},
     {"name": "loading-disabled", "props": {"label": "Save", "variant": "primary", "isLoading": true, "isDisabled": true}},
-    {"name": "interruptible-hover", "props": {"label": "Toggle", "variant": "primary", "isInterruptible": true}, "state": "hover"}
+    {"name": "interruptible-hover", "props": {"label": "Toggle", "variant": "primary", "isInterruptible": true}, "state": "hover"},
+    {"name": "width", "props": {"label": "Save", "variant": "primary", "width": 200}},
+    {"name": "width-icon-secondary", "props": {"label": "Add", "icon": "+", "variant": "secondary", "size": "lg", "width": 240}},
+    {"name": "width-loading", "props": {"label": "Save", "variant": "primary", "isLoading": true, "width": 200}},
+    {"name": "width-narrow", "props": {"label": "Save changes now", "width": 80}}
   ]
 }

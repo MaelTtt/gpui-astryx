@@ -9,7 +9,7 @@ use gpui::{
 
 use super::{
     ElementSize, Elevation, Spinner, SpinnerShade, SpinnerSize, ThemedBox, Tooltip, drop_shadows,
-    focus::ControlFocus, padding_box, themed_padding_inline,
+    focus::ControlFocus, padding_box, themed_padding_inline, truncate::truncated_line,
 };
 use crate::{
     AstryxStyled as _,
@@ -506,10 +506,16 @@ impl RenderOnce for Button {
             })
             .when(!self.icon_only, |this| {
                 let shown = self.shown_label.unwrap_or(self.label);
+                // One line that ends in an ellipsis when the button is
+                // narrower than its label (Astryx's `labelText`).
+                let label = div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .child(truncated_line(shown));
                 if hides_content {
-                    this.child(div().text_color(gpui::transparent_black()).child(shown))
+                    this.child(label.text_color(gpui::transparent_black()))
                 } else {
-                    this.child(shown)
+                    this.child(label)
                 }
             })
             .when(draw_children, |this| {

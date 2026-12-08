@@ -320,6 +320,7 @@ struct ButtonProps {
     is_icon_only: bool,
     tooltip: Option<String>,
     href: Option<String>,
+    width: Option<f32>,
 }
 
 fn button(
@@ -344,7 +345,8 @@ fn typed_button(props: &Map<String, Value>, id: ElementId) -> Result<Button, Str
         .icon_only(p.is_icon_only)
         .when_some(p.icon, Button::icon)
         .when_some(p.tooltip, Button::tooltip)
-        .when_some(p.href, Button::href))
+        .when_some(p.href, Button::href)
+        .when_some(p.width, |b, width| b.w(px(width))))
 }
 
 #[derive(Deserialize)]
@@ -365,6 +367,7 @@ struct IconButtonProps {
     is_interruptible: bool,
     tooltip: Option<String>,
     href: Option<String>,
+    width: Option<f32>,
 }
 
 fn icon_button(
@@ -382,6 +385,7 @@ fn icon_button(
         .interruptible(p.is_interruptible)
         .when_some(p.tooltip, IconButton::tooltip)
         .when_some(p.href, IconButton::href)
+        .when_some(p.width, |b, width| b.w(px(width)))
         .into_any_element())
 }
 
@@ -4643,7 +4647,8 @@ mod tests {
                 "icon",
                 "isIconOnly",
                 "tooltip",
-                "href"
+                "href",
+                "width"
             ]
         );
     }
