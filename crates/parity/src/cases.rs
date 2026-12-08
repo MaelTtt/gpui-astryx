@@ -2371,6 +2371,7 @@ struct PopoverProps {
     width: Option<f32>,
     has_close_button: Option<bool>,
     close_button_label: Option<String>,
+    padding: Option<f32>,
 }
 
 fn popover(
@@ -2403,6 +2404,7 @@ fn popover(
         .when_some(p.width, |popover, width| popover.width(px(width)))
         .when_some(p.has_close_button, Popover::has_close_button)
         .when_some(p.close_button_label, Popover::close_button_label)
+        .when_some(space_step("padding", p.padding)?, Popover::padding)
         .into_any_element())
 }
 

@@ -13,6 +13,18 @@
       "children": {"component": "Button", "props": {"label": "Open"}}
     },
     {
+      "name": "padding-0",
+      "overlay": true,
+      "props": {"isOpen": true, "padding": 0, "content": {"component": "Text", "children": "Popover content"}},
+      "children": {"component": "Button", "props": {"label": "Open"}}
+    },
+    {
+      "name": "padding-6",
+      "overlay": true,
+      "props": {"isOpen": true, "padding": 6, "content": {"component": "Text", "children": "Popover content"}},
+      "children": {"component": "Button", "props": {"label": "Open"}}
+    },
+    {
       "name": "match-trigger",
       "overlay": true,
       "props": {"isOpen": true, "content": {"component": "Text", "children": "Short"}},
