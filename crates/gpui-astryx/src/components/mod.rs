@@ -9,6 +9,7 @@ mod blockquote;
 mod button;
 mod card;
 mod checkbox;
+mod code;
 mod collapsible;
 mod dialog;
 mod divider;
@@ -63,6 +64,7 @@ pub use blockquote::Blockquote;
 pub use button::{Button, ButtonVariant, IconButton};
 pub use card::{Card, CardVariant};
 pub use checkbox::Checkbox;
+pub use code::{Code, CodeColor, CodeSize};
 pub use collapsible::{
     Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
     CollapsibleGroupType,

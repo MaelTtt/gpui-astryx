@@ -15,32 +15,33 @@ use gpui_astryx::{
     AnyElement, App, AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow,
     AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis, Badge, BadgeVariant,
     Banner, BannerContainer, BannerStatus, Blockquote, Button, ButtonVariant, Card, CardVariant,
-    Checkbox, Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
-    CollapsibleGroupType, ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition,
-    DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
-    DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
-    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
-    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
-    EnterKeyHint, EntryErrorBehavior, FieldStatusVariant, HStack, Heading, HeadingType, IconButton,
-    InfoTip, InfoTipSize, InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout,
-    LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity,
-    ListEdge, ListItem, ListStyle, NumberInput, Pagination, PaginationSize, PaginationVariant,
-    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
-    ResizableState, ResizeHandle, ResizeHandlePosition, Section, SectionDivider, SectionVariant,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
-    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
-    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
-    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
-    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
-    TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
-    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
-    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
-    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
-    TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    Checkbox, Code, CodeColor, CodeSize, Collapsible, CollapsibleChevronPosition,
+    CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType, ColumnWidth, ControlSize, Dialog,
+    DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant,
+    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
+    ElementId, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior, FieldStatusVariant,
+    HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize, InputStatus, InputStatusType,
+    IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight,
+    LayoutPanel, Link, List, ListDensity, ListEdge, ListItem, ListStyle, NumberInput, Pagination,
+    PaginationSize, PaginationVariant, ParentElement as _, PillPlacement, Popover,
+    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
+    RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
+    Section, SectionDivider, SectionVariant, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
+    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
+    SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
+    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, Styled as _,
+    Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListLayout, TabListOverflow,
+    TabMenu, TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
+    TableDensity, TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter,
+    TableHeader, TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
+    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
+    TextJustify, TextRole, TextSize, TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack,
+    ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -68,6 +69,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<BadgeProps>("Badge", false, badge),
     mapping::<KbdProps>("Kbd", false, kbd),
     mapping::<BlockquoteProps>("Blockquote", true, blockquote),
+    mapping::<CodeProps>("Code", true, code),
     mapping::<AvatarProps>("Avatar", false, avatar),
     mapping::<AvatarGroupProps>("AvatarGroup", true, avatar_group),
     mapping::<AvatarGroupOverflowProps>("AvatarGroupOverflow", true, avatar_group_overflow),
@@ -606,6 +608,28 @@ fn typed_avatar_group_overflow(
     Ok(AvatarGroupOverflow::new(id, p.count)
         .when_some(content, AvatarGroupOverflow::content)
         .when(p.on_click, |overflow| overflow.on_click(|_, _, _| {})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CodeProps {
+    #[serde(default)]
+    color: Astryx<CodeColor>,
+    size: Option<Astryx<CodeSize>>,
+}
+
+fn code(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    _: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CodeProps = parse(props)?;
+    let code = Code::new(children.text()?).color(p.color.0);
+    Ok(match p.size {
+        Some(size) => code.size(size.0),
+        None => code,
+    }
+    .into_any_element())
 }
 
 /// A `ReactNode` prop: text, or one element.
@@ -4743,9 +4767,9 @@ mod tests {
 
     use gpui_astryx::{
         AstryxValue, AutoCapitalize, AvatarShape, AvatarSize, AvatarStatusDotVariant, Axis,
-        BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant,
-        CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType, ControlSize,
-        DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
+        BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant, CodeColor,
+        CodeSize, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType,
+        ControlSize, DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
         DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
         EntryErrorBehavior, FieldStatusVariant, HeadingType, InfoTipSize, InputStatusType,
         ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, PaginationSize,
@@ -4994,6 +5018,8 @@ mod tests {
             ("TabList", "overflow", names::<TabListOverflow>()),
             ("List", "density", names::<ListDensity>()),
             ("List", "edge", names::<ListEdge>()),
+            ("Code", "color", names::<CodeColor>()),
+            ("Code", "size", names::<CodeSize>()),
             (
                 "DialogHeader",
                 "endContentEdgeCompensation",

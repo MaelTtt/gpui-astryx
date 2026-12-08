@@ -407,6 +407,11 @@ impl Render for Gallery {
                     .cite("Antoine de Saint-Exupéry"),
             );
 
+        let codes = row()
+            .child(Code::new("cargo run"))
+            .child(Code::new("--theme matcha").color(CodeColor::Secondary))
+            .child(Code::new("fn main()").size(CodeSize::Inherit));
+
         let avatars = div()
             .flex()
             .flex_col()
@@ -2717,6 +2722,11 @@ impl Render for Gallery {
                                         "Blockquote",
                                         "Quotations beside a rule, with an attribution.",
                                         quotes,
+                                    ))
+                                    .child(section(
+                                        "Code",
+                                        "Code in running text: primary, secondary, inherited size.",
+                                        codes,
                                     ))
                                     .child(section(
                                         "Avatar",

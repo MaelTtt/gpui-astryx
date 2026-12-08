@@ -1,0 +1,9 @@
+{
+  "component": "Code",
+  "cases": [
+    {"name": "default", "children": "cargo run"},
+    {"name": "secondary", "props": {"color": "secondary"}, "children": "--theme matcha"},
+    {"name": "inherit-color", "props": {"color": "inherit"}, "children": "npm install"},
+    {"name": "inherit-size", "props": {"size": "inherit"}, "children": "fn main()"}
+  ]
+}
