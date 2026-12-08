@@ -12,10 +12,10 @@ use serde::{
 use serde_json::{Map, Value};
 
 use gpui_astryx::{
-    AnyElement, App, AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow,
-    AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis, Badge, BadgeVariant,
-    Banner, BannerContainer, BannerStatus, Blockquote, Button, ButtonVariant, Card, CardVariant,
-    Center, CenterAxis, Checkbox, Code, CodeColor, CodeSize, Collapsible,
+    AnyElement, App, AspectRatio, AspectRatioFit, AstryxValue, AutoCapitalize, Avatar, AvatarGroup,
+    AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis,
+    Badge, BadgeVariant, Banner, BannerContainer, BannerStatus, Blockquote, Button, ButtonVariant,
+    Card, CardVariant, Center, CenterAxis, Checkbox, Code, CodeColor, CodeSize, Collapsible,
     CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
     ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant,
     Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
@@ -71,6 +71,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<KbdProps>("Kbd", false, kbd),
     mapping::<BlockquoteProps>("Blockquote", true, blockquote),
     mapping::<CodeProps>("Code", true, code),
+    mapping::<AspectRatioProps>("AspectRatio", true, aspect_ratio),
     mapping::<CenterProps>("Center", true, center),
     mapping::<EmptyStateProps>("EmptyState", false, empty_state),
     mapping::<AvatarProps>("Avatar", false, avatar),
@@ -721,6 +722,27 @@ fn center(
         .when_some(min_height, |c, h| c.min_h(h))
         .children(children.elements(&id)?)
         .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct AspectRatioProps {
+    ratio: f32,
+    fit: Option<Astryx<AspectRatioFit>>,
+}
+
+fn aspect_ratio(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: AspectRatioProps = parse(props)?;
+    let ratio = AspectRatio::new(p.ratio).children(children.elements(&id)?);
+    Ok(match p.fit {
+        Some(fit) => ratio.fit(fit.0),
+        None => ratio,
+    }
+    .into_any_element())
 }
 
 /// A `ReactNode` prop: text, or one element.
@@ -4857,21 +4879,21 @@ mod tests {
     use std::collections::BTreeSet;
 
     use gpui_astryx::{
-        AstryxValue, AutoCapitalize, AvatarShape, AvatarSize, AvatarStatusDotVariant, Axis,
-        BadgeVariant, BannerContainer, BannerStatus, ButtonVariant, CardVariant, CenterAxis,
-        CodeColor, CodeSize, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType,
-        ControlSize, DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
-        DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
-        EntryErrorBehavior, FieldStatusVariant, HeadingType, InfoTipSize, InputStatusType,
-        ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, PaginationSize,
-        PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
-        SectionVariant, SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout,
-        SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade,
-        SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition,
-        SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity, TableDividers,
-        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
-        TableTextOverflow, TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize,
-        TextWeight, TooltipFocusTrigger,
+        AspectRatioFit, AstryxValue, AutoCapitalize, AvatarShape, AvatarSize,
+        AvatarStatusDotVariant, Axis, BadgeVariant, BannerContainer, BannerStatus, ButtonVariant,
+        CardVariant, CenterAxis, CodeColor, CodeSize, CollapsibleChevronPosition,
+        CollapsibleDensity, CollapsibleGroupType, ControlSize, DialogPurpose, DialogVariant,
+        DividerVariant, DropdownMenuItemVariant, DropdownMenuSubMenuPresentation, EdgeCompensation,
+        ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior, FieldStatusVariant, HeadingType,
+        InfoTipSize, InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle,
+        PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement,
+        ProgressBarVariant, SectionVariant, SegmentedControlLayout, SelectorIndicatorPosition,
+        SelectorOptionLayout, SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep,
+        SpinnerShade, SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant,
+        SwitchLabelPosition, SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity,
+        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
+        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
+        TextRole, TextSize, TextWeight, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -5111,6 +5133,7 @@ mod tests {
             ("List", "edge", names::<ListEdge>()),
             ("Code", "color", names::<CodeColor>()),
             ("Center", "axis", names::<CenterAxis>()),
+            ("AspectRatio", "fit", names::<AspectRatioFit>()),
             ("Code", "size", names::<CodeSize>()),
             (
                 "DialogHeader",

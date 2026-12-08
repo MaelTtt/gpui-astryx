@@ -1,0 +1,17 @@
+{
+  "component": "AspectRatio",
+  "cases": [
+    {"name": "wide", "width": 240,
+     "props": {"ratio": 1.7777778},
+     "children": {"component": "Skeleton", "props": {"width": 48, "height": 32}}},
+    {"name": "square-center", "width": 160,
+     "props": {"ratio": 1, "fit": "center"},
+     "children": {"component": "Skeleton", "props": {"width": 48, "height": 32}}},
+    {"name": "cover", "width": 240,
+     "props": {"ratio": 2, "fit": "cover"},
+     "children": {"component": "Skeleton", "props": {"width": "100%", "height": "100%"}}},
+    {"name": "contain-clip", "width": 200,
+     "props": {"ratio": 4, "fit": "contain"},
+     "children": {"component": "Skeleton", "props": {"width": "100%", "height": 120}}}
+  ]
+}

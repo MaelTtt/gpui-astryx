@@ -430,6 +430,25 @@ impl Render for Gallery {
                     .child(Badge::new("Vertical")),
             );
 
+        let ratios = row()
+            .items_start()
+            .child(
+                div().w(px(200.0)).child(
+                    AspectRatio::new(16.0 / 9.0)
+                        .fit(AspectRatioFit::Center)
+                        .bg(cx.tokens().color.background_muted.hsla())
+                        .child(Badge::new("16:9")),
+                ),
+            )
+            .child(
+                div().w(px(112.0)).child(
+                    AspectRatio::new(1.0)
+                        .fit(AspectRatioFit::Center)
+                        .bg(cx.tokens().color.background_muted.hsla())
+                        .child(Badge::new("1:1")),
+                ),
+            );
+
         let empty_states = div()
             .flex()
             .flex_col()
@@ -2777,6 +2796,11 @@ impl Render for Gallery {
                                         "Center",
                                         "Content centered on both axes or one, with spacing-step padding.",
                                         centers,
+                                    ))
+                                    .child(section(
+                                        "AspectRatio",
+                                        "Boxes as wide as their container and as tall as a ratio.",
+                                        ratios,
                                     ))
                                     .child(section(
                                         "Avatar",

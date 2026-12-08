@@ -1,6 +1,7 @@
 //! Astryx components. Each follows its Astryx web counterpart's variants,
 //! sizes and token usage; behavior comes from GPUI Kit's `gpui-base`.
 
+mod aspect_ratio;
 mod avatar;
 mod avatar_group;
 mod badge;
@@ -58,6 +59,7 @@ mod toolbar;
 mod tooltip;
 mod truncate;
 
+pub use aspect_ratio::{AspectRatio, AspectRatioFit};
 pub use avatar::{Avatar, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant};
 pub use avatar_group::{AvatarGroup, AvatarGroupOverflow};
 pub use badge::{Badge, BadgeVariant};
