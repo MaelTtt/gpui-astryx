@@ -41,8 +41,8 @@ use gpui_astryx::{
     TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
     TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow,
     TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify,
-    TextRole, TextSize, TextWeight, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement,
-    Window, div,
+    TextRole, TextSize, TextWeight, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType,
+    Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -68,6 +68,8 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<ButtonProps>("Button", false, button),
     mapping::<IconButtonProps>("IconButton", false, icon_button),
     mapping::<ButtonGroupProps>("ButtonGroup", true, button_group),
+    mapping::<ToggleButtonProps>("ToggleButton", false, toggle_button),
+    mapping::<ToggleButtonGroupProps>("ToggleButtonGroup", true, toggle_button_group),
     mapping::<BadgeProps>("Badge", false, badge),
     mapping::<KbdProps>("Kbd", false, kbd),
     mapping::<BlockquoteProps>("Blockquote", true, blockquote),
@@ -362,6 +364,73 @@ fn button_group(
         .when_some(p.orientation, |g, o| g.orientation(o.0))
         .when_some(p.size, |g, s| g.size(s.0))
         .elevation(p.elevation.0)
+        .disabled(p.is_disabled)
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ToggleButtonProps {
+    label: String,
+    #[serde(default)]
+    is_pressed: bool,
+    size: Option<Astryx<ElementSize>>,
+    #[serde(default)]
+    elevation: Astryx<Elevation>,
+    #[serde(default)]
+    is_disabled: bool,
+    icon: Option<String>,
+    #[serde(default)]
+    is_icon_only: bool,
+    pressed_icon: Option<String>,
+    tooltip: Option<String>,
+    value: Option<String>,
+}
+
+fn toggle_button(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ToggleButtonProps = parse(props)?;
+    Ok(ToggleButton::new(id, p.label)
+        .pressed(p.is_pressed)
+        .when_some(p.size, |b, s| b.size(s.0))
+        .elevation(p.elevation.0)
+        .disabled(p.is_disabled)
+        .icon_only(p.is_icon_only)
+        .when_some(p.icon, ToggleButton::icon)
+        .when_some(p.pressed_icon, ToggleButton::pressed_icon)
+        .when_some(p.tooltip, ToggleButton::tooltip)
+        .when_some(p.value, ToggleButton::value)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ToggleButtonGroupProps {
+    label: String,
+    #[serde(rename = "type", default)]
+    kind: Astryx<ToggleButtonGroupType>,
+    value: Option<OneOrMany>,
+    orientation: Option<Astryx<Axis>>,
+    size: Option<Astryx<ElementSize>>,
+    #[serde(default)]
+    is_disabled: bool,
+}
+
+fn toggle_button_group(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ToggleButtonGroupProps = parse(props)?;
+    Ok(ToggleButtonGroup::new(id.clone(), p.label)
+        .kind(p.kind.0)
+        .when_some(p.value, |g, v| g.value(v.values()))
+        .when_some(p.orientation, |g, o| g.orientation(o.0))
+        .when_some(p.size, |g, s| g.size(s.0))
         .disabled(p.is_disabled)
         .children(children.elements(&id)?)
         .into_any_element())
@@ -4921,7 +4990,7 @@ mod tests {
         SwitchLabelPosition, SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity,
         TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
         TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
-        TextRole, TextSize, TextWeight, TooltipFocusTrigger,
+        TextRole, TextSize, TextWeight, ToggleButtonGroupType, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -5085,6 +5154,15 @@ mod tests {
             ("IconButton", "variant", names::<ButtonVariant>()),
             ("IconButton", "size", names::<ElementSize>()),
             ("IconButton", "elevation", names::<Elevation>()),
+            ("ToggleButton", "size", names::<ElementSize>()),
+            ("ToggleButton", "elevation", names::<Elevation>()),
+            (
+                "ToggleButtonGroup",
+                "type",
+                names::<ToggleButtonGroupType>(),
+            ),
+            ("ToggleButtonGroup", "size", names::<ElementSize>()),
+            ("ToggleButtonGroup", "orientation", names::<Axis>()),
             ("Badge", "variant", names::<BadgeVariant>()),
             ("Avatar", "size", names::<AvatarSize>()),
             ("Avatar", "shape", names::<AvatarShape>()),

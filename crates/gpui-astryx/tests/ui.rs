@@ -6,6 +6,7 @@ extern crate gpui_kit as gpui;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
+    time::Duration,
 };
 
 use gpui_astryx::{
@@ -30,7 +31,8 @@ use gpui_astryx::{
     TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
     TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
     TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
-    TextInput, TextRole, Theme, Toolbar, Tooltip, VStack, VisualTestContext, Window,
+    TextInput, TextRole, Theme, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Toolbar,
+    Tooltip, VStack, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -599,6 +601,135 @@ fn a_disabled_button_group_disables_its_buttons(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui::test]
+fn a_toggle_button_reports_its_next_state(cx: &mut TestAppContext) {
+    let pressed = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let pressed = pressed.clone();
+        move || {
+            let setter = pressed.clone();
+            ToggleButton::new("bold", "Bold")
+                .pressed(pressed.get())
+                .on_change(move |next, _, _| setter.set(*next))
+                .into_any_element()
+        }
+    });
+    click(cx, 10.0, 16.0);
+    assert!(pressed.get(), "a click presses it");
+    click(cx, 10.0, 16.0);
+    assert!(!pressed.get(), "a second click releases it");
+    press(cx, "tab");
+    press(cx, "space");
+    assert!(pressed.get(), "Space toggles it too");
+}
+
+#[gpui::test]
+fn a_toggle_button_shows_its_next_state_while_its_action_runs(cx: &mut TestAppContext) {
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let actions = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, {
+        let (reported, actions) = (reported.clone(), actions.clone());
+        move || {
+            let (reported, actions) = (reported.clone(), actions.clone());
+            // The owner never commits the state, so only the optimistic
+            // state can change what the next click asks for.
+            ToggleButton::new("favorite", "Favorite")
+                .on_change(move |next, _, _| reported.borrow_mut().push(*next))
+                .pressed_change_action(move |next, _, cx| {
+                    actions.borrow_mut().push(next);
+                    cx.background_executor().timer(Duration::from_secs(1))
+                })
+                .into_any_element()
+        }
+    });
+    click(cx, 10.0, 16.0);
+    click(cx, 10.0, 16.0);
+    assert_eq!(
+        *reported.borrow(),
+        [true, false],
+        "a click while the action runs reverses the shown state"
+    );
+    assert_eq!(*actions.borrow(), [true, false]);
+    cx.executor().advance_clock(Duration::from_secs(2));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    click(cx, 10.0, 16.0);
+    assert_eq!(
+        reported.borrow().last(),
+        Some(&true),
+        "once the actions settle it shows the owner's state again"
+    );
+}
+
+#[gpui::test]
+fn a_toggle_button_group_selects_one_or_several(cx: &mut TestAppContext) {
+    let multiple = Rc::new(Cell::new(false));
+    let value: Rc<RefCell<Vec<SharedString>>> = Rc::new(RefCell::new(Vec::new()));
+    let disabled = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let (multiple, value, disabled) = (multiple.clone(), value.clone(), disabled.clone());
+        move || {
+            let toggle = |name: &'static str| {
+                ToggleButton::new(name, name)
+                    .icon(name)
+                    .icon_only(true)
+                    .value(name)
+            };
+            let setter = value.clone();
+            ToggleButtonGroup::new("format", "Formatting")
+                .kind(if multiple.get() {
+                    ToggleButtonGroupType::Multiple
+                } else {
+                    ToggleButtonGroupType::Single
+                })
+                .value(value.borrow().clone())
+                .on_change(move |next, _, _| *setter.borrow_mut() = next.to_vec())
+                .disabled(disabled.get())
+                .child(toggle("a"))
+                .child(toggle("b"))
+                .into_any_element()
+        }
+    });
+    // Icon-only toggles 32px square, 4px apart.
+    let (a, b) = (16.0, 52.0);
+    let values = |value: &Rc<RefCell<Vec<SharedString>>>| {
+        value
+            .borrow()
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+    };
+    click(cx, a, 16.0);
+    assert_eq!(values(&value), ["a"]);
+    click(cx, b, 16.0);
+    assert_eq!(
+        values(&value),
+        ["b"],
+        "a single group presses one at a time"
+    );
+    click(cx, b, 16.0);
+    assert!(
+        values(&value).is_empty(),
+        "pressing the pressed one releases it"
+    );
+
+    multiple.set(true);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    click(cx, a, 16.0);
+    click(cx, b, 16.0);
+    assert_eq!(
+        values(&value),
+        ["a", "b"],
+        "a multiple group presses several"
+    );
+    click(cx, a, 16.0);
+    assert_eq!(values(&value), ["b"]);
+
+    disabled.set(true);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    click(cx, a, 16.0);
+    assert_eq!(values(&value), ["b"], "a disabled group takes no press");
+}
 #[gpui::test]
 fn the_selection_toolbar_clears_and_hides_without_a_selection(cx: &mut TestAppContext) {
     let selected = Rc::new(Cell::new(3usize));

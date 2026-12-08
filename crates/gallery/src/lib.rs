@@ -59,6 +59,9 @@ pub struct Gallery {
     table_density: TableDensity,
     table_sort: Vec<TableSortEntry>,
     table_selected: Vec<SharedString>,
+    pinned: bool,
+    view_mode: Vec<SharedString>,
+    formatting: Vec<SharedString>,
     table_expanded: Vec<SharedString>,
     table_columns: Vec<SharedString>,
     table_collapsed: Vec<SharedString>,
@@ -130,6 +133,9 @@ impl Gallery {
             table_density: TableDensity::Balanced,
             table_sort: vec![TableSortEntry::ascending("name")],
             table_selected: vec!["ada".into()],
+            pinned: true,
+            view_mode: vec!["grid".into()],
+            formatting: vec!["bold".into()],
             table_expanded: vec!["ada".into()],
             table_columns: vec!["name".into(), "role".into(), "score".into()],
             table_collapsed: vec!["Research".into()],
@@ -333,6 +339,62 @@ impl Render for Gallery {
                     .disabled(true)
                     .child(Button::new("left", "Left"))
                     .child(Button::new("right", "Right")),
+            );
+
+        let toggle_buttons = row()
+            .items_start()
+            .child(
+                ToggleButton::new("pin", "Pin")
+                    .icon("☆")
+                    .pressed_icon("★")
+                    .pressed(self.pinned)
+                    .on_change(cx.listener(|this, pressed: &bool, _, cx| {
+                        this.pinned = *pressed;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                ToggleButtonGroup::new("view-mode", "View mode")
+                    .value(self.view_mode.clone())
+                    .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
+                        this.view_mode = value.to_vec();
+                        cx.notify();
+                    }))
+                    .child(ToggleButton::new("view-list", "List").value("list"))
+                    .child(ToggleButton::new("view-grid", "Grid").value("grid"))
+                    .child(ToggleButton::new("view-board", "Board").value("board")),
+            )
+            .child(
+                ToggleButtonGroup::new("formatting", "Formatting")
+                    .kind(ToggleButtonGroupType::Multiple)
+                    .size(ElementSize::Sm)
+                    .value(self.formatting.clone())
+                    .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
+                        this.formatting = value.to_vec();
+                        cx.notify();
+                    }))
+                    .children(
+                        [
+                            ("bold", "Bold", "B"),
+                            ("italic", "Italic", "I"),
+                            ("underline", "Underline", "U"),
+                        ]
+                        .map(|(value, label, icon)| {
+                            ToggleButton::new(value, label)
+                                .icon(icon)
+                                .icon_only(true)
+                                .tooltip(label)
+                                .value(value)
+                        }),
+                    ),
+            )
+            .child(
+                ToggleButtonGroup::new("align-text", "Alignment")
+                    .orientation(Axis::Vertical)
+                    .disabled(true)
+                    .value(["left"])
+                    .child(ToggleButton::new("align-left", "Left").value("left"))
+                    .child(ToggleButton::new("align-center", "Center").value("center")),
             );
 
         let typography = div()
@@ -2798,6 +2860,11 @@ impl Render for Gallery {
                                         "ButtonGroup",
                                         "Related actions joined into one control; arrow keys move between them.",
                                         button_groups,
+                                    ))
+                                    .child(section(
+                                        "ToggleButton",
+                                        "Buttons that stay pressed, alone or as a single or multiple choice.",
+                                        toggle_buttons,
                                     ))
                                     .child(section(
                                         "Badge",

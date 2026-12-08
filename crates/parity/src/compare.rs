@@ -619,15 +619,16 @@ impl TextRuns {
     fn before(&self, x: f32, top: f32, bottom: f32, own: Option<u32>) -> f32 {
         // Ink can overhang its element's advance a little.
         const OVERHANG: f32 = 1.0;
-        self.runs
-            .iter()
-            .filter(|(id, r, _)| {
-                Some(*id) != own
-                    && r[0] + r[2] <= x + OVERHANG
-                    && Self::overlaps_rows(*r, top, bottom)
-            })
-            .map(|(_, _, extra)| extra)
-            .sum()
+        side_by_side(
+            self.runs
+                .iter()
+                .filter(|(id, r, _)| {
+                    Some(*id) != own
+                        && r[0] + r[2] <= x + OVERHANG
+                        && Self::overlaps_rows(*r, top, bottom)
+                })
+                .map(|(_, r, extra)| (*r, *extra)),
+        )
     }
 
     /// How much the text elements side by side within `rect` can widen it:
@@ -644,11 +645,12 @@ impl TextRuns {
         inside
             .iter()
             .map(|(r, _)| {
-                inside
-                    .iter()
-                    .filter(|(o, _)| Self::overlaps_rows(*o, r[1], r[1] + r[3]))
-                    .map(|(_, extra)| extra)
-                    .sum::<f32>()
+                side_by_side(
+                    inside
+                        .iter()
+                        .copied()
+                        .filter(|(o, _)| Self::overlaps_rows(*o, r[1], r[1] + r[3])),
+                )
             })
             .fold(0.0, f32::max)
     }
@@ -1726,6 +1728,30 @@ fn text_masks(w: &CasePaint, g: &CasePaint, faces: &Faces) -> Vec<TextMask> {
     masks
 }
 
+/// How far text elements widen what they sit in, from each one's rect and
+/// rounding: those side by side add up, while those over the same span (a
+/// hidden copy that reserves a label's width under it) widen it by the
+/// most any of them does.
+fn side_by_side(runs: impl Iterator<Item = ([f32; 4], f32)>) -> f32 {
+    let mut runs: Vec<_> = runs.collect();
+    runs.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+    let mut total = 0.0;
+    let mut span: Option<(f32, f32)> = None;
+    for ([x, _, w, _], extra) in runs {
+        match &mut span {
+            Some((right, most)) if x < *right => {
+                *right = right.max(x + w);
+                *most = most.max(extra);
+            }
+            _ => {
+                total += span.map_or(0.0, |(_, most)| most);
+                span = Some((x + w, extra));
+            }
+        }
+    }
+    total + span.map_or(0.0, |(_, most)| most)
+}
+
 fn union(a: [f32; 4], b: [f32; 4]) -> [f32; 4] {
     let (left, top) = (a[0].min(b[0]), a[1].min(b[1]));
     let (right, bottom) = (
@@ -1770,7 +1796,18 @@ fn ink_bounds(img: &RgbaImage, areas: &[[f32; 4]]) -> ShotInk {
         bounds: None,
         strongest: 0,
     };
-    let Some((background, _)) = counts.into_iter().max_by_key(|&(_, n)| n) else {
+    // Chrome dithers a gradient, so a background painted with one (Astryx's
+    // hover and pressed overlays) spreads over colors a channel step apart.
+    // Counted one by one, each can lose to the text's own color in a tight
+    // glyph area; counted together they are the background.
+    let near = |a: &[u8; 4], b: &[u8; 4]| a.iter().zip(b).all(|(p, q)| p.abs_diff(*q) <= 1);
+    let Some(&background) = counts.keys().max_by_key(|&color| {
+        counts
+            .iter()
+            .filter(|(other, _)| near(color, other))
+            .map(|(_, n)| n)
+            .sum::<u32>()
+    }) else {
         return ink;
     };
     let delta = |x, y| {
@@ -2392,6 +2429,38 @@ mod tests {
             1,
             "the rect must hold the text"
         );
+    }
+
+    #[test]
+    fn stacked_text_widens_by_its_largest_rounding() {
+        let run = |x: f32, w: f32, extra: f32| ([x, 0.0, w, 20.0], extra);
+        let side = [run(0.0, 20.0, 0.3), run(30.0, 20.0, 0.4)];
+        assert!((side_by_side(side.into_iter()) - 0.7).abs() < 1e-6);
+        // A label and the wider hidden copy centered under it, then another.
+        let stacked = [
+            run(1.0, 18.0, 0.3),
+            run(0.0, 20.0, 0.6),
+            run(30.0, 20.0, 0.4),
+        ];
+        assert!((side_by_side(stacked.into_iter()) - 1.0).abs() < 1e-6);
+        assert_eq!(side_by_side(std::iter::empty()), 0.0);
+    }
+
+    #[test]
+    fn ink_bounds_sees_a_dithered_background_as_one() {
+        // Four background colors a channel step apart, 19 pixels each, and a
+        // 6×4 block of text, which outnumbers each of them alone.
+        let mut img = RgbaImage::new(10, 10);
+        for (i, (x, y, p)) in img.enumerate_pixels_mut().enumerate() {
+            let step = u8::try_from(i % 4).expect("small");
+            *p = if (2..8).contains(&x) && (3..7).contains(&y) {
+                Rgba([10, 19, 23, 255])
+            } else {
+                Rgba([207 + step % 2, 216 + step / 2, 225, 255])
+            };
+        }
+        let ink = ink_bounds(&img, &[[0.0, 0.0, 10.0, 10.0]]);
+        assert_eq!(ink.bounds, Some([2, 3, 8, 7]));
     }
 
     #[test]

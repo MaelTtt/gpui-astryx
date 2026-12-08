@@ -129,7 +129,11 @@ accepted because no port could remove them:
   two shapers' differences inside the ceiling). A box can be wider by the
   sum over the text elements side by side inside it, and a box, glyph or
   shadow can sit further right by the sum over the text elements before it
-  on its row.
+  on its row. Text elements over the same span count once, by the largest
+  rounding among them. Hidden text (`visibility: hidden`) is recorded too,
+  as it takes its room and GPUI rounds it all the same; a hidden copy that
+  only reserves a label's width (ToggleButton's semibold label) is a
+  zero-height block, so it counts on the rows of the box around it.
 - GPUI does not grow a shadow's radii with its spread; a shadow matches when
   it uses the element's radii.
 - GPUI caps each corner of a box at half the box's shorter side, where CSS
@@ -166,7 +170,9 @@ each case's screenshots are compared too, at 2 device pixels per CSS pixel:
   the diff image.
 - Instead, each text element's areas (its mask) are measured in both
   screenshots, from their most common color, the background the text sits
-  on. The ink's bounds (the pixels at least half as far from it as the
+  on, with colors a channel step apart counted as one: Chrome dithers a
+  gradient, which spreads a background painted with one (Astryx's hover
+  and pressed overlays) over several such colors. The ink's bounds (the pixels at least half as far from it as the
   strongest) must match within the glyph tolerance and a device pixel
   (1.25 CSS pixels: Chrome places glyphs at fractional positions, GPUI on
   whole device pixels), with GPUI moved onto Chrome's baseline and the text

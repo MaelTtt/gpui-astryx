@@ -4,7 +4,7 @@ use astryx_tokens::{Color, Component, Property, TypeStyle};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement,
     Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Task, Window, div, prelude::FluentBuilder as _, px,
+    StyleRefinement, Styled, Task, Toggled, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -75,6 +75,7 @@ pub struct Button {
     text_primary: Option<Color>,
     fill: Option<Color>,
     shown_label: Option<SharedString>,
+    toggled: Option<bool>,
     on_click: Option<ClickHandler>,
     click_action: Option<ClickAction>,
     children: Vec<AnyElement>,
@@ -100,6 +101,7 @@ impl Button {
             text_primary: None,
             fill: None,
             shown_label: None,
+            toggled: None,
             on_click: None,
             click_action: None,
             children: Vec::new(),
@@ -230,6 +232,15 @@ impl Button {
     #[must_use]
     pub(crate) fn shown_label(mut self, text: impl Into<SharedString>) -> Self {
         self.shown_label = Some(text.into());
+        self
+    }
+
+    /// Makes the button a toggle, announced as pressed or not, with
+    /// ToggleButton's label: semibold while pressed, its room always the
+    /// semibold width so that pressing does not resize the button.
+    #[must_use]
+    pub(crate) fn toggled(mut self, pressed: bool) -> Self {
+        self.toggled = Some(pressed);
         self
     }
 
@@ -493,6 +504,13 @@ impl RenderOnce for Button {
                 this.child(padding_box(frame.border.0, frame.corners).shadow(inset))
             })
             .accessibility_label(self.label.clone())
+            .when_some(self.toggled, |this, pressed| {
+                this.aria_toggled(if pressed {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                })
+            })
             .when(link.is_some(), |this| this.role(Role::Link))
             .when(
                 !busy && (self.on_click.is_some() || self.click_action.is_some() || link.is_some()),
@@ -547,10 +565,36 @@ impl RenderOnce for Button {
                 let shown = self.shown_label.unwrap_or(self.label);
                 // One line that ends in an ellipsis when the button is
                 // narrower than its label (Astryx's `labelText`).
-                let label = div()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .child(truncated_line(shown));
+                let label = div().min_w_0().overflow_hidden();
+                let label = match self.toggled {
+                    None => label.child(truncated_line(shown)),
+                    // A zero-height semibold copy under the label holds its
+                    // room (ToggleButton's `widthReservation`).
+                    Some(pressed) => {
+                        let semibold = gpui::FontWeight(t.font.weight.semibold);
+                        label.child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .items_center()
+                                .max_w_full()
+                                .child(
+                                    div()
+                                        .max_w_full()
+                                        .when(pressed, |this| this.font_weight(semibold))
+                                        .child(truncated_line(shown.clone())),
+                                )
+                                .child(
+                                    div()
+                                        .h_0()
+                                        .max_w_full()
+                                        .overflow_hidden()
+                                        .font_weight(semibold)
+                                        .child(truncated_line(shown)),
+                                ),
+                        )
+                    }
+                };
                 if hides_content {
                     this.child(label.text_color(gpui::transparent_black()))
                 } else {

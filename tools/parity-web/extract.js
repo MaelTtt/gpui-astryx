@@ -477,6 +477,26 @@ export function extractCase(root) {
   // ones it paints over.
   const opaque = [];
 
+  // Hidden text (`visibility: hidden`) paints nothing but still takes its
+  // room, and GPUI rounds its width like any text element's. A copy that
+  // only reserves width (ToggleButton's semibold label under the visible
+  // one) is a zero-height block, so its room spans the rows of the nearest
+  // box around it that has height.
+  function hiddenRun(node) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const lines = [...range.getClientRects()];
+    const width = Math.max(0, ...lines.map(r => r.width));
+    if (!(width > 0)) return;
+    let holder = node.parentElement;
+    while (holder && holder.getBoundingClientRect().height <= 0) holder = holder.parentElement;
+    if (!holder) return;
+    const h = holder.getBoundingClientRect();
+    const left = Math.min(...lines.map(r => r.left));
+    const right = Math.max(...lines.map(r => r.right));
+    out.runs.push({run: runs++, width: Math.round(width * 10000) / 10000, rect: rectOf({left, top: h.top, width: right - left, height: h.height}, origin)});
+  }
+
   function visitText(node, cs, opacity, clip) {
     const text = node.data;
     const fill = cs.webkitTextFillColor && cs.webkitTextFillColor !== cs.color ? cs.webkitTextFillColor : cs.color;
@@ -1030,6 +1050,7 @@ export function extractCase(root) {
     for (const child of el.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) {
         if (visible || cs.visibility === 'visible') visitText(child, cs, opacity, childClip);
+        else if (cs.visibility === 'hidden') hiddenRun(child);
       } else if (child.nodeType === Node.ELEMENT_NODE) {
         visit(child, opacity, childClip);
       }

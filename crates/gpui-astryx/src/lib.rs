@@ -84,8 +84,9 @@ pub use components::{
     TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
     TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortDirection,
     TableSortEntry, TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea,
-    TextColor, TextInput, TextJustify, TextRole, TextSize, TextWeight, Toolbar, Tooltip,
-    TooltipFocusTrigger, VStack, page_range, paginate,
+    TextColor, TextInput, TextJustify, TextRole, TextSize, TextWeight, ToggleButton,
+    ToggleButtonGroup, ToggleButtonGroupType, Toolbar, Tooltip, TooltipFocusTrigger, VStack,
+    page_range, paginate,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

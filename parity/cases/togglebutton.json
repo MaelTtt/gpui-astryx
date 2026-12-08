@@ -1,0 +1,25 @@
+{
+  "component": "ToggleButton",
+  "cases": [
+    {"name": "default", "props": {"label": "Bold"}},
+    {"name": "pressed", "props": {"label": "Bold", "isPressed": true}},
+    {"name": "icon", "props": {"label": "Add", "icon": "+"}},
+    {"name": "icon-pressed", "props": {"label": "Add", "icon": "+", "isPressed": true}},
+    {"name": "pressed-icon", "props": {"label": "Star", "icon": "+", "pressedIcon": "×", "isPressed": true}},
+    {"name": "pressed-icon-off", "props": {"label": "Star", "icon": "+", "pressedIcon": "×"}},
+    {"name": "icon-only", "props": {"label": "Bold", "icon": "B", "isIconOnly": true}},
+    {"name": "icon-only-pressed", "props": {"label": "Bold", "icon": "B", "isIconOnly": true, "isPressed": true}},
+    {"name": "sm", "props": {"label": "Italic", "size": "sm", "isPressed": true}},
+    {"name": "lg", "props": {"label": "Italic", "size": "lg", "icon": "+", "isPressed": true}},
+    {"name": "elevation-low", "props": {"label": "Pin", "elevation": "low"}},
+    {"name": "elevation-high-pressed", "props": {"label": "Pin", "elevation": "high", "isPressed": true}},
+    {"name": "disabled", "props": {"label": "Bold", "isDisabled": true}},
+    {"name": "disabled-pressed", "props": {"label": "Bold", "isDisabled": true, "isPressed": true}},
+    {"name": "tooltip", "props": {"label": "Bold", "tooltip": "Bold text"}},
+    {"name": "hover", "state": "hover", "props": {"label": "Bold"}},
+    {"name": "hover-pressed", "state": "hover", "props": {"label": "Bold", "isPressed": true}},
+    {"name": "active", "state": "pressed", "reducedMotion": true, "props": {"label": "Bold"}},
+    {"name": "active-pressed", "state": "pressed", "reducedMotion": true, "props": {"label": "Bold", "isPressed": true}},
+    {"name": "focus", "state": "focus", "props": {"label": "Bold", "isPressed": true}}
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "component": "ToggleButtonGroup",
+  "cases": [
+    {"name": "single", "props": {"label": "View mode", "value": "grid"}, "children": [
+      {"component": "ToggleButton", "props": {"label": "List", "value": "list"}},
+      {"component": "ToggleButton", "props": {"label": "Grid", "value": "grid"}},
+      {"component": "ToggleButton", "props": {"label": "Board", "value": "board"}}
+    ]},
+    {"name": "none", "props": {"label": "View mode", "value": null}, "children": [
+      {"component": "ToggleButton", "props": {"label": "List", "value": "list"}},
+      {"component": "ToggleButton", "props": {"label": "Grid", "value": "grid"}}
+    ]},
+    {"name": "multiple", "props": {"label": "Formatting", "type": "multiple", "value": ["bold", "underline"]}, "children": [
+      {"component": "ToggleButton", "props": {"label": "Bold", "icon": "B", "isIconOnly": true, "value": "bold"}},
+      {"component": "ToggleButton", "props": {"label": "Italic", "icon": "I", "isIconOnly": true, "value": "italic"}},
+      {"component": "ToggleButton", "props": {"label": "Underline", "icon": "U", "isIconOnly": true, "value": "underline"}}
+    ]},
+    {"name": "standalone-member", "props": {"label": "Tools", "value": "pen"}, "children": [
+      {"component": "ToggleButton", "props": {"label": "Pen", "value": "pen", "isPressed": false}},
+      {"component": "ToggleButton", "props": {"label": "Grid", "isPressed": true}}
+    ]},
+    {"name": "vertical", "props": {"label": "Align", "orientation": "vertical", "value": "center"}, "children": [
+      {"component": "ToggleButton", "props": {"label": "Left", "value": "left"}},
+      {"component": "ToggleButton", "props": {"label": "Center", "value": "center"}},
+      {"component": "ToggleButton", "props": {"label": "Justified", "value": "justify"}}
+    ]},
+    {"name": "sm", "props": {"label": "View mode", "size": "sm", "value": "list"}, "children": [
+      {"component": "ToggleButton", "props": {"label": "List", "icon": "+", "value": "list"}},
+      {"component": "ToggleButton", "props": {"label": "Grid", "icon": "+", "value": "grid"}}
+    ]},
+    {"name": "lg", "props": {"label": "View mode", "size": "lg", "value": "grid"}, "children": [
+      {"component": "ToggleButton", "props": {"label": "List", "value": "list"}},
+      {"component": "ToggleButton", "props": {"label": "Grid", "size": "sm", "value": "grid"}}
+    ]},
+    {"name": "disabled", "props": {"label": "View mode", "isDisabled": true, "value": "grid"}, "children": [
+      {"component": "ToggleButton", "props": {"label": "List", "value": "list"}},
+      {"component": "ToggleButton", "props": {"label": "Grid", "value": "grid"}}
+    ]},
+    {"name": "hover", "state": "hover", "props": {"label": "View mode", "value": "grid"}, "children": [
+      {"component": "ToggleButton", "props": {"label": "List", "value": "list"}},
+      {"component": "ToggleButton", "props": {"label": "Grid", "value": "grid"}},
+      {"component": "ToggleButton", "props": {"label": "Board", "value": "board"}}
+    ]}
+  ]
+}

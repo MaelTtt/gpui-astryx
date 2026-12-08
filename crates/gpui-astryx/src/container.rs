@@ -7,11 +7,11 @@
 //! has no custom properties: a container wraps each child in [`publish`],
 //! and a component reads [`current`] while it renders.
 
-use std::cell::RefCell;
+use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
-    LayoutId, Pixels, Window,
+    LayoutId, Pixels, SharedString, Window,
 };
 
 /// What a container shares with one child, in pixels.
@@ -373,6 +373,101 @@ impl Element for PublishedMember {
             .push(Some(self.member));
         let layout_id = self.child.request_layout(window, cx);
         cx.global::<ButtonGroupScope>().stack.borrow_mut().pop();
+        (layout_id, ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
+}
+
+/// What a `ToggleButtonGroup` hands the toggle buttons in it (Astryx's
+/// `ToggleButtonGroupContext`).
+pub(crate) struct ToggleGroupLink {
+    pub selected: Vec<SharedString>,
+    pub size: Option<ElementSize>,
+    pub disabled: bool,
+    /// Turns a member's value on or off, reporting the group's next value.
+    pub toggle: Rc<dyn Fn(&SharedString, &mut Window, &mut App)>,
+}
+
+#[derive(Default)]
+struct ToggleGroupScope {
+    stack: RefCell<Vec<Rc<ToggleGroupLink>>>,
+}
+
+impl gpui::Global for ToggleGroupScope {}
+
+/// The innermost `ToggleButtonGroup` around the toggle rendering now.
+pub(crate) fn current_toggle_group(cx: &App) -> Option<Rc<ToggleGroupLink>> {
+    cx.try_global::<ToggleGroupScope>()
+        .and_then(|scope| scope.stack.borrow().last().cloned())
+}
+
+/// Wraps a `ToggleButtonGroup` so the toggles in it read `link`. Adds no
+/// layout node.
+pub(crate) fn publish_toggle_group(
+    link: Rc<ToggleGroupLink>,
+    child: impl IntoElement,
+) -> AnyElement {
+    PublishedToggleGroup {
+        link,
+        child: child.into_any_element(),
+    }
+    .into_any_element()
+}
+
+struct PublishedToggleGroup {
+    link: Rc<ToggleGroupLink>,
+    child: AnyElement,
+}
+
+impl Element for PublishedToggleGroup {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        cx.default_global::<ToggleGroupScope>()
+            .stack
+            .borrow_mut()
+            .push(self.link.clone());
+        let layout_id = self.child.request_layout(window, cx);
+        cx.global::<ToggleGroupScope>().stack.borrow_mut().pop();
         (layout_id, ())
     }
 
