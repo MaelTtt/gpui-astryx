@@ -2,7 +2,7 @@ use astryx_tokens::Component;
 use std::rc::Rc;
 
 use gpui::{
-    App, Axis, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
+    AnyElement, App, Axis, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, RenderOnce, SharedString, StyleRefinement, Styled as _, Window,
     div, prelude::FluentBuilder as _, px,
 };
@@ -12,6 +12,7 @@ use super::{
     field::{Field, FieldStatusBox, Optionality, supporting_text},
     focus::{ControlFocus, hover_group},
     indicator::{IndicatorColors, with_press_overlay},
+    list::{ItemAlign, strut},
 };
 use crate::{
     AstryxStyled as _,
@@ -24,12 +25,14 @@ type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
 /// One option of a [`RadioList`]: a value, the label shown for it, and an
 /// optional description under the label.
-#[derive(Clone, Debug)]
 pub struct RadioListItem {
     value: SharedString,
     label: SharedString,
     description: Option<SharedString>,
     disabled: bool,
+    start_content: Option<AnyElement>,
+    end_content: Option<AnyElement>,
+    align: ItemAlign,
 }
 
 impl RadioListItem {
@@ -41,6 +44,9 @@ impl RadioListItem {
             label: label.into(),
             description: None,
             disabled: false,
+            start_content: None,
+            end_content: None,
+            align: ItemAlign::Center,
         }
     }
 
@@ -53,6 +59,28 @@ impl RadioListItem {
     #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Content right after the radio, such as an icon or an avatar.
+    #[must_use]
+    pub fn start_content(mut self, content: impl IntoElement) -> Self {
+        self.start_content = Some(content.into_any_element());
+        self
+    }
+
+    /// Content at the row's end, such as a badge or a price.
+    #[must_use]
+    pub fn end_content(mut self, content: impl IntoElement) -> Self {
+        self.end_content = Some(content.into_any_element());
+        self
+    }
+
+    /// How the radio and the start and end content line up with the label
+    /// and description (centered by default).
+    #[must_use]
+    pub fn align(mut self, align: ItemAlign) -> Self {
+        self.align = align;
         self
     }
 }
@@ -236,9 +264,20 @@ impl RenderOnce for RadioList {
                 // Astryx's row is an `Item` carrying the radio's theme
                 // props, so a theme's item rules (a selected row's
                 // secondary text) reach it.
+                let align = item.align;
+                let first_line = align == ItemAlign::FirstLine;
+                let line = t.text.body.line_height();
+                // Astryx's `Item` slots; with `first-line` each centers its
+                // content against a line of label text.
+                let slot = |content: Div| {
+                    content
+                        .flex()
+                        .flex_none()
+                        .when(first_line, |this| this.items_center().child(strut(line)))
+                };
                 let mut props = vec![
                     ("density", "balanced"),
-                    ("align", "center"),
+                    ("align", align.astryx_name()),
                     ("size", self.size.astryx_name()),
                 ];
                 if checked {
@@ -258,20 +297,30 @@ impl RenderOnce for RadioList {
                     .set_position(i + 1, count)
                     .relative()
                     .flex()
-                    .items_center()
+                    .map(|this| match align {
+                        ItemAlign::Center => this.items_center(),
+                        ItemAlign::Start => this.items_start(),
+                        ItemAlign::FirstLine => this.items_baseline(),
+                    })
                     .gap(px(t.space.s2))
                     .when_some(on_change, |this, on_change| {
                         this.on_change(move |_, _, window, cx| on_change(&value, window, cx))
                     })
-                    .child(indicator(
-                        self.size,
-                        checked,
-                        disabled,
-                        disabled.then(|| Fade::new(0.5, cx)),
-                        Some(&focus),
-                        group,
-                        cx,
-                    ))
+                    // The radio and the start content share the start slot,
+                    // without a gap.
+                    .child(
+                        slot(div())
+                            .child(indicator(
+                                self.size,
+                                checked,
+                                disabled,
+                                disabled.then(|| Fade::new(0.5, cx)),
+                                Some(&focus),
+                                group,
+                                cx,
+                            ))
+                            .children(item.start_content),
+                    )
                     // Astryx's `Item` content: the label in body type, the
                     // description in supporting type, faded together when
                     // disabled.
@@ -294,6 +343,14 @@ impl RenderOnce for RadioList {
                                 this.child(supporting_text(description, row_t, cx))
                             }),
                     )
+                    .when_some(item.end_content, |this, end| {
+                        this.child(
+                            slot(div())
+                                .ml_auto()
+                                .when(disabled, |this| this.opacity(0.5))
+                                .child(end),
+                        )
+                    })
                     // Astryx rings the row too, square, around the circle's
                     // own ring.
                     .children(focus.ring(t, t.focus.outline_color, 0.0, 0.0))
@@ -398,7 +455,13 @@ mod tests {
     fn radio_list_builder() {
         let list = RadioList::new("contact", "Contact")
             .value("sms")
-            .item(RadioListItem::new("email", "Email").description("Daily digest"))
+            .item(
+                RadioListItem::new("email", "Email")
+                    .description("Daily digest")
+                    .start_content(div())
+                    .end_content(div())
+                    .align(ItemAlign::FirstLine),
+            )
             .items([RadioListItem::new("sms", "SMS").disabled(true)])
             .description("How we reach you")
             .orientation(Axis::Horizontal)
@@ -414,6 +477,9 @@ mod tests {
         assert_eq!(list.value.as_deref(), Some("sms"));
         assert_eq!(list.items.len(), 2);
         assert_eq!(list.items[0].description.as_deref(), Some("Daily digest"));
+        assert!(list.items[0].start_content.is_some() && list.items[0].end_content.is_some());
+        assert_eq!(list.items[0].align, ItemAlign::FirstLine);
+        assert_eq!(list.items[1].align, ItemAlign::Center);
         assert!(list.items[1].disabled);
         assert_eq!(list.description.as_deref(), Some("How we reach you"));
         assert_eq!(list.orientation, Axis::Horizontal);

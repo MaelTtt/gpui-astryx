@@ -766,7 +766,7 @@ fn insets(
 /// label's first line (Astryx's `firstLineSlot` strut). Taffy takes a box's
 /// baseline from its first child, and the bottom of a box without one, so
 /// the strut's bottom meets the bottom of the label's first line.
-fn strut(line: f32) -> gpui::Div {
+pub(super) fn strut(line: f32) -> gpui::Div {
     div().flex_none().w_0().h(px(line))
 }
 

@@ -1972,6 +1972,9 @@ struct RadioListItemProps {
     description: Option<String>,
     #[serde(default)]
     is_disabled: bool,
+    start_content: Option<ElementProp>,
+    end_content: Option<ElementProp>,
+    align: Option<Astryx<ItemAlign>>,
 }
 
 fn radio_list(
@@ -1980,7 +1983,7 @@ fn radio_list(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: RadioListProps = parse(props)?;
-    let mut list = RadioList::new(id, p.label)
+    let mut list = RadioList::new(id.clone(), p.label)
         .when_some(p.label_tooltip, RadioList::label_tooltip)
         .value(p.value)
         .orientation(p.orientation.map_or(Axis::Vertical, |o| o.0))
@@ -2005,7 +2008,24 @@ fn radio_list(
         }
         let item: RadioListItemProps =
             parse(child.props).map_err(|e| format!("RadioListItem: {e}"))?;
+        let start = item
+            .start_content
+            .map(|el| el.build(&id, &format!("{}-start", item.value)))
+            .transpose()?;
+        let end = item
+            .end_content
+            .map(|el| el.build(&id, &format!("{}-end", item.value)))
+            .transpose()?;
         let mut row = RadioListItem::new(item.value, item.label).disabled(item.is_disabled);
+        if let Some(start) = start {
+            row = row.start_content(start);
+        }
+        if let Some(end) = end {
+            row = row.end_content(end);
+        }
+        if let Some(align) = item.align {
+            row = row.align(align.0);
+        }
         if let Some(description) = item.description {
             row = row.description(description);
         }
@@ -4924,6 +4944,7 @@ mod tests {
             ("List", "edge", names::<ListEdge>()),
             ("List", "listStyle", names::<ListStyle>()),
             ("ListItem", "align", names::<ItemAlign>()),
+            ("RadioListItem", "align", names::<ItemAlign>()),
             ("TextInput", "size", names::<ElementSize>()),
             ("TextArea", "size", names::<ElementSize>()),
             ("NumberInput", "size", names::<ElementSize>()),

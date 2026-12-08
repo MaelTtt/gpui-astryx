@@ -8,6 +8,26 @@
        {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}},
        {"component": "RadioListItem", "props": {"label": "Push", "value": "push"}}
      ]},
+    {"name": "item-start-end", "props": {"label": "Plan", "value": "none", "width": 280},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Starter", "value": "starter",
+         "startContent": {"component": "StatusDot", "props": {"variant": "success", "label": "Available"}},
+         "endContent": {"component": "Text", "props": {"type": "supporting", "color": "secondary"}, "children": "Free"}}},
+       {"component": "RadioListItem", "props": {"label": "Team", "value": "team", "isDisabled": true,
+         "startContent": {"component": "StatusDot", "props": {"variant": "warning", "label": "Limited"}},
+         "endContent": {"component": "Text", "props": {"type": "supporting", "color": "secondary"}, "children": "$12"}}}
+     ]},
+    {"name": "item-align-start", "props": {"label": "Plan", "value": "none", "width": 280},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Starter", "value": "starter", "description": "For one person", "align": "start",
+         "endContent": {"component": "Skeleton", "props": {"width": 32, "height": 56, "radius": 2}}}}
+     ]},
+    {"name": "item-align-first-line", "props": {"label": "Plan", "value": "none", "width": 280},
+     "children": [
+       {"component": "RadioListItem", "props": {"label": "Starter", "value": "starter", "description": "For one person", "align": "first-line",
+         "startContent": {"component": "Skeleton", "props": {"width": 40, "height": 40, "radius": 2}},
+         "endContent": {"component": "Skeleton", "props": {"width": 24, "height": 12, "radius": 1}}}}
+     ]},
     {"name": "default", "props": {"label": "Notify me by", "value": "email"},
      "fuzzy": {"pixels": 150, "maxDelta": 84, "rect": [-1, 23, 26, 103], "reason": "Chrome antialiases a circle's edge softer than GPUI, and the checked accent circle shows it all around its rim"},
      "children": [
