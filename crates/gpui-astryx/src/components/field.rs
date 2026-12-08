@@ -288,7 +288,7 @@ pub(crate) fn supporting_text(text: SharedString, t: &Tokens, cx: &App) -> Div {
         .child(text)
 }
 
-fn attached_status(status: AttachedStatus, cx: &App) -> Div {
+pub(crate) fn attached_status(status: AttachedStatus, cx: &App) -> Div {
     let t = cx.tokens();
     let c = &t.color;
     let (fill, on_fill) = match status.status {

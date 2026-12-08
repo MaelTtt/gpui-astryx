@@ -22,27 +22,28 @@ use gpui_astryx::{
     DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
     DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
-    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatusVariant, HStack, Heading, HeadingType,
-    IconButton, InfoTip, InfoTipSize, InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd,
-    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Link, List,
-    ListDensity, ListEdge, ListItem, ListStyle, NumberInput, Pagination, PaginationSize,
-    PaginationVariant, ParentElement as _, PillPlacement, Popover, PopoverAlignment,
-    PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, RenderOnce,
-    Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition, Section,
-    SectionDivider, SectionVariant, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout,
-    SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
-    SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay,
-    SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize,
-    StackWrap, StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition,
-    SwitchLabelSpacing, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption,
-    Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers,
-    TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader, TableHeaderCell,
-    TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
-    TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow,
-    TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify,
-    TextRole, TextSize, TextWeight, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType,
-    Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
+    FieldStatusVariant, HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize,
+    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
+    ListStyle, NumberInput, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
+    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
+    ResizeHandlePosition, Section, SectionDivider, SectionVariant, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
+    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
+    TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
+    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
+    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
+    TextWeight, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Toolbar, Tooltip,
+    TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -96,6 +97,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<SkeletonProps>("Skeleton", false, skeleton),
     mapping::<SpinnerProps>("Spinner", false, spinner),
     mapping::<StatusDotProps>("StatusDot", false, status_dot),
+    mapping::<FieldStatusProps>("FieldStatus", false, field_status),
     mapping::<StackProps>("Stack", true, stack),
     mapping::<CollapsibleProps>("Collapsible", true, collapsible),
     mapping::<CollapsibleGroupProps>("CollapsibleGroup", true, collapsible_group),
@@ -1489,6 +1491,27 @@ impl StatusProps {
             None => status,
         }
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FieldStatusProps {
+    #[serde(rename = "type")]
+    kind: Astryx<InputStatusType>,
+    message: String,
+    variant: Option<Astryx<FieldStatusPlacement>>,
+    style: Option<WidthStyle>,
+}
+
+fn field_status(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    _: ElementId,
+) -> Result<AnyElement, String> {
+    let p: FieldStatusProps = parse(props)?;
+    let status = FieldStatus::new(p.kind.0, p.message)
+        .when_some(p.variant, |this, variant| this.placement(variant.0));
+    Ok(sized(status, p.style.map(|style| style.width)))
 }
 
 #[derive(Deserialize)]
@@ -4981,16 +5004,17 @@ mod tests {
         CardVariant, CenterAxis, CodeColor, CodeSize, CollapsibleChevronPosition,
         CollapsibleDensity, CollapsibleGroupType, ControlSize, DialogPurpose, DialogVariant,
         DividerVariant, DropdownMenuItemVariant, DropdownMenuSubMenuPresentation, EdgeCompensation,
-        ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior, FieldStatusVariant, HeadingType,
-        InfoTipSize, InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle,
-        PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement,
-        ProgressBarVariant, SectionVariant, SegmentedControlLayout, SelectorIndicatorPosition,
-        SelectorOptionLayout, SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep,
-        SpinnerShade, SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant,
-        SwitchLabelPosition, SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity,
-        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
-        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
-        TextRole, TextSize, TextWeight, ToggleButtonGroupType, TooltipFocusTrigger,
+        ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior, FieldStatusPlacement,
+        FieldStatusVariant, HeadingType, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight,
+        ListDensity, ListEdge, ListStyle, PaginationSize, PaginationVariant, PillPlacement,
+        PopoverAlignment, PopoverPlacement, ProgressBarVariant, SectionVariant,
+        SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
+        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
+        StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing,
+        TabListLayout, TabListOverflow, TableDensity, TableDividers, TableFilterVariant,
+        TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableTextOverflow,
+        TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize, TextWeight,
+        ToggleButtonGroupType, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -5249,6 +5273,7 @@ mod tests {
             ("List", "listStyle", names::<ListStyle>()),
             ("ListItem", "align", names::<ItemAlign>()),
             ("RadioListItem", "align", names::<ItemAlign>()),
+            ("FieldStatus", "variant", names::<FieldStatusPlacement>()),
             ("TextInput", "size", names::<ElementSize>()),
             ("TextArea", "size", names::<ElementSize>()),
             ("NumberInput", "size", names::<ElementSize>()),

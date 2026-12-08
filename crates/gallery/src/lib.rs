@@ -1600,6 +1600,45 @@ impl Render for Gallery {
                     ),
             );
 
+        let field_statuses = div()
+            .flex()
+            .flex_col()
+            .gap(px(t.space.s3))
+            .max_w(px(360.0))
+            .child(
+                div()
+                    .flex()
+                    // The status comes first so the control paints over the
+                    // part of it that reaches behind; the reversed column
+                    // still shows it below.
+                    .flex_col_reverse()
+                    .child(FieldStatus::new(
+                        InputStatusType::Error,
+                        "Use an address with a domain, such as name@example.com",
+                    ))
+                    .child(
+                        div()
+                            .h(px(t.size.element_md))
+                            .px(px(t.space.s3))
+                            .flex()
+                            .items_center()
+                            .rounded(px(t.radius.element))
+                            .border_1()
+                            .border_color(t.color.error.hsla())
+                            .bg(t.color.background_surface.hsla())
+                            .child(Text::new("name@example")),
+                    ),
+            )
+            .children(
+                [
+                    (InputStatusType::Warning, "This will be visible to others"),
+                    (InputStatusType::Success, "Username is available"),
+                ]
+                .map(|(status, message)| {
+                    FieldStatus::new(status, message).placement(FieldStatusPlacement::Detached)
+                }),
+            );
+
         let status_dots = row().gap_5().children(
             [
                 (StatusDotVariant::Success, "Online"),
@@ -2875,6 +2914,11 @@ impl Render for Gallery {
                                         "StatusDot",
                                         "Statuses, a pulse for activity, and a tooltip on hover.",
                                         status_dots,
+                                    ))
+                                    .child(section(
+                                        "FieldStatus",
+                                        "A field's message, attached under a control or detached with an icon.",
+                                        field_statuses,
                                     ))
                                     .child(section(
                                         "Link",

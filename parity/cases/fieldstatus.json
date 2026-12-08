@@ -1,0 +1,13 @@
+{
+  "component": "FieldStatus",
+  "cases": [
+    {"name": "error", "props": {"type": "error", "message": "This field is required"}},
+    {"name": "warning", "props": {"type": "warning", "message": "This will be visible to others"}},
+    {"name": "success", "props": {"type": "success", "message": "Username is available"}},
+    {"name": "detached-error", "props": {"type": "error", "message": "This field is required", "variant": "detached"}},
+    {"name": "detached-warning", "props": {"type": "warning", "message": "This will be visible to others", "variant": "detached"}},
+    {"name": "detached-success", "props": {"type": "success", "message": "Username is available", "variant": "detached"}},
+    {"name": "wrapped", "props": {"style": {"width": 200}, "type": "error", "message": "Use an address with a domain, such as name@example.com", "variant": "detached"}},
+    {"name": "wrapped-attached", "props": {"style": {"width": 200}, "type": "warning", "message": "Use an address with a domain, such as name@example.com"}}
+  ]
+}

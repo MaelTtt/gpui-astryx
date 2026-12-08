@@ -19,6 +19,7 @@ mod divider;
 mod dropdown_menu;
 mod empty_state;
 mod field;
+mod field_status;
 mod focus;
 mod icon;
 mod indicator;
@@ -88,6 +89,7 @@ pub use dropdown_menu::{
 };
 pub use empty_state::EmptyState;
 pub use field::FieldStatusVariant;
+pub use field_status::{FieldStatus, FieldStatusPlacement};
 pub use info_tip::{InfoTip, InfoTipSize};
 pub use kbd::Kbd;
 pub use layout::{Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel};

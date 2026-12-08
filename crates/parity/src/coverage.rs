@@ -31,6 +31,11 @@ const UNDOCUMENTED: &[(&str, &str, &str)] = &[
         "a case gives the quote a width to wrap in; Astryx passes it to the element",
     ),
     (
+        "FieldStatus",
+        "style",
+        "a case gives the message a width to wrap in; Astryx passes it to the box",
+    ),
+    (
         "Link",
         "style",
         "a case gives the link a width to cut its text in; Astryx passes it to the root",

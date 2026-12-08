@@ -17,10 +17,11 @@ use gpui_astryx::{
     Context, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, Divider,
     DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
     DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
-    DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, Heading, IconButton,
-    InfoTip, InputStatus, InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent,
-    KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link,
-    List, ListItem, ListStyle, Modifiers, MouseButton, NumberInput, Pagination, PaginationVariant,
+    DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, FieldStatus,
+    FieldStatusPlacement, Heading, IconButton, InfoTip, InputStatus, InputStatusType,
+    InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
+    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem,
+    ListStyle, Modifiers, MouseButton, NumberInput, Pagination, PaginationVariant,
     ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
     Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent,
     SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
@@ -768,6 +769,57 @@ fn the_selection_toolbar_clears_and_hides_without_a_selection(cx: &mut TestAppCo
     );
 }
 
+#[gpui::test]
+fn a_field_status_tucks_under_the_control_above_unless_detached(cx: &mut TestAppContext) {
+    let variant = Rc::new(Cell::new(FieldStatusPlacement::Attached));
+    let cx = mount(cx, {
+        let variant = variant.clone();
+        move || {
+            div()
+                .flex()
+                .flex_col()
+                .child(div().h(px(32.0)))
+                .child(
+                    FieldStatus::new(InputStatusType::Error, "This field is required")
+                        .placement(variant.get()),
+                )
+                .into_any_element()
+        }
+    });
+    // The status box: the only quads below the page's top edge.
+    let status_box = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            // GPUI may paint the box in pieces with the same bounds; the
+            // rounded ones carry its corners.
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .filter(|q| q.bounds.origin.y.0 > 0.0)
+                .map(|q| {
+                    (
+                        q.bounds.origin.y.0 / scale,
+                        q.corner_radii.top_left.0 / scale,
+                        q.corner_radii.bottom_left.0 / scale,
+                    )
+                })
+                .reduce(|a, b| (a.0, a.1.max(b.1), a.2.max(b.2)))
+                .expect("a status box")
+        })
+    };
+    let (overlap, gap, radius) = cx.update(|_, cx| {
+        let t = cx.tokens();
+        (t.space.s1_5, t.space.s1, t.radius.element)
+    });
+    assert!(radius > 0.0);
+    // Attached, it reaches up behind the control, with only its lower
+    // corners rounded; detached, it sits a step below, rounded all around.
+    assert_eq!(status_box(cx), (32.0 - overlap, 0.0, radius));
+    variant.set(FieldStatusPlacement::Detached);
+    assert_eq!(status_box(cx), (32.0 + gap, radius, radius));
+}
 /// The status dot's quad: the one bordered in the surface color.
 fn status_dot(cx: &mut VisualTestContext) -> gpui::Quad {
     cx.update(|window, cx| {
