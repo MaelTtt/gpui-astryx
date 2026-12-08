@@ -22,6 +22,10 @@
     {"name": "bold", "props": {"href": "/docs", "weight": "bold"}, "children": "Documentation"},
     {"name": "standalone-inherit", "props": {"href": "/docs", "isStandalone": true, "type": "inherit"}, "children": "Documentation"},
     {"name": "label", "props": {"href": "/home", "label": "Go home"}, "children": "Home"},
-    {"name": "tooltip", "props": {"href": "/docs", "tooltip": "Read the documentation"}, "children": "Documentation"}
+    {"name": "tooltip", "props": {"href": "/docs", "tooltip": "Read the documentation"}, "children": "Documentation"},
+    {"name": "size-sm", "props": {"href": "/docs", "size": "sm", "hasUnderline": true}, "children": "Documentation"},
+    {"name": "size-xl", "props": {"href": "/docs", "size": "xl", "hasUnderline": true}, "children": "Documentation"},
+    {"name": "max-lines-1", "props": {"href": "/docs", "maxLines": 1, "hasUnderline": true, "style": {"width": 120}}, "children": "Read the full documentation"},
+    {"name": "max-lines-1-external", "props": {"href": "/docs", "maxLines": 1, "isExternalLink": true, "style": {"width": 140}}, "children": "Read the full documentation"}
   ]
 }

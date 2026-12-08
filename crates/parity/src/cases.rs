@@ -946,6 +946,9 @@ struct LinkProps {
     role: Astryx<TextRole>,
     weight: Option<Astryx<TextWeight>>,
     color: Option<Astryx<TextColor>>,
+    size: Option<Astryx<TextSize>>,
+    max_lines: Option<usize>,
+    style: Option<WidthStyle>,
 }
 
 fn link(
@@ -954,7 +957,7 @@ fn link(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: LinkProps = parse(props)?;
-    Ok(Link::new(id, children.text()?)
+    let link = Link::new(id, children.text()?)
         .when_some(p.label, Link::label)
         .when_some(p.href, Link::href)
         .underline(p.has_underline)
@@ -967,7 +970,11 @@ fn link(
         .role(p.role.0)
         .when_some(p.weight, |link, weight| link.weight(weight.0))
         .when_some(p.color, |link, color| link.color(color.0))
-        .into_any_element())
+        .when_some(p.size, |link, size| link.size(size.0))
+        .when_some(p.max_lines, Link::max_lines);
+    // Astryx sizes the link's root; this one fills the box it is given up
+    // to its text's width.
+    Ok(sized(link, p.style.map(|style| style.width)))
 }
 
 #[derive(Deserialize)]
@@ -4835,6 +4842,7 @@ mod tests {
             ("Link", "type", names::<TextRole>()),
             ("Link", "color", names::<TextColor>()),
             ("Link", "weight", names::<TextWeight>()),
+            ("Link", "size", names::<TextSize>()),
             ("Divider", "variant", names::<DividerVariant>()),
             ("Divider", "orientation", names::<Axis>()),
             ("Switch", "size", names::<ControlSize>()),

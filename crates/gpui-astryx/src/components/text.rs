@@ -382,7 +382,13 @@ fn lines(
         gpui::canvas(
             |_, _, _| {},
             move |bounds, (), window, _| {
-                paint_chrome_decoration(&text, bounds, Decoration::LineThrough, window);
+                paint_chrome_decoration(
+                    &text,
+                    bounds,
+                    Decoration::LineThrough,
+                    max_lines != 1,
+                    window,
+                );
             },
         )
         .absolute()

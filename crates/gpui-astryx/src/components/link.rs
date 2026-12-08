@@ -11,7 +11,7 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, Text, TextColor, TextRole, TextWeight, Tooltip,
+    AstryxValue as _, Text, TextColor, TextRole, TextSize, TextWeight, Tooltip,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
     tooltip::{chrome_ascent_descent, chrome_baseline},
@@ -55,6 +55,8 @@ pub struct Link {
     standalone: bool,
     role: TextRole,
     weight: Option<TextWeight>,
+    size: Option<TextSize>,
+    max_lines: usize,
     color: TextColor,
 }
 
@@ -75,6 +77,8 @@ impl Link {
             standalone: false,
             role: TextRole::Body,
             weight: None,
+            size: None,
+            max_lines: 0,
             color: TextColor::Accent,
         }
     }
@@ -163,6 +167,20 @@ impl Link {
         self
     }
 
+    /// A font size from Astryx's scale over the type style's.
+    #[must_use]
+    pub fn size(mut self, size: TextSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Show at most this many lines of text, as [`Text::max_lines`].
+    #[must_use]
+    pub fn max_lines(mut self, lines: usize) -> Self {
+        self.max_lines = lines;
+        self
+    }
+
     /// The text color: accent by default.
     #[must_use]
     pub fn color(mut self, color: TextColor) -> Self {
@@ -215,11 +233,14 @@ impl RenderOnce for Link {
         // from (Astryx underlines the whole link on hover).
         let hitbox: Rc<RefCell<Option<Hitbox>>> = Rc::default();
         let content = self.content.clone();
+        let wrap = self.max_lines != 1;
         let label_hitbox = hitbox.clone();
         let label = Text::new(self.content)
             .role(self.role)
             .color(TextColor::Inherit)
             .when_some(self.weight, Text::weight)
+            .when_some(self.size, Text::size)
+            .max_lines(self.max_lines)
             .min_w_0()
             .overlay(
                 canvas(
@@ -235,6 +256,7 @@ impl RenderOnce for Link {
                                 &content,
                                 bounds,
                                 Decoration::Underline,
+                                wrap,
                                 window,
                             );
                         }
@@ -332,17 +354,21 @@ pub(super) enum Decoration {
 /// the text's top (`SetLineThroughLineData` in text_decoration_info.cc), and
 /// the rect is snapped to whole pixels with its thickness rounded down
 /// (`SnapYAxis` in decoration_line_painter.cc). Each wrapped line gets its
-/// own, without the spaces it ends with.
+/// own, without the spaces it ends with; with `wrap` off the text is one
+/// line, which `bounds` clips.
 pub(super) fn paint_chrome_decoration(
     text: &SharedString,
     bounds: Bounds<Pixels>,
     decoration: Decoration,
+    wrap: bool,
     window: &mut Window,
 ) {
     let style = window.text_style();
     let rem = window.rem_size();
     let font_size = style.font_size.to_pixels(rem);
-    let line_height = f32::from(style.line_height_in_pixels(rem));
+    // Unrounded, as Chrome lays the lines out; GPUI's
+    // `line_height_in_pixels` rounds to a whole pixel.
+    let line_height = f32::from(style.line_height.to_pixels(style.font_size, rem));
     let text_system = window.text_system().clone();
     let font_id = text_system.resolve_font(&style.font());
     let ascent = f32::from(text_system.ascent(font_id, font_size));
@@ -359,7 +385,7 @@ pub(super) fn paint_chrome_decoration(
         text.clone(),
         font_size,
         &[style.to_run(text.len())],
-        Some(bounds.size.width),
+        wrap.then_some(bounds.size.width),
         None,
     ) else {
         return;
@@ -380,6 +406,7 @@ pub(super) fn paint_chrome_decoration(
         for width in line_widths(line) {
             let top = (f32::from(bounds.top()) + row * line_height + offset + 0.5).floor();
             if width > 0.0 {
+                let width = width.min(f32::from(bounds.size.width));
                 window.paint_underline(point(bounds.left(), px(top)), px(width), &underline);
             }
             row += 1.0;
@@ -445,6 +472,8 @@ mod tests {
             .standalone(true)
             .role(TextRole::Large)
             .weight(TextWeight::Bold)
+            .size(TextSize::Lg)
+            .max_lines(1)
             .color(TextColor::Secondary);
         assert_eq!(link.content.as_ref(), "Documentation");
         assert_eq!(link.label.as_deref(), Some("Read the docs"));
@@ -455,6 +484,8 @@ mod tests {
         assert_eq!(link.tooltip.as_deref(), Some("Opens the docs"));
         assert_eq!(link.role, TextRole::Large);
         assert_eq!(link.weight, Some(TextWeight::Bold));
+        assert_eq!(link.size, Some(TextSize::Lg));
+        assert_eq!(link.max_lines, 1);
         assert_eq!(link.color, TextColor::Secondary);
         assert_eq!(Link::new("l", "x").color, TextColor::Accent);
     }

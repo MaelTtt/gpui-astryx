@@ -21,6 +21,11 @@ const UNDOCUMENTED: &[(&str, &str, &str)] = &[
         "a case widens the banner as a page would; Astryx passes it to the frame",
     ),
     (
+        "Link",
+        "style",
+        "a case gives the link a width to cut its text in; Astryx passes it to the root",
+    ),
+    (
         "Text",
         "style",
         "a case gives the text a width to align or cut in; Astryx passes it to the element",

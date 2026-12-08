@@ -61,7 +61,7 @@ cargo run -- --theme matcha --mode dark
 | `Spinner` | sm, md, lg, xl; default, on media, subtle, inherit shades; visible or accessible-only label |
 | `Text` | body, large, label, supporting, code, display 1-3; primary, secondary, disabled, accent, inherit; size 4xs-4xl, weight, justify, max lines, strikethrough, tabular numbers |
 | `Heading` | levels 1-6; display 1-3 types; primary, secondary, disabled, accent, inherit; weight, justify, max lines, strikethrough |
-| `Link` | a URL opened with the platform, a click action, or both; underlined on hover or always; pressed overlay; disabled; external links with an icon and a translated "opens in new tab" name; accessible label; tooltip; standalone or inside a run of text; `Text` roles, weights and colors |
+| `Link` | a URL opened with the platform, a click action, or both; underlined on hover or always; pressed overlay; disabled; external links with an icon and a translated "opens in new tab" name; accessible label; tooltip; standalone or inside a run of text; `Text` roles, sizes, weights and colors; max lines, the underline running to the ellipsis |
 | `Badge` | neutral, info, success, warning, error, nine hues; icon |
 | `StatusDot` | success, warning, error, accent, neutral; pulsing (held still under reduced motion); accessible label; tooltip; icon |
 | `Skeleton` | width, height (filling its container by default); none, radius 0-4 and rounded; pulse staggered by index (held still under reduced motion) |
@@ -543,7 +543,7 @@ ported (see above) or ported without a parity mapping yet:
 | `TableSelectionToolbar` | `selection`, `startContent`, `label`, `renderSelectionLabel`, `clearLabel`, `size`, `variant` | `xstyle` |
 | `Text` | `type`, `children`, `size`, `color`, `weight`, `display`, `maxLines`, `justify`, `hasStrikethrough`, `hasTabularNumbers` | `as`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `hasCapsize`, `id`, `xstyle` |
 | `Heading` | `level`, `type`, `weight`, `children`, `color`, `maxLines`, `justify`, `hasStrikethrough`, `style` | `accessibilityLevel`, `display`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `hasCapsize`, `id`, `xstyle`, `className`, `ref` |
-| `Link` | `label`, `href`, `hasUnderline`, `isDisabled`, `isExternalLink`, `newTabLabel`, `onClick`, `tooltip`, `isStandalone`, `type`, `weight`, `color`, `children` | `as`, `target`, `rel`, `download`, `referrerPolicy`, `size`, `display`, `maxLines`, `ref` |
+| `Link` | `label`, `href`, `hasUnderline`, `isDisabled`, `isExternalLink`, `newTabLabel`, `onClick`, `tooltip`, `isStandalone`, `type`, `size`, `weight`, `color`, `maxLines`, `children` | `as`, `target`, `rel`, `download`, `referrerPolicy`, `display`, `ref` |
 | `Switch` | `label`, `value`, `isLoading`, `isLabelHidden`, `description`, `isDisabled`, `size`, `disabledMessage`, `isOptional`, `isRequired`, `status`, `labelIcon`, `labelTooltip`, `labelPosition`, `labelSpacing`, `width` | `ref`, `onChange`, `changeAction`, `htmlName`, `onFocus`, `onBlur` |
 | `CheckboxInput` | `label`, `isLabelHidden`, `description`, `value`, `isLoading`, `isDisabled`, `disabledMessage`, `isReadOnly`, `isOptional`, `isRequired`, `size`, `labelIcon`, `status`, `width` | `ref`, `onChange`, `changeAction`, `htmlName`, `onFocus`, `onBlur` |
 | `Divider` | `orientation`, `label`, `variant`, `isFullBleed` | `xstyle` |
