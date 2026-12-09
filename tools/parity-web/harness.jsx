@@ -309,7 +309,15 @@ function selectionToolbarProps({selection, renderSelectionLabel, ...rest}) {
   };
 }
 
+// A Citation's `source.icon` holds an element one level down.
+function citationProps(raw) {
+  const {source, ...rest} = raw;
+  if (source == null || !isElement(source.icon)) return props(raw);
+  return {...props(rest), source: {...source, icon: children(source.icon)}};
+}
+
 function caseProps(component, raw) {
+  if (component === 'Citation') return citationProps(raw);
   if (component === 'Selector') return selectorProps(raw);
   if (component === 'TableSelectionToolbar') return selectionToolbarProps(raw);
   if (component === 'List') return listProps(raw);

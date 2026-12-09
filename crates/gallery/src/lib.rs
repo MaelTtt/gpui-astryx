@@ -1661,6 +1661,43 @@ impl Render for Gallery {
                     .shade(SpinnerShade::Inherit),
             ));
 
+        let citations = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                row()
+                    .items_center()
+                    .gap_1()
+                    .child(Text::new("Revenue grew 12% year over year"))
+                    .child(
+                        Citation::new("citation-number", 1)
+                            .title("Annual report")
+                            .url("https://example.com/report")
+                            .variant(CitationVariant::Number),
+                    )
+                    .child(
+                        Citation::new("citation-number-inert", 2).variant(CitationVariant::Number),
+                    ),
+            )
+            .child(
+                row()
+                    .items_center()
+                    .gap_2()
+                    .child(Citation::new("citation-label", 1).title("Annual report"))
+                    .child(
+                        Citation::new("citation-icon", 2)
+                            .title("Design notes")
+                            .url("https://example.com/notes")
+                            .icon(Text::new("✦").color(TextColor::Inherit)),
+                    )
+                    .child(
+                        Citation::new("citation-long", 3)
+                            .title("Quarterly financial results and outlook for investors")
+                            .url("https://example.com/results"),
+                    ),
+            );
+
         let status_dots = row().gap_5().children(
             [
                 (StatusDotVariant::Success, "Online"),
@@ -2946,6 +2983,11 @@ impl Render for Gallery {
                                         "NavIcon",
                                         "An accent circle for a navigation header's icon.",
                                         nav_icons,
+                                    ))
+                                    .child(section(
+                                        "Citation",
+                                        "Sources as numbered badges or titled chips; linked ones open their URL.",
+                                        citations,
                                     ))
                                     .child(section(
                                         "Link",

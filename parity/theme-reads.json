@@ -132,6 +132,11 @@
     "checkbox-label": {
       "reads": []
     },
+    "citation": {
+      "reads": [
+        "--*"
+      ]
+    },
     "code": {
       "reads": [
         "--*"

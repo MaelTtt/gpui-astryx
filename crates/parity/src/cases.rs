@@ -15,14 +15,14 @@ use gpui_astryx::{
     AnyElement, App, AspectRatio, AspectRatioFit, AstryxValue, AutoCapitalize, Avatar, AvatarGroup,
     AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis,
     Badge, BadgeVariant, Banner, BannerContainer, BannerStatus, Blockquote, Button, ButtonGroup,
-    ButtonVariant, Card, CardVariant, Center, CenterAxis, Checkbox, Code, CodeColor, CodeSize,
-    Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
-    CollapsibleGroupType, ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition,
-    DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
-    DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
-    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
-    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
-    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
+    ButtonVariant, Card, CardVariant, Center, CenterAxis, Checkbox, Citation, CitationVariant,
+    Code, CodeColor, CodeSize, Collapsible, CollapsibleChevronPosition, CollapsibleDensity,
+    CollapsibleGroup, CollapsibleGroupType, ColumnWidth, ControlSize, Dialog, DialogHeader,
+    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu,
+    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
+    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize,
+    Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
     FieldStatusVariant, HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize,
     InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
@@ -99,6 +99,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<StatusDotProps>("StatusDot", false, status_dot),
     mapping::<FieldStatusProps>("FieldStatus", false, field_status),
     mapping::<NavIconProps>("NavIcon", false, nav_icon),
+    mapping::<CitationProps>("Citation", false, citation),
     mapping::<StackProps>("Stack", true, stack),
     mapping::<CollapsibleProps>("Collapsible", true, collapsible),
     mapping::<CollapsibleGroupProps>("CollapsibleGroup", true, collapsible_group),
@@ -1513,6 +1514,41 @@ fn field_status(
     let status = FieldStatus::new(p.kind.0, p.message)
         .when_some(p.variant, |this, variant| this.placement(variant.0));
     Ok(sized(status, p.style.map(|style| style.width)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CitationSourceProps {
+    title: Option<String>,
+    url: Option<String>,
+    icon: Option<ElementProp>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CitationProps {
+    number: u32,
+    source: CitationSourceProps,
+    variant: Option<Astryx<CitationVariant>>,
+}
+
+fn citation(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CitationProps = parse(props)?;
+    let icon = p
+        .source
+        .icon
+        .map(|icon| icon.build(&id, "icon"))
+        .transpose()?;
+    Ok(Citation::new(id, p.number)
+        .when_some(p.source.title, Citation::title)
+        .when_some(p.source.url, Citation::url)
+        .when_some(icon, Citation::icon)
+        .when_some(p.variant, |this, variant| this.variant(variant.0))
+        .into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -5017,7 +5053,7 @@ mod tests {
     use gpui_astryx::{
         AspectRatioFit, AstryxValue, AutoCapitalize, AvatarShape, AvatarSize,
         AvatarStatusDotVariant, Axis, BadgeVariant, BannerContainer, BannerStatus, ButtonVariant,
-        CardVariant, CenterAxis, CodeColor, CodeSize, CollapsibleChevronPosition,
+        CardVariant, CenterAxis, CitationVariant, CodeColor, CodeSize, CollapsibleChevronPosition,
         CollapsibleDensity, CollapsibleGroupType, ControlSize, DialogPurpose, DialogVariant,
         DividerVariant, DropdownMenuItemVariant, DropdownMenuSubMenuPresentation, EdgeCompensation,
         ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior, FieldStatusPlacement,
@@ -5278,6 +5314,7 @@ mod tests {
             ("List", "density", names::<ListDensity>()),
             ("List", "edge", names::<ListEdge>()),
             ("Code", "color", names::<CodeColor>()),
+            ("Citation", "variant", names::<CitationVariant>()),
             ("Center", "axis", names::<CenterAxis>()),
             ("AspectRatio", "fit", names::<AspectRatioFit>()),
             ("Code", "size", names::<CodeSize>()),

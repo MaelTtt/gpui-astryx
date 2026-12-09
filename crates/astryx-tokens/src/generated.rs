@@ -63,6 +63,8 @@ pub enum Component {
     CheckboxInput,
     /// `checkbox-label`
     CheckboxLabel,
+    /// `citation`
+    Citation,
     /// `code`
     Code,
     /// `collapsible`
@@ -293,7 +295,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 137;
+    pub const COUNT: usize = 138;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -321,6 +323,7 @@ impl Component {
         Self::CheckboxIndicator,
         Self::CheckboxInput,
         Self::CheckboxLabel,
+        Self::Citation,
         Self::Code,
         Self::Collapsible,
         Self::CollapsibleContent,
@@ -464,6 +467,7 @@ impl Component {
             Self::CheckboxIndicator => "checkbox-indicator",
             Self::CheckboxInput => "checkbox-input",
             Self::CheckboxLabel => "checkbox-label",
+            Self::Citation => "citation",
             Self::Code => "code",
             Self::Collapsible => "collapsible",
             Self::CollapsibleContent => "collapsible-content",
@@ -1592,6 +1596,7 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
     &[],
     &[],
     &[],
@@ -3225,6 +3230,24 @@ const BUTTER_DARK_CARD_RULES: &[ComponentRule] = &[
         declarations: AVATAR_1,
     },
 ];
+const CITATION_0: &[Declaration] = &[Declaration {
+    property: Property::Token("--color-text-secondary"),
+    value: StyleValue::Color(Color::rgba(0x725538FF)),
+}];
+const CITATION_1: &[Declaration] = &[Declaration {
+    property: Property::Token("--color-text-secondary"),
+    value: StyleValue::Color(Color::rgba(0xF0EDD4FF)),
+}];
+const BUTTER_LIGHT_CITATION_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "number")],
+    state: None,
+    declarations: CITATION_0,
+}];
+const BUTTER_DARK_CITATION_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "number")],
+    state: None,
+    declarations: CITATION_1,
+}];
 const BUTTER_FIELD_STATUS_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("type", "success")],
@@ -3520,23 +3543,15 @@ const BUTTER_HEADING_RULES: &[ComponentRule] = &[
         declarations: HEADING_8,
     },
 ];
-const ITEM_0: &[Declaration] = &[Declaration {
-    property: Property::Token("--color-text-secondary"),
-    value: StyleValue::Color(Color::rgba(0x725538FF)),
-}];
-const ITEM_1: &[Declaration] = &[Declaration {
-    property: Property::Token("--color-text-secondary"),
-    value: StyleValue::Color(Color::rgba(0xF0EDD4FF)),
-}];
 const BUTTER_LIGHT_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: ITEM_0,
+    declarations: CITATION_0,
 }];
 const BUTTER_DARK_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: ITEM_1,
+    declarations: CITATION_1,
 }];
 const NUMBER_INPUT_0: &[Declaration] = &[
     Declaration {
@@ -4194,6 +4209,7 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    BUTTER_LIGHT_CITATION_RULES,
     BUTTER_LIGHT_AVATAR_RULES,
     &[],
     &[],
@@ -4333,6 +4349,7 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    BUTTER_DARK_CITATION_RULES,
     BUTTER_DARK_AVATAR_RULES,
     &[],
     &[],
@@ -5690,6 +5707,7 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     CHOCOLATE_HEADING_RULES,
     &[],
     &[],
@@ -5800,6 +5818,7 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     CHOCOLATE_DARK_BUTTON_RULES,
     &[],
     CHOCOLATE_DARK_CARD_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -7511,6 +7530,7 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     GOTHIC_AVATAR_RULES,
     &[],
     &[],
@@ -8876,6 +8896,7 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     MATCHA_HEADING_RULES,
     &[],
     &[],
@@ -8986,6 +9007,7 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     MATCHA_BUTTON_RULES,
     &[],
     MATCHA_DARK_CARD_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -10190,6 +10212,20 @@ const NEUTRAL_DARK_CARD_RULES: &[ComponentRule] = &[
         declarations: CARD_32,
     },
 ];
+const CITATION_2: &[Declaration] = &[Declaration {
+    property: Property::Token("--color-text-secondary"),
+    value: StyleValue::Color(Color::rgba(0xC6C6C6FF)),
+}];
+const NEUTRAL_LIGHT_CITATION_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "number")],
+    state: None,
+    declarations: CARD_31,
+}];
+const NEUTRAL_DARK_CITATION_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "number")],
+    state: None,
+    declarations: CITATION_2,
+}];
 const HEADING_36: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
@@ -10468,10 +10504,6 @@ const NEUTRAL_HEADING_RULES: &[ComponentRule] = &[
         declarations: HEADING_44,
     },
 ];
-const ITEM_2: &[Declaration] = &[Declaration {
-    property: Property::Token("--color-text-secondary"),
-    value: StyleValue::Color(Color::rgba(0xC6C6C6FF)),
-}];
 const NEUTRAL_LIGHT_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
@@ -10480,7 +10512,7 @@ const NEUTRAL_LIGHT_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
 const NEUTRAL_DARK_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: ITEM_2,
+    declarations: CITATION_2,
 }];
 const PROGRESS_BAR_0: &[Declaration] = &[Declaration {
     property: Property::Token("--color-background-muted"),
@@ -10588,7 +10620,7 @@ const NEUTRAL_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: ITEM_2,
+        declarations: CITATION_2,
     },
     ComponentRule {
         when: &[("size", "sm")],
@@ -10787,6 +10819,7 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    NEUTRAL_LIGHT_CITATION_RULES,
     &[],
     &[],
     &[],
@@ -10926,6 +10959,7 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    NEUTRAL_DARK_CITATION_RULES,
     &[],
     &[],
     &[],
@@ -13041,6 +13075,7 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     STONE_LIGHT_FIELD_STATUS_RULES,
     &[],
     STONE_HEADING_RULES,
@@ -13153,6 +13188,7 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     STONE_DARK_BUTTON_RULES,
     &[],
     STONE_DARK_CARD_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -14549,6 +14585,24 @@ const Y2K_DARK_CARD_RULES: &[ComponentRule] = &[
         declarations: AVATAR_4,
     },
 ];
+const CITATION_3: &[Declaration] = &[Declaration {
+    property: Property::Token("--color-text-secondary"),
+    value: StyleValue::Color(Color::rgba(0x4F453BFF)),
+}];
+const CITATION_4: &[Declaration] = &[Declaration {
+    property: Property::Token("--color-text-secondary"),
+    value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
+}];
+const Y2K_LIGHT_CITATION_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "number")],
+    state: None,
+    declarations: CITATION_3,
+}];
+const Y2K_DARK_CITATION_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "number")],
+    state: None,
+    declarations: CITATION_4,
+}];
 const Y2K_FIELD_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
     state: None,
@@ -14832,23 +14886,15 @@ const Y2K_HEADING_RULES: &[ComponentRule] = &[
         declarations: HEADING_62,
     },
 ];
-const ITEM_3: &[Declaration] = &[Declaration {
-    property: Property::Token("--color-text-secondary"),
-    value: StyleValue::Color(Color::rgba(0x4F453BFF)),
-}];
-const ITEM_4: &[Declaration] = &[Declaration {
-    property: Property::Token("--color-text-secondary"),
-    value: StyleValue::Color(Color::rgba(0xA6ACD6FF)),
-}];
 const Y2K_LIGHT_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: ITEM_3,
+    declarations: CITATION_3,
 }];
 const Y2K_DARK_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: ITEM_4,
+    declarations: CITATION_4,
 }];
 const Y2K_LIGHT_SECTION_RULES: &[ComponentRule] = &[
     ComponentRule {
@@ -15124,6 +15170,7 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_LIGHT_CITATION_RULES,
     Y2K_LIGHT_AVATAR_RULES,
     &[],
     &[],
@@ -15263,6 +15310,7 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_DARK_CITATION_RULES,
     Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
@@ -16078,6 +16126,7 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ("@astryx.banner.dismissTitled", "{dismiss} {title}"),
     ("@astryx.banner.expand", "Expand"),
     ("@astryx.button.loading", "Loading"),
+    ("@astryx.citation.label", "Citation {number}: {title}"),
     ("@astryx.dialog.close", "Close"),
     ("@astryx.dropdownMenu.back", "Back"),
     ("@astryx.dropdownMenu.backTo", "Back to {parent}"),
@@ -16309,6 +16358,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Maak toe"),
             ("@astryx.banner.expand", "Vou uit"),
             ("@astryx.button.loading", "Laai tans"),
+            ("@astryx.citation.label", "Bron {number}: {title}"),
             ("@astryx.dialog.close", "Maak toe"),
             ("@astryx.dropdownMenu.back", "Terug"),
             ("@astryx.dropdownMenu.label", "Kieslys"),
@@ -16451,6 +16501,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "تجاهل"),
             ("@astryx.banner.expand", "توسيع"),
             ("@astryx.button.loading", "جار\u{64d} التحميل"),
+            ("@astryx.citation.label", "الاستشهاد {number}: {title}"),
             ("@astryx.dialog.close", "إغلاق"),
             ("@astryx.dropdownMenu.back", "رجوع"),
             ("@astryx.dropdownMenu.label", "القائمة"),
@@ -16588,6 +16639,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Descarta"),
             ("@astryx.banner.expand", "Expandeix"),
             ("@astryx.button.loading", "S’està carregant"),
+            ("@astryx.citation.label", "Citació {number}: {title}"),
             ("@astryx.dialog.close", "Tanca"),
             ("@astryx.dropdownMenu.back", "Enrere"),
             ("@astryx.dropdownMenu.label", "Menú"),
@@ -16751,6 +16803,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismissTitled", "{dismiss}: {title}"),
             ("@astryx.banner.expand", "Rozbalit"),
             ("@astryx.button.loading", "Načítání"),
+            ("@astryx.citation.label", "Citace {number}: {title}"),
             ("@astryx.dialog.close", "Zavřít"),
             ("@astryx.dropdownMenu.back", "Zpět"),
             ("@astryx.dropdownMenu.label", "Nabídka"),
@@ -16902,6 +16955,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismissTitled", "{dismiss}: {title}"),
             ("@astryx.banner.expand", "Udvid"),
             ("@astryx.button.loading", "Indlæser"),
+            ("@astryx.citation.label", "Kilde {number}: {title}"),
             ("@astryx.dialog.close", "Luk"),
             ("@astryx.dropdownMenu.back", "Tilbage"),
             ("@astryx.field.optional", "Valgfri"),
@@ -17031,6 +17085,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismissTitled", "{dismiss}: {title}"),
             ("@astryx.banner.expand", "Erweitern"),
             ("@astryx.button.loading", "Wird geladen"),
+            ("@astryx.citation.label", "Quelle {number}: {title}"),
             ("@astryx.dialog.close", "Schließen"),
             ("@astryx.dropdownMenu.back", "Zurück"),
             ("@astryx.dropdownMenu.label", "Menü"),
@@ -17177,6 +17232,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Παράβλεψη"),
             ("@astryx.banner.expand", "Ανάπτυξη"),
             ("@astryx.button.loading", "Φόρτωση"),
+            ("@astryx.citation.label", "Παραπομπή {number}: {title}"),
             ("@astryx.dialog.close", "Κλείσιμο"),
             ("@astryx.dropdownMenu.back", "Πίσω"),
             ("@astryx.dropdownMenu.label", "Μενού"),
@@ -17339,6 +17395,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Descartar"),
             ("@astryx.banner.expand", "Expandir"),
             ("@astryx.button.loading", "Cargando"),
+            ("@astryx.citation.label", "Cita {number}: {title}"),
             ("@astryx.dialog.close", "Cerrar"),
             ("@astryx.dropdownMenu.back", "Atrás"),
             ("@astryx.dropdownMenu.label", "Menú"),
@@ -17498,6 +17555,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Hylkää"),
             ("@astryx.banner.expand", "Laajenna"),
             ("@astryx.button.loading", "Ladataan"),
+            ("@astryx.citation.label", "Lähde {number}: {title}"),
             ("@astryx.dialog.close", "Sulje"),
             ("@astryx.dropdownMenu.back", "Takaisin"),
             ("@astryx.dropdownMenu.label", "Valikko"),
@@ -17647,6 +17705,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Ignorer"),
             ("@astryx.banner.expand", "Développer"),
             ("@astryx.button.loading", "Chargement"),
+            ("@astryx.citation.label", "Citation {number} : {title}"),
             ("@astryx.dialog.close", "Fermer"),
             ("@astryx.dropdownMenu.back", "Retour"),
             ("@astryx.field.optional", "Facultatif"),
@@ -17808,6 +17867,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "סגור"),
             ("@astryx.banner.expand", "הרחב"),
             ("@astryx.button.loading", "טוען"),
+            ("@astryx.citation.label", "מקור {number}: {title}"),
             ("@astryx.dialog.close", "סגור"),
             ("@astryx.dropdownMenu.back", "חזרה"),
             ("@astryx.dropdownMenu.label", "תפריט"),
@@ -17939,6 +17999,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismissTitled", "{dismiss}: {title}"),
             ("@astryx.banner.expand", "Kibontás"),
             ("@astryx.button.loading", "Betöltés"),
+            ("@astryx.citation.label", "Hivatkozás {number}: {title}"),
             ("@astryx.dialog.close", "Bezárás"),
             ("@astryx.dropdownMenu.back", "Vissza"),
             ("@astryx.dropdownMenu.label", "Menü"),
@@ -18089,6 +18150,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Ignora"),
             ("@astryx.banner.expand", "Espandi"),
             ("@astryx.button.loading", "Caricamento"),
+            ("@astryx.citation.label", "Citazione {number}: {title}"),
             ("@astryx.dialog.close", "Chiudi"),
             ("@astryx.dropdownMenu.back", "Indietro"),
             ("@astryx.field.optional", "Facoltativo"),
@@ -18255,6 +18317,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismissTitled", "{title}を{dismiss}"),
             ("@astryx.banner.expand", "展開"),
             ("@astryx.button.loading", "読み込み中"),
+            ("@astryx.citation.label", "引用 {number}: {title}"),
             ("@astryx.dialog.close", "閉じる"),
             ("@astryx.dropdownMenu.back", "戻る"),
             ("@astryx.dropdownMenu.label", "メニュー"),
@@ -18403,6 +18466,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismissTitled", "{title} {dismiss}"),
             ("@astryx.banner.expand", "펼치기"),
             ("@astryx.button.loading", "로드 중"),
+            ("@astryx.citation.label", "인용 {number}: {title}"),
             ("@astryx.dialog.close", "닫기"),
             ("@astryx.dropdownMenu.back", "뒤로"),
             ("@astryx.dropdownMenu.label", "메뉴"),
@@ -18535,6 +18599,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismissTitled", "{title} {dismiss}"),
             ("@astryx.banner.expand", "Uitvouwen"),
             ("@astryx.button.loading", "Laden"),
+            ("@astryx.citation.label", "Bron {number}: {title}"),
             ("@astryx.dialog.close", "Sluiten"),
             ("@astryx.dropdownMenu.back", "Terug"),
             ("@astryx.field.optional", "Optioneel"),
@@ -18675,6 +18740,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Lukk"),
             ("@astryx.banner.expand", "Utvid"),
             ("@astryx.button.loading", "Laster"),
+            ("@astryx.citation.label", "Kilde {number}: {title}"),
             ("@astryx.dialog.close", "Lukk"),
             ("@astryx.dropdownMenu.back", "Tilbake"),
             ("@astryx.dropdownMenu.label", "Meny"),
@@ -18811,6 +18877,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismissTitled", "{dismiss}: {title}"),
             ("@astryx.banner.expand", "Rozwiń"),
             ("@astryx.button.loading", "Ładowanie"),
+            ("@astryx.citation.label", "Cytat {number}: {title}"),
             ("@astryx.dialog.close", "Zamknij"),
             ("@astryx.dropdownMenu.back", "Wstecz"),
             ("@astryx.field.optional", "Opcjonalne"),
@@ -18968,6 +19035,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismissTitled", "⟦{dismiss} {title}⟧"),
             ("@astryx.banner.expand", "⟦Éẋþàñð⟧"),
             ("@astryx.button.loading", "⟦Łóàðíñĝ⟧"),
+            ("@astryx.citation.label", "⟦Çíţàţíóñ {number}: {title}⟧"),
             ("@astryx.dialog.close", "⟦Çłóšé⟧"),
             ("@astryx.dropdownMenu.back", "⟦Ɓàçķ⟧"),
             ("@astryx.dropdownMenu.backTo", "⟦Ɓàçķ ţó {parent}⟧"),
@@ -19204,6 +19272,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Dispensar"),
             ("@astryx.banner.expand", "Expandir"),
             ("@astryx.button.loading", "Carregando"),
+            ("@astryx.citation.label", "Citação {number}: {title}"),
             ("@astryx.dialog.close", "Fechar"),
             ("@astryx.dropdownMenu.back", "Voltar"),
             ("@astryx.field.optional", "Opcional"),
@@ -19362,6 +19431,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Dispensar"),
             ("@astryx.banner.expand", "Expandir"),
             ("@astryx.button.loading", "A carregar"),
+            ("@astryx.citation.label", "Citação {number}: {title}"),
             ("@astryx.dialog.close", "Fechar"),
             ("@astryx.dropdownMenu.back", "Voltar"),
             ("@astryx.field.optional", "Opcional"),
@@ -19517,6 +19587,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Închide"),
             ("@astryx.banner.expand", "Extinde"),
             ("@astryx.button.loading", "Se încarcă"),
+            ("@astryx.citation.label", "Citarea {number}: {title}"),
             ("@astryx.dialog.close", "Închide"),
             ("@astryx.dropdownMenu.back", "Înapoi"),
             ("@astryx.dropdownMenu.label", "Meniu"),
@@ -19676,6 +19747,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Закрыть"),
             ("@astryx.banner.expand", "Развернуть"),
             ("@astryx.button.loading", "Загрузка"),
+            ("@astryx.citation.label", "Источник {number}: {title}"),
             ("@astryx.dialog.close", "Закрыть"),
             ("@astryx.dropdownMenu.back", "Назад"),
             ("@astryx.dropdownMenu.label", "Меню"),
@@ -19835,6 +19907,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Одбаци"),
             ("@astryx.banner.expand", "Прошири"),
             ("@astryx.button.loading", "Учитавање"),
+            ("@astryx.citation.label", "Извор {number}: {title}"),
             ("@astryx.dialog.close", "Затвори"),
             ("@astryx.dropdownMenu.back", "Назад"),
             ("@astryx.dropdownMenu.label", "Мени"),
@@ -19982,6 +20055,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Stäng"),
             ("@astryx.banner.expand", "Expandera"),
             ("@astryx.button.loading", "Läser in"),
+            ("@astryx.citation.label", "Källa {number}: {title}"),
             ("@astryx.dialog.close", "Stäng"),
             ("@astryx.dropdownMenu.back", "Tillbaka"),
             ("@astryx.dropdownMenu.label", "Meny"),
@@ -20124,6 +20198,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismissTitled", "{title}: {dismiss}"),
             ("@astryx.banner.expand", "Genişlet"),
             ("@astryx.button.loading", "Yükleniyor"),
+            ("@astryx.citation.label", "Kaynak {number}: {title}"),
             ("@astryx.dialog.close", "Kapat"),
             ("@astryx.dropdownMenu.back", "Geri"),
             ("@astryx.dropdownMenu.label", "Menü"),
@@ -20262,6 +20337,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Закрити"),
             ("@astryx.banner.expand", "Розгорнути"),
             ("@astryx.button.loading", "Завантаження"),
+            ("@astryx.citation.label", "Джерело {number}: {title}"),
             ("@astryx.dialog.close", "Закрити"),
             ("@astryx.dropdownMenu.back", "Назад"),
             ("@astryx.dropdownMenu.label", "Меню"),
@@ -20415,6 +20491,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "Bỏ qua"),
             ("@astryx.banner.expand", "Mở rộng"),
             ("@astryx.button.loading", "Đang tải"),
+            ("@astryx.citation.label", "Trích dẫn {number}: {title}"),
             ("@astryx.dialog.close", "Đóng"),
             ("@astryx.dropdownMenu.back", "Quay lại"),
             ("@astryx.field.optional", "Tùy chọn"),
@@ -20544,6 +20621,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "关闭"),
             ("@astryx.banner.expand", "展开"),
             ("@astryx.button.loading", "加载中"),
+            ("@astryx.citation.label", "引用 {number}：{title}"),
             ("@astryx.dialog.close", "关闭"),
             ("@astryx.dropdownMenu.back", "返回"),
             ("@astryx.dropdownMenu.label", "菜单"),
@@ -20668,6 +20746,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.banner.dismiss", "關閉"),
             ("@astryx.banner.expand", "展開"),
             ("@astryx.button.loading", "載入中"),
+            ("@astryx.citation.label", "引用 {number}：{title}"),
             ("@astryx.dialog.close", "關閉"),
             ("@astryx.dropdownMenu.back", "返回"),
             ("@astryx.dropdownMenu.label", "功能表"),

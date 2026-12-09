@@ -1,0 +1,17 @@
+{
+  "component": "Citation",
+  "cases": [
+    {"name": "label", "props": {"number": 1, "source": {"title": "Annual report"}}},
+    {"name": "label-no-title", "props": {"number": 3, "source": {}}},
+    {"name": "label-truncated", "props": {"number": 2, "source": {"title": "Quarterly financial results and outlook for investors"}}},
+    {"name": "label-icon", "props": {"number": 4, "source": {"title": "Design notes", "icon": {"component": "Skeleton", "props": {"width": 10, "height": 10, "radius": 1}}}}},
+    {"name": "linked", "props": {"number": 1, "source": {"title": "Annual report", "url": "https://example.com/report"}}},
+    {"name": "linked-hover", "state": "hover", "props": {"number": 1, "source": {"title": "Annual report", "url": "https://example.com/report"}}},
+    {"name": "linked-icon-hover", "state": "hover", "props": {"number": 4, "source": {"title": "Design notes", "url": "https://example.com/notes", "icon": {"component": "Skeleton", "props": {"width": 10, "height": 10, "radius": 1}}}}},
+    {"name": "unsafe-url-hover", "state": "hover", "props": {"number": 5, "source": {"title": "Blocked link", "url": "javascript:alert(1)"}}},
+    {"name": "number", "props": {"number": 2, "variant": "number", "source": {"title": "Annual report"}}},
+    {"name": "number-wide", "props": {"number": 128, "variant": "number", "source": {"title": "Annual report"}}},
+    {"name": "number-linked", "props": {"number": 7, "variant": "number", "source": {"title": "Annual report", "url": "https://example.com/report"}}},
+    {"name": "number-linked-hover", "state": "hover", "props": {"number": 7, "variant": "number", "source": {"title": "Annual report", "url": "https://example.com/report"}}}
+  ]
+}

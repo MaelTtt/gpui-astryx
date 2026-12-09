@@ -13,27 +13,27 @@ use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Avatar, AvatarGroup,
     AvatarGroupOverflow, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge, BadgeVariant,
     Banner, BannerStatus, Button, ButtonGroup, ButtonVariant, Card, CardVariant, Checkbox,
-    ClipboardItem, Collapsible, CollapsibleGroup, CollapsibleGroupType, ColorExt as _, ColumnWidth,
-    Context, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, Divider,
-    DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
-    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
-    DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, FieldStatus,
-    FieldStatusPlacement, Heading, IconButton, InfoTip, InputStatus, InputStatusType,
-    InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
-    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem,
-    ListStyle, Modifiers, MouseButton, NavIcon, NumberInput, Pagination, PaginationVariant,
-    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
-    Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
-    SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
-    SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
-    Spinner, SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _, StatusDot,
-    StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList,
-    TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
-    TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
-    TextInput, TextRole, Theme, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Toolbar,
-    Tooltip, VStack, VisualTestContext, Window,
+    Citation, CitationVariant, ClipboardItem, Collapsible, CollapsibleGroup, CollapsibleGroupType,
+    ColorExt as _, ColumnWidth, Context, ControlSize, Dialog, DialogHeader, DialogPosition,
+    DialogPurpose, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
+    DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize,
+    Elevation, EnterKeyHint, FieldStatus, FieldStatusPlacement, Heading, IconButton, InfoTip,
+    InputStatus, InputStatusType, InteractiveElement as _, IntoElement, ItemAlign, Kbd,
+    KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader,
+    LayoutPanel, Link, List, ListItem, ListStyle, Modifiers, MouseButton, NavIcon, NumberInput,
+    Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle,
+    ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    Selector, SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue,
+    SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, StackItem,
+    StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
+    SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
+    Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
+    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
+    TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, ToggleButton,
+    ToggleButtonGroup, ToggleButtonGroupType, Toolbar, Tooltip, VStack, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -820,6 +820,54 @@ fn a_field_status_tucks_under_the_control_above_unless_detached(cx: &mut TestApp
     variant.set(FieldStatusPlacement::Detached);
     assert_eq!(status_box(cx), (32.0 + gap, radius, radius));
 }
+#[gpui::test]
+fn a_citation_opens_a_safe_url_and_ignores_a_blocked_one(cx: &mut TestAppContext) {
+    // Each chip is 20px tall: the blocked one on top, the safe one under it.
+    let cx = mount(cx, || {
+        div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .child(
+                Citation::new("blocked", 1)
+                    .title("Blocked")
+                    .url("javascript:alert(1)"),
+            )
+            .child(
+                Citation::new("report", 2)
+                    .title("Annual report")
+                    .url("https://example.com/report"),
+            )
+            .into_any_element()
+    });
+
+    click(cx, 10.0, 10.0);
+    assert_eq!(cx.opened_url(), None, "a blocked scheme leaves it inert");
+
+    click(cx, 10.0, 30.0);
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://example.com/report")
+    );
+}
+
+#[gpui::test]
+fn a_number_citation_opens_its_url_from_the_keyboard(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        Citation::new("report", 2)
+            .title("Annual report")
+            .url("https://example.com/report")
+            .variant(CitationVariant::Number)
+            .into_any_element()
+    });
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://example.com/report")
+    );
+}
+
 #[gpui::test]
 fn a_nav_icon_stays_round_in_every_theme(cx: &mut TestAppContext) {
     let cx = mount(cx, || NavIcon::new("✦").into_any_element());
