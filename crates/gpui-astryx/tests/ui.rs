@@ -21,7 +21,7 @@ use gpui_astryx::{
     FieldStatusPlacement, Heading, IconButton, InfoTip, InputStatus, InputStatusType,
     InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
     Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem,
-    ListStyle, Modifiers, MouseButton, NumberInput, Pagination, PaginationVariant,
+    ListStyle, Modifiers, MouseButton, NavIcon, NumberInput, Pagination, PaginationVariant,
     ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
     Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent,
     SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
@@ -819,6 +819,37 @@ fn a_field_status_tucks_under_the_control_above_unless_detached(cx: &mut TestApp
     assert_eq!(status_box(cx), (32.0 - overlap, 0.0, radius));
     variant.set(FieldStatusPlacement::Detached);
     assert_eq!(status_box(cx), (32.0 + gap, radius, radius));
+}
+#[gpui::test]
+fn a_nav_icon_stays_round_in_every_theme(cx: &mut TestAppContext) {
+    let cx = mount(cx, || NavIcon::new("✦").into_any_element());
+    // The accent circle: the only quad not at the page's full size.
+    let circle = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            let accent = cx.tokens().color.accent.hsla();
+            let side = cx.tokens().size.element_md;
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .filter(|q| q.background == accent.into())
+                .map(|q| {
+                    (
+                        q.bounds.size.width.0 / scale,
+                        q.corner_radii.top_left.0 / scale,
+                    )
+                })
+                .reduce(|a, b| (a.0, a.1.max(b.1)))
+                .map(|(width, radius)| (width == side, radius == side / 2.0))
+                .expect("an accent circle")
+        })
+    };
+    assert_eq!(circle(cx), (true, true));
+    // y2k's full radius is 0, but Astryx rounds the icon with 50%.
+    cx.update(|_, cx| Theme::set_theme(&themes::Y2K, cx));
+    assert_eq!(circle(cx), (true, true));
 }
 /// The status dot's quad: the one bordered in the surface color.
 fn status_dot(cx: &mut VisualTestContext) -> gpui::Quad {

@@ -1,0 +1,8 @@
+{
+  "component": "NavIcon",
+  "cases": [
+    {"name": "spinner", "props": {"icon": {"component": "Spinner", "props": {"size": "sm", "shade": "inherit"}}}},
+    {"name": "text", "props": {"icon": {"component": "Text", "props": {"color": "inherit", "weight": "bold"}, "children": "A"}}},
+    {"name": "skeleton", "props": {"icon": {"component": "Skeleton", "props": {"width": 16, "height": 16, "radius": 1}}}}
+  ]
+}

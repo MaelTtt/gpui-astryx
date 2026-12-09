@@ -26,11 +26,11 @@ use gpui_astryx::{
     FieldStatusVariant, HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize,
     InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
-    ListStyle, NumberInput, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
-    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
-    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
-    ResizeHandlePosition, Section, SectionDivider, SectionVariant, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    ListStyle, NavIcon, NumberInput, Pagination, PaginationSize, PaginationVariant,
+    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
+    ResizableState, ResizeHandle, ResizeHandlePosition, Section, SectionDivider, SectionVariant,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
     SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
     SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
     Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
@@ -98,6 +98,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<SpinnerProps>("Spinner", false, spinner),
     mapping::<StatusDotProps>("StatusDot", false, status_dot),
     mapping::<FieldStatusProps>("FieldStatus", false, field_status),
+    mapping::<NavIconProps>("NavIcon", false, nav_icon),
     mapping::<StackProps>("Stack", true, stack),
     mapping::<CollapsibleProps>("Collapsible", true, collapsible),
     mapping::<CollapsibleGroupProps>("CollapsibleGroup", true, collapsible_group),
@@ -1512,6 +1513,21 @@ fn field_status(
     let status = FieldStatus::new(p.kind.0, p.message)
         .when_some(p.variant, |this, variant| this.placement(variant.0));
     Ok(sized(status, p.style.map(|style| style.width)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NavIconProps {
+    icon: ElementProp,
+}
+
+fn nav_icon(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: NavIconProps = parse(props)?;
+    Ok(NavIcon::new(p.icon.build(&id, "icon")?).into_any_element())
 }
 
 #[derive(Deserialize)]

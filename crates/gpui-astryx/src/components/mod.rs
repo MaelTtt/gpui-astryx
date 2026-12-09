@@ -30,6 +30,7 @@ mod layout;
 mod link;
 mod list;
 mod list_reorder;
+mod nav_icon;
 mod number_input;
 mod number_parse;
 mod pagination;
@@ -96,6 +97,7 @@ pub use layout::{Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight
 pub use link::Link;
 pub use list::{ItemAlign, List, ListDensity, ListEdge, ListItem, ListStyle};
 pub use list_reorder::{ReorderMove, Reorderable};
+pub use nav_icon::NavIcon;
 pub use number_input::{EntryErrorBehavior, NumberInput};
 pub use number_parse::NumberInputEntryError;
 pub use pagination::{PageRangeItem, Pagination, PaginationSize, PaginationVariant, page_range};

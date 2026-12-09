@@ -1639,6 +1639,28 @@ impl Render for Gallery {
                 }),
             );
 
+        let nav_icons = row()
+            .gap_5()
+            .items_center()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(t.space.s2))
+                    .child(NavIcon::new("✦"))
+                    .child(Heading::new(4, "Dashboard")),
+            )
+            .child(NavIcon::new(
+                Text::new("A")
+                    .weight(TextWeight::Bold)
+                    .color(TextColor::Inherit),
+            ))
+            .child(NavIcon::new(
+                Spinner::new("nav-icon-spinner")
+                    .size(SpinnerSize::Sm)
+                    .shade(SpinnerShade::Inherit),
+            ));
+
         let status_dots = row().gap_5().children(
             [
                 (StatusDotVariant::Success, "Online"),
@@ -2919,6 +2941,11 @@ impl Render for Gallery {
                                         "FieldStatus",
                                         "A field's message, attached under a control or detached with an icon.",
                                         field_statuses,
+                                    ))
+                                    .child(section(
+                                        "NavIcon",
+                                        "An accent circle for a navigation header's icon.",
+                                        nav_icons,
                                     ))
                                     .child(section(
                                         "Link",
