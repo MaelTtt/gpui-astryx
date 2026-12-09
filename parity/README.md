@@ -140,6 +140,12 @@ accepted because no port could remove them:
   draws a larger corner while the radii along each side fit (a stepper
   button 14.5px tall filling its column's 8px corner). A corner matches
   when the web radius is past that cap and GPUI's is at it.
+- The web side measures glyphs one character at a time, so it records a
+  ligature (JetBrains Mono's `--`) as its characters, where GPUI records
+  the one glyph the font draws. When the web side has more glyphs,
+  consecutive ones on a text element's line that one GPUI glyph spans (and
+  no GPUI glyph spans the first of alone) are joined before they are
+  counted and compared.
 - Chrome rounds a font's ascent and descent to whole pixels before it centers
   a line, so its baseline can sit up to a couple of pixels from GPUI's. GPUI
   glyphs are moved onto Chrome's baseline before they are compared, and the

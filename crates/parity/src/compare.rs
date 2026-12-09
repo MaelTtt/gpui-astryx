@@ -1352,6 +1352,77 @@ fn painted_shifts(web: &Ink, faces: &Faces, snapping: f32) -> Option<Vec<f32>> {
     )
 }
 
+/// Chrome's glyphs are measured one character at a time, so a ligature
+/// (JetBrains Mono's `--`) is recorded as its characters, where GPUI
+/// records the one glyph the font draws for them. Consecutive web glyphs
+/// on one text element and baseline become one where a single GPUI glyph
+/// spans them and none spans the first alone. Also returns what was joined.
+fn join_ligatures(web: &[&Ink], gpui: &[&Ink]) -> (Vec<Ink>, Vec<String>) {
+    // Ligatures join at most four characters (`<!--`).
+    const LONGEST: usize = 4;
+    // Close enough to name the same glyph; the joined glyph's edges are
+    // then checked as any glyph's.
+    const NEAR: f32 = 1.5;
+    let painted: Vec<[f32; 4]> = gpui
+        .iter()
+        .filter(|g| g.is_glyph())
+        .map(|g| g.rect)
+        .collect();
+    let spanned = |r: [f32; 4]| {
+        painted.iter().any(|p| {
+            (p[0] - r[0]).abs() <= NEAR
+                && (p[0] + p[2] - r[0] - r[2]).abs() <= NEAR
+                && p[1] < r[1] + r[3]
+                && p[1] + p[3] > r[1]
+        })
+    };
+    let character = |what: &str| {
+        what.strip_prefix("glyph '")
+            .and_then(|rest| rest.strip_suffix('\''))
+            .unwrap_or("?")
+            .to_owned()
+    };
+    let (mut out, mut joined) = (Vec::with_capacity(web.len()), Vec::new());
+    let mut i = 0;
+    while i < web.len() {
+        let first = web[i];
+        let mut ligature = None;
+        if let Some(line) = first.text.filter(|_| !spanned(first.rect)) {
+            let mut rect = first.rect;
+            let last = (i + LONGEST).min(web.len());
+            for (end, next) in web.iter().enumerate().take(last).skip(i + 1) {
+                match next.text {
+                    Some(n) if n.run == line.run && n.baseline == line.baseline => {}
+                    _ => break,
+                }
+                rect = union(rect, next.rect);
+                if spanned(rect) {
+                    ligature = Some((end + 1, rect));
+                    break;
+                }
+            }
+        }
+        match ligature {
+            Some((end, rect)) => {
+                let characters: String = web[i..end].iter().map(|g| character(&g.what)).collect();
+                let what = format!("glyph '{characters}'");
+                joined.push(what.clone());
+                out.push(Ink {
+                    rect,
+                    what,
+                    ..first.clone()
+                });
+                i = end;
+            }
+            None => {
+                out.push(first.clone());
+                i += 1;
+            }
+        }
+    }
+    (out, joined)
+}
+
 fn compare_ink(
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
@@ -1362,6 +1433,20 @@ fn compare_ink(
     backdrop: &Backdrop<'_>,
 ) {
     let (w, g) = (reading_order(web), reading_order(gpui));
+    let ligatures;
+    let w = if w.len() > g.len() {
+        let joined;
+        (ligatures, joined) = join_ligatures(&w, &g);
+        if !joined.is_empty() {
+            notes.push(format!(
+                "web glyphs joined where GPUI draws one ligature: {}",
+                joined.join(" ")
+            ));
+        }
+        ligatures.iter().collect()
+    } else {
+        w
+    };
     if w.len() != g.len() {
         findings.push(format!(
             "ink count: web {} ({}), gpui {}",
@@ -3215,6 +3300,43 @@ mod tests {
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
         compare_shadow(&mut findings, &mut notes, &no_runs(), &web, &shadow());
         assert!(findings.is_empty() && notes.len() == 1, "{findings:?}");
+    }
+
+    #[test]
+    fn a_ligature_gpui_draws_as_one_glyph_matches_its_characters() {
+        let web = [
+            web_glyph([8.0, 11.0, 5.5, 1.5], 0),
+            web_glyph([17.6, 11.0, 5.5, 1.5], 0),
+            web_glyph([25.7, 5.5, 8.0, 11.5], 0),
+        ];
+        let check = |gpui: &[Ink]| {
+            let (mut findings, mut notes) = (Vec::new(), Vec::new());
+            compare_ink(
+                &mut findings,
+                &mut notes,
+                &no_runs(),
+                &web,
+                gpui,
+                &Faces::default(),
+                &Backdrop {
+                    page: [255; 4],
+                    boxes: &[],
+                },
+            );
+            (findings, notes)
+        };
+        let (findings, notes) = check(&[
+            gpui_glyph([8.0, 11.0, 15.0, 1.5]),
+            gpui_glyph([25.5, 5.5, 8.0, 11.5]),
+        ]);
+        assert!(findings.is_empty(), "{findings:?}");
+        assert!(notes.iter().any(|n| n.contains("'xx'")), "{notes:?}");
+        // Without a glyph spanning both, the count still differs.
+        let (findings, _) = check(&[
+            gpui_glyph([8.0, 11.0, 5.5, 1.5]),
+            gpui_glyph([25.5, 5.5, 8.0, 11.5]),
+        ]);
+        assert!(findings[0].starts_with("ink count"), "{findings:?}");
     }
 
     #[test]

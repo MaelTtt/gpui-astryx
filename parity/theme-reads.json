@@ -1,6 +1,9 @@
 {
   "about": "For each ported Astryx theme target: the theme rule properties gpui-astryx reads (`--*` is every scoped token), and exported ones it deliberately leaves unread. Written by the every_theme_rule_is_read test in crates/parity.",
   "targets": {
+    "aspect-ratio": {
+      "reads": []
+    },
     "avatar": {
       "reads": [
         "--*"
@@ -89,6 +92,9 @@
         "color"
       ]
     },
+    "blockquote": {
+      "reads": []
+    },
     "button": {
       "reads": [
         "background-color",
@@ -101,6 +107,9 @@
         "padding-inline"
       ]
     },
+    "button-group": {
+      "reads": []
+    },
     "card": {
       "reads": [
         "--*",
@@ -111,6 +120,9 @@
         "padding"
       ]
     },
+    "center": {
+      "reads": []
+    },
     "checkbox-indicator": {
       "reads": []
     },
@@ -119,6 +131,11 @@
     },
     "checkbox-label": {
       "reads": []
+    },
+    "code": {
+      "reads": [
+        "--*"
+      ]
     },
     "collapsible": {
       "reads": []
@@ -278,6 +295,9 @@
       "reads": []
     },
     "list-item": {
+      "reads": []
+    },
+    "nav-icon": {
       "reads": []
     },
     "number-input": {
@@ -567,6 +587,12 @@
       "unread": {
         "padding-block": "a one-line field's height is fixed by its size and its line is centered (Astryx Field/inputStyles.stylex.ts), so block padding moves nothing"
       }
+    },
+    "toggle-button": {
+      "reads": []
+    },
+    "toggle-button-group": {
+      "reads": []
     },
     "toolbar": {
       "reads": []

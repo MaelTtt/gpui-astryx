@@ -1,3 +1,4 @@
+use astryx_tokens::Component;
 use gpui::{
     App, IntoElement, ParentElement as _, Refineable as _, RenderOnce, SharedString,
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
@@ -5,7 +6,8 @@ use gpui::{
 
 use crate::{
     AstryxStyled as _,
-    components::astryx_values,
+    components::{AstryxValue as _, astryx_values},
+    scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -78,7 +80,15 @@ impl Styled for Code {
 
 impl RenderOnce for Code {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let t = cx.tokens();
+        let base = cx.tokens();
+        let color = ("color", self.color.astryx_name());
+        let props: Vec<(&str, &str)> = match self.size {
+            Some(size) => vec![color, ("size", size.astryx_name())],
+            None => vec![color],
+        };
+        // Some themes give `code` its own text colors.
+        let scoped = scoped_tokens(base, Component::Code, &props, cx);
+        let t = scoped.unwrap_or(base);
         let c = &t.color;
         let mut root = div()
             .flex_none()
@@ -97,7 +107,7 @@ impl RenderOnce for Code {
             })
             .child(self.text);
         root.style().refine(&self.style);
-        root
+        scope(scoped, root)
     }
 }
 
