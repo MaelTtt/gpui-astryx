@@ -1,0 +1,19 @@
+{
+  "component": "Overlay",
+  "cases": [
+    {"name": "default", "props": {"content": {"component": "Button", "props": {"label": "Quick view", "variant": "ghost"}}}, "children": {"component": "Skeleton", "props": {"width": 240, "height": 160, "radius": "none"}}},
+    {"name": "text", "props": {"content": {"component": "Text", "children": "Sunset over the bay"}}, "children": {"component": "Skeleton", "props": {"width": 240, "height": 160, "radius": "none"}}},
+    {"name": "light", "props": {"scrim": "light", "content": {"component": "Text", "children": "Sunset over the bay"}}, "children": {"component": "Skeleton", "props": {"width": 240, "height": 160, "radius": "none"}}},
+    {"name": "no-scrim", "props": {"scrim": false, "content": {"component": "Button", "props": {"label": "Quick view"}}}, "children": {"component": "Skeleton", "props": {"width": 240, "height": 160, "radius": "none"}}},
+    {"name": "start", "props": {"align": "start", "content": {"component": "Text", "children": "Draft"}}, "children": {"component": "Skeleton", "props": {"width": 240, "height": 160, "radius": "none"}}},
+    {"name": "center", "props": {"align": "center", "content": {"component": "Button", "props": {"label": "Play", "variant": "ghost"}}}, "children": {"component": "Skeleton", "props": {"width": 240, "height": 160, "radius": "none"}}},
+    {"name": "bottom", "props": {"position": "bottom", "align": "start", "content": {"component": "Text", "children": "Sunset over the bay"}}, "children": {"component": "Skeleton", "props": {"width": 240, "height": 160, "radius": "none"}}},
+    {"name": "top", "props": {"position": "top", "content": {"component": "Text", "children": "Sunset over the bay"}}, "children": {"component": "Skeleton", "props": {"width": 240, "height": 160, "radius": "none"}}},
+    {"name": "rounded", "props": {"content": {"component": "Text", "children": "Sunset over the bay"}}, "children": {"component": "Skeleton", "props": {"width": 240, "height": 160}}},
+    {"name": "hover-hidden", "props": {"showOn": "hover", "content": {"component": "Text", "children": "Sunset over the bay"}}, "children": {"component": "Skeleton", "props": {"width": 240, "height": 160, "radius": "none"}}},
+    {"name": "focus", "reducedMotion": true, "state": "focus", "props": {"showOn": "focus", "align": "start", "content": {"component": "Text", "children": "Paused"}}, "children": {"component": "Center", "props": {"width": 240, "height": 160}, "children": {"component": "Link", "props": {"href": "#"}, "children": "Play"}}},
+    {"name": "closed", "props": {"isOpen": false, "content": {"component": "Text", "children": "Sunset over the bay"}}, "children": {"component": "Skeleton", "props": {"width": 240, "height": 160, "radius": "none"}}},
+    {"name": "open", "props": {"isOpen": true, "showOn": "focus", "content": {"component": "Text", "children": "Sunset over the bay"}}, "children": {"component": "Skeleton", "props": {"width": 240, "height": 160, "radius": "none"}}},
+    {"name": "button-hover", "reducedMotion": true, "state": "hover", "pointer": [190, 28], "props": {"content": {"component": "Button", "props": {"label": "Quick view", "variant": "ghost"}}}, "children": {"component": "Skeleton", "props": {"width": 240, "height": 160, "radius": "none"}}}
+  ]
+}

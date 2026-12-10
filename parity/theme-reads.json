@@ -335,6 +335,16 @@
     "number-input-stepper": {
       "reads": []
     },
+    "overlay": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "overlay-scrim": {
+      "reads": [
+        "--*"
+      ]
+    },
     "pagination": {
       "reads": []
     },

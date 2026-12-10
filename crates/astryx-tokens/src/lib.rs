@@ -126,6 +126,13 @@ pub struct Theme {
     pub icons: Icons,
     pub light: Tokens,
     pub dark: Tokens,
+    /// Content on a dark surface (Astryx's `MediaTheme` with `mode="dark"`):
+    /// the dark tokens, with the theme's `onDark` overrides (for a defined
+    /// theme, primary text and icons and the accent in its on-dark color).
+    pub on_dark: Tokens,
+    /// Content on a light surface, as [`on_dark`](Self::on_dark) for
+    /// `onLight`.
+    pub on_light: Tokens,
 }
 
 /// The icons components draw from a theme's registry (Astryx's `getIcon`).

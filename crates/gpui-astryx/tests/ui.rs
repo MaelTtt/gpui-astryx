@@ -22,18 +22,19 @@ use gpui_astryx::{
     InputStatus, InputStatusType, InteractiveElement as _, IntoElement, ItemAlign, Kbd,
     KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader,
     LayoutPanel, Link, List, ListItem, ListStyle, Modifiers, MoreMenu, MouseButton, NavIcon,
-    NumberInput, Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState,
-    ResizeHandle, ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
-    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
-    SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
-    StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
-    SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
-    Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
-    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
-    TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, ToggleButton,
-    ToggleButtonGroup, ToggleButtonGroupType, Toolbar, Tooltip, VStack, VisualTestContext, Window,
+    NumberInput, Overlay, OverlayShowOn, Pagination, PaginationVariant, ParentElement as _,
+    Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable,
+    Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry, SelectorOption,
+    SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner,
+    SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _, StatusDot,
+    StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList,
+    TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
+    TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
+    TextInput, TextRole, Theme, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Toolbar,
+    Tooltip, VStack, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -962,6 +963,59 @@ fn a_more_menu_opens_from_its_dots_and_runs_a_row(cx: &mut TestAppContext) {
     assert_eq!(*chosen.borrow(), ["Remove"]);
     assert_eq!(opened.borrow().first(), Some(&true));
     assert_eq!(opened.borrow().last(), Some(&false));
+}
+/// The scrims an overlay paints: quads in the theme's overlay color.
+fn scrims(cx: &mut VisualTestContext) -> usize {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scrim = cx.tokens().color.overlay.hsla();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter(|q| q.background == scrim.into())
+            .count()
+    })
+}
+
+#[gpui::test]
+fn an_overlay_on_hover_shows_while_the_pointer_or_focus_is_in_it(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        Overlay::new("photo", Text::new("Sunset over the bay"))
+            .show_on(OverlayShowOn::Hover)
+            .child(div().size(px(200.0)).child(Button::new("play", "Play")))
+            .into_any_element()
+    });
+    assert_eq!(scrims(cx), 0, "hidden at first");
+    hover(cx, 100.0, 150.0);
+    wait(cx, 300);
+    assert_eq!(scrims(cx), 1, "the pointer is over it");
+    hover(cx, 290.0, 290.0);
+    wait(cx, 300);
+    assert_eq!(scrims(cx), 0, "the pointer left");
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 300);
+    assert_eq!(scrims(cx), 1, "focus is inside it");
+}
+
+#[gpui::test]
+fn an_overlay_s_open_overrides_when_it_shows(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let open = open.clone();
+        move || {
+            Overlay::new("photo", "Caption")
+                .open(open.get())
+                .child(div().size(px(200.0)))
+                .into_any_element()
+        }
+    });
+    assert_eq!(scrims(cx), 0, "closed, though it shows always");
+    open.set(true);
+    cx.update(|window, _| window.refresh());
+    wait(cx, 300);
+    assert_eq!(scrims(cx), 1, "opened");
 }
 #[gpui::test]
 fn a_nav_icon_stays_round_in_every_theme(cx: &mut TestAppContext) {

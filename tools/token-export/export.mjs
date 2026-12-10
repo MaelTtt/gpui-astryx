@@ -364,6 +364,38 @@ function exportIcons(getIcon, theme) {
     }),
   );
 }
+// Content on an inverted surface (Astryx's `MediaTheme`): `color-scheme`
+// flips every light-dark() token to the surface's side, then a defined
+// theme's on-media overrides (`onDark`/`onLight`, merged over core's
+// defaults) apply. Core's own theme is no defined theme and generates no
+// overrides: its surfaces only flip. A custom property's var() resolves where
+// it is declared, so an override reads the other overrides while inherited
+// tokens keep their values.
+function resolveMedia(theme, side, raw, typed) {
+  const where = `${theme?.name ?? 'astryx'} on ${side}`;
+  const onMedia = theme?.[side === 'dark' ? '__onDark' : '__onLight'];
+  if (onMedia?.components && Object.keys(onMedia.components).length) {
+    throw new Error(`${where}: on-media component overrides are not exported`);
+  }
+  const overrides = Object.fromEntries(
+    Object.entries(onMedia?.tokens ?? {}).filter(([token]) => token.startsWith('--')),
+  );
+  const merged = {...raw, ...overrides};
+  const inline = (value, seen) =>
+    value.replace(/var\(\s*(--[\w-]+)\s*\)/g, (_, name) => {
+      if (seen.has(name) || !(name in merged)) throw new Error(`${where}: cannot resolve var(${name})`);
+      return inline(merged[name], new Set([...seen, name]));
+    });
+  // Only what differs from the side's mode is written out.
+  const tokens = {};
+  const media = {...raw};
+  for (const [token, value] of Object.entries(overrides)) {
+    if (!(token in typed)) throw new Error(`${where}: ${token} is not an exported token`);
+    media[token] = valueForMode(inline(value, new Set([token])), side);
+    tokens[token] = convert(token, media[token], {...typed, ...tokens}, []);
+  }
+  return {tokens: Object.fromEntries(Object.entries(tokens).sort(([a], [b]) => a.localeCompare(b, 'en'))), raw: media};
+}
 function resolveMode(resolveThemeTokens, theme, mode, warnings) {
   const resolved = resolveThemeTokens(theme, {mode});
   const defaults = theme ? resolveThemeTokens(null, {mode}) : {};
@@ -419,6 +451,7 @@ async function main(argv) {
       }
     }
     const components = {};
+    const media = {};
     for (const mode of ['light', 'dark']) {
       const raw = Object.fromEntries(
         Object.entries(resolveThemeTokens(theme, {mode}))
@@ -426,9 +459,26 @@ async function main(argv) {
           .map(([k, v]) => [k, valueForMode(v, mode)]),
       );
       components[mode] = componentRules(theme, mode, raw, warnings);
+      const surface = mode === 'dark' ? 'onDark' : 'onLight';
+      const resolved = resolveMedia(theme, mode, raw, mode === 'dark' ? dark : light);
+      media[surface] = resolved.tokens;
+      // The mode's warnings already cover these rules; rules the surface
+      // leaves as they are in its mode are not written twice.
+      const rules = componentRules(theme, mode, resolved.raw, []);
+      if (JSON.stringify(rules) !== JSON.stringify(components[mode])) components[surface] = rules;
     }
     const icons = exportIcons(getIcon, theme);
-    return {name, package: pkg, version: packageVersion(pkg), icons, light, dark, components};
+    return {
+      name,
+      package: pkg,
+      version: packageVersion(pkg),
+      icons,
+      light,
+      dark,
+      onDark: media.onDark,
+      onLight: media.onLight,
+      components,
+    };
   });
 
   const reference = Object.keys(themes[0].light).join();

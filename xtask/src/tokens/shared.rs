@@ -48,8 +48,11 @@ impl Shared {
         self.intern(ty, literal, name)
     }
 
-    /// A theme's light and dark literals for one slot: `THEME_SLOT` when the
-    /// modes agree, otherwise `THEME_LIGHT_SLOT` and `THEME_DARK_SLOT`.
+    /// A theme's literals for one slot, by mode (light, dark, then content
+    /// on a dark and on a light surface): `THEME_SLOT` when light and dark
+    /// agree, otherwise `THEME_LIGHT_SLOT` and `THEME_DARK_SLOT`; a surface
+    /// takes an existing const of the same literal, else `THEME_ON_DARK_SLOT`
+    /// or `THEME_ON_LIGHT_SLOT`.
     pub(super) fn intern_modes(
         &mut self,
         ty: &str,
@@ -57,16 +60,23 @@ impl Shared {
         theme: &str,
         slot: &str,
     ) -> Result<Vec<String>> {
-        if let [light, dark] = literals
-            && light == dark
-        {
-            let name = self.intern(ty, light, format!("{theme}_{slot}"))?;
-            return Ok(vec![name.clone(), name]);
+        let modes = ["LIGHT", "DARK", "ON_DARK", "ON_LIGHT"];
+        if literals.len() > modes.len() {
+            return Err(format!("{theme}_{slot}: more modes than names"));
         }
+        let same = literals.len() >= 2 && literals[0] == literals[1];
         literals
             .iter()
-            .zip(["LIGHT", "DARK"])
-            .map(|(literal, mode)| self.intern(ty, literal, format!("{theme}_{mode}_{slot}")))
+            .zip(modes)
+            .enumerate()
+            .map(|(i, (literal, mode))| {
+                let name = if same && i < 2 {
+                    format!("{theme}_{slot}")
+                } else {
+                    format!("{theme}_{mode}_{slot}")
+                };
+                self.intern(ty, literal, name)
+            })
             .collect()
     }
 

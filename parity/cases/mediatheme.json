@@ -1,0 +1,13 @@
+{
+  "component": "MediaTheme",
+  "cases": [
+    {"name": "dark", "props": {"mode": "dark"}, "children": {"component": "Button", "props": {"label": "Undo", "variant": "ghost"}}},
+    {"name": "dark-hover", "state": "hover", "pointer": [16, 16], "props": {"mode": "dark"}, "children": {"component": "Button", "props": {"label": "Undo", "variant": "ghost"}}},
+    {"name": "dark-text", "props": {"mode": "dark"}, "children": {"component": "Text", "children": "Saved to your library"}},
+    {"name": "dark-primary", "props": {"mode": "dark"}, "children": {"component": "Button", "props": {"label": "Undo"}}},
+    {"name": "light", "props": {"mode": "light"}, "children": {"component": "Button", "props": {"label": "Undo", "variant": "ghost"}}},
+    {"name": "light-text", "props": {"mode": "light"}, "children": {"component": "Text", "children": "Saved to your library"}},
+    {"name": "off", "props": {"mode": "off"}, "children": {"component": "Button", "props": {"label": "Undo", "variant": "ghost"}}},
+    {"name": "row", "props": {"mode": "dark"}, "children": [{"component": "Text", "children": "Saved"}, {"component": "Button", "props": {"label": "Undo", "variant": "ghost"}}]}
+  ]
+}

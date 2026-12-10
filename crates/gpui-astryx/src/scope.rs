@@ -10,8 +10,8 @@ use std::{cell::RefCell, collections::HashMap};
 
 use astryx_tokens::{Component, Tokens};
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
-    LayoutId, Pixels, Window,
+    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, Hsla, InspectorElementId,
+    IntoElement, LayoutId, Pixels, TextStyleRefinement, Window,
 };
 
 #[derive(Default)]
@@ -65,6 +65,7 @@ pub(crate) fn scope(tokens: Option<&'static Tokens>, element: impl IntoElement) 
     match tokens {
         Some(tokens) => ScopedTokens {
             tokens,
+            color: None,
             child: element.into_any_element(),
         }
         .into_any_element(),
@@ -72,10 +73,49 @@ pub(crate) fn scope(tokens: Option<&'static Tokens>, element: impl IntoElement) 
     }
 }
 
+/// Wraps `element` so its subtree reads `tokens` and inherits `color` as
+/// its text color.
+pub(crate) fn scope_with_color(
+    tokens: &'static Tokens,
+    color: Hsla,
+    element: impl IntoElement,
+) -> AnyElement {
+    ScopedTokens {
+        tokens,
+        color: Some(color),
+        child: element.into_any_element(),
+    }
+    .into_any_element()
+}
+
 /// An element whose subtree reads scoped tokens. It adds no layout node.
 pub(crate) struct ScopedTokens {
     tokens: &'static Tokens,
+    /// The text color the subtree inherits, if the scope sets one.
+    color: Option<Hsla>,
     child: AnyElement,
+}
+
+impl ScopedTokens {
+    /// Runs `f` with the scope's tokens current and its text color set.
+    fn within<R>(
+        &self,
+        window: &mut Window,
+        cx: &mut App,
+        f: impl FnOnce(&mut Window, &mut App) -> R,
+    ) -> R {
+        cx.global::<TokenScope>()
+            .stack
+            .borrow_mut()
+            .push(self.tokens);
+        let style = self.color.map(|color| TextStyleRefinement {
+            color: Some(color),
+            ..TextStyleRefinement::default()
+        });
+        let out = window.with_text_style(style, |window| f(window, cx));
+        cx.global::<TokenScope>().stack.borrow_mut().pop();
+        out
+    }
 }
 
 impl Element for ScopedTokens {
@@ -97,11 +137,9 @@ impl Element for ScopedTokens {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, ()) {
-        let tokens = self.tokens;
-        let child = &mut self.child;
-        cx.global::<TokenScope>().stack.borrow_mut().push(tokens);
-        let layout_id = child.request_layout(window, cx);
-        cx.global::<TokenScope>().stack.borrow_mut().pop();
+        let mut child = std::mem::replace(&mut self.child, gpui::Empty.into_any_element());
+        let layout_id = self.within(window, cx, |window, cx| child.request_layout(window, cx));
+        self.child = child;
         (layout_id, ())
     }
 
@@ -114,11 +152,9 @@ impl Element for ScopedTokens {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let tokens = self.tokens;
-        let child = &mut self.child;
-        cx.global::<TokenScope>().stack.borrow_mut().push(tokens);
-        child.prepaint(window, cx);
-        cx.global::<TokenScope>().stack.borrow_mut().pop();
+        let mut child = std::mem::replace(&mut self.child, gpui::Empty.into_any_element());
+        self.within(window, cx, |window, cx| child.prepaint(window, cx));
+        self.child = child;
     }
 
     fn paint(
@@ -131,10 +167,8 @@ impl Element for ScopedTokens {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let tokens = self.tokens;
-        let child = &mut self.child;
-        cx.global::<TokenScope>().stack.borrow_mut().push(tokens);
-        child.paint(window, cx);
-        cx.global::<TokenScope>().stack.borrow_mut().pop();
+        let mut child = std::mem::replace(&mut self.child, gpui::Empty.into_any_element());
+        self.within(window, cx, |window, cx| child.paint(window, cx));
+        self.child = child;
     }
 }

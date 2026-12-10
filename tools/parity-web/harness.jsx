@@ -1,6 +1,7 @@
 // Bundled by run.mjs. Renders one component's parity cases under one Astryx
 // theme and mode, and exposes the paint extraction to the driver.
 import * as Core from '@astryxdesign/core';
+import * as CoreTheme from '@astryxdesign/core/theme';
 import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
 // Every theme package in package.json, by name (run.mjs generates it).
@@ -20,8 +21,9 @@ for (const [name, module] of Object.entries(themeModules)) {
 
 const root = createRoot(document.getElementById('root'));
 
+// MediaTheme is exported from core's theme entry point.
 function coreComponent(component) {
-  const Component = Core[component];
+  const Component = Core[component] ?? CoreTheme[component];
   if (typeof Component !== 'function' && typeof Component !== 'object') {
     throw new Error(`@astryxdesign/core does not export ${component}`);
   }

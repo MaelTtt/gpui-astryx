@@ -548,6 +548,39 @@ impl Render for Gallery {
                 ),
             );
 
+        let overlay_media = || {
+            div()
+                .w(px(200.0))
+                .h(px(120.0))
+                .rounded(px(cx.tokens().radius.container))
+                .bg(cx.tokens().color.background_muted.hsla())
+        };
+        let overlay_radius = px(cx.tokens().radius.container);
+        let overlays = row()
+            .items_start()
+            .child(
+                Overlay::new(
+                    "overlay-always",
+                    Button::new("overlay-view", "Quick view").variant(ButtonVariant::Ghost),
+                )
+                .radius(overlay_radius)
+                .child(overlay_media()),
+            )
+            .child(
+                Overlay::new("overlay-hover", Text::new("Hover or focus to see me"))
+                    .show_on(OverlayShowOn::Hover)
+                    .position(OverlayPosition::Bottom)
+                    .align(OverlayAlign::Start)
+                    .radius(overlay_radius)
+                    .child(overlay_media()),
+            )
+            .child(
+                Overlay::new("overlay-light", Text::new("Draft"))
+                    .scrim(OverlayScrim::Light)
+                    .align(OverlayAlign::Center)
+                    .radius(overlay_radius)
+                    .child(overlay_media()),
+            );
         let empty_states = div()
             .flex()
             .flex_col()
@@ -3065,6 +3098,11 @@ impl Render for Gallery {
                                         "AspectRatio",
                                         "Boxes as wide as their container and as tall as a ratio.",
                                         ratios,
+                                    ))
+                                    .child(section(
+                                        "Overlay",
+                                        "Content over media on a scrim: always, on hover or focus, or as a strip; drawn for the scrim's surface.",
+                                        overlays,
                                     ))
                                     .child(section(
                                         "Avatar",

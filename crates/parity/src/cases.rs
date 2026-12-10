@@ -27,7 +27,8 @@ use gpui_astryx::{
     FieldStatusVariant, HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize,
     InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
-    ListStyle, MoreMenu, NavIcon, NumberInput, Pagination, PaginationSize, PaginationVariant,
+    ListStyle, MediaTheme, MediaThemeMode, MoreMenu, NavIcon, NumberInput, Overlay, OverlayAlign,
+    OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
     ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
     ResizableState, ResizeHandle, ResizeHandlePosition, Section, SectionDivider, SectionVariant,
@@ -122,6 +123,8 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
     mapping::<DropdownMenuProps>("DropdownMenu", true, dropdown_menu),
     mapping::<MoreMenuProps>("MoreMenu", false, more_menu),
+    mapping::<OverlayProps>("Overlay", true, overlay),
+    mapping::<MediaThemeProps>("MediaTheme", true, media_theme),
     mapping::<SelectorProps>("Selector", false, selector),
     mapping::<LayoutProps>("Layout", true, layout),
     mapping::<LayoutHeaderProps>("LayoutHeader", true, layout_header),
@@ -1739,15 +1742,7 @@ fn skeleton(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: SkeletonProps = parse(props)?;
-    let radius = match p.radius {
-        Some(SkeletonRadiusProp::Step(step)) => {
-            let name = step.to_string();
-            SkeletonRadius::from_astryx_name(&name)
-                .ok_or_else(|| format!("radius `{step}` has no GPUI equivalent"))?
-        }
-        Some(SkeletonRadiusProp::Name(name)) => name.0,
-        None => SkeletonRadius::default(),
-    };
+    let radius = skeleton_radius(p.radius)?;
     // A rem is the root font size, which Astryx leaves at the browser's.
     let rem = 16.0;
     let width = p.width.map(|w| w.length(rem)).transpose()?;
@@ -1758,6 +1753,18 @@ fn skeleton(
         .radius(radius)
         .index(p.index)
         .into_any_element())
+}
+
+fn skeleton_radius(radius: Option<SkeletonRadiusProp>) -> Result<SkeletonRadius, String> {
+    Ok(match radius {
+        Some(SkeletonRadiusProp::Step(step)) => {
+            let name = step.to_string();
+            SkeletonRadius::from_astryx_name(&name)
+                .ok_or_else(|| format!("radius `{step}` has no GPUI equivalent"))?
+        }
+        Some(SkeletonRadiusProp::Name(name)) => name.0,
+        None => SkeletonRadius::default(),
+    })
 }
 
 /// A step of the spacing scale, which Astryx's props take as a number.
@@ -3409,6 +3416,113 @@ fn more_menu(
         })
         .children(entries)
         .into_any_element())
+}
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ScrimProp {
+    /// `scrim={false}`.
+    Off(bool),
+    Mode(Astryx<OverlayScrim>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct OverlayProps {
+    content: NodeProp,
+    #[serde(default)]
+    show_on: Astryx<OverlayShowOn>,
+    is_open: Option<bool>,
+    scrim: Option<ScrimProp>,
+    #[serde(default)]
+    position: Astryx<OverlayPosition>,
+    #[serde(default)]
+    align: Astryx<OverlayAlign>,
+}
+
+fn overlay(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: OverlayProps = parse(props)?;
+    let scrim = match p.scrim {
+        None => OverlayScrim::default(),
+        Some(ScrimProp::Off(false)) => OverlayScrim::None,
+        Some(ScrimProp::Off(true)) => return Err("`scrim` takes false, not true".into()),
+        Some(ScrimProp::Mode(mode)) => mode.0,
+    };
+    // Astryx copies the first child's corner radius onto the overlay; the
+    // cases' media are skeletons, whose radius the case reads here.
+    let radius = match children.components()?.first() {
+        Some(first) if first.component == "Skeleton" => {
+            let skeleton: SkeletonProps = parse(first.props)?;
+            Some(skeleton_radius(skeleton.radius)?)
+        }
+        _ => None,
+    };
+    let content = match p.content {
+        NodeProp::Text(text) => text.into_any_element(),
+        NodeProp::Element(el) => el.build(&id, "content")?,
+    };
+    let overlay = Overlay::new(id.clone(), content)
+        .show_on(p.show_on.0)
+        .when_some(p.is_open, Overlay::open)
+        .scrim(scrim)
+        .position(p.position.0)
+        .align(p.align.0)
+        .children(children.elements(&id)?);
+    Ok(OverlayCase { overlay, radius }.into_any_element())
+}
+
+/// An overlay whose radius is its skeleton media's, which takes the theme.
+struct OverlayCase {
+    overlay: Overlay,
+    radius: Option<SkeletonRadius>,
+}
+
+impl IntoElement for OverlayCase {
+    type Element = ViewElement<Self>;
+
+    fn into_element(self) -> Self::Element {
+        ViewElement::new(self)
+    }
+}
+
+impl RenderOnce for OverlayCase {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let radius = self
+            .radius
+            .map(|r| r.pixels(gpui_astryx::ActiveTheme::tokens(cx)));
+        self.overlay
+            .when_some(radius.filter(|r| *r > px(0.0)), Overlay::radius)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct MediaThemeProps {
+    mode: Astryx<MediaThemeMode>,
+}
+
+fn media_theme(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: MediaThemeProps = parse(props)?;
+    let mut elements = children.elements(&id)?;
+    // Astryx's wrapper is `display: contents`: its children sit in the
+    // case's row.
+    let child = if elements.len() == 1 {
+        elements.remove(0)
+    } else {
+        div()
+            .flex()
+            .items_start()
+            .children(elements)
+            .into_any_element()
+    };
+    Ok(MediaTheme::new(p.mode.0, child).into_any_element())
 }
 /// Astryx's `DropdownMenuOption[]` data rows, as the compound children
 /// `menu_entries` reads: an item (a submenu when it has `items`), a
@@ -5230,7 +5344,8 @@ mod tests {
         ControlSize, DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
         DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
         EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant, HeadingType, InfoTipSize,
-        InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, PaginationSize,
+        InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, MediaThemeMode,
+        OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize,
         PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
         SectionVariant, SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout,
         SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade,
@@ -5531,6 +5646,19 @@ mod tests {
             ("DropdownMenu", "alignment", names::<PopoverAlignment>()),
             ("MoreMenu", "placement", names::<PopoverPlacement>()),
             ("MoreMenu", "alignment", names::<PopoverAlignment>()),
+            ("Overlay", "showOn", names::<OverlayShowOn>()),
+            // `false` is no string literal.
+            (
+                "Overlay",
+                "scrim",
+                names::<OverlayScrim>()
+                    .into_iter()
+                    .filter(|name| *name != "false")
+                    .collect(),
+            ),
+            ("Overlay", "position", names::<OverlayPosition>()),
+            ("Overlay", "align", names::<OverlayAlign>()),
+            ("MediaTheme", "mode", names::<MediaThemeMode>()),
             (
                 "DropdownMenuItem",
                 "variant",

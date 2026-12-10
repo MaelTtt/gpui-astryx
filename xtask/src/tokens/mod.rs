@@ -256,12 +256,29 @@ fn generate(json: &Value, ported: &[String]) -> Result<String> {
             if values.len() != reference.len() {
                 return Err(format!("{name} {mode} has a different token set"));
             }
-            tokens.push(values);
+            tokens.push(values.clone());
             rules.push(
                 theme["components"][mode]
                     .as_array()
                     .ok_or_else(|| format!("{name} has no {mode} component rules"))?,
             );
+        }
+        // A surface lists what differs from its side's mode.
+        for (surface, side) in [("onDark", 1), ("onLight", 0)] {
+            let overrides = theme[surface]
+                .as_object()
+                .ok_or_else(|| format!("{name} has no {surface} tokens"))?;
+            let mut values = tokens[side].clone();
+            for (token, value) in overrides {
+                if values.insert(token.clone(), value.clone()).is_none() {
+                    return Err(format!("{name} {surface}: {token} is not a token"));
+                }
+            }
+            tokens.push(values);
+            rules.push(match theme["components"][surface].as_array() {
+                Some(own) => own,
+                None => rules[side],
+            });
         }
         let components = rules::components(&rules, ported, &properties, &ident, &mut shared)?;
         let mut fields = vec![("components".to_owned(), components)];
@@ -291,9 +308,12 @@ fn generate(json: &Value, ported: &[String]) -> Result<String> {
             out,
             "/// The `{name}` theme from `{package}` {theme_version}, in light and dark.\n\
              pub static {ident}: Theme = Theme {{ name: {name:?}, package: {package:?}, \
-             version: {theme_version:?}, icons: {icons}, light: {}, dark: {} }};\n",
+             version: {theme_version:?}, icons: {icons}, light: {}, dark: {}, \
+             on_dark: {}, on_light: {} }};\n",
             mode_value(0),
-            mode_value(1)
+            mode_value(1),
+            mode_value(2),
+            mode_value(3)
         )
         .map_err(|e| e.to_string())?;
         idents.push(ident);

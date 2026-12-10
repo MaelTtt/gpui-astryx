@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use astryx_tokens::{Component, Property};
+use astryx_tokens::{Component, Property, Tokens};
 use gpui::{
-    App, ElementId, IntoElement, Length, RenderOnce, Styled as _, Window, div, px, relative,
+    App, ElementId, IntoElement, Length, Pixels, RenderOnce, Styled as _, Window, div, px, relative,
 };
 
 use super::astryx_values;
@@ -50,6 +50,23 @@ astryx_values!(SkeletonRadius {
     Radius4 => "4",
     Rounded => "rounded",
 });
+
+impl SkeletonRadius {
+    /// The corner radius in `tokens`, for a container that clips to a
+    /// skeleton's corners (an [`Overlay`](super::Overlay) over it).
+    #[must_use]
+    pub fn pixels(self, tokens: &Tokens) -> Pixels {
+        let r = &tokens.radius;
+        px(match self {
+            Self::None => 0.0,
+            Self::Radius0 => r.none,
+            Self::Radius1 => r.inner,
+            Self::Radius2 => r.element,
+            Self::Radius3 | Self::Radius4 => r.container,
+            Self::Rounded => r.full,
+        })
+    }
+}
 
 /// A placeholder shape for content still loading, as Astryx's `Skeleton`: a
 /// block in the skeleton color at a quarter opacity that, after a second,
@@ -113,15 +130,7 @@ impl Skeleton {
 impl RenderOnce for Skeleton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
-        let r = &t.radius;
-        let radius = match self.radius {
-            SkeletonRadius::None => 0.0,
-            SkeletonRadius::Radius0 => r.none,
-            SkeletonRadius::Radius1 => r.inner,
-            SkeletonRadius::Radius2 => r.element,
-            SkeletonRadius::Radius3 | SkeletonRadius::Radius4 => r.container,
-            SkeletonRadius::Rounded => r.full,
-        };
+        let radius = self.radius.pixels(t);
         let fill = t.color.skeleton;
         let fill = t
             .component(Component::Skeleton, &[])
@@ -145,7 +154,7 @@ impl RenderOnce for Skeleton {
         div()
             .w(self.width)
             .h(self.height)
-            .rounded(px(radius))
+            .rounded(radius)
             .bg(fill.hsla())
             .opacity(opacity)
     }
