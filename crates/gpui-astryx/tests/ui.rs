@@ -21,14 +21,14 @@ use gpui_astryx::{
     Elevation, EnterKeyHint, FieldStatus, FieldStatusPlacement, Heading, IconButton, InfoTip,
     InputStatus, InputStatusType, InteractiveElement as _, IntoElement, ItemAlign, Kbd,
     KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader,
-    LayoutPanel, Link, List, ListItem, ListStyle, Modifiers, MouseButton, NavIcon, NumberInput,
-    Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant,
-    RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle,
-    ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    Selector, SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue,
-    SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, StackItem,
-    StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
+    LayoutPanel, Link, List, ListItem, ListStyle, Modifiers, MoreMenu, MouseButton, NavIcon,
+    NumberInput, Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState,
+    ResizeHandle, ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
+    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
+    SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
+    StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
     SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
     Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
     TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
@@ -933,6 +933,35 @@ fn a_breadcrumb_menu_opens_from_the_keyboard_and_runs_a_row(cx: &mut TestAppCont
     press_settled(cx, "enter");
     assert_eq!(*chosen.borrow(), ["Beta"]);
     assert_eq!(cx.opened_url(), None, "a menu item does not navigate");
+}
+#[gpui::test]
+fn a_more_menu_opens_from_its_dots_and_runs_a_row(cx: &mut TestAppContext) {
+    let chosen = Rc::new(RefCell::new(Vec::<&'static str>::new()));
+    let opened = Rc::new(RefCell::new(Vec::<bool>::new()));
+    let cx = mount_in_root(cx, {
+        let (chosen, opened) = (chosen.clone(), opened.clone());
+        move || {
+            let row = |label: &'static str| {
+                let chosen = chosen.clone();
+                DropdownMenuItem::new(label)
+                    .on_click(move |_, _, _| chosen.borrow_mut().push(label))
+            };
+            let opened = opened.clone();
+            MoreMenu::new("more")
+                .on_open_change(move |open, _, _| opened.borrow_mut().push(*open))
+                .child(row("Rename"))
+                .child(row("Remove"))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    press(cx, "tab");
+    press_settled(cx, "enter");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*chosen.borrow(), ["Remove"]);
+    assert_eq!(opened.borrow().first(), Some(&true));
+    assert_eq!(opened.borrow().last(), Some(&false));
 }
 #[gpui::test]
 fn a_nav_icon_stays_round_in_every_theme(cx: &mut TestAppContext) {

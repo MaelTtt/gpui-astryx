@@ -160,6 +160,8 @@ pub struct Icons {
     pub funnel: Icon,
     /// An external link's new-tab mark.
     pub external_link: Icon,
+    /// An overflow menu's three dots.
+    pub more_horizontal: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current

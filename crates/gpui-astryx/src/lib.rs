@@ -69,7 +69,7 @@ pub use components::{
     EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement, FieldStatusVariant,
     HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize, InputStatus, InputStatusType,
     ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel,
-    Link, List, ListDensity, ListEdge, ListItem, ListStyle, NavIcon, NumberInput,
+    Link, List, ListDensity, ListEdge, ListItem, ListStyle, MoreMenu, NavIcon, NumberInput,
     NumberInputEntryError, PageRangeItem, Pagination, PaginationSize, PaginationVariant,
     PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
     RadioList, RadioListItem, ReorderMove, Reorderable, Resizable, ResizableState, ResizeHandle,

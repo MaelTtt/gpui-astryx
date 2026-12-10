@@ -1,0 +1,17 @@
+{
+  "component": "MoreMenu",
+  "cases": [
+    {"name": "default", "props": {"items": [{"label": "Edit"}, {"label": "Archive"}]}},
+    {"name": "hover", "state": "hover", "props": {"items": [{"label": "Edit"}, {"label": "Archive"}]}},
+    {"name": "focus", "state": "focus", "keys": ["Escape"], "props": {"items": [{"label": "Edit"}, {"label": "Archive"}]}},
+    {"name": "small", "props": {"size": "sm", "items": [{"label": "Edit"}, {"label": "Archive"}]}},
+    {"name": "large", "props": {"size": "lg", "items": [{"label": "Edit"}, {"label": "Archive"}]}},
+    {"name": "secondary", "props": {"variant": "secondary", "items": [{"label": "Edit"}, {"label": "Archive"}]}},
+    {"name": "disabled", "props": {"isDisabled": true, "items": [{"label": "Edit"}, {"label": "Archive"}]}},
+    {"name": "custom", "props": {"label": "Row actions", "icon": {"component": "Skeleton", "props": {"width": 12, "height": 12}}, "items": [{"label": "Edit"}, {"label": "Archive"}]}},
+    {"name": "open", "overlay": true, "props": {"isMenuOpen": true, "onOpenChange": true, "items": [{"label": "Edit"}, {"label": "Duplicate", "description": "Into this folder"}, {"type": "divider"}, {"type": "section", "title": "Danger", "items": [{"label": "Delete", "variant": "destructive"}]}]}},
+    {"name": "open-small", "overlay": true, "props": {"isMenuOpen": true, "size": "sm", "items": [{"label": "Edit"}, {"label": "Archive"}]}},
+    {"name": "above-end", "overlay": true, "at": [200, 200], "props": {"isMenuOpen": true, "placement": "above", "alignment": "end", "items": [{"label": "Edit"}, {"label": "Archive"}]}},
+    {"name": "keyboard-open", "overlay": true, "state": "focus", "keys": ["Enter"], "props": {"items": [{"label": "Edit"}, {"label": "Duplicate", "description": "Into this folder"}, {"type": "divider"}, {"type": "section", "title": "Danger", "items": [{"label": "Delete", "variant": "destructive"}]}]}}
+  ]
+}

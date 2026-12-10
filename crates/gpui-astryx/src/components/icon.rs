@@ -33,6 +33,7 @@ pub(crate) enum Glyph {
     ArrowsUpDown,
     Funnel,
     ExternalLink,
+    MoreHorizontal,
 }
 
 impl Glyph {
@@ -57,6 +58,7 @@ impl Glyph {
             "arrowsUpDown" => Self::ArrowsUpDown,
             "funnel" => Self::Funnel,
             "externalLink" => Self::ExternalLink,
+            "moreHorizontal" => Self::MoreHorizontal,
             _ => return None,
         })
     }
@@ -82,6 +84,7 @@ impl Glyph {
             Self::ArrowsUpDown => &icons.arrows_up_down,
             Self::Funnel => &icons.funnel,
             Self::ExternalLink => &icons.external_link,
+            Self::MoreHorizontal => &icons.more_horizontal,
         }
     }
 }
@@ -206,9 +209,10 @@ fn paint(
         }
     };
     let builder = || PathBuilder::fill().with_style(style());
-    if matches!(icon.paint, IconPaint::Stroke { .. }) {
+    if matches!(icon.paint, IconPaint::Stroke { .. }) || disjoint(icon.paths) {
         // One stroked path, so strokes that cross cover a pixel once, as
-        // with an opaque SVG stroke.
+        // with an opaque SVG stroke; fills that cannot overlap join it too,
+        // so the icon paints as one shape as its SVG does.
         let mut path = builder();
         for data in icon.paths {
             trace(&mut path, data);
@@ -243,6 +247,77 @@ fn parsed(data: &'static str) -> Rc<[Command]> {
     })
 }
 
+/// A bounding box of a path's commands in view-box units (`[left, top,
+/// right, bottom]`), loose but never short: a curve's control points, a
+/// circular arc's whole circle. `None` for an elliptical arc.
+fn extent(commands: &[Command]) -> Option<[f32; 4]> {
+    let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    let mut add = |[x, y]: [f32; 2]| {
+        b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)];
+    };
+    let (mut current, mut start) = ([0.0f32; 2], [0.0f32; 2]);
+    for &command in commands {
+        match command {
+            Command::Move(p) => {
+                add(p);
+                (current, start) = (p, p);
+            }
+            Command::Line(p) => {
+                add(p);
+                current = p;
+            }
+            Command::Cubic(a, c, p) => {
+                add(a);
+                add(c);
+                add(p);
+                current = p;
+            }
+            Command::Arc {
+                radii,
+                large_arc,
+                sweep,
+                to,
+                ..
+            } => {
+                if radii[0] != radii[1] {
+                    return None;
+                }
+                // SVG's endpoint-to-center conversion for a circle.
+                let (dx, dy) = (to[0] - current[0], to[1] - current[1]);
+                let half = (dx * dx + dy * dy).sqrt() / 2.0;
+                if half > 0.0 {
+                    let r = radii[0].abs().max(half);
+                    let h = (r * r - half * half).max(0.0).sqrt();
+                    let sign = if large_arc == sweep { -1.0 } else { 1.0 };
+                    let center = [
+                        (current[0] + to[0]) / 2.0 - sign * h * dy / (2.0 * half),
+                        (current[1] + to[1]) / 2.0 + sign * h * dx / (2.0 * half),
+                    ];
+                    add([center[0] - r, center[1] - r]);
+                    add([center[0] + r, center[1] + r]);
+                }
+                add(to);
+                current = to;
+            }
+            Command::Close => current = start,
+        }
+    }
+    (b[0] <= b[2]).then_some(b)
+}
+
+/// Whether no two of `paths` can share a pixel, so filling them as one
+/// path paints what filling each does.
+fn disjoint(paths: &[&'static str]) -> bool {
+    let boxes: Option<Vec<[f32; 4]>> = paths.iter().map(|data| extent(&parsed(data))).collect();
+    let Some(boxes) = boxes else {
+        return false;
+    };
+    boxes.iter().enumerate().all(|(i, a)| {
+        boxes[i + 1..]
+            .iter()
+            .all(|b| a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1])
+    })
+}
 /// `p` turned clockwise on screen (where y points down) by `degrees` about
 /// (`center`, `center`), as CSS `rotate()` turns it.
 fn turn([x, y]: [f32; 2], center: f32, degrees: f32) -> [f32; 2] {
@@ -427,6 +502,24 @@ mod tests {
         assert_eq!(turn([3.0, 7.0], 12.0, 0.0), [3.0, 7.0]);
     }
 
+    #[test]
+    fn a_circle_arc_extends_to_its_circle() {
+        // Astryx's default three dots: circles of radius 1.5 drawn as two
+        // half arcs each.
+        let dot = |x: f32| {
+            let b = extent(&parse(&format!(
+                "M{x} 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0z"
+            )))
+            .unwrap();
+            b.map(|v| (v * 100.0).round() / 100.0)
+        };
+        assert_eq!(dot(3.5), [3.5, 10.5, 6.5, 13.5]);
+        assert!(disjoint(&[
+            "M3.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0z",
+            "M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0z",
+        ]));
+        assert!(!disjoint(&["M0 0L10 10z", "M5 5L12 12z"]));
+    }
     #[test]
     fn parses_compact_path_data() {
         let commands = parse("M12 3a9 9 0 100 18 9 9 0 000-18zm4.5 6.5l-1.5.75H1V2z");

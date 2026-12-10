@@ -2064,6 +2064,17 @@ impl Render for Gallery {
                             .child(
                                 DropdownMenuItem::new("Report an issue").on_click(act("Report")),
                             ),
+                    )
+                    .child(
+                        MoreMenu::new("menu-overflow")
+                            .child(DropdownMenuItem::new("Rename").on_click(act("Rename")))
+                            .child(DropdownMenuItem::new("Pin").on_click(act("Pin")))
+                            .child(DropdownMenuDivider::new())
+                            .child(
+                                DropdownMenuItem::new("Remove")
+                                    .variant(DropdownMenuItemVariant::Destructive)
+                                    .on_click(act("Remove")),
+                            ),
                     ),
             )
             .child(
@@ -3082,7 +3093,7 @@ impl Render for Gallery {
                                     ))
                                     .child(section(
                                         "DropdownMenu",
-                                        "Click a trigger or press Down; arrows, Home, End and letters move.",
+                                        "Click a trigger or press Down; arrows, Home, End and letters move. The three dots are a MoreMenu.",
                                         menus,
                                     ))
                                     .child(section(

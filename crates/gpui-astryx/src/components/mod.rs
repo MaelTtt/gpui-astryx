@@ -32,6 +32,7 @@ mod layout;
 mod link;
 mod list;
 mod list_reorder;
+mod more_menu;
 mod nav_icon;
 mod number_input;
 mod number_parse;
@@ -101,6 +102,7 @@ pub use layout::{Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight
 pub use link::Link;
 pub use list::{ItemAlign, List, ListDensity, ListEdge, ListItem, ListStyle};
 pub use list_reorder::{ReorderMove, Reorderable};
+pub use more_menu::MoreMenu;
 pub use nav_icon::NavIcon;
 pub use number_input::{EntryErrorBehavior, NumberInput};
 pub use number_parse::NumberInputEntryError;

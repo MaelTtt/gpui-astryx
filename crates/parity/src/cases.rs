@@ -27,7 +27,7 @@ use gpui_astryx::{
     FieldStatusVariant, HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize,
     InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
-    ListStyle, NavIcon, NumberInput, Pagination, PaginationSize, PaginationVariant,
+    ListStyle, MoreMenu, NavIcon, NumberInput, Pagination, PaginationSize, PaginationVariant,
     ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
     ResizableState, ResizeHandle, ResizeHandlePosition, Section, SectionDivider, SectionVariant,
@@ -121,6 +121,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<DialogProps>("Dialog", true, dialog),
     mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
     mapping::<DropdownMenuProps>("DropdownMenu", true, dropdown_menu),
+    mapping::<MoreMenuProps>("MoreMenu", false, more_menu),
     mapping::<SelectorProps>("Selector", false, selector),
     mapping::<LayoutProps>("Layout", true, layout),
     mapping::<LayoutHeaderProps>("LayoutHeader", true, layout_header),
@@ -3359,6 +3360,56 @@ fn dropdown_menu(
         .into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct MoreMenuProps {
+    /// Astryx's `DropdownMenuOption` data rows.
+    items: Vec<Value>,
+    label: Option<String>,
+    #[serde(default)]
+    variant: Option<Astryx<ButtonVariant>>,
+    size: Option<Astryx<ElementSize>>,
+    icon: Option<ElementProp>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    placement: Astryx<PopoverPlacement>,
+    #[serde(default)]
+    alignment: Astryx<PopoverAlignment>,
+    is_menu_open: Option<bool>,
+    /// A handler, which the harness passes as a no-op for `true`.
+    on_open_change: Option<bool>,
+}
+
+fn more_menu(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: MoreMenuProps = parse(props)?;
+    let rows = menu_data(&p.items)?;
+    let rows = Children {
+        value: Some(&rows),
+        used: false,
+    }
+    .components()?;
+    let entries = menu_entries(rows, &id)?;
+    let icon = p.icon.map(|icon| icon.build(&id, "icon")).transpose()?;
+    Ok(MoreMenu::new(id)
+        .when_some(p.label, MoreMenu::label)
+        .when_some(p.variant, |menu, variant| menu.variant(variant.0))
+        .when_some(p.size, |menu, size| menu.size(size.0))
+        .when_some(icon, MoreMenu::icon)
+        .disabled(p.is_disabled)
+        .placement(p.placement.0)
+        .alignment(p.alignment.0)
+        .when_some(p.is_menu_open, MoreMenu::open)
+        .when(p.on_open_change == Some(true), |menu| {
+            menu.on_open_change(|_, _, _| {})
+        })
+        .children(entries)
+        .into_any_element())
+}
 /// Astryx's `DropdownMenuOption[]` data rows, as the compound children
 /// `menu_entries` reads: an item (a submenu when it has `items`), a
 /// `{type: "divider"}` or a `{type: "section", title, items}`.
@@ -5478,6 +5529,8 @@ mod tests {
             ("Tooltip", "alignment", names::<PopoverAlignment>()),
             ("DropdownMenu", "placement", names::<PopoverPlacement>()),
             ("DropdownMenu", "alignment", names::<PopoverAlignment>()),
+            ("MoreMenu", "placement", names::<PopoverPlacement>()),
+            ("MoreMenu", "alignment", names::<PopoverAlignment>()),
             (
                 "DropdownMenuItem",
                 "variant",
