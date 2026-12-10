@@ -419,6 +419,11 @@
     "radio-list-item": {
       "reads": []
     },
+    "scrollable-area": {
+      "reads": [
+        "--*"
+      ]
+    },
     "section": {
       "reads": [
         "--*",

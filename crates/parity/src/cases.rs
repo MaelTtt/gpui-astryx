@@ -32,8 +32,9 @@ use gpui_astryx::{
     OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
     ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
-    ResizableState, ResizeHandle, ResizeHandlePosition, Section, SectionDivider, SectionVariant,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
+    ScrollableAreaRole, Section, SectionDivider, SectionVariant, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
     SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
     SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
     Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
@@ -129,6 +130,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<FormLayoutProps>("FormLayout", true, form_layout),
     mapping::<InputGroupProps>("InputGroup", true, input_group),
     mapping::<InputGroupTextProps>("InputGroupText", false, input_group_text),
+    mapping::<ScrollableAreaProps>("ScrollableArea", true, scrollable_area),
     mapping::<SelectorProps>("Selector", false, selector),
     mapping::<LayoutProps>("Layout", true, layout),
     mapping::<LayoutHeaderProps>("LayoutHeader", true, layout_header),
@@ -3559,6 +3561,58 @@ fn form_layout(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ScrollableAreaProps {
+    label: String,
+    axis: Option<Astryx<ScrollAxis>>,
+    role: Option<Astryx<ScrollableAreaRole>>,
+    width: Option<CssLength>,
+    height: Option<CssLength>,
+    max_width: Option<CssLength>,
+    min_height: Option<CssLength>,
+    padding: Option<Step>,
+    padding_inline: Option<Step>,
+    padding_inline_start: Option<Step>,
+    padding_inline_end: Option<Step>,
+    padding_block: Option<Step>,
+    padding_block_start: Option<Step>,
+    padding_block_end: Option<Step>,
+    #[serde(default)]
+    is_full_bleed: bool,
+}
+
+fn scrollable_area(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ScrollableAreaProps = parse(props)?;
+    // A rem is the root font size, which Astryx leaves at the browser's.
+    let rem = 16.0;
+    let length = |l: Option<CssLength>| l.map(|l| l.length(rem)).transpose();
+    let (width, height) = (length(p.width)?, length(p.height)?);
+    let (max_width, min_height) = (length(p.max_width)?, length(p.min_height)?);
+    let elements = children.elements(&id)?;
+    Ok(ScrollableArea::new(id, p.label)
+        .when_some(p.axis, |a, axis| a.axis(axis.0))
+        .when_some(p.role, |a, role| a.role(role.0))
+        .when_some(width, |a, w| a.width(w))
+        .when_some(height, |a, h| a.height(h))
+        .when_some(max_width, |a, w| a.max_width(w))
+        .when_some(min_height, |a, h| a.min_height(h))
+        .when_some(p.padding, |a, s| a.padding(s.0))
+        .when_some(p.padding_inline, |a, s| a.padding_inline(s.0))
+        .when_some(p.padding_inline_start, |a, s| a.padding_inline_start(s.0))
+        .when_some(p.padding_inline_end, |a, s| a.padding_inline_end(s.0))
+        .when_some(p.padding_block, |a, s| a.padding_block(s.0))
+        .when_some(p.padding_block_start, |a, s| a.padding_block_start(s.0))
+        .when_some(p.padding_block_end, |a, s| a.padding_block_end(s.0))
+        .full_bleed(p.is_full_bleed)
+        .children(elements)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct InputGroupProps {
     label: String,
     #[serde(default)]
@@ -5431,14 +5485,14 @@ mod tests {
         FormOptionality, HeadingType, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight,
         ListDensity, ListEdge, ListStyle, MediaThemeMode, OverlayAlign, OverlayPosition,
         OverlayScrim, OverlayShowOn, PaginationSize, PaginationVariant, PillPlacement,
-        PopoverAlignment, PopoverPlacement, ProgressBarVariant, SectionVariant,
-        SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
-        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
-        StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing,
-        TabListLayout, TabListOverflow, TableDensity, TableDividers, TableFilterVariant,
-        TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableTextOverflow,
-        TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize, TextWeight,
-        ToggleButtonGroupType, TooltipFocusTrigger,
+        PopoverAlignment, PopoverPlacement, ProgressBarVariant, ScrollAxis, ScrollableAreaRole,
+        SectionVariant, SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout,
+        SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade,
+        SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition,
+        SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity, TableDividers,
+        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+        TableTextOverflow, TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize,
+        TextWeight, ToggleButtonGroupType, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -5538,6 +5592,17 @@ mod tests {
         let contracts: Value =
             serde_json::from_str(include_str!("../../../parity/contracts.json")).expect("json");
         let mut checks = vec![("Skeleton", "radius", names::<SkeletonRadius>())];
+        for prop in [
+            "padding",
+            "paddingInline",
+            "paddingInlineStart",
+            "paddingInlineEnd",
+            "paddingBlock",
+            "paddingBlockStart",
+            "paddingBlockEnd",
+        ] {
+            checks.push(("ScrollableArea", prop, names::<SpacingStep>()));
+        }
         for component in ["Stack", "HStack", "VStack"] {
             for prop in [
                 "gap",
@@ -5746,6 +5811,8 @@ mod tests {
             ("MediaTheme", "mode", names::<MediaThemeMode>()),
             ("FormLayout", "direction", names::<FormLayoutDirection>()),
             ("InputGroup", "size", names::<ElementSize>()),
+            ("ScrollableArea", "axis", names::<ScrollAxis>()),
+            ("ScrollableArea", "role", names::<ScrollableAreaRole>()),
             (
                 "FormLayout",
                 "defaultOptionality",

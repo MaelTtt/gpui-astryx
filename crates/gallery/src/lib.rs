@@ -1080,6 +1080,34 @@ impl Render for Gallery {
                     .child(TextInput::new("invite-link", "Link").value("astryx.dev/i/42")),
             );
 
+        let scrollable_areas = div()
+            .flex()
+            .gap_5()
+            .child(
+                ScrollableArea::new("scroll-activity", "Activity")
+                    .width(px(240.0))
+                    .height(px(120.0))
+                    .padding(SpacingStep::S3)
+                    .children(
+                        (1..=10)
+                            .map(|i| Text::new(format!("Entry {i}: deployed build {}", 100 + i))),
+                    ),
+            )
+            .child(
+                ScrollableArea::new("scroll-log", "Log")
+                    .axis(ScrollAxis::Both)
+                    .width(px(240.0))
+                    .height(px(120.0))
+                    .padding(SpacingStep::S3)
+                    .children((1..=8).map(|i| {
+                        Text::new(format!(
+                            "{i:02} GET /api/builds/{} 200 in {}ms from the deploy runner",
+                            100 + i,
+                            12 * i
+                        ))
+                    })),
+            );
+
         let numbers = div()
             .flex()
             .flex_col()
@@ -3259,6 +3287,11 @@ impl Render for Gallery {
                                         "InputGroup",
                                         "An input joined with text and button addons; the group's size, status and disabled state carry to its members.",
                                         input_groups,
+                                    ))
+                                    .child(section(
+                                        "ScrollableArea",
+                                        "A viewport that scrolls its padded content; it takes keyboard focus, and arrow, Page, Home and End keys, only while its content overflows.",
+                                        scrollable_areas,
                                     ))
                                     .child(section(
                                         "NumberInput",

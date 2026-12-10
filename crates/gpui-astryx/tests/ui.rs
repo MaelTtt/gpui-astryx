@@ -25,11 +25,11 @@ use gpui_astryx::{
     ListStyle, Modifiers, MoreMenu, MouseButton, NavIcon, NumberInput, Overlay, OverlayShowOn,
     Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant,
     RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle,
-    ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    Selector, SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue,
-    SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, StackItem,
-    StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
+    ScrollDelta, ScrollEvent, ScrollableArea, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
+    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
+    SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
+    StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
     SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
     Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
     TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
@@ -1062,6 +1062,58 @@ fn an_input_group_joins_its_members_into_one_row(cx: &mut TestAppContext) {
         "the input rounds the end only"
     );
     assert_eq!(input[0] + input[1], 300.0, "the input takes the free width");
+}
+
+#[gpui::test]
+fn a_scrollable_area_takes_focus_and_keys_only_while_it_overflows(cx: &mut TestAppContext) {
+    // Rows 30 pixels high, each its own color: `base` plus its index.
+    let rows = |n: u32, base: u32| {
+        (0..n).map(move |k| div().h(px(30.0)).bg(gpui::rgb(base + k)).into_any_element())
+    };
+    let cx = mount_in_root(cx, move || {
+        div()
+            .flex()
+            .flex_col()
+            .child(
+                ScrollableArea::new("fits", "Fits")
+                    .height(px(90.0))
+                    .children(rows(2, 0x00FF00)),
+            )
+            .child(
+                ScrollableArea::new("overflows", "Overflows")
+                    .height(px(90.0))
+                    .children(rows(10, 0xFF0000)),
+            )
+            .into_any_element()
+    });
+    // How far the overflowing area has scrolled, from a row it shows.
+    let scrolled = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            let scene = window.rendered_scene();
+            (0..10)
+                .find_map(|k| {
+                    let color = gpui::Background::from(gpui::Hsla::from(gpui::rgb(0xFF0000 + k)));
+                    scene
+                        .quads
+                        .iter()
+                        .find(|q| q.background == color)
+                        .map(|q| 90.0 + 30.0 * k as f32 - q.bounds.origin.y.0 / scale)
+                })
+                .expect("a row shows")
+        })
+    };
+    assert_eq!(scrolled(cx), 0.0);
+    activate(cx);
+    // The fitting area is no tab stop, so Tab lands on the overflowing one.
+    press(cx, "tab");
+    press(cx, "down");
+    assert_eq!(scrolled(cx), 40.0, "an arrow scrolls a line");
+    press(cx, "end");
+    assert_eq!(scrolled(cx), 210.0, "End scrolls to the end");
+    press(cx, "home");
+    assert_eq!(scrolled(cx), 0.0);
 }
 
 /// The scrims an overlay paints: quads in the theme's overlay color.

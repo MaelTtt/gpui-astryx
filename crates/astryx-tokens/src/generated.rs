@@ -203,6 +203,8 @@ pub enum Component {
     RadioList,
     /// `radio-list-item`
     RadioListItem,
+    /// `scrollable-area`
+    ScrollableArea,
     /// `section`
     Section,
     /// `segmented-control`
@@ -315,7 +317,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 148;
+    pub const COUNT: usize = 149;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -413,6 +415,7 @@ impl Component {
         Self::RadioIndicatorDot,
         Self::RadioList,
         Self::RadioListItem,
+        Self::ScrollableArea,
         Self::Section,
         Self::SegmentedControl,
         Self::SegmentedControlItem,
@@ -567,6 +570,7 @@ impl Component {
             Self::RadioIndicatorDot => "radio-indicator-dot",
             Self::RadioList => "radio-list",
             Self::RadioListItem => "radio-list-item",
+            Self::ScrollableArea => "scrollable-area",
             Self::Section => "section",
             Self::SegmentedControl => "segmented-control",
             Self::SegmentedControlItem => "segmented-control-item",
@@ -1645,6 +1649,7 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
     &[],
     &[],
     &[],
@@ -4375,6 +4380,7 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     BUTTER_LIGHT_SECTION_RULES,
     &[],
     BUTTER_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
@@ -4521,6 +4527,7 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_DARK_PROGRESS_BAR_FILL_RULES,
     BUTTER_DARK_PROGRESS_BAR_MARK_RULES,
     BUTTER_DARK_PROGRESS_BAR_TRACK_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -6242,6 +6249,7 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     CHOCOLATE_SECTION_RULES,
     &[],
     &[],
@@ -6354,6 +6362,7 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_HEADING_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -8484,6 +8493,7 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     GOTHIC_SECTION_RULES,
     &[],
     GOTHIC_SEGMENTED_CONTROL_ITEM_RULES,
@@ -10034,6 +10044,7 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     MATCHA_SECTION_RULES,
     &[],
     &[],
@@ -10146,6 +10157,7 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_HEADING_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -12201,6 +12213,7 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     CHOCOLATE_SECTION_RULES,
     NEUTRAL_SEGMENTED_CONTROL_RULES,
     NEUTRAL_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
@@ -12345,6 +12358,7 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     NEUTRAL_DARK_PROGRESS_BAR_RULES,
     NEUTRAL_DARK_PROGRESS_BAR_FILL_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -14828,6 +14842,7 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     CHOCOLATE_SECTION_RULES,
     &[],
     &[],
@@ -14974,6 +14989,7 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     STONE_DARK_PROGRESS_BAR_FILL_RULES,
     STONE_DARK_PROGRESS_BAR_MARK_RULES,
     STONE_DARK_PROGRESS_BAR_TRACK_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -17211,6 +17227,7 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     Y2K_LIGHT_SECTION_RULES,
     &[],
     Y2K_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
@@ -17361,6 +17378,7 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     Y2K_DARK_SECTION_RULES,
     &[],
     Y2K_DARK_SEGMENTED_CONTROL_ITEM_RULES,
@@ -17503,6 +17521,7 @@ const Y2K_ON_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_DARK_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],

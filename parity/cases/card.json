@@ -193,6 +193,19 @@
         {"component": "Divider", "props": {"orientation": "vertical", "isFullBleed": true, "style": {"height": 24}}},
         {"component": "Text", "children": "End"}
       ]}
+    },
+    {
+      "name": "scrollable-area-full-bleed",
+      "props": {"width": 240},
+      "children": [
+        {"component": "ScrollableArea", "props": {"label": "Activity", "isFullBleed": true, "padding": 4}, "children": [
+          {"component": "Text", "props": {"display": "block"}, "children": "Entry 1: deployed build 100"},
+          {"component": "Divider", "props": {"isFullBleed": true}},
+          {"component": "Text", "props": {"display": "block"}, "children": "Entry 2: deployed build 101"},
+          {"component": "Text", "props": {"display": "block"}, "children": "Entry 3: deployed build 102"}
+        ]},
+        {"component": "Text", "props": {"display": "block"}, "children": "Footer"}
+      ]
     }
   ]
 }
