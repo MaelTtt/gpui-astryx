@@ -12,7 +12,7 @@ use gpui::{
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
-use super::{DialogHeader, Resizable, resizable};
+use super::{DialogHeader, Resizable, resizable, scroll_chain::ContainScroll as _};
 use crate::{
     components::astryx_values,
     container::{self, Container, LayoutArea, LayoutSlot, LayoutVars},
@@ -424,7 +424,9 @@ impl ScrollRegion {
                     this.overflow_hidden()
                 }
             })
-            .when_some(self.handle, |this, handle| this.track_scroll(&handle))
+            .when_some(self.handle, |this, handle| {
+                this.track_scroll(&handle).contain_scroll(&handle)
+            })
             .when_some(self.role, |this, role| this.role(role))
             .when_some(self.label, |this, label| this.aria_label(label))
             .into_any_element()

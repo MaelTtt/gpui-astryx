@@ -1235,6 +1235,77 @@ fn a_clickable_card_runs_on_its_surface_but_not_on_a_nested_button(cx: &mut Test
     assert_eq!(card.get(), 2, "a disabled card ignores clicks");
 }
 
+#[gpui::test]
+fn a_wheel_scrolls_only_the_innermost_area_until_its_end(cx: &mut TestAppContext) {
+    let page = gpui::ScrollHandle::new();
+    let cx = mount(cx, {
+        let page = page.clone();
+        move || {
+            div()
+                .id("page")
+                .size_full()
+                .overflow_y_scroll()
+                .track_scroll(&page)
+                .child(
+                    ScrollableArea::new("inner", "Inner")
+                        .height(px(90.0))
+                        .children((0..10).map(|k| {
+                            div()
+                                .h(px(30.0))
+                                .bg(gpui::rgb(0xFF0000 + k))
+                                .into_any_element()
+                        })),
+                )
+                .child(div().h(px(2000.0)))
+                .into_any_element()
+        }
+    });
+    let wheel = |cx: &mut VisualTestContext, dy: f32| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(20.0), px(45.0)),
+            delta: ScrollDelta::Pixels(point(px(0.0), px(dy))),
+            ..Default::default()
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    };
+    // How far the page and the area inside it have scrolled.
+    let scrolled = |cx: &mut VisualTestContext| {
+        let page = -f32::from(page.offset().y);
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            let scene = window.rendered_scene();
+            let inner = (0..10)
+                .find_map(|k| {
+                    let color = gpui::Background::from(gpui::Hsla::from(gpui::rgb(0xFF0000 + k)));
+                    scene
+                        .quads
+                        .iter()
+                        .find(|q| q.background == color)
+                        .map(|q| 30.0 * k as f32 - (q.bounds.origin.y.0 / scale + page))
+                })
+                .expect("a row shows");
+            (page, inner)
+        })
+    };
+    assert_eq!(scrolled(cx), (0.0, 0.0));
+    wheel(cx, -100.0);
+    assert_eq!(
+        scrolled(cx),
+        (0.0, 100.0),
+        "the area scrolls, the page stays"
+    );
+    wheel(cx, -100.0);
+    wheel(cx, -100.0);
+    assert_eq!(scrolled(cx).1, 210.0, "the area stops at its end");
+    assert_eq!(
+        scrolled(cx).0,
+        0.0,
+        "the wheel that reached it is still the area's"
+    );
+    wheel(cx, -50.0);
+    assert_eq!(scrolled(cx), (50.0, 210.0), "past its end the page scrolls");
+}
 /// The scrims an overlay paints: quads in the theme's overlay color.
 fn scrims(cx: &mut VisualTestContext) -> usize {
     cx.update(|window, cx| {

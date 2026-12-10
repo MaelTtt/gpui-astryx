@@ -11,7 +11,10 @@ use gpui::{
     prelude::FluentBuilder as _, px, relative,
 };
 
-use super::{AstryxValue as _, SpacingStep, astryx_values, focus::ControlFocus};
+use super::{
+    AstryxValue as _, SpacingStep, astryx_values, focus::ControlFocus,
+    scroll_chain::ContainScroll as _,
+};
 use crate::{
     container::{self, Container},
     scope::{scope, scoped_tokens},
@@ -355,6 +358,7 @@ impl RenderOnce for ScrollableArea {
                 ScrollAxis::Both => this.overflow_scroll(),
             })
             .track_scroll(&handle)
+            .contain_scroll(&handle)
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 let keystroke = &event.keystroke;
                 let modifiers = keystroke.modifiers;

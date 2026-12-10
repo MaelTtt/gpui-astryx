@@ -8,7 +8,10 @@ use gpui::{
     div, prelude::FluentBuilder as _, px,
 };
 
-use super::astryx_values;
+use super::{
+    astryx_values,
+    scroll_chain::{ContainScroll as _, scroll_handle},
+};
 use crate::theme::ActiveTheme as _;
 
 /// A step of Astryx's spacing scale, as its `gap` and `padding` take one.
@@ -323,7 +326,7 @@ impl ParentElement for Stack {
 }
 
 impl RenderOnce for Stack {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let (main, cross) = self.alignment();
         let [top, right, bottom, left] = self.resolved_padding().map(|p| p.map(|p| p.px(t)));
@@ -359,7 +362,15 @@ impl RenderOnce for Stack {
             .children(self.children);
         stack.style().refine(&self.style);
         match self.scroll {
-            Some(id) => stack.id(id).overflow_scroll().into_any_element(),
+            Some(id) => {
+                let handle = scroll_handle(&id, window, cx);
+                stack
+                    .id(id)
+                    .overflow_scroll()
+                    .track_scroll(&handle)
+                    .contain_scroll(&handle)
+                    .into_any_element()
+            }
             None => stack.into_any_element(),
         }
     }
@@ -443,7 +454,7 @@ impl ParentElement for StackItem {
 }
 
 impl RenderOnce for StackItem {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let mut item = div()
             .min_w_0()
             .min_h_0()
@@ -461,7 +472,14 @@ impl RenderOnce for StackItem {
             .children(self.children);
         item.style().refine(&self.style);
         match self.scroll {
-            Some(id) => item.id(id).overflow_scroll().into_any_element(),
+            Some(id) => {
+                let handle = scroll_handle(&id, window, cx);
+                item.id(id)
+                    .overflow_scroll()
+                    .track_scroll(&handle)
+                    .contain_scroll(&handle)
+                    .into_any_element()
+            }
             None => item.into_any_element(),
         }
     }

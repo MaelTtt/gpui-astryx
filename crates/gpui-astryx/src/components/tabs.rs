@@ -33,6 +33,7 @@ use super::{
     keyboard_hint::KeyboardHint,
     padding_box,
     popover::{Placed, anchor, place, toward},
+    scroll_chain::ContainScroll as _,
     tooltip::entrance,
 };
 use crate::{
@@ -850,6 +851,7 @@ impl RenderOnce for TabList {
                     // wheel; an upright one is left to the page.
                     .restrict_scroll_to_axis()
                     .track_scroll(&state.read(cx).handle)
+                    .contain_scroll(&state.read(cx).handle)
                     .ml(px(-ring_bleed))
                     .mr(px(-ring_bleed))
                     .pt(px(ring_bleed))

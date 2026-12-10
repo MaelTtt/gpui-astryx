@@ -47,6 +47,7 @@ mod popover;
 mod progress_bar;
 mod radio;
 mod resizable;
+mod scroll_chain;
 mod scrollable_area;
 mod section;
 mod segmented;

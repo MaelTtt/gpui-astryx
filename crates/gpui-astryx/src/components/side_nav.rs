@@ -20,6 +20,7 @@ use super::{
     AstryxValue as _, Button, ButtonVariant, ElementSize, PopoverPlacement, Tooltip,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon, icon as painted_icon},
+    scroll_chain::{ContainScroll as _, scroll_handle},
 };
 use crate::{
     AstryxStyled as _,
@@ -533,11 +534,15 @@ impl RenderOnce for SideNav {
         } else {
             t.space.s2
         };
+        let scroll_id = ElementId::Name(format!("{id}-scroll").into());
+        let handle = scroll_handle(&scroll_id, window, cx);
         let scrollable = div()
-            .id(ElementId::Name(format!("{id}-scroll").into()))
+            .id(scroll_id)
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
+            .track_scroll(&handle)
+            .contain_scroll(&handle)
             .px(px(t.space.s2))
             .pt(px(scroll_pt))
             .pb(px(scroll_pb))

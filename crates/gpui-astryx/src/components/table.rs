@@ -18,6 +18,7 @@ use super::{
     AstryxValue as _, Button, Checkbox, ControlSize, EmptyState, astryx_values,
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon, icon},
+    scroll_chain::ContainScroll as _,
     snap_border_width,
     table_filter::{
         FilterColumn, FilterHandler, TableFilter, TableFilterValue, TableFilterVariant,
@@ -4936,6 +4937,7 @@ impl RenderOnce for Table {
             .id(self.id)
             .overflow_x_scroll()
             .track_scroll(&scroll_handle)
+            .contain_scroll(&scroll_handle)
             .when(bleed_left > 0.0, |this| this.ml(px(-bleed_left)))
             .when(bleed_right > 0.0, |this| this.mr(px(-bleed_right)))
             .when(bleed_top > 0.0, |this| this.mt(px(-bleed_top)))

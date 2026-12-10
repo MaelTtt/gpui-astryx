@@ -169,6 +169,8 @@ impl Gallery {
             .w(px(220.0))
             .h_full()
             .overflow_y_scroll()
+            // A sideways (Shift) wheel is not a vertical scroll.
+            .restrict_scroll_to_axis()
             .gap(px(t.space.s2))
             .p(px(t.space.s4))
             .bg(t.color.background_surface.hsla())
@@ -3200,6 +3202,7 @@ impl Render for Gallery {
                     .flex_1()
                     .h_full()
                     .overflow_y_scroll()
+                    .restrict_scroll_to_axis()
                     .child(
                         div()
                             .flex()
