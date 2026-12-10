@@ -340,7 +340,7 @@ impl RenderOnce for Link {
 
 /// A solid line [`paint_chrome_decoration`] draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Decoration {
+pub(crate) enum Decoration {
     Underline,
     LineThrough,
 }
@@ -356,7 +356,7 @@ pub(super) enum Decoration {
 /// (`SnapYAxis` in decoration_line_painter.cc). Each wrapped line gets its
 /// own, without the spaces it ends with; with `wrap` off the text is one
 /// line, which `bounds` clips.
-pub(super) fn paint_chrome_decoration(
+pub(crate) fn paint_chrome_decoration(
     text: &SharedString,
     bounds: Bounds<Pixels>,
     decoration: Decoration,

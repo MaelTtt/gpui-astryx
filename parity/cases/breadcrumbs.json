@@ -1,0 +1,50 @@
+{
+  "component": "Breadcrumbs",
+  "cases": [
+    {"name": "default", "props": {}, "children": [
+      {"component": "BreadcrumbItem", "props": {"href": "/"}, "children": "Home"},
+      {"component": "BreadcrumbItem", "props": {"href": "/projects"}, "children": "Projects"},
+      {"component": "BreadcrumbItem", "props": {}, "children": "My Project"}
+    ]},
+    {"name": "supporting", "props": {"variant": "supporting", "label": "Path"}, "children": [
+      {"component": "BreadcrumbItem", "props": {"href": "/"}, "children": "Home"},
+      {"component": "BreadcrumbItem", "props": {"href": "/projects"}, "children": "Projects"},
+      {"component": "BreadcrumbItem", "props": {}, "children": "My Project"}
+    ]},
+    {"name": "separator", "props": {"separator": ">"}, "children": [
+      {"component": "BreadcrumbItem", "props": {"href": "/"}, "children": "Home"},
+      {"component": "BreadcrumbItem", "props": {"href": "/docs"}, "children": "Docs"},
+      {"component": "BreadcrumbItem", "props": {}, "children": "Install"}
+    ]},
+    {"name": "explicit-current", "props": {}, "children": [
+      {"component": "BreadcrumbItem", "props": {"href": "/"}, "children": "Home"},
+      {"component": "BreadcrumbItem", "props": {"href": "/projects", "isCurrent": true}, "children": "Projects"},
+      {"component": "BreadcrumbItem", "props": {"href": "/projects/new", "isCurrent": false}, "children": "New"}
+    ]},
+    {"name": "button-item", "props": {}, "children": [
+      {"component": "BreadcrumbItem", "props": {"onClick": true}, "children": "Back"},
+      {"component": "BreadcrumbItem", "props": {}, "children": "Settings"}
+    ]},
+    {"name": "start-icon", "props": {}, "children": [
+      {"component": "BreadcrumbItem", "props": {"href": "/", "startIcon": {"component": "Skeleton", "props": {"width": 12, "height": 12, "radius": 1}}}, "children": "Home"},
+      {"component": "BreadcrumbItem", "props": {"startIcon": {"component": "Skeleton", "props": {"width": 12, "height": 12, "radius": 1}}}, "children": "Files"}
+    ]},
+    {"name": "single", "props": {}, "children": [
+      {"component": "BreadcrumbItem", "props": {}, "children": "Home"}
+    ]},
+    {"name": "hover", "state": "hover", "pointer": [12, 14], "props": {}, "children": [
+      {"component": "BreadcrumbItem", "props": {"href": "/"}, "children": "Home"},
+      {"component": "BreadcrumbItem", "props": {}, "children": "Projects"}
+    ]},
+    {"name": "hover-supporting", "state": "hover", "pointer": [12, 12], "props": {"variant": "supporting"}, "children": [
+      {"component": "BreadcrumbItem", "props": {"href": "/"}, "children": "Home"},
+      {"component": "BreadcrumbItem", "props": {}, "children": "Projects"}
+    ]},
+    {"name": "focus", "state": "focus", "props": {}, "children": [
+      {"component": "BreadcrumbItem", "props": {"href": "/", "isCurrent": false}, "children": "Home"}
+    ]},
+    {"name": "focus-supporting", "state": "focus", "props": {"variant": "supporting"}, "children": [
+      {"component": "BreadcrumbItem", "props": {"onClick": true, "isCurrent": false}, "children": "Back"}
+    ]}
+  ]
+}

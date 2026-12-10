@@ -95,6 +95,18 @@
     "blockquote": {
       "reads": []
     },
+    "breadcrumb-item": {
+      "reads": []
+    },
+    "breadcrumb-item-menu-trigger": {
+      "reads": []
+    },
+    "breadcrumb-menu": {
+      "reads": []
+    },
+    "breadcrumbs": {
+      "reads": []
+    },
     "button": {
       "reads": [
         "background-color",

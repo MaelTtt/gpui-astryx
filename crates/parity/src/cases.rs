@@ -14,15 +14,16 @@ use serde_json::{Map, Value};
 use gpui_astryx::{
     AnyElement, App, AspectRatio, AspectRatioFit, AstryxValue, AutoCapitalize, Avatar, AvatarGroup,
     AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis,
-    Badge, BadgeVariant, Banner, BannerContainer, BannerStatus, Blockquote, Button, ButtonGroup,
-    ButtonVariant, Card, CardVariant, Center, CenterAxis, Checkbox, Citation, CitationVariant,
-    Code, CodeColor, CodeSize, Collapsible, CollapsibleChevronPosition, CollapsibleDensity,
-    CollapsibleGroup, CollapsibleGroupType, ColumnWidth, ControlSize, Dialog, DialogHeader,
-    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu,
-    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
-    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize,
-    Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
+    Badge, BadgeVariant, Banner, BannerContainer, BannerStatus, Blockquote, BreadcrumbItem,
+    Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup, ButtonVariant, Card, CardVariant, Center,
+    CenterAxis, Checkbox, Citation, CitationVariant, Code, CodeColor, CodeSize, Collapsible,
+    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
+    ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant,
+    Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
+    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
+    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
+    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
     FieldStatusVariant, HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize,
     InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
@@ -99,6 +100,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<StatusDotProps>("StatusDot", false, status_dot),
     mapping::<FieldStatusProps>("FieldStatus", false, field_status),
     mapping::<NavIconProps>("NavIcon", false, nav_icon),
+    mapping::<BreadcrumbsProps>("Breadcrumbs", true, breadcrumbs),
     mapping::<CitationProps>("Citation", false, citation),
     mapping::<StackProps>("Stack", true, stack),
     mapping::<CollapsibleProps>("Collapsible", true, collapsible),
@@ -164,6 +166,9 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
         })
         .collect();
     supported.push(("RadioListItem", fields::<RadioListItemProps>().to_vec()));
+    let mut breadcrumb_item = fields::<BreadcrumbItemProps>().to_vec();
+    breadcrumb_item.push("children");
+    supported.push(("BreadcrumbItem", breadcrumb_item));
     supported.push(("AvatarStatusDot", fields::<AvatarStatusDotProps>().to_vec()));
     supported.push((
         "SegmentedControlItem",
@@ -1549,6 +1554,63 @@ fn citation(
         .when_some(icon, Citation::icon)
         .when_some(p.variant, |this, variant| this.variant(variant.0))
         .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BreadcrumbsProps {
+    separator: Option<String>,
+    variant: Option<Astryx<BreadcrumbsVariant>>,
+    label: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct BreadcrumbItemProps {
+    href: Option<String>,
+    /// Whether the case passes a click handler.
+    #[serde(default)]
+    on_click: bool,
+    is_current: Option<bool>,
+    start_icon: Option<ElementProp>,
+}
+
+fn breadcrumbs(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: BreadcrumbsProps = parse(props)?;
+    let mut trail = Breadcrumbs::new(id.clone())
+        .when_some(p.separator, Breadcrumbs::separator)
+        .when_some(p.variant, |this, variant| this.variant(variant.0))
+        .when_some(p.label, Breadcrumbs::label);
+    for (i, child) in children.components()?.into_iter().enumerate() {
+        if child.component != "BreadcrumbItem" {
+            return Err(format!(
+                "a child must be a BreadcrumbItem, got {}",
+                child.component
+            ));
+        }
+        let Some(Value::String(label)) = child.children else {
+            return Err("a BreadcrumbItem's children must be text".into());
+        };
+        let item: BreadcrumbItemProps =
+            parse(child.props).map_err(|e| format!("BreadcrumbItem: {e}"))?;
+        let item_id = ElementId::Name(format!("{id}-item-{i}").into());
+        let icon = item
+            .start_icon
+            .map(|icon| icon.build(&item_id, "icon"))
+            .transpose()?;
+        trail = trail.child(
+            BreadcrumbItem::new(item_id, label.clone())
+                .when_some(item.href, BreadcrumbItem::href)
+                .when(item.on_click, |this| this.on_click(|_, _, _| {}))
+                .when_some(item.is_current, BreadcrumbItem::current)
+                .when_some(icon, BreadcrumbItem::start_icon),
+        );
+    }
+    Ok(trail.into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -5052,21 +5114,21 @@ mod tests {
 
     use gpui_astryx::{
         AspectRatioFit, AstryxValue, AutoCapitalize, AvatarShape, AvatarSize,
-        AvatarStatusDotVariant, Axis, BadgeVariant, BannerContainer, BannerStatus, ButtonVariant,
-        CardVariant, CenterAxis, CitationVariant, CodeColor, CodeSize, CollapsibleChevronPosition,
-        CollapsibleDensity, CollapsibleGroupType, ControlSize, DialogPurpose, DialogVariant,
-        DividerVariant, DropdownMenuItemVariant, DropdownMenuSubMenuPresentation, EdgeCompensation,
-        ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior, FieldStatusPlacement,
-        FieldStatusVariant, HeadingType, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight,
-        ListDensity, ListEdge, ListStyle, PaginationSize, PaginationVariant, PillPlacement,
-        PopoverAlignment, PopoverPlacement, ProgressBarVariant, SectionVariant,
-        SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
-        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
-        StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing,
-        TabListLayout, TabListOverflow, TableDensity, TableDividers, TableFilterVariant,
-        TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableTextOverflow,
-        TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize, TextWeight,
-        ToggleButtonGroupType, TooltipFocusTrigger,
+        AvatarStatusDotVariant, Axis, BadgeVariant, BannerContainer, BannerStatus,
+        BreadcrumbsVariant, ButtonVariant, CardVariant, CenterAxis, CitationVariant, CodeColor,
+        CodeSize, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType,
+        ControlSize, DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
+        DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
+        EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant, HeadingType, InfoTipSize,
+        InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, PaginationSize,
+        PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
+        SectionVariant, SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout,
+        SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade,
+        SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition,
+        SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity, TableDividers,
+        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+        TableTextOverflow, TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize,
+        TextWeight, ToggleButtonGroupType, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -5315,6 +5377,7 @@ mod tests {
             ("List", "edge", names::<ListEdge>()),
             ("Code", "color", names::<CodeColor>()),
             ("Citation", "variant", names::<CitationVariant>()),
+            ("Breadcrumbs", "variant", names::<BreadcrumbsVariant>()),
             ("Center", "axis", names::<CenterAxis>()),
             ("AspectRatio", "fit", names::<AspectRatioFit>()),
             ("Code", "size", names::<CodeSize>()),

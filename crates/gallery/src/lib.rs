@@ -1661,6 +1661,31 @@ impl Render for Gallery {
                     .shade(SpinnerShade::Inherit),
             ));
 
+        let breadcrumbs = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                Breadcrumbs::new("breadcrumbs-default")
+                    .child(BreadcrumbItem::new("crumb-home", "Home").href("https://example.com"))
+                    .child(
+                        BreadcrumbItem::new("crumb-projects", "Projects")
+                            .href("https://example.com/projects"),
+                    )
+                    .child(BreadcrumbItem::new("crumb-project", "Astryx port")),
+            )
+            .child(
+                Breadcrumbs::new("breadcrumbs-supporting")
+                    .variant(BreadcrumbsVariant::Supporting)
+                    .separator("›")
+                    .child(
+                        BreadcrumbItem::new("crumb-back", "Settings")
+                            .start_icon(Text::new("✦").color(TextColor::Inherit))
+                            .on_click(|_, _, _| {}),
+                    )
+                    .child(BreadcrumbItem::new("crumb-here", "Appearance")),
+            );
+
         let citations = div()
             .flex()
             .flex_col()
@@ -2983,6 +3008,11 @@ impl Render for Gallery {
                                         "NavIcon",
                                         "An accent circle for a navigation header's icon.",
                                         nav_icons,
+                                    ))
+                                    .child(section(
+                                        "Breadcrumbs",
+                                        "The trail to the current page; links underline on hover.",
+                                        breadcrumbs,
                                     ))
                                     .child(section(
                                         "Citation",
