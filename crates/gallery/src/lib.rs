@@ -2,7 +2,7 @@
 //! screenshots (`cargo xtask shot`).
 
 use gpui_astryx::{
-    ClickableCard, SelectableCard,
+    ClickableCard, SelectableCard, Token, TokenColor,
     prelude::FluentBuilder as _,
     tokens::{Mode, themes},
     *,
@@ -35,6 +35,10 @@ pub struct Gallery {
     card_opens: usize,
     /// The gallery's selected selectable cards, by id.
     selected_cards: std::collections::HashSet<&'static str>,
+    /// The removable tokens still shown: id, label and color.
+    tags: Vec<(&'static str, &'static str, TokenColor)>,
+    /// How often the gallery's clickable token was activated.
+    token_clicks: usize,
     budget: Option<f64>,
     results_page: usize,
     results_page_size: usize,
@@ -87,6 +91,15 @@ impl Default for Gallery {
 }
 
 impl Gallery {
+    /// The gallery's removable tokens: id, label and color.
+    const TAGS: [(&'static str, &'static str, TokenColor); 5] = [
+        ("tag-design", "Design", TokenColor::Purple),
+        ("tag-frontend", "Frontend", TokenColor::Blue),
+        ("tag-research", "Research", TokenColor::Teal),
+        ("tag-blocked", "Blocked", TokenColor::Red),
+        ("tag-archived", "Archived", TokenColor::Gray),
+    ];
+
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -112,6 +125,8 @@ impl Gallery {
             build_started: std::time::SystemTime::now() - std::time::Duration::from_secs(3725),
             card_opens: 0,
             selected_cards: ["selectable-pro"].into_iter().collect(),
+            tags: Self::TAGS.to_vec(),
+            token_clicks: 0,
             budget: Some(1250.0),
             results_page: 3,
             results_page_size: 10,
@@ -484,6 +499,78 @@ impl Render for Gallery {
                 ),
             );
 
+        let tokens = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                row()
+                    .flex_wrap()
+                    .children(self.tags.iter().map(|&(id, label, color)| {
+                        Token::new(id, label).color(color).on_remove(cx.listener(
+                            move |this, _, _, cx| {
+                                this.tags.retain(|tag| tag.0 != id);
+                                cx.notify();
+                            },
+                        ))
+                    }))
+                    .when(self.tags.is_empty(), |this| {
+                        this.child(
+                            Button::new("tags-reset", "Restore tags")
+                                .size(ElementSize::Sm)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.tags = Gallery::TAGS.to_vec();
+                                    cx.notify();
+                                })),
+                        )
+                    }),
+            )
+            .child(
+                row()
+                    .child(Token::new("token-sm", "Small").size(ElementSize::Sm))
+                    .child(Token::new("token-md", "Medium"))
+                    .child(Token::new("token-lg", "Large").size(ElementSize::Lg))
+                    .child(
+                        Token::new("token-syncing", "Syncing")
+                            .color(TokenColor::Blue)
+                            .icon(
+                                Spinner::new("token-sync")
+                                    .size(SpinnerSize::Sm)
+                                    .shade(SpinnerShade::Inherit),
+                            ),
+                    )
+                    .child(
+                        Token::new("token-owners", "Owners")
+                            .end_content(Badge::new("3").variant(BadgeVariant::Info)),
+                    ),
+            )
+            .child(
+                row()
+                    .child(
+                        Token::new("token-click", format!("Clicked {}", self.token_clicks))
+                            .color(TokenColor::Purple)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.token_clicks += 1;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Token::new("token-link", "Astryx")
+                            .color(TokenColor::Teal)
+                            .href("https://github.com/meta/astryx"),
+                    )
+                    .child(
+                        Token::new("token-disabled", "Disabled")
+                            .disabled(true)
+                            .on_click(|_, _, _| {})
+                            .on_remove(|_, _, _| {}),
+                    )
+                    .child(
+                        Token::new("token-narrow", "Infrastructure")
+                            .on_remove(|_, _, _| {})
+                            .max_w(px(96.)),
+                    ),
+            );
         let shortcuts = div()
             .flex()
             .flex_col()
@@ -3295,6 +3382,11 @@ impl Render for Gallery {
                                         "Badge",
                                         "Status and decorative colors.",
                                         badges,
+                                    ))
+                                    .child(section(
+                                        "Token",
+                                        "Removable, clickable and link tokens in every color and size.",
+                                        tokens,
                                     ))
                                     .child(section(
                                         "StatusDot",

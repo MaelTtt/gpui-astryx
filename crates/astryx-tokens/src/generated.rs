@@ -319,6 +319,8 @@ pub enum Component {
     ToggleButton,
     /// `toggle-button-group`
     ToggleButtonGroup,
+    /// `token`
+    Token,
     /// `toolbar`
     Toolbar,
     /// `tooltip`
@@ -327,7 +329,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 154;
+    pub const COUNT: usize = 155;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -483,6 +485,7 @@ impl Component {
         Self::Timer,
         Self::ToggleButton,
         Self::ToggleButtonGroup,
+        Self::Token,
         Self::Toolbar,
         Self::Tooltip,
     ];
@@ -643,6 +646,7 @@ impl Component {
             Self::Timer => "timer",
             Self::ToggleButton => "toggle-button",
             Self::ToggleButtonGroup => "toggle-button-group",
+            Self::Token => "token",
             Self::Toolbar => "toolbar",
             Self::Tooltip => "tooltip",
         }
@@ -1669,6 +1673,7 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
     &[],
     &[],
     &[],
@@ -4489,6 +4494,7 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -4640,6 +4646,7 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_DARK_NUMBER_INPUT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -6368,6 +6375,7 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -6515,6 +6523,7 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -8634,6 +8643,7 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const GOTHIC_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0xE8F1F6FF),
@@ -10190,6 +10200,7 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -10337,6 +10348,7 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -12369,6 +12381,7 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -12516,6 +12529,7 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -15008,6 +15022,7 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -15159,6 +15174,7 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_DARK_NUMBER_INPUT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -17427,6 +17443,7 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -17583,6 +17600,7 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const Y2K_ON_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -17734,6 +17752,7 @@ const Y2K_ON_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_DARK_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -18860,6 +18879,7 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
         "{count, number}/{limit, number}",
     ),
     ("@astryx.textInput.clearLabel", "Clear {label}"),
+    ("@astryx.token.remove", "Remove {label}"),
 ];
 
 /// Astryx's translated catalogs (`locales/<tag>.json`) for the same keys, sorted by tag, each sorted by key: only the messages a catalog translates; the others fall back to the English.
@@ -19007,6 +19027,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {karakter} other {karakters}} oor",
             ),
             ("@astryx.textInput.clearLabel", "Vee {label} uit"),
+            ("@astryx.token.remove", "Verwyder {label}"),
         ],
     ),
     (
@@ -19151,6 +19172,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "تبق\u{651}ى {count, number} {count, plural, zero {حرف} one {حرف} two {حرفان} few {أحرف} many {حرف\u{64b}ا} other {حرف}}",
             ),
             ("@astryx.textInput.clearLabel", "مسح {label}"),
+            ("@astryx.token.remove", "إزالة {label}"),
         ],
     ),
     (
@@ -19317,6 +19339,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {caràcter restant} many {caràcters restants} other {caràcters restants}}",
             ),
             ("@astryx.textInput.clearLabel", "Esborra {label}"),
+            ("@astryx.token.remove", "Elimina {label}"),
         ],
     ),
     (
@@ -19473,6 +19496,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Zbývá {count, number} {count, plural, one {znak} few {znaky} many {znaku} other {znaků}}",
             ),
             ("@astryx.textInput.clearLabel", "Vymazat {label}"),
+            ("@astryx.token.remove", "Odebrat {label}"),
         ],
     ),
     (
@@ -19607,6 +19631,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {tegn} other {tegn}} tilbage",
             ),
             ("@astryx.textInput.clearLabel", "Ryd {label}"),
+            ("@astryx.token.remove", "Fjern {label}"),
         ],
     ),
     (
@@ -19759,6 +19784,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {Zeichen} other {Zeichen}} übrig",
             ),
             ("@astryx.textInput.clearLabel", "{label} löschen"),
+            ("@astryx.token.remove", "{label} entfernen"),
         ],
     ),
     (
@@ -19926,6 +19952,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "απομένουν {count, number} {count, plural, one {χαρακτήρας} other {χαρακτήρες}}",
             ),
             ("@astryx.textInput.clearLabel", "Απαλοιφή {label}"),
+            ("@astryx.token.remove", "Αφαίρεση {label}"),
         ],
     ),
     (
@@ -20090,6 +20117,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {carácter restante} many {caracteres restantes} other {caracteres restantes}}",
             ),
             ("@astryx.textInput.clearLabel", "Borrar {label}"),
+            ("@astryx.token.remove", "Quitar {label}"),
         ],
     ),
     (
@@ -20245,6 +20273,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {merkki} other {merkkiä}} jäljellä",
             ),
             ("@astryx.textInput.clearLabel", "Tyhjennä {label}"),
+            ("@astryx.token.remove", "Poista {label}"),
         ],
     ),
     (
@@ -20410,6 +20439,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {caractère restant} many {caractères restants} other {caractères restants}}",
             ),
             ("@astryx.textInput.clearLabel", "Effacer {label}"),
+            ("@astryx.token.remove", "Supprimer {label}"),
         ],
     ),
     (
@@ -20545,6 +20575,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {תו נותר} two {תווים נותרו} other {תווים נותרו}}",
             ),
             ("@astryx.textInput.clearLabel", "ניקוי {label}"),
+            ("@astryx.token.remove", "הסר את {label}"),
         ],
     ),
     (
@@ -20701,6 +20732,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {karakter} other {karakter}} maradt",
             ),
             ("@astryx.textInput.clearLabel", "{label} törlése"),
+            ("@astryx.token.remove", "{label} eltávolítása"),
         ],
     ),
     (
@@ -20870,6 +20902,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {carattere rimanente} many {caratteri rimanenti} other {caratteri rimanenti}}",
             ),
             ("@astryx.textInput.clearLabel", "Cancella {label}"),
+            ("@astryx.token.remove", "Rimuovi {label}"),
         ],
     ),
     (
@@ -21024,6 +21057,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "残り {count, number} {count, plural, other {文字}}",
             ),
             ("@astryx.textInput.clearLabel", "{label} をクリア"),
+            ("@astryx.token.remove", "{label} を削除"),
         ],
     ),
     (
@@ -21162,6 +21196,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number}{count, plural, other {자}} 남음",
             ),
             ("@astryx.textInput.clearLabel", "{label} 지우기"),
+            ("@astryx.token.remove", "{label} 제거"),
         ],
     ),
     (
@@ -21307,6 +21342,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {teken} other {tekens}} resterend",
             ),
             ("@astryx.textInput.clearLabel", "{label} wissen"),
+            ("@astryx.token.remove", "{label} verwijderen"),
         ],
     ),
     (
@@ -21447,6 +21483,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {tegn} other {tegn}} igjen",
             ),
             ("@astryx.textInput.clearLabel", "Fjern {label}"),
+            ("@astryx.token.remove", "Fjern {label}"),
         ],
     ),
     (
@@ -21608,6 +21645,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Pozostało {count, number} {count, plural, one {znak} few {znaki} many {znaków} other {znaku}}",
             ),
             ("@astryx.textInput.clearLabel", "Wyczyść {label}"),
+            ("@astryx.token.remove", "Usuń {label}"),
         ],
     ),
     (
@@ -21851,6 +21889,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "⟦{count, number}/{limit, number}⟧",
             ),
             ("@astryx.textInput.clearLabel", "⟦Çłéàř {label}⟧"),
+            ("@astryx.token.remove", "⟦Řéɱóṽé {label}⟧"),
         ],
     ),
     (
@@ -22014,6 +22053,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {caractere restante} many {caracteres restantes} other {caracteres restantes}}",
             ),
             ("@astryx.textInput.clearLabel", "Limpar {label}"),
+            ("@astryx.token.remove", "Remover {label}"),
         ],
     ),
     (
@@ -22174,6 +22214,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {caractere restante} many {caracteres restantes} other {caracteres restantes}}",
             ),
             ("@astryx.textInput.clearLabel", "Limpar {label}"),
+            ("@astryx.token.remove", "Remover {label}"),
         ],
     ),
     (
@@ -22338,6 +22379,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {caracter rămas} few {caractere rămase} other {de caractere rămase}}",
             ),
             ("@astryx.textInput.clearLabel", "Șterge {label}"),
+            ("@astryx.token.remove", "Elimină {label}"),
         ],
     ),
     (
@@ -22502,6 +22544,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "осталось {count, number} {count, plural, one {символ} few {символа} many {символов} other {символа}}",
             ),
             ("@astryx.textInput.clearLabel", "Очистить {label}"),
+            ("@astryx.token.remove", "Удалить {label}"),
         ],
     ),
     (
@@ -22654,6 +22697,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Преостало {count, number} {count, plural, one {знак} few {знака} other {знакова}}",
             ),
             ("@astryx.textInput.clearLabel", "Обриши {label}"),
+            ("@astryx.token.remove", "Уклони {label}"),
         ],
     ),
     (
@@ -22800,6 +22844,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {tecken} other {tecken}} kvar",
             ),
             ("@astryx.textInput.clearLabel", "Rensa {label}"),
+            ("@astryx.token.remove", "Ta bort {label}"),
         ],
     ),
     (
@@ -22944,6 +22989,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "{count, number} {count, plural, one {karakter} other {karakter}} kaldı",
             ),
             ("@astryx.textInput.clearLabel", "{label} temizle"),
+            ("@astryx.token.remove", "{label} kaldır"),
         ],
     ),
     (
@@ -23102,6 +23148,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Залишилося {count, number} {count, plural, one {символ} few {символи} many {символів} other {символа}}",
             ),
             ("@astryx.textInput.clearLabel", "Очистити {label}"),
+            ("@astryx.token.remove", "Видалити {label}"),
         ],
     ),
     (
@@ -23235,6 +23282,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "còn lại {count, number} {count, plural, other {ký tự}}",
             ),
             ("@astryx.textInput.clearLabel", "Xóa {label}"),
+            ("@astryx.token.remove", "Xóa {label}"),
         ],
     ),
     (
@@ -23364,6 +23412,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "还剩 {count, number} {count, plural, other {个字符}}",
             ),
             ("@astryx.textInput.clearLabel", "清除 {label}"),
+            ("@astryx.token.remove", "移除 {label}"),
         ],
     ),
     (
@@ -23493,6 +23542,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "還剩 {count, number} {count, plural, other {個字元}}",
             ),
             ("@astryx.textInput.clearLabel", "清除 {label}"),
+            ("@astryx.token.remove", "移除 {label}"),
         ],
     ),
 ];

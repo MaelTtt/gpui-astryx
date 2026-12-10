@@ -65,6 +65,7 @@ cargo run -- --theme matcha --mode dark
 | `Heading` | levels 1-6; display 1-3 types; primary, secondary, disabled, accent, inherit; weight, justify, max lines, strikethrough |
 | `Link` | a URL opened with the platform, a click action, or both; underlined on hover or always; pressed overlay; disabled; external links with an icon and a translated "opens in new tab" name; accessible label; tooltip; standalone or inside a run of text; `Text` roles, sizes, weights and colors; max lines, the underline running to the ellipsis |
 | `Badge` | neutral, info, success, warning, error, nine hues; icon |
+| `Token` | default and ten hues; sm, md, lg; icon; end content; hidden label; remove button named "Remove {label}" with its own focus outline and a hit area past its circle; an action (`on_click`) or a link (`href`, middle click opens it) that tints on hover and press, takes focus as one control and shows the outline around the token, while its remove button and controls in its end content keep their clicks; disabled fades the token as one group and keeps its tab stops; long labels end in an ellipsis |
 | `FieldStatus` | error, warning, success; attached (reaching up behind the control above it, lower corners rounded) or detached (rounded, with a leading status icon); long messages wrap |
 | `NavIcon` | any icon element in an accent circle the size of a medium element, drawn in the on-accent color; round in every theme |
 | `Breadcrumbs` | default or supporting type; links (URL or click handler, secondary, underlined on hover), the current page semibold; custom text separator; start icons; an item menu (a chevron, a `DropdownMenu` below it, small rows in a supporting trail); a navigation landmark named "Breadcrumb" |
@@ -108,7 +109,8 @@ cargo run -- --theme matcha --mode dark
 | `InputGroup`, `InputGroupText` | a text or number input joined with text cells and button addons in one row: only the row's outer corners rounded, each member's start border over the one before it; the group's label, description, optional or required marker, info button and detached status message; sm, md, lg for the members that set no size; disabled dims the row and disables its members |
 | `ScrollableArea` | a viewport scrolling along the inline axis, the block axis or both, sized by width, height, max width and min height; content padding on the spacing scale per edge, which full-bleed children inside reach past; full bleed past its own container's padding; a tab stop named by its label, with the focus outline, only while its content overflows, scrolled by arrow, Page, Space, Home and End keys; group or region role |
 | `MetadataList`, `MetadataListItem` | labeled values, each with an optional icon, labels above or beside their values in a shared label column of a fixed or the widest label's width; one column, a set number of columns, or as many columns at least 280px wide as fit; a wrapping row of stacked items; values meeting their labels on the first line's baseline; a title; past a maximum number of items a Show more / Show less toggle || `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; disabled message tooltip; optional, required, description, label tooltip and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
-| `Timer` | the time since mount or since an operation began, in compact units in the locale's words (seconds, then minutes and seconds, then hours and minutes) or as a stopwatch clock; a start time still ahead reads zero; redraws only when its text changes; tabular digits; Astryx's text types, sizes, colors and weights || `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; vertical resize grip (Chrome's, down to one row); Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
+| `Timer` | the time since mount or since an operation began, in compact units in the locale's words (seconds, then minutes and seconds, then hours and minutes) or as a stopwatch clock; a start time still ahead reads zero; redraws only when its text changes; tabular digits; Astryx's text types, sizes, colors and weights |
+| `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; vertical resize grip (Chrome's, down to one row); Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
 | `NumberInput` | controlled; typed text stays a draft until Enter or blur, read in the locale's way of writing numbers (grouping, decimal comma, other digit scripts, accounting negatives, exponents); clamps to min and max; integer only; text that is no number stays, marked "Invalid number", with an entry error callback; step on the grid from min with Up and Down, the wheel over the focused field, and steppers that repeat while held and commit once on release; units; formatted value at rest; clear button; start icon; sm, md, lg; disabled, read-only, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label icon; label tooltip; on Enter, focus and blur; autofocus |
 | `Pagination` | controlled; pages (with ellipses and sibling count), count, compact, dots (a radio group the arrow keys move), input (a page box that commits on Enter or blur) and arrows-only variants; total items with page size, total pages, or `has_more` for cursor pagination; first and last buttons; multi-page step, named for screen readers; page-size selector that goes back to page 1; sm, md; disabled; landmark label |
 | `List`, `ListItem` | compact, balanced, spacious density; dividers; edge (flush rows); text or element header; disc, decimal and custom markers with a start number; rows with descriptions, start and end content, center, start and first-line alignment; links, clickable, selected and disabled rows; reorderable rows (`Reorderable`) with a handle that a mouse drags, showing an insertion line, or that Enter, Space or a click puts in reorder mode, where the arrow keys move the row and a hint offers the same moves; rows that stay put |
@@ -574,6 +576,10 @@ the pinned packages.
   `ClickableCard` does, and like it has no tint fade and no touch press.
   It is always a checkbox: Astryx Lab's `SelectableCardGroup`, which
   turns its cards into radios, is not ported.
+- `Token` has no tint fade and no touch press, as `ClickableCard`. It
+  takes no names from PowerSearch (Astryx's `TokenNamingContext`), and
+  a link token with a remove button has no Cmd/Ctrl-click to open in a new
+  tab.
 - `Toolbar` moves focus with GPUI Kit's `Toolbar`, with `AvatarGroup`'s
   gaps: each control is its own Tab stop where Astryx's toolbar is one Tab
   stop with roving focus, and Home and End do not jump to the ends. It
@@ -670,7 +676,7 @@ the pinned packages.
 ### Coverage
 
 <!-- coverage: generated by the readme_coverage_is_current test in crates/parity; refresh with UPDATE_README=1 cargo test -p astryx-parity readme_coverage -->
-100 of 205 Astryx components are ported. For each, the Astryx props its
+101 of 205 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see above) or ported without a parity mapping yet:
 
@@ -682,6 +688,7 @@ ported (see above) or ported without a parity mapping yet:
 | `ToggleButton` | `label`, `isPressed`, `size`, `elevation`, `isDisabled`, `icon`, `isIconOnly`, `pressedIcon`, `tooltip`, `value` | `onPressedChange`, `pressedChangeAction`, `isLoading`, `children`, `data-testid` |
 | `ToggleButtonGroup` | `children`, `label`, `type`, `value`, `orientation`, `size`, `isDisabled` | `onChange`, `xstyle`, `data-testid` |
 | `Badge` | `variant`, `label`, `icon` | none |
+| `Token` | `label`, `size`, `color`, `icon`, `isDisabled`, `onRemove`, `onClick`, `href`, `description`, `endContent`, `isLabelHidden` | `xstyle` |
 | `Kbd` | `keys` | `xstyle`, `className`, `style`, `ref` |
 | `Blockquote` | `children`, `cite` | `xstyle` |
 | `Code` | `children`, `color`, `size` | `ref`, `xstyle`, `className`, `style`, `data-testid` |

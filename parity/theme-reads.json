@@ -666,6 +666,9 @@
     "toggle-button-group": {
       "reads": []
     },
+    "token": {
+      "reads": []
+    },
     "toolbar": {
       "reads": []
     },

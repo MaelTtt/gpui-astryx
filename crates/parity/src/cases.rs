@@ -47,8 +47,8 @@ use gpui_astryx::{
     TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
     TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
     TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
-    TextWeight, Timer, TimerFormat, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType,
-    Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    TextWeight, Timer, TimerFormat, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token,
+    TokenColor, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -77,6 +77,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<ToggleButtonProps>("ToggleButton", false, toggle_button),
     mapping::<ToggleButtonGroupProps>("ToggleButtonGroup", true, toggle_button_group),
     mapping::<BadgeProps>("Badge", false, badge),
+    mapping::<TokenProps>("Token", false, token),
     mapping::<KbdProps>("Kbd", false, kbd),
     mapping::<BlockquoteProps>("Blockquote", true, blockquote),
     mapping::<CodeProps>("Code", true, code),
@@ -545,6 +546,48 @@ fn badge(
     Ok(badge.into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TokenProps {
+    label: String,
+    size: Option<Astryx<ElementSize>>,
+    #[serde(default)]
+    color: Astryx<TokenColor>,
+    icon: Option<ElementProp>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    on_remove: bool,
+    #[serde(default)]
+    on_click: bool,
+    href: Option<String>,
+    description: Option<String>,
+    end_content: Option<ElementProp>,
+    #[serde(default)]
+    is_label_hidden: bool,
+}
+
+fn token(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TokenProps = parse(props)?;
+    let icon = p.icon.map(|el| el.build(&id, "icon")).transpose()?;
+    let end = p.end_content.map(|el| el.build(&id, "end")).transpose()?;
+    Ok(Token::new(id, p.label)
+        .when_some(p.size, |token, size| token.size(size.0))
+        .color(p.color.0)
+        .when_some(icon, Token::icon)
+        .disabled(p.is_disabled)
+        .when(p.on_remove, |token| token.on_remove(|_, _, _| {}))
+        .when(p.on_click, |token| token.on_click(|_, _, _| {}))
+        .when_some(p.href, Token::href)
+        .when_some(p.description, Token::description)
+        .when_some(end, Token::end_content)
+        .label_hidden(p.is_label_hidden)
+        .into_any_element())
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct AvatarProps {
@@ -5705,7 +5748,7 @@ mod tests {
         TabListOverflow, TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
         TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
         TextColor, TextJustify, TextRole, TextSize, TextWeight, TimerFormat, ToggleButtonGroupType,
-        TooltipFocusTrigger,
+        TokenColor, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -5909,6 +5952,8 @@ mod tests {
             ("ToggleButtonGroup", "size", names::<ElementSize>()),
             ("ToggleButtonGroup", "orientation", names::<Axis>()),
             ("Badge", "variant", names::<BadgeVariant>()),
+            ("Token", "size", names::<ElementSize>()),
+            ("Token", "color", names::<TokenColor>()),
             ("Avatar", "size", names::<AvatarSize>()),
             ("Avatar", "shape", names::<AvatarShape>()),
             ("AvatarGroup", "size", names::<AvatarSize>()),

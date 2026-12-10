@@ -35,7 +35,7 @@ use gpui_astryx::{
     Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
     TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
     TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Timer,
-    ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Toolbar, Tooltip, VStack,
+    ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, Toolbar, Tooltip, VStack,
     VisualTestContext, Window,
     base::Root,
     div, paginate, point,
@@ -1348,6 +1348,75 @@ fn a_selectable_card_toggles_on_its_surface_and_keys(cx: &mut TestAppContext) {
     press(cx, "space");
     assert!(selected.get(), "Space toggles the focused card");
 }
+#[gpui::test]
+fn a_token_keeps_its_remove_click_apart_from_its_own(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let removes = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let (clicks, removes) = (clicks.clone(), removes.clone());
+        move || {
+            let (clicks, removes) = (clicks.clone(), removes.clone());
+            div()
+                .size_full()
+                .flex()
+                .items_start()
+                .child(
+                    Token::new("tag", "Design")
+                        .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                        .on_remove(move |_, _, _| removes.set(removes.get() + 1)),
+                )
+                .into_any_element()
+        }
+    });
+    cx.run_until_parked();
+    let end = token_end(cx);
+    // The label, then the padding before it.
+    click(cx, 30.0, 12.0);
+    click(cx, 3.0, 12.0);
+    assert_eq!(
+        (clicks.get(), removes.get()),
+        (2, 0),
+        "the token's surface runs its action"
+    );
+    // The remove button ends a spacing step short of the token's end.
+    click(cx, end - 12.0, 12.0);
+    assert_eq!(
+        (clicks.get(), removes.get()),
+        (2, 1),
+        "the remove button keeps its click"
+    );
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(
+        clicks.get(),
+        3,
+        "Enter on the focused token runs its action"
+    );
+    press(cx, "tab");
+    press(cx, "space");
+    assert_eq!(
+        (clicks.get(), removes.get()),
+        (3, 2),
+        "the remove button is the next tab stop"
+    );
+}
+
+/// The right edge of the token's fill: the quad a medium token's height
+/// tall (24px) at the window's origin, where the test mounts it.
+fn token_end(cx: &mut VisualTestContext) -> f32 {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .find(|q| q.bounds.origin.x.0 == 0.0 && q.bounds.size.height.0 / scale == 24.0)
+            .map(|q| q.bounds.size.width.0 / scale)
+            .expect("the token's fill")
+    })
+}
+
 /// The scrims an overlay paints: quads in the theme's overlay color.
 fn scrims(cx: &mut VisualTestContext) -> usize {
     cx.update(|window, cx| {
