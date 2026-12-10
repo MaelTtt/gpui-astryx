@@ -22,19 +22,20 @@ use gpui_astryx::{
     Heading, IconButton, InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType,
     InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
     Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem,
-    ListStyle, Modifiers, MoreMenu, MouseButton, NavIcon, NumberInput, Overlay, OverlayShowOn,
-    Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant,
-    RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle,
-    ScrollDelta, ScrollEvent, ScrollableArea, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
-    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
-    SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
-    StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
-    SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
-    Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
-    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
-    TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, ToggleButton,
-    ToggleButtonGroup, ToggleButtonGroupType, Toolbar, Tooltip, VStack, VisualTestContext, Window,
+    ListStyle, MetadataList, MetadataListItem, Modifiers, MoreMenu, MouseButton, NavIcon,
+    NumberInput, Overlay, OverlayShowOn, Pagination, PaginationVariant, ParentElement as _,
+    Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable,
+    Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, ScrollableArea,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
+    SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _, StatusDot,
+    StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList,
+    TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
+    TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
+    TextInput, TextRole, Theme, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Toolbar,
+    Tooltip, VStack, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -1116,6 +1117,47 @@ fn a_scrollable_area_takes_focus_and_keys_only_while_it_overflows(cx: &mut TestA
     assert_eq!(scrolled(cx), 0.0);
 }
 
+#[gpui::test]
+fn a_metadata_list_lines_its_values_up_and_shows_more_past_its_limit(cx: &mut TestAppContext) {
+    // Each value a swatch in its own color: `0x00AA00` plus its index.
+    let swatch = |k: u32| div().w(px(10.0)).h(px(10.0)).bg(gpui::rgb(0x00AA00 + k));
+    let cx = mount_in_root(cx, move || {
+        MetadataList::new("details")
+            .max_items(2)
+            .item(MetadataListItem::new("A").child(swatch(0)))
+            .item(MetadataListItem::new("A longer label").child(swatch(1)))
+            .item(MetadataListItem::new("B").child(swatch(2)))
+            .into_any_element()
+    });
+    // The left edge of each value shown, by index.
+    let values = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            let scene = window.rendered_scene();
+            (0..3)
+                .filter_map(|k| {
+                    let color = gpui::Background::from(gpui::Hsla::from(gpui::rgb(0x00AA00 + k)));
+                    scene
+                        .quads
+                        .iter()
+                        .find(|q| q.background == color)
+                        .map(|q| q.bounds.origin.x.0 / scale)
+                })
+                .collect::<Vec<_>>()
+        })
+    };
+    let shown = values(cx);
+    assert_eq!(shown.len(), 2, "the third item waits past the limit");
+    assert_eq!(shown[0], shown[1], "values share one column");
+    assert!(shown[0] > 16.0, "past the widest label and the gap");
+    activate(cx);
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(values(cx).len(), 3, "Show more shows every item");
+    press(cx, "enter");
+    assert_eq!(values(cx).len(), 2, "Show less hides them again");
+}
 /// The scrims an overlay paints: quads in the theme's overlay color.
 fn scrims(cx: &mut VisualTestContext) -> usize {
     cx.update(|window, cx| {

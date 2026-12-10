@@ -28,7 +28,8 @@ use gpui_astryx::{
     HeadingType, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus,
     InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
-    ListStyle, MediaTheme, MediaThemeMode, MoreMenu, NavIcon, NumberInput, Overlay, OverlayAlign,
+    ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
+    MetadataListColumns, MetadataListItem, MoreMenu, NavIcon, NumberInput, Overlay, OverlayAlign,
     OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
     ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
     ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
@@ -131,6 +132,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<InputGroupProps>("InputGroup", true, input_group),
     mapping::<InputGroupTextProps>("InputGroupText", false, input_group_text),
     mapping::<ScrollableAreaProps>("ScrollableArea", true, scrollable_area),
+    mapping::<MetadataListProps>("MetadataList", true, metadata_list),
     mapping::<SelectorProps>("Selector", false, selector),
     mapping::<LayoutProps>("Layout", true, layout),
     mapping::<LayoutHeaderProps>("LayoutHeader", true, layout_header),
@@ -176,6 +178,9 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
         })
         .collect();
     supported.push(("RadioListItem", fields::<RadioListItemProps>().to_vec()));
+    let mut metadata_item = fields::<MetadataListItemProps>().to_vec();
+    metadata_item.push("children");
+    supported.push(("MetadataListItem", metadata_item));
     let mut breadcrumb_item = fields::<BreadcrumbItemProps>().to_vec();
     breadcrumb_item.push("children");
     supported.push(("BreadcrumbItem", breadcrumb_item));
@@ -3611,6 +3616,97 @@ fn scrollable_area(
         .into_any_element())
 }
 
+/// MetadataList's `columns`: a layout name or a column count.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum MetadataColumnsProp {
+    Count(u16),
+    Named(String),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct MetadataLabelProp {
+    position: Option<Astryx<MetadataLabelPosition>>,
+    width: Option<f32>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct MetadataListProps {
+    columns: Option<MetadataColumnsProp>,
+    label: Option<MetadataLabelProp>,
+    max_num_of_items: Option<usize>,
+    orientation: Option<Astryx<Axis>>,
+    title: Option<NodeProp>,
+    style: Option<WidthStyle>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct MetadataListItemProps {
+    label: String,
+    icon: Option<ElementProp>,
+}
+
+fn metadata_list(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: MetadataListProps = parse(props)?;
+    let columns = match p.columns {
+        None => None,
+        Some(MetadataColumnsProp::Count(n)) => Some(MetadataListColumns::Count(n)),
+        Some(MetadataColumnsProp::Named(name)) => Some(match name.as_str() {
+            "single" => MetadataListColumns::Single,
+            "multi" => MetadataListColumns::Multi,
+            other => return Err(format!("columns `{other}` has no GPUI equivalent")),
+        }),
+    };
+    let title = match p.title {
+        Some(NodeProp::Text(text)) => Some(text.into_any_element()),
+        Some(NodeProp::Element(el)) => Some(el.build(&id, "title")?),
+        None => None,
+    };
+    let mut list = MetadataList::new(id.clone())
+        .when_some(columns, MetadataList::columns)
+        .when_some(p.max_num_of_items, MetadataList::max_items)
+        .when_some(p.orientation, |list, o| list.orientation(o.0))
+        .when_some(title, MetadataList::title);
+    if let Some(label) = p.label {
+        list = list
+            .when_some(label.position, |list, position| {
+                list.label_position(position.0)
+            })
+            .when_some(label.width, |list, width| list.label_width(px(width)));
+    }
+    for (i, child) in children.components()?.into_iter().enumerate() {
+        if child.component != "MetadataListItem" {
+            return Err(format!(
+                "a child must be a MetadataListItem, got {}",
+                child.component
+            ));
+        }
+        let item: MetadataListItemProps =
+            parse(child.props).map_err(|e| format!("MetadataListItem: {e}"))?;
+        let item_id = ElementId::Name(format!("{id}-item-{i}").into());
+        let mut entry = MetadataListItem::new(item.label);
+        if let Some(icon) = item.icon {
+            entry = entry.icon(icon.build(&item_id, "icon")?);
+        }
+        let mut value = Children {
+            value: child.children,
+            used: false,
+        };
+        entry = match child.children {
+            Some(Value::String(text)) => entry.child(text.clone()),
+            _ => entry.children(value.elements(&item_id)?),
+        };
+        list = list.item(entry);
+    }
+    Ok(sized(list, p.style.map(|style| style.width)))
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct InputGroupProps {
@@ -5483,16 +5579,17 @@ mod tests {
         DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
         EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection,
         FormOptionality, HeadingType, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight,
-        ListDensity, ListEdge, ListStyle, MediaThemeMode, OverlayAlign, OverlayPosition,
-        OverlayScrim, OverlayShowOn, PaginationSize, PaginationVariant, PillPlacement,
-        PopoverAlignment, PopoverPlacement, ProgressBarVariant, ScrollAxis, ScrollableAreaRole,
-        SectionVariant, SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout,
-        SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade,
-        SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition,
-        SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity, TableDividers,
-        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
-        TableTextOverflow, TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize,
-        TextWeight, ToggleButtonGroupType, TooltipFocusTrigger,
+        ListDensity, ListEdge, ListStyle, MediaThemeMode, MetadataLabelPosition,
+        MetadataListColumns, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn,
+        PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement,
+        ProgressBarVariant, ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
+        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SkeletonRadius,
+        SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign, StackItemSize,
+        StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing, TabListLayout,
+        TabListOverflow, TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
+        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
+        TextColor, TextJustify, TextRole, TextSize, TextWeight, ToggleButtonGroupType,
+        TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -5657,6 +5754,25 @@ mod tests {
     /// Every option enum offers exactly the values Astryx documents for its
     /// prop, so an Astryx release that adds one fails here.
     #[test]
+    fn metadata_list_options_match_astryx_contracts() {
+        let contracts: Value =
+            serde_json::from_str(include_str!("../../../parity/contracts.json")).expect("json");
+        let columns = contract_type(&contracts, "MetadataList", "columns");
+        let mut ours: Vec<String> = [MetadataListColumns::Single, MetadataListColumns::Multi]
+            .map(|c| c.astryx_name().to_string())
+            .into();
+        ours.sort();
+        let mut theirs: Vec<String> = literals(columns).into_iter().map(String::from).collect();
+        theirs.sort();
+        assert_eq!(ours, theirs);
+        assert!(columns.contains("number"), "a column count: {columns}");
+        // `{ position?: 'start' | 'top', width?: number | string }`
+        let label = contract_type(&contracts, "MetadataList", "label");
+        let positions: Vec<&str> = label.split('\'').skip(1).step_by(2).collect();
+        assert_eq!(positions, names::<MetadataLabelPosition>());
+    }
+
+    #[test]
     fn options_match_astryx_contracts() {
         let contracts: Value =
             serde_json::from_str(include_str!("../../../parity/contracts.json")).expect("json");
@@ -5812,6 +5928,7 @@ mod tests {
             ("FormLayout", "direction", names::<FormLayoutDirection>()),
             ("InputGroup", "size", names::<ElementSize>()),
             ("ScrollableArea", "axis", names::<ScrollAxis>()),
+            ("MetadataList", "orientation", names::<Axis>()),
             ("ScrollableArea", "role", names::<ScrollableAreaRole>()),
             (
                 "FormLayout",

@@ -330,6 +330,14 @@
     "list-item": {
       "reads": []
     },
+    "metadata-list": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "metadata-list-item": {
+      "reads": []
+    },
     "more-menu": {
       "reads": []
     },

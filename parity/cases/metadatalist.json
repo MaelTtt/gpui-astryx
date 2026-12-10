@@ -1,0 +1,59 @@
+{
+  "component": "MetadataList",
+  "cases": [
+    {"name": "single", "props": {"style": {"width": 360}}, "children": [
+      {"component": "MetadataListItem", "props": {"label": "Status"}, "children": "Active"},
+      {"component": "MetadataListItem", "props": {"label": "Owner"}, "children": "Design systems"},
+      {"component": "MetadataListItem", "props": {"label": "Created"}, "children": "March 3, 2025"}
+    ]},
+    {"name": "wrap", "props": {"style": {"width": 300}}, "children": [
+      {"component": "MetadataListItem", "props": {"label": "Region"}, "children": "us-east-1"},
+      {"component": "MetadataListItem", "props": {"label": "Description"}, "children": "Each long value wraps onto the lines below it inside its column"}
+    ]},
+    {"name": "icon", "props": {"style": {"width": 360}}, "children": [
+      {"component": "MetadataListItem", "props": {"label": "Status", "icon": {"component": "Skeleton", "props": {"width": 16, "height": 16, "radius": 1}}}, "children": "Active"},
+      {"component": "MetadataListItem", "props": {"label": "Owner"}, "children": "Design systems"}
+    ]},
+    {"name": "label-width", "props": {"style": {"width": 360}, "label": {"width": 120}}, "children": [
+      {"component": "MetadataListItem", "props": {"label": "Status"}, "children": "Active"},
+      {"component": "MetadataListItem", "props": {"label": "Owner"}, "children": "Design systems"}
+    ]},
+    {"name": "label-top", "props": {"style": {"width": 360}, "label": {"position": "top"}}, "children": [
+      {"component": "MetadataListItem", "props": {"label": "Status"}, "children": "Active"},
+      {"component": "MetadataListItem", "props": {"label": "Owner"}, "children": "Design systems"}
+    ]},
+    {"name": "columns", "props": {"style": {"width": 480}, "columns": 2}, "children": [
+      {"component": "MetadataListItem", "props": {"label": "Status"}, "children": "Active"},
+      {"component": "MetadataListItem", "props": {"label": "Owner"}, "children": "Design systems"},
+      {"component": "MetadataListItem", "props": {"label": "Created"}, "children": "March 3, 2025"}
+    ]},
+    {"name": "columns-start", "props": {"style": {"width": 560}, "columns": 2, "label": {"position": "start"}}, "children": [
+      {"component": "MetadataListItem", "props": {"label": "Status"}, "children": "Active"},
+      {"component": "MetadataListItem", "props": {"label": "Owner"}, "children": "Design systems"},
+      {"component": "MetadataListItem", "props": {"label": "Created on"}, "children": "March 3, 2025"}
+    ]},
+    {"name": "multi", "props": {"style": {"width": 640}, "columns": "multi"}, "children": [
+      {"component": "MetadataListItem", "props": {"label": "Status"}, "children": "Active"},
+      {"component": "MetadataListItem", "props": {"label": "Owner"}, "children": "Design systems"},
+      {"component": "MetadataListItem", "props": {"label": "Created"}, "children": "March 3, 2025"}
+    ]},
+    {"name": "multi-start", "props": {"style": {"width": 640}, "columns": "multi", "label": {"position": "start"}}, "children": [
+      {"component": "MetadataListItem", "props": {"label": "Status"}, "children": "Active"},
+      {"component": "MetadataListItem", "props": {"label": "Owner"}, "children": "Design systems"}
+    ]},
+    {"name": "horizontal", "props": {"style": {"width": 360}, "orientation": "horizontal"}, "children": [
+      {"component": "MetadataListItem", "props": {"label": "Status"}, "children": "Active"},
+      {"component": "MetadataListItem", "props": {"label": "Owner"}, "children": "Design systems"},
+      {"component": "MetadataListItem", "props": {"label": "Created"}, "children": "March 3, 2025"},
+      {"component": "MetadataListItem", "props": {"label": "Region"}, "children": "us-east-1"}
+    ]},
+    {"name": "title", "props": {"style": {"width": 360}, "title": "Deployment"}, "children": [
+      {"component": "MetadataListItem", "props": {"label": "Status"}, "children": "Active"}
+    ]},
+    {"name": "max-items", "props": {"style": {"width": 360}, "maxNumOfItems": 2}, "children": [
+      {"component": "MetadataListItem", "props": {"label": "Status"}, "children": "Active"},
+      {"component": "MetadataListItem", "props": {"label": "Owner"}, "children": "Design systems"},
+      {"component": "MetadataListItem", "props": {"label": "Created"}, "children": "March 3, 2025"}
+    ]}
+  ]
+}

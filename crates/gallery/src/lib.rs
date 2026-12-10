@@ -1108,6 +1108,33 @@ impl Render for Gallery {
                     })),
             );
 
+        let metadata_lists = div()
+            .flex()
+            .flex_col()
+            .gap_5()
+            .child(
+                MetadataList::new("meta-single")
+                    .max_items(3)
+                    .item(MetadataListItem::new("Status").child("Active"))
+                    .item(MetadataListItem::new("Owner").child("Design systems"))
+                    .item(MetadataListItem::new("Created").child("March 3, 2025"))
+                    .item(MetadataListItem::new("Region").child("us-east-1")),
+            )
+            .child(
+                MetadataList::new("meta-columns")
+                    .columns(MetadataListColumns::Count(2))
+                    .item(MetadataListItem::new("Plan").child("Enterprise"))
+                    .item(MetadataListItem::new("Seats").child("48 of 50"))
+                    .item(MetadataListItem::new("Renews").child("June 1, 2026"))
+                    .item(MetadataListItem::new("Billing").child("Annual")),
+            )
+            .child(
+                MetadataList::new("meta-horizontal")
+                    .orientation(Axis::Horizontal)
+                    .item(MetadataListItem::new("Build").child("#4821"))
+                    .item(MetadataListItem::new("Branch").child("main"))
+                    .item(MetadataListItem::new("Duration").child("3m 12s")),
+            );
         let numbers = div()
             .flex()
             .flex_col()
@@ -3294,6 +3321,10 @@ impl Render for Gallery {
                                         scrollable_areas,
                                     ))
                                     .child(section(
+                                        "MetadataList",
+                                        "Labeled values beside or above their labels, in one column, several or a wrapping row; past its limit a toggle shows the rest.",
+                                        metadata_lists,
+                                    ))                                    .child(section(
                                         "NumberInput",
                                         "Controlled; commits on Enter or blur, steppers, units, clear and statuses.",
                                         numbers,
