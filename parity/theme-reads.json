@@ -144,6 +144,9 @@
     "checkbox-label": {
       "reads": []
     },
+    "checkbox-list": {
+      "reads": []
+    },
     "citation": {
       "reads": [
         "--*"

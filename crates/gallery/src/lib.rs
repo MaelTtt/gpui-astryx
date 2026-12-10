@@ -2,7 +2,7 @@
 //! screenshots (`cargo xtask shot`).
 
 use gpui_astryx::{
-    ClickableCard, SelectableCard, Token, TokenColor,
+    CheckboxList, CheckboxListItem, ClickableCard, SelectableCard, Token, TokenColor,
     prelude::FluentBuilder as _,
     tokens::{Mode, themes},
     *,
@@ -39,6 +39,8 @@ pub struct Gallery {
     tags: Vec<(&'static str, &'static str, TokenColor)>,
     /// How often the gallery's clickable token was activated.
     token_clicks: usize,
+    /// The checked values of the gallery's CheckboxList.
+    channels: Vec<SharedString>,
     budget: Option<f64>,
     results_page: usize,
     results_page_size: usize,
@@ -127,6 +129,7 @@ impl Gallery {
             selected_cards: ["selectable-pro"].into_iter().collect(),
             tags: Self::TAGS.to_vec(),
             token_clicks: 0,
+            channels: vec!["email".into()],
             budget: Some(1250.0),
             results_page: 3,
             results_page_size: 10,
@@ -958,6 +961,59 @@ impl Render for Gallery {
                     .item(RadioListItem::new("off", "Other")),
             );
 
+        const CHANNELS: [&str; 3] = ["email", "sms", "push"];
+        let all_channels = CHANNELS
+            .iter()
+            .all(|c| self.channels.iter().any(|v| v == c));
+        let some_channels = !self.channels.is_empty() && !all_channels;
+        let checkbox_lists = div()
+            .flex()
+            .flex_col()
+            .gap_5()
+            .child(
+                CheckboxList::new("channels", "Notify me by")
+                    .description("Pick any number of channels.")
+                    .width(px(280.0))
+                    .value(self.channels.clone())
+                    .item(CheckboxListItem::new("email", "Email").description("A daily digest"))
+                    .item(CheckboxListItem::new("sms", "SMS"))
+                    .item(
+                        CheckboxListItem::new("push", "Push")
+                            .end_content(Badge::new("New").variant(BadgeVariant::Info)),
+                    )
+                    .item(CheckboxListItem::new("post", "Post").disabled(true))
+                    .on_change(cx.listener(|this, values: &Vec<SharedString>, _, cx| {
+                        this.channels = values.clone();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                CheckboxList::new("channels-all", "Select all (compact, dividers)")
+                    .density(ListDensity::Compact)
+                    .dividers(true)
+                    .width(px(280.0))
+                    .item(
+                        CheckboxListItem::new("all", "All channels")
+                            .checked(all_channels)
+                            .indeterminate(some_channels)
+                            .on_check(cx.listener(|this, checked: &bool, _, cx| {
+                                this.channels = if *checked {
+                                    CHANNELS.iter().map(|c| SharedString::from(*c)).collect()
+                                } else {
+                                    Vec::new()
+                                };
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                CheckboxList::new("locked-checkboxes", "Disabled")
+                    .disabled(true)
+                    .disabled_message("Ask an admin to change this.")
+                    .value(["on"])
+                    .item(CheckboxListItem::new("on", "Chosen"))
+                    .item(CheckboxListItem::new("off", "Other")),
+            );
         let segmented = div()
             .flex()
             .flex_col()
@@ -3515,6 +3571,11 @@ impl Render for Gallery {
                                         "RadioList",
                                         "Controlled; one option of several.",
                                         radios,
+                                    ))
+                                    .child(section(
+                                        "CheckboxList",
+                                        "Controlled; any number of options, a press anywhere on a row toggles it.",
+                                        checkbox_lists,
                                     ))
                                     .child(section(
                                         "SegmentedControl",

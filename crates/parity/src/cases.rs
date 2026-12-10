@@ -16,14 +16,14 @@ use gpui_astryx::{
     AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis,
     Badge, BadgeVariant, Banner, BannerContainer, BannerStatus, Blockquote, BreadcrumbItem,
     Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup, ButtonVariant, Card, CardVariant, Center,
-    CenterAxis, Checkbox, Citation, CitationVariant, ClickableCard, Code, CodeColor, CodeSize,
-    Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
-    CollapsibleGroupType, ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition,
-    DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
-    DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
-    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
-    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
-    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
+    CenterAxis, Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, ClickableCard,
+    Code, CodeColor, CodeSize, Collapsible, CollapsibleChevronPosition, CollapsibleDensity,
+    CollapsibleGroup, CollapsibleGroupType, ColumnWidth, ControlSize, Dialog, DialogHeader,
+    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu,
+    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
+    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize,
+    Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
     FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, HStack, Heading,
     HeadingType, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus,
     InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
@@ -102,6 +102,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<CheckboxProps>("CheckboxInput", false, checkbox),
     mapping::<DividerProps>("Divider", false, divider),
     mapping::<RadioListProps>("RadioList", true, radio_list),
+    mapping::<CheckboxListProps>("CheckboxList", true, checkbox_list),
     mapping::<ProgressBarProps>("ProgressBar", false, progress_bar),
     mapping::<SkeletonProps>("Skeleton", false, skeleton),
     mapping::<SpinnerProps>("Spinner", false, spinner),
@@ -182,6 +183,10 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
         })
         .collect();
     supported.push(("RadioListItem", fields::<RadioListItemProps>().to_vec()));
+    supported.push((
+        "CheckboxListItem",
+        fields::<CheckboxListItemProps>().to_vec(),
+    ));
     let mut metadata_item = fields::<MetadataListItemProps>().to_vec();
     metadata_item.push("children");
     supported.push(("MetadataListItem", metadata_item));
@@ -2545,6 +2550,124 @@ fn text_area(
         .into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CheckboxListProps {
+    label: String,
+    value: Option<Vec<String>>,
+    #[serde(default)]
+    on_change: bool,
+    description: Option<String>,
+    #[serde(default)]
+    is_label_hidden: bool,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    density: Astryx<ListDensity>,
+    #[serde(default)]
+    has_dividers: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    disabled_message: Option<String>,
+    #[serde(default)]
+    is_read_only: bool,
+    status: Option<StatusProps>,
+    width: Option<f32>,
+}
+
+/// A `CheckboxListItem`'s `isChecked`: a state or `"indeterminate"`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CheckedProp {
+    State(bool),
+    Mixed(String),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CheckboxListItemProps {
+    label: String,
+    value: Option<String>,
+    description: Option<String>,
+    end_content: Option<ElementProp>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_loading: bool,
+    is_checked: Option<CheckedProp>,
+    #[serde(default)]
+    on_check: bool,
+    align: Option<Astryx<ItemAlign>>,
+}
+
+fn checkbox_list(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CheckboxListProps = parse(props)?;
+    let mut list = CheckboxList::new(id.clone(), p.label)
+        .when_some(p.value, CheckboxList::value)
+        .when(p.on_change, |list| list.on_change(|_, _, _| {}))
+        .when_some(p.description, CheckboxList::description)
+        .label_hidden(p.is_label_hidden)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .density(p.density.0)
+        .dividers(p.has_dividers)
+        .disabled(p.is_disabled)
+        .when_some(p.disabled_message, CheckboxList::disabled_message)
+        .read_only(p.is_read_only)
+        .when_some(p.status, |list, status| list.status(status.status()))
+        .when_some(p.width, |list, width| list.width(px(width)));
+    for (n, child) in children.components()?.into_iter().enumerate() {
+        if child.component != "CheckboxListItem" {
+            return Err(format!(
+                "a child must be a CheckboxListItem, got {}",
+                child.component
+            ));
+        }
+        if child.children.is_some() {
+            return Err("CheckboxListItem does not take children".into());
+        }
+        let item: CheckboxListItemProps =
+            parse(child.props).map_err(|e| format!("CheckboxListItem: {e}"))?;
+        let value = item.value.unwrap_or_else(|| format!("item-{n}"));
+        let end = item
+            .end_content
+            .map(|el| el.build(&id, &format!("{value}-end")))
+            .transpose()?;
+        let (checked, mixed) = match item.is_checked {
+            None => (false, false),
+            Some(CheckedProp::State(checked)) => (checked, false),
+            Some(CheckedProp::Mixed(word)) if word == "indeterminate" => (false, true),
+            Some(CheckedProp::Mixed(word)) => {
+                return Err(format!("CheckboxListItem: isChecked {word:?}"));
+            }
+        };
+        let mut row = CheckboxListItem::new(value, item.label)
+            .disabled(item.is_disabled)
+            .loading(item.is_loading)
+            .checked(checked)
+            .indeterminate(mixed);
+        if item.on_check {
+            row = row.on_check(|_, _, _| {});
+        }
+        if let Some(description) = item.description {
+            row = row.description(description);
+        }
+        if let Some(end) = end {
+            row = row.end_content(end);
+        }
+        if let Some(align) = item.align {
+            row = row.align(align.0);
+        }
+        list = list.item(row);
+    }
+    Ok(list.into_any_element())
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct RadioListProps {
@@ -6047,6 +6170,8 @@ mod tests {
             ("List", "listStyle", names::<ListStyle>()),
             ("ListItem", "align", names::<ItemAlign>()),
             ("RadioListItem", "align", names::<ItemAlign>()),
+            ("CheckboxList", "density", names::<ListDensity>()),
+            ("CheckboxListItem", "align", names::<ItemAlign>()),
             ("FieldStatus", "variant", names::<FieldStatusPlacement>()),
             ("TextInput", "size", names::<ElementSize>()),
             ("TextArea", "size", names::<ElementSize>()),

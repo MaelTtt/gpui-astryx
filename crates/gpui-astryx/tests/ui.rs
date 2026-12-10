@@ -13,30 +13,30 @@ use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Avatar, AvatarGroup,
     AvatarGroupOverflow, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge, BadgeVariant,
     Banner, BannerStatus, BreadcrumbItem, Breadcrumbs, Button, ButtonGroup, ButtonVariant, Card,
-    CardVariant, Checkbox, Citation, CitationVariant, ClickableCard, ClipboardItem, Collapsible,
-    CollapsibleGroup, CollapsibleGroupType, ColorExt as _, ColumnWidth, Context, ControlSize,
-    Dialog, DialogHeader, DialogPosition, DialogPurpose, Divider, DividerVariant, DropdownMenu,
-    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant,
-    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
-    DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, FieldStatus,
-    FieldStatusPlacement, FormLayout, FormLayoutDirection, Heading, IconButton, InfoTip,
-    InputGroup, InputGroupText, InputStatus, InputStatusType, InteractiveElement as _, IntoElement,
-    ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutPanel, Link, List, ListItem, ListStyle, MetadataList, MetadataListItem,
-    Modifiers, MoreMenu, MouseButton, NavIcon, NumberInput, Overlay, OverlayShowOn, Pagination,
-    PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList,
-    RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta,
-    ScrollEvent, ScrollableArea, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    SelectableCard, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
-    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
-    SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
-    StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
-    SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
-    Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
-    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
-    TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Timer,
-    ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, Toolbar, Tooltip, VStack,
-    VisualTestContext, Window,
+    CardVariant, Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant,
+    ClickableCard, ClipboardItem, Collapsible, CollapsibleGroup, CollapsibleGroupType,
+    ColorExt as _, ColumnWidth, Context, ControlSize, Dialog, DialogHeader, DialogPosition,
+    DialogPurpose, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
+    DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize,
+    Elevation, EnterKeyHint, FieldStatus, FieldStatusPlacement, FormLayout, FormLayoutDirection,
+    Heading, IconButton, InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType,
+    InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
+    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem,
+    ListStyle, MetadataList, MetadataListItem, Modifiers, MoreMenu, MouseButton, NavIcon,
+    NumberInput, Overlay, OverlayShowOn, Pagination, PaginationVariant, ParentElement as _,
+    Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable,
+    Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, ScrollableArea,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard, Selector,
+    SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading,
+    SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay,
+    SpacingStep, Spinner, SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _,
+    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
+    TabList, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
+    TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
+    TextInput, TextRole, Theme, Timer, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType,
+    Token, Toolbar, Tooltip, VStack, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -1415,6 +1415,58 @@ fn token_end(cx: &mut VisualTestContext) -> f32 {
             .map(|q| q.bounds.size.width.0 / scale)
             .expect("the token's fill")
     })
+}
+
+#[gpui::test]
+fn a_checkbox_list_row_toggles_its_value(cx: &mut TestAppContext) {
+    let values: Rc<RefCell<Vec<SharedString>>> = Rc::new(RefCell::new(vec!["email".into()]));
+    let cx = mount_in_root(cx, {
+        let values = values.clone();
+        move || {
+            let next = values.clone();
+            div()
+                .size_full()
+                .child(
+                    CheckboxList::new("notify", "Notify me by")
+                        .label_hidden(true)
+                        .width(px(280.0))
+                        .value(values.borrow().clone())
+                        .item(CheckboxListItem::new("email", "Email"))
+                        .item(CheckboxListItem::new("sms", "SMS"))
+                        .item(CheckboxListItem::new("post", "Post").disabled(true))
+                        .on_change(move |v, _, _| *next.borrow_mut() = v.clone()),
+                )
+                .into_any_element()
+        }
+    });
+    cx.run_until_parked();
+    // Balanced rows are 40px tall (8px padding around a 24px box).
+    let row = |n: f32| 20.0 + 40.0 * n;
+    click(cx, 200.0, row(1.0));
+    assert_eq!(
+        *values.borrow(),
+        ["email", "sms"],
+        "a press on the row checks it"
+    );
+    click(cx, 20.0, row(0.0));
+    assert_eq!(
+        *values.borrow(),
+        ["sms"],
+        "a press on the checkbox toggles it once"
+    );
+    click(cx, 200.0, row(2.0));
+    assert_eq!(
+        *values.borrow(),
+        ["sms"],
+        "a disabled row ignores the press"
+    );
+    // The click focused Email's checkbox; Tab moves on to SMS's.
+    press(cx, "tab");
+    press(cx, "space");
+    assert!(
+        values.borrow().is_empty(),
+        "Space toggles the focused checkbox"
+    );
 }
 
 /// The scrims an overlay paints: quads in the theme's overlay color.

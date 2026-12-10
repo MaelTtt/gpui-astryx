@@ -302,6 +302,33 @@ pub(crate) fn indicator(
     group: SharedString,
     cx: &App,
 ) -> Div {
+    indicator_pressed_by(
+        size,
+        state,
+        disabled,
+        loading,
+        fade,
+        focus,
+        group.clone(),
+        group,
+        cx,
+    )
+}
+
+/// The [`indicator`] of a checkbox that hovers with `group` but shows a
+/// press of the wider `press_group` (a `CheckboxListItem`'s row).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn indicator_pressed_by(
+    size: ControlSize,
+    state: CheckboxState,
+    disabled: bool,
+    loading: bool,
+    fade: Option<Fade>,
+    focus: Option<&ControlFocus>,
+    group: SharedString,
+    press_group: SharedString,
+    cx: &App,
+) -> Div {
     let t = cx.tokens();
     let c = &t.color;
     // Box and mark sizes from Astryx's `CheckboxIndicator.tsx`.
@@ -359,7 +386,7 @@ pub(crate) fn indicator(
                 focus.ring(t, t.focus.outline_color, t.radius.inner, border_width)
             })),
         disabled,
-        group,
+        press_group,
         c.overlay_pressed,
         t.radius.inner,
     )

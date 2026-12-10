@@ -1,0 +1,70 @@
+{
+  "component": "CheckboxList",
+  "cases": [
+    {"name": "default", "props": {"label": "Notifications", "value": ["email"], "onChange": true, "width": 280},
+     "children": [
+       {"component": "CheckboxListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "CheckboxListItem", "props": {"label": "SMS", "value": "sms"}},
+       {"component": "CheckboxListItem", "props": {"label": "Push", "value": "push"}}
+     ]},
+    {"name": "row-hover", "state": "hover", "pointer": [200, 44], "props": {"label": "Notifications", "value": ["email"], "onChange": true, "width": 280},
+     "children": [
+       {"component": "CheckboxListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "CheckboxListItem", "props": {"label": "SMS", "value": "sms"}}
+     ]},
+    {"name": "row-pressed", "state": "pressed", "pointer": [200, 88], "props": {"label": "Notifications", "value": ["email"], "onChange": true, "width": 280},
+     "children": [
+       {"component": "CheckboxListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "CheckboxListItem", "props": {"label": "SMS", "value": "sms"}}
+     ]},
+    {"name": "focus", "state": "focus", "props": {"label": "Notifications", "value": ["email"], "onChange": true, "width": 280},
+     "children": [
+       {"component": "CheckboxListItem", "props": {"label": "Email", "value": "email"}},
+       {"component": "CheckboxListItem", "props": {"label": "SMS", "value": "sms"}}
+     ]},
+    {"name": "descriptions-end", "props": {"label": "Plan features", "description": "Pick what your team needs.", "value": ["sso"], "onChange": true, "width": 320},
+     "children": [
+       {"component": "CheckboxListItem", "props": {"label": "Single sign-on", "value": "sso", "description": "SAML and OIDC",
+         "endContent": {"component": "Text", "props": {"type": "supporting", "color": "secondary"}, "children": "$4"}}},
+       {"component": "CheckboxListItem", "props": {"label": "Audit log", "value": "audit", "description": "One year of history", "align": "start",
+         "endContent": {"component": "Text", "props": {"type": "supporting", "color": "secondary"}, "children": "$2"}}}
+     ]},
+    {"name": "compact-dividers", "props": {"label": "Columns", "value": ["name", "owner"], "onChange": true, "density": "compact", "hasDividers": true, "width": 240},
+     "children": [
+       {"component": "CheckboxListItem", "props": {"label": "Name", "value": "name"}},
+       {"component": "CheckboxListItem", "props": {"label": "Owner", "value": "owner"}},
+       {"component": "CheckboxListItem", "props": {"label": "Updated", "value": "updated"}}
+     ]},
+    {"name": "spacious", "props": {"label": "Columns", "value": [], "onChange": true, "density": "spacious", "width": 240},
+     "children": [
+       {"component": "CheckboxListItem", "props": {"label": "Name", "value": "name"}},
+       {"component": "CheckboxListItem", "props": {"label": "Owner", "value": "owner"}}
+     ]},
+    {"name": "standalone", "props": {"label": "Columns", "width": 240},
+     "children": [
+       {"component": "CheckboxListItem", "props": {"label": "All columns", "isChecked": "indeterminate", "onCheck": true}},
+       {"component": "CheckboxListItem", "props": {"label": "Name", "isChecked": true, "onCheck": true}},
+       {"component": "CheckboxListItem", "props": {"label": "Owner", "isChecked": false, "onCheck": true}}
+     ]},
+    {"name": "item-states", "props": {"label": "Sync", "value": ["drive", "mail"], "onChange": true, "width": 280},
+     "children": [
+       {"component": "CheckboxListItem", "props": {"label": "Drive", "value": "drive", "isLoading": true}},
+       {"component": "CheckboxListItem", "props": {"label": "Mail", "value": "mail", "isDisabled": true}},
+       {"component": "CheckboxListItem", "props": {"label": "Calendar", "value": "calendar", "isDisabled": true}}
+     ]},
+    {"name": "disabled-message", "props": {"label": "Sync", "value": ["drive"], "onChange": true, "isDisabled": true, "disabledMessage": "Ask an admin", "isOptional": true, "width": 280},
+     "children": [
+       {"component": "CheckboxListItem", "props": {"label": "Drive", "value": "drive"}},
+       {"component": "CheckboxListItem", "props": {"label": "Mail", "value": "mail"}}
+     ]},
+    {"name": "read-only-hover", "state": "hover", "pointer": [200, 44], "props": {"label": "Sync", "value": ["drive"], "onChange": true, "isReadOnly": true, "isRequired": true, "width": 280},
+     "children": [
+       {"component": "CheckboxListItem", "props": {"label": "Drive", "value": "drive"}},
+       {"component": "CheckboxListItem", "props": {"label": "Mail", "value": "mail"}}
+     ]},
+    {"name": "status-hidden-label", "props": {"label": "Terms", "value": [], "onChange": true, "isLabelHidden": true, "status": {"type": "error", "message": "Accept the terms to continue"}, "width": 280},
+     "children": [
+       {"component": "CheckboxListItem", "props": {"label": "I accept the terms", "value": "terms"}}
+     ]}
+  ]
+}

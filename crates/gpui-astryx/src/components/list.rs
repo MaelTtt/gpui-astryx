@@ -24,7 +24,7 @@ use super::{
 };
 use crate::{
     AstryxStyled as _, container,
-    scope::scoped_tokens,
+    scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, FontStack},
 };
 
@@ -363,7 +363,20 @@ pub struct ListItem {
     disabled: bool,
     selected: bool,
     item_key: Option<SharedString>,
+    control: Option<RowControl>,
     row: RowContext,
+}
+
+/// A row whose control sits in its content (a `CheckboxListItem`'s
+/// checkbox): the row is a press target, not a tab stop, and a press on it
+/// that a control inside does not claim runs `on_press`.
+pub(crate) struct RowControl {
+    /// `None` for a row that hovers and presses but changes nothing.
+    pub(crate) on_press: Option<ClickHandler>,
+    /// The row's hover group, which its control's press layer reads.
+    pub(crate) group: SharedString,
+    /// The control's focus: the row rings while it shows.
+    pub(crate) focus: ControlFocus,
 }
 
 impl ListItem {
@@ -382,6 +395,7 @@ impl ListItem {
             disabled: false,
             selected: false,
             item_key: None,
+            control: None,
             row: RowContext::default(),
         }
     }
@@ -450,6 +464,13 @@ impl ListItem {
         self
     }
 
+    /// Makes the row a press target for the control in its content.
+    #[must_use]
+    pub(crate) fn control(mut self, control: RowControl) -> Self {
+        self.control = Some(control);
+        self
+    }
+
     /// The props Astryx's `Item` passes its theme.
     fn theme_props(&self, density: ListDensity) -> Vec<(&'static str, &'static str)> {
         let mut props = vec![
@@ -511,7 +532,8 @@ impl RenderOnce for ListItem {
         let themed = base.component(Component::Item, &props);
         // A theme's item rules (a selected row's secondary text) reach the
         // row's content.
-        let t = scoped_tokens(base, Component::Item, &props, cx).unwrap_or(base);
+        let scoped = scoped_tokens(base, Component::Item, &props, cx);
+        let t = scoped.unwrap_or(base);
         let c = &t.color;
         let [inset_start, inset_end] = insets(t, &themed, row.density, row.edge);
         let [reach_start, reach_end] = row.reach;
@@ -592,10 +614,13 @@ impl RenderOnce for ListItem {
         let baseline =
             first_line.then(|| body_baseline(cx.theme().body_font(), &t.text.body, t, window));
         children.extend(row.marker.map(|m| marker(m, t, line, baseline, cx)));
-        children.extend(self.start_content.map(|e| slot(e).into_any_element()));
+        children.extend(
+            self.start_content
+                .map(|e| slot(scope(scoped, e)).into_any_element()),
+        );
         children.push(content.into_any_element());
         children.extend(self.end_content.map(|e| {
-            slot(e)
+            slot(scope(scoped, e))
                 .ml_auto()
                 .when(disabled, |this| this.opacity(0.5))
                 .children(handle.take())
@@ -623,6 +648,68 @@ impl RenderOnce for ListItem {
                 .then_some(c.accent_muted)
                 .or(dragged.then_some(behind)),
         };
+
+        if let Some(control) = self.control {
+            let fill = layout.fill.unwrap_or(Color::rgba(0));
+            let hover = c.overlay_hover.over(fill).hsla();
+            let pressed = c.overlay_pressed.over(fill).hsla();
+            let tint = (row.dividers && !row.first && !disabled).then(|| {
+                tint_above(
+                    &self.id,
+                    t.size.border_width,
+                    divider,
+                    [c.overlay_hover, c.overlay_pressed],
+                    window,
+                    cx,
+                )
+            });
+            // Whether the press a click ends began on a control in the row,
+            // which keeps that click (see `ClickableCard`).
+            let nested = window
+                .use_keyed_state((self.id.clone(), "nested-press"), cx, |_, _| {
+                    Rc::new(Cell::new(false))
+                })
+                .read(cx)
+                .clone();
+            let ring = control
+                .focus
+                .ring(t, t.focus.outline_color, corners[0], 0.0)
+                .map(|ring| match divider {
+                    Some(width) => ring.bottom(px(-(t.focus.outline_offset
+                        + t.focus.outline_width
+                        + width))),
+                    None => ring,
+                });
+            // A filled (checked) row keeps its fill: Astryx's selected
+            // background replaces the row's overlay color.
+            let overlay = layout.fill.is_none();
+            return layout
+                .apply(div().id(self.id), t, cx)
+                .group(control.group)
+                .role(Role::ListItem)
+                .when(!disabled, |this| {
+                    let claimed = nested.clone();
+                    this.cursor_pointer()
+                        .when(overlay, |this| {
+                            this.hover(move |s| s.bg(hover))
+                                .active(move |s| s.bg(pressed))
+                        })
+                        .on_mouse_down(gpui::MouseButton::Left, move |_, window, _| {
+                            claimed.set(window.default_prevented());
+                        })
+                        .when_some(control.on_press, |this, on_press| {
+                            this.on_click(move |event, window, cx| {
+                                if !nested.get() {
+                                    on_press(event, window, cx);
+                                }
+                            })
+                        })
+                })
+                .children(tint)
+                .children(children)
+                .children(ring)
+                .into_any_element();
+        }
 
         if self.on_click.is_none() && self.href.is_none() {
             return layout
