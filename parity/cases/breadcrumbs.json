@@ -45,6 +45,27 @@
     ]},
     {"name": "focus-supporting", "state": "focus", "props": {"variant": "supporting"}, "children": [
       {"component": "BreadcrumbItem", "props": {"onClick": true, "isCurrent": false}, "children": "Back"}
+    ]},
+    {"name": "menu", "props": {}, "children": [
+      {"component": "BreadcrumbItem", "props": {"href": "/"}, "children": "Home"},
+      {"component": "BreadcrumbItem", "props": {"menu": [{"label": "Alpha"}, {"label": "Beta"}, {"type": "divider"}, {"label": "Archive"}]}, "children": "Projects"},
+      {"component": "BreadcrumbItem", "props": {}, "children": "Alpha"}
+    ]},
+    {"name": "menu-current-supporting", "props": {"variant": "supporting"}, "children": [
+      {"component": "BreadcrumbItem", "props": {"href": "/"}, "children": "Home"},
+      {"component": "BreadcrumbItem", "props": {"isCurrent": true, "menu": [{"label": "Alpha"}, {"label": "Beta"}, {"type": "divider"}, {"label": "Archive"}]}, "children": "Alpha"}
+    ]},
+    {"name": "menu-hover", "state": "hover", "pointer": [12, 14], "props": {}, "children": [
+      {"component": "BreadcrumbItem", "props": {"menu": [{"label": "Alpha"}, {"label": "Beta"}, {"type": "divider"}, {"label": "Archive"}]}, "children": "Projects"}
+    ]},
+    {"name": "menu-open", "overlay": true, "state": "focus", "keys": ["Enter"], "props": {}, "children": [
+      {"component": "BreadcrumbItem", "props": {"menu": [{"label": "Alpha"}, {"label": "Beta"}, {"type": "divider"}, {"label": "Archive"}]}, "children": "Projects"}
+    ]},
+    {"name": "menu-open-supporting", "overlay": true, "state": "focus", "keys": ["Enter"], "props": {"variant": "supporting"}, "children": [
+      {"component": "BreadcrumbItem", "props": {"menu": [{"label": "Alpha"}, {"label": "Beta"}, {"type": "divider"}, {"label": "Archive"}]}, "children": "Projects"}
+    ]},
+    {"name": "menu-open-large", "overlay": true, "state": "focus", "keys": ["Enter"], "props": {}, "children": [
+      {"component": "BreadcrumbItem", "props": {"menuSize": "lg", "menu": [{"label": "Alpha"}, {"label": "Beta"}, {"type": "divider"}, {"label": "Archive"}]}, "children": "Projects"}
     ]}
   ]
 }

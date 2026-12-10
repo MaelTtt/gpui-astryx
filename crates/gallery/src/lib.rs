@@ -1668,10 +1668,11 @@ impl Render for Gallery {
             .child(
                 Breadcrumbs::new("breadcrumbs-default")
                     .child(BreadcrumbItem::new("crumb-home", "Home").href("https://example.com"))
-                    .child(
-                        BreadcrumbItem::new("crumb-projects", "Projects")
-                            .href("https://example.com/projects"),
-                    )
+                    .child(BreadcrumbItem::new("crumb-projects", "Projects").menu([
+                        DropdownMenuItem::new("Astryx port"),
+                        DropdownMenuItem::new("Token exporter"),
+                        DropdownMenuItem::new("Parity harness"),
+                    ]))
                     .child(BreadcrumbItem::new("crumb-project", "Astryx port")),
             )
             .child(

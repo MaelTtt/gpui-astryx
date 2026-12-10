@@ -906,6 +906,35 @@ fn a_breadcrumb_link_opens_its_url_but_the_current_page_does_not(cx: &mut TestAp
 }
 
 #[gpui::test]
+fn a_breadcrumb_menu_opens_from_the_keyboard_and_runs_a_row(cx: &mut TestAppContext) {
+    let chosen = Rc::new(RefCell::new(Vec::<&'static str>::new()));
+    let cx = mount_in_root(cx, {
+        let chosen = chosen.clone();
+        move || {
+            let row = |label: &'static str| {
+                let chosen = chosen.clone();
+                DropdownMenuItem::new(label)
+                    .on_click(move |_, _, _| chosen.borrow_mut().push(label))
+            };
+            Breadcrumbs::new("path")
+                .child(
+                    BreadcrumbItem::new("projects", "Projects")
+                        .href("https://example.com/ignored")
+                        .menu([row("Alpha"), row("Beta")]),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    press(cx, "tab");
+    // Enter opens the menu on its first row; Down then Enter runs the second.
+    press_settled(cx, "enter");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*chosen.borrow(), ["Beta"]);
+    assert_eq!(cx.opened_url(), None, "a menu item does not navigate");
+}
+#[gpui::test]
 fn a_nav_icon_stays_round_in_every_theme(cx: &mut TestAppContext) {
     let cx = mount(cx, || NavIcon::new("✦").into_any_element());
     // The accent circle: the only quad not at the page's full size.

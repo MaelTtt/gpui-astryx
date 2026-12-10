@@ -93,7 +93,9 @@ top-left corner:
   many characters each. A case whose two sides used different fonts fails,
   and so does a side that drew glyphs but recorded no font.
 - `decorations`: a text decoration line (an underline) and its color. On
-  the web, the decorated element's rect; in GPUI, each stroke it painted.
+  the web, the decorated element's rows across the in-flow text in it
+  (Chrome draws no line under an inline-block or an icon, nor past a
+  truncated line's clip); in GPUI, each stroke it painted.
   GPUI's strokes for a decoration must lie on the element's rows, span its
   text to within a pixel at each end and have its color (that of the most
   opaque stroke; the others are the antialiased rows beside it). The

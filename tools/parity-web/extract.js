@@ -129,6 +129,40 @@ const px = v => parseFloat(v) || 0;
 const round = v => Math.round(v * 100) / 100;
 const rectOf = (r, o) => [round(r.left - o.x), round(r.top - o.y), round(r.width), round(r.height)];
 
+// The horizontal span of the text a decoration on `el` draws under: Chrome
+// propagates it to in-flow text, not into atomic inlines (an inline-block, an
+// icon) or out-of-flow boxes, so an icon beside the text gets no line. The
+// element's own rows are kept; where the line sits in them is not measured.
+function decorationRect(el, r) {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let left = Infinity;
+  let right = -Infinity;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent.trim()) continue;
+    let skip = false;
+    for (let p = node.parentElement; p && p !== el; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (/^inline-(block|flex|grid|table)$/.test(cs.display) || cs.position === 'absolute' || cs.position === 'fixed') {
+        skip = true;
+        break;
+      }
+    }
+    if (skip) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const box of range.getClientRects()) {
+      if (box.width <= 0) continue;
+      left = Math.min(left, box.left);
+      right = Math.max(right, box.right);
+    }
+  }
+  // Text overflowing the element (a truncated line) is clipped with it.
+  left = Math.max(left, r.left);
+  right = Math.min(right, r.right);
+  if (!(right > left)) return r;
+  return {left, top: r.top, width: right - left, height: r.height};
+}
+
 // The area an SVG's shapes paint: each shape's geometry grown by half its
 // stroke, which is exact for round caps and joins. GPUI reports a path by the
 // outline it fills, not by its icon's box.
@@ -989,12 +1023,11 @@ export function extractCase(root) {
         }
       }
       const own = paintBox(cs, r, opacity, clip, what);
-      // Chrome draws a decoration inside its element, for the text in it;
-      // where cannot be measured, so the comparator gets the element.
+      // Chrome draws a decoration inside its element, under the text in it.
       const lines = cs.textDecorationLine;
       const decorationColor = color(cs.textDecorationColor, opacity);
       if (lines && lines !== 'none' && decorationColor && el.textContent.trim()) {
-        out.decorations.push({rect: rectOf(r, origin), color: decorationColor, what: `${what} ${cs.textDecorationStyle} ${lines}`});
+        out.decorations.push({rect: rectOf(decorationRect(el, r), origin), color: decorationColor, what: `${what} ${cs.textDecorationStyle} ${lines}`});
       }
       before = materializePseudo(el, '::before');
       if (!before) visitPseudo(el, cs, r, '::before', opacity, clip, what, own);

@@ -1,7 +1,7 @@
 //! Astryx's `Breadcrumbs` and `BreadcrumbItem`: the trail of pages leading
 //! to the current one.
 
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 use gpui::{
     AnyElement, App, ClickEvent, CursorStyle, ElementId, Hitbox, HitboxBehavior,
@@ -11,14 +11,20 @@ use gpui::{
 };
 
 use super::{
-    Text, TextColor, TextRole, TextWeight, astryx_values,
+    DropdownMenu, DropdownMenuEntry, ElementSize, PopoverAlignment, PopoverPlacement, Text,
+    TextColor, TextRole, TextWeight, astryx_values,
     focus::ControlFocus,
+    icon::{Glyph, current_color_icon},
     link::{Decoration, paint_chrome_decoration},
 };
 use crate::{
     i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _},
 };
+
+/// The least width of an item's menu (`menuStyles.popover` in Astryx's
+/// `BreadcrumbItem.tsx`).
+const MENU_MIN_WIDTH: f32 = 160.0;
 
 type OnClick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
@@ -43,6 +49,8 @@ pub struct BreadcrumbItem {
     on_click: Option<OnClick>,
     current: Option<bool>,
     start_icon: Option<AnyElement>,
+    menu: Option<Vec<DropdownMenuEntry>>,
+    menu_size: Option<ElementSize>,
 }
 
 // For `when` and `when_some` in a builder chain.
@@ -57,6 +65,8 @@ impl BreadcrumbItem {
             on_click: None,
             current: None,
             start_icon: None,
+            menu: None,
+            menu_size: None,
         }
     }
 
@@ -83,6 +93,26 @@ impl BreadcrumbItem {
     #[must_use]
     pub fn current(mut self, current: bool) -> Self {
         self.current = Some(current);
+        self
+    }
+
+    /// A menu the item opens instead of navigating, with the same rows as a
+    /// [`DropdownMenu`]; its URL and click handler are then ignored. The
+    /// item shows a chevron after its label.
+    #[must_use]
+    pub fn menu<E: Into<DropdownMenuEntry>>(
+        mut self,
+        entries: impl IntoIterator<Item = E>,
+    ) -> Self {
+        self.menu = Some(entries.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// The size of the menu's rows: small in a supporting trail, medium
+    /// otherwise, unless set.
+    #[must_use]
+    pub fn menu_size(mut self, size: ElementSize) -> Self {
+        self.menu_size = Some(size);
         self
     }
 
@@ -174,6 +204,7 @@ impl RenderOnce for Breadcrumbs {
             .label
             .unwrap_or_else(|| translate(cx, "@astryx.breadcrumbs.label", &[]));
         let separator = self.separator.unwrap_or_else(|| "/".into());
+        let rem = f32::from(window.rem_size());
         let link_color = c.text_secondary.hsla();
         let current_color = if supporting {
             c.text_secondary
@@ -184,7 +215,6 @@ impl RenderOnce for Breadcrumbs {
         let items = self.items.into_iter().enumerate().map(|(i, item)| {
             let current = item.current == Some(true);
             let action = !current && (item.href.is_some() || item.on_click.is_some());
-            let label = item.label.clone();
             let content = |label_text: AnyElement, icon: Option<AnyElement>| {
                 div()
                     .flex()
@@ -195,10 +225,16 @@ impl RenderOnce for Breadcrumbs {
                     })
                     .child(label_text)
             };
-            let body: AnyElement = if action {
-                let focus = ControlFocus::new(&item.id, false, window, cx);
+            // A link-styled button: secondary, underlined on hover.
+            let link_button = |id: ElementId,
+                               label: SharedString,
+                               icon: Option<AnyElement>,
+                               window: &mut Window,
+                               cx: &mut App| {
+                let focus = ControlFocus::new(&id, false, window, cx);
                 let hitbox: Rc<RefCell<Option<Hitbox>>> = Rc::default();
                 let label_hitbox = hitbox.clone();
+                let underlined = label.clone();
                 let text = Text::new(label.clone())
                     .role(role)
                     .color(TextColor::Inherit)
@@ -212,7 +248,7 @@ impl RenderOnce for Breadcrumbs {
                                     .is_some_and(|hitbox| hitbox.is_hovered(window));
                                 if hovered {
                                     paint_chrome_decoration(
-                                        &label,
+                                        &underlined,
                                         bounds,
                                         Decoration::Underline,
                                         true,
@@ -226,27 +262,17 @@ impl RenderOnce for Breadcrumbs {
                         .into_any_element(),
                     )
                     .into_any_element();
-                let href = item.href.clone();
-                let on_click = item.on_click.clone();
-                base::Button::new(item.id.clone())
+                base::Button::new(id)
                     .track_focus(&focus.handle)
                     .relative()
                     .flex()
                     .items_center()
+                    .gap(px(t.space.s1))
                     .py(px(t.space.s1))
                     .text_color(link_color)
                     .cursor(CursorStyle::PointingHand)
-                    .when(href.is_some(), |this| this.role(Role::Link))
-                    .accessibility_label(item.label.clone())
-                    .on_click(move |event, window, cx| {
-                        if let Some(on_click) = &on_click {
-                            on_click(event, window, cx);
-                        }
-                        if let Some(href) = &href {
-                            cx.open_url(href);
-                        }
-                    })
-                    .child(content(text, item.start_icon))
+                    .accessibility_label(label)
+                    .child(content(text, icon))
                     .child(
                         canvas(
                             move |bounds, window, _| {
@@ -259,9 +285,58 @@ impl RenderOnce for Breadcrumbs {
                         .inset_0(),
                     )
                     .children(focus.ring(t, t.focus.outline_color, 0.0, 0.0))
+            };
+            let body: AnyElement = if let Some(entries) = item.menu {
+                // Astryx's menu trigger: the link with a chevron, opening a
+                // menu below its start, at least 160px wide.
+                let icons = &cx.theme().astryx().icons;
+                let chevron_box = t.text.supporting.size;
+                let chevron = div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(px(chevron_box))
+                    .child(current_color_icon(
+                        Glyph::ChevronDown.of(icons),
+                        0.75 * rem,
+                        0.0,
+                    ));
+                let trigger_id = ElementId::NamedChild(Arc::new(item.id.clone()), "trigger".into());
+                let trigger =
+                    link_button(trigger_id, item.label.clone(), item.start_icon, window, cx)
+                        .child(chevron);
+                let size = item.menu_size.unwrap_or(if supporting {
+                    ElementSize::Sm
+                } else {
+                    ElementSize::Md
+                });
+                DropdownMenu::new(item.id)
+                    .trigger(trigger)
+                    .has_chevron(false)
+                    .placement(PopoverPlacement::Below)
+                    .alignment(PopoverAlignment::Start)
+                    .menu_width(px(MENU_MIN_WIDTH))
+                    .row_size(size)
+                    .menu_label(item.label)
+                    .children(entries)
+                    .into_any_element()
+            } else if action {
+                let href = item.href.clone();
+                let on_click = item.on_click.clone();
+                link_button(item.id, item.label, item.start_icon, window, cx)
+                    .when(href.is_some(), |this| this.role(Role::Link))
+                    .on_click(move |event, window, cx| {
+                        if let Some(on_click) = &on_click {
+                            on_click(event, window, cx);
+                        }
+                        if let Some(href) = &href {
+                            cx.open_url(href);
+                        }
+                    })
                     .into_any_element()
             } else {
-                let text = Text::new(label)
+                let text = Text::new(item.label)
                     .role(role)
                     .weight(TextWeight::Semibold)
                     .color(TextColor::Inherit)

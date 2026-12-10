@@ -1573,6 +1573,9 @@ struct BreadcrumbItemProps {
     on_click: bool,
     is_current: Option<bool>,
     start_icon: Option<ElementProp>,
+    /// Astryx's `DropdownMenuOption` data rows.
+    menu: Option<Vec<Value>>,
+    menu_size: Option<Astryx<ElementSize>>,
 }
 
 fn breadcrumbs(
@@ -1602,12 +1605,27 @@ fn breadcrumbs(
             .start_icon
             .map(|icon| icon.build(&item_id, "icon"))
             .transpose()?;
+        let menu = item
+            .menu
+            .as_ref()
+            .map(|options| {
+                let rows = menu_data(options)?;
+                let rows = Children {
+                    value: Some(&rows),
+                    used: false,
+                }
+                .components()?;
+                menu_entries(rows, &item_id)
+            })
+            .transpose()?;
         trail = trail.child(
             BreadcrumbItem::new(item_id, label.clone())
                 .when_some(item.href, BreadcrumbItem::href)
                 .when(item.on_click, |this| this.on_click(|_, _, _| {}))
                 .when_some(item.is_current, BreadcrumbItem::current)
-                .when_some(icon, BreadcrumbItem::start_icon),
+                .when_some(icon, BreadcrumbItem::start_icon)
+                .when_some(menu, BreadcrumbItem::menu)
+                .when_some(item.menu_size, |this, size| this.menu_size(size.0)),
         );
     }
     Ok(trail.into_any_element())
@@ -3339,6 +3357,47 @@ fn dropdown_menu(
         .when(p.on_click == Some(true), |menu| menu.on_click(|_, _| {}))
         .children(entries)
         .into_any_element())
+}
+
+/// Astryx's `DropdownMenuOption[]` data rows, as the compound children
+/// `menu_entries` reads: an item (a submenu when it has `items`), a
+/// `{type: "divider"}` or a `{type: "section", title, items}`.
+fn menu_data(options: &[Value]) -> Result<Value, String> {
+    options
+        .iter()
+        .map(|option| {
+            let Value::Object(option) = option else {
+                return Err(format!("a menu option must be an object, got {option}"));
+            };
+            let mut props = option.clone();
+            let items = props.remove("items");
+            let node = |component: &str, props: Map<String, Value>, children: Option<Value>| {
+                let mut node = Map::new();
+                node.insert("component".into(), component.into());
+                node.insert("props".into(), Value::Object(props));
+                if let Some(children) = children {
+                    node.insert("children".into(), children);
+                }
+                Value::Object(node)
+            };
+            let rows = |items: Option<Value>| match items {
+                Some(Value::Array(items)) => menu_data(&items).map(Some),
+                Some(other) => Err(format!("menu option items must be an array, got {other}")),
+                None => Ok(None),
+            };
+            props.remove("id");
+            Ok(
+                match props.remove("type").as_ref().and_then(Value::as_str) {
+                    Some("divider") => node("DropdownMenuDivider", props, None),
+                    Some("section") => node("DropdownMenuGroup", props, rows(items)?),
+                    Some(other) => return Err(format!("unknown menu option type `{other}`")),
+                    None if items.is_some() => node("DropdownMenuSubMenu", props, rows(items)?),
+                    None => node("DropdownMenuItem", props, None),
+                },
+            )
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(Value::Array)
 }
 
 /// A menu's compound children, read as rows.
@@ -5378,6 +5437,7 @@ mod tests {
             ("Code", "color", names::<CodeColor>()),
             ("Citation", "variant", names::<CitationVariant>()),
             ("Breadcrumbs", "variant", names::<BreadcrumbsVariant>()),
+            ("BreadcrumbItem", "menuSize", names::<ElementSize>()),
             ("Center", "axis", names::<CenterAxis>()),
             ("AspectRatio", "fit", names::<AspectRatioFit>()),
             ("Code", "size", names::<CodeSize>()),

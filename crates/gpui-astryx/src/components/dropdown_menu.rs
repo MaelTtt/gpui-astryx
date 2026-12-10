@@ -704,6 +704,8 @@ pub struct DropdownMenu {
     footer: Option<AnyElement>,
     on_click: Option<Notify>,
     entries: Vec<DropdownMenuEntry>,
+    row_size: Option<ElementSize>,
+    menu_label: Option<SharedString>,
 }
 impl DropdownMenu {
     pub fn new(id: impl Into<ElementId>) -> Self {
@@ -722,6 +724,8 @@ impl DropdownMenu {
             footer: None,
             on_click: None,
             entries: Vec::new(),
+            row_size: None,
+            menu_label: None,
         }
     }
 
@@ -834,6 +838,22 @@ impl DropdownMenu {
         entries: impl IntoIterator<Item = E>,
     ) -> Self {
         self.entries.extend(entries.into_iter().map(Into::into));
+        self
+    }
+
+    /// The rows' size where a custom trigger has no button to take it
+    /// from (Astryx's `DropdownMenuContext` `menuSize`).
+    #[must_use]
+    pub(crate) fn row_size(mut self, size: ElementSize) -> Self {
+        self.row_size = Some(size);
+        self
+    }
+
+    /// The menu's accessible name where a custom trigger has no button
+    /// label to name it.
+    #[must_use]
+    pub(crate) fn menu_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.menu_label = Some(label.into());
         self
     }
 }
@@ -989,14 +1009,18 @@ impl RenderOnce for DropdownMenu {
             window.refresh();
         });
 
-        let size = self
-            .button
-            .as_ref()
-            .map_or(ElementSize::Md, Button::element_size);
-        let label = self.button.as_ref().map_or_else(
-            || translate(cx, "@astryx.dropdownMenu.label", &[]),
-            |button| button.label().clone(),
-        );
+        let size = self.row_size.unwrap_or_else(|| {
+            self.button
+                .as_ref()
+                .map_or(ElementSize::Md, Button::element_size)
+        });
+        let label = match self.menu_label {
+            Some(label) => label,
+            None => self.button.as_ref().map_or_else(
+                || translate(cx, "@astryx.dropdownMenu.label", &[]),
+                |button| button.label().clone(),
+            ),
+        };
         let trigger = match self.trigger {
             Some(trigger) => trigger,
             None => {

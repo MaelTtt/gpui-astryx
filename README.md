@@ -67,7 +67,7 @@ cargo run -- --theme matcha --mode dark
 | `Badge` | neutral, info, success, warning, error, nine hues; icon |
 | `FieldStatus` | error, warning, success; attached (reaching up behind the control above it, lower corners rounded) or detached (rounded, with a leading status icon); long messages wrap |
 | `NavIcon` | any icon element in an accent circle the size of a medium element, drawn in the on-accent color; round in every theme |
-| `Breadcrumbs` | default or supporting type; links (URL or click handler, secondary, underlined on hover), the current page semibold; custom text separator; start icons; a navigation landmark named "Breadcrumb" |
+| `Breadcrumbs` | default or supporting type; links (URL or click handler, secondary, underlined on hover), the current page semibold; custom text separator; start icons; an item menu (a chevron, a `DropdownMenu` below it, small rows in a supporting trail); a navigation landmark named "Breadcrumb" |
 | `Citation` | label chip (title ellipsized, optional icon or image in a circle) or numbered badge; linked (hover overlay, opens its URL) or inert, with Astryx's blocked URL schemes left inert; named "Citation {number}: {title}" |
 | `StatusDot` | success, warning, error, accent, neutral; pulsing (held still under reduced motion); accessible label; tooltip; icon |
 | `Skeleton` | width, height (filling its container by default); none, radius 0-4 and rounded; pulse staggered by index (held still under reduced motion) |
@@ -441,7 +441,7 @@ the pinned packages.
 - `Breadcrumbs` takes text separators only, and opens an item's URL with
   the platform (no `as`). GPUI has no `aria-current`, so the current page
   is not announced as such; it is drawn as Astryx draws it. An item's
-  `menu` and `menuSize` are not ported yet. Its focus parity cases show a
+  `menu` takes `DropdownMenu` rows rather than Astryx's data objects. Its focus parity cases show a
   lone item: the ring, 5px out, crosses a neighboring separator 4px away,
   which the comparator reads as that separator's ink.
 - `Citation` opens its URL with the platform, so `target` and `rel` are
@@ -673,7 +673,7 @@ ported (see above) or ported without a parity mapping yet:
 | `ResizeHandle` | `direction`, `isReversed`, `isDisabled`, `hasDivider`, `isAlwaysVisible`, `pillPlacement`, `label`, `resizable` | `children`, `xstyle` |
 | `Table` | `data`, `columns`, `idKey`, `density`, `dividers`, `isStriped`, `hasHover`, `verticalAlign`, `textOverflow`, `plugins`, `rowIndexStart`, `rowCount`, `emptyState`, `children` | `virtualization`, `xstyle` |
 | `RadioListItem` | `label`, `value`, `description`, `align`, `isDisabled`, `startContent`, `endContent` | `aria-label` |
-| `BreadcrumbItem` | `children`, `href`, `onClick`, `isCurrent`, `startIcon` | `menu`, `menuSize`, `as` |
+| `BreadcrumbItem` | `children`, `href`, `onClick`, `isCurrent`, `startIcon`, `menu`, `menuSize` | `as` |
 | `AvatarStatusDot` | `variant`, `label`, `icon` | none |
 | `SegmentedControlItem` | `value`, `label`, `isLabelHidden`, `icon`, `isDisabled` | none |
 | `Tab` | `value`, `label`, `isLabelHidden`, `icon`, `selectedIcon`, `endContent` | `href`, `panelId`, `as`, `xstyle` |
