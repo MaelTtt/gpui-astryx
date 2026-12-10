@@ -391,10 +391,10 @@ impl RenderOnce for RadioList {
             disabled: self.disabled,
             optionality: Optionality::new(self.optional, self.required),
             status,
+            width: self.width.map(Into::into),
             ..Field::new(self.label)
         }
         .render(group, cx)
-        .when_some(self.width, |this, width| this.w(width))
     }
 }
 

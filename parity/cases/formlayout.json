@@ -1,0 +1,44 @@
+{
+  "component": "FormLayout",
+  "cases": [
+    {"name": "vertical", "props": {"style": {"width": 400}}, "children": [
+      {"component": "TextInput", "props": {"label": "Name", "value": "Ada"}},
+      {"component": "TextInput", "props": {"label": "Email", "value": "", "placeholder": "ada@example.com"}}
+    ]},
+    {"name": "horizontal", "props": {"direction": "horizontal", "style": {"width": 480}}, "children": [
+      {"component": "TextInput", "props": {"label": "First name", "value": "Ada"}},
+      {"component": "TextInput", "props": {"label": "Last name", "value": "Lovelace"}},
+      {"component": "NumberInput", "props": {"label": "Age", "value": 36}}
+    ]},
+    {"name": "horizontal-labels", "props": {"direction": "horizontal-labels", "style": {"width": 440}}, "children": [
+      {"component": "TextInput", "props": {"label": "Name", "value": "Ada"}},
+      {"component": "TextInput", "props": {"label": "Display name", "value": "", "description": "Shown on your profile"}},
+      {"component": "TextArea", "props": {"label": "Bio", "value": "Mathematician."}}
+    ]},
+    {"name": "horizontal-labels-status", "fuzzy": {"pixels": 320, "maxDelta": 224, "rect": [0, 0, 440, 180], "reason": "The controls' column starts after the widest label, at a fractional pixel in Chrome (the label's width is fractional), where Chrome antialiases the controls' borders, icons and text; GPUI draws them on whole pixels. The info button follows its label, which GPUI rounds up to a whole pixel"}, "props": {"direction": "horizontal-labels", "style": {"width": 440}}, "children": [
+      {"component": "TextInput", "props": {"label": "Username", "value": "ada", "isRequired": true, "status": {"type": "error", "message": "Already taken"}}},
+      {"component": "Selector", "props": {"label": "Role", "options": ["Admin", "Editor"], "value": "Editor", "labelTooltip": "Shown to editors only"}},
+      {"component": "TextInput", "props": {"label": "Search", "value": "", "placeholder": "Search", "isLabelHidden": true}}
+    ]},
+    {"name": "default-optional", "props": {"defaultOptionality": "optional", "style": {"width": 400}}, "children": [
+      {"component": "TextInput", "props": {"label": "Name", "value": "", "isRequired": true}},
+      {"component": "TextInput", "props": {"label": "Nickname", "value": "", "isOptional": true}},
+      {"component": "CheckboxInput", "props": {"label": "Subscribe", "value": false, "isRequired": true}}
+    ]},
+    {"name": "default-required", "props": {"defaultOptionality": "required", "style": {"width": 400}}, "children": [
+      {"component": "TextInput", "props": {"label": "Name", "value": "", "isRequired": true}},
+      {"component": "TextInput", "props": {"label": "Nickname", "value": "", "isOptional": true}},
+      {"component": "Switch", "props": {"label": "Notify me", "value": false, "isOptional": true}}
+    ]},
+    {"name": "entry-error-behavior", "props": {"defaultEntryErrorBehavior": "blur-or-enter", "style": {"width": 400}}, "children": [
+      {"component": "NumberInput", "props": {"label": "Seats", "value": 4}}
+    ]},
+    {"name": "nested", "props": {"style": {"width": 440}}, "children": [
+      {"component": "FormLayout", "props": {"direction": "horizontal"}, "children": [
+        {"component": "TextInput", "props": {"label": "City", "value": "London"}},
+        {"component": "TextInput", "props": {"label": "Postcode", "value": ""}}
+      ]},
+      {"component": "TextInput", "props": {"label": "Street", "value": ""}}
+    ]}
+  ]
+}

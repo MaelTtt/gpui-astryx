@@ -254,6 +254,11 @@
         "font-size"
       ]
     },
+    "form-layout": {
+      "reads": [
+        "--*"
+      ]
+    },
     "heading": {
       "reads": [
         "font-family",
@@ -267,6 +272,17 @@
     },
     "input-clear-icon": {
       "reads": []
+    },
+    "input-group": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "input-group-text": {
+      "reads": [
+        "--*",
+        "border-radius"
+      ]
     },
     "input-status-icon": {
       "reads": []

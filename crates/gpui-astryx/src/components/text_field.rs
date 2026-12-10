@@ -16,13 +16,16 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, ElementSize, InputStatus, astryx_values,
+    AstryxValue as _, ElementSize, GroupMember, InputStatus, astryx_values,
     field::{Field, FieldStatusVariant, Optionality},
     focus::is_focus_visible,
     icon::{Glyph, icon},
     text_input::InputStatusType,
 };
-use crate::theme::{ColorExt as _, shadows};
+use crate::{
+    container::current_size,
+    theme::{ColorExt as _, shadows},
+};
 
 /// Hides every field's caret, as parity's web captures do
 /// (`caret-color: transparent`), so a capture never depends on a blink.
@@ -136,6 +139,8 @@ pub(super) struct FieldProps {
     pub(super) value: SharedString,
     pub(super) placeholder: SharedString,
     pub(super) size: ElementSize,
+    /// Whether the caller set `size`, over the size around the field.
+    pub(super) size_set: bool,
     pub(super) disabled: bool,
     pub(super) read_only: bool,
     pub(super) optional: bool,
@@ -159,6 +164,7 @@ impl FieldProps {
             value: SharedString::default(),
             placeholder: SharedString::default(),
             size: ElementSize::default(),
+            size_set: false,
             disabled: false,
             read_only: false,
             optional: false,
@@ -169,6 +175,21 @@ impl FieldProps {
             traits: TextEntryTraits::default(),
             autofocus: false,
         }
+    }
+
+    /// Takes the field's place in an [`InputGroup`](crate::InputGroup)
+    /// around it, if any: the group's disabled state disables the field.
+    /// A field that sets no size takes the size around it (Astryx's
+    /// `useSize`), which a group sets.
+    pub(super) fn join(&mut self, cx: &App) -> Option<GroupMember> {
+        let member = GroupMember::take(cx);
+        if !self.size_set
+            && let Some(size) = current_size(cx)
+        {
+            self.size = size;
+        }
+        self.disabled |= member.is_some_and(|m| m.disabled);
+        member
     }
 
     /// The props the field's theme rules match on.
@@ -228,10 +249,10 @@ impl FieldProps {
                 FieldStatusVariant::Detached => status.detached(),
                 FieldStatusVariant::Tooltip => None,
             }),
+            width: self.width.map(Into::into),
             ..Field::new(self.label)
         }
         .render(control, cx)
-        .when_some(self.width, |this, width| this.w(width))
     }
 }
 
@@ -271,6 +292,7 @@ macro_rules! field_setters {
             #[must_use]
             pub fn size(mut self, size: $crate::components::ElementSize) -> Self {
                 self.field.size = size;
+                self.field.size_set = true;
                 self
             }
 

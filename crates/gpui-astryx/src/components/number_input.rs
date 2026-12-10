@@ -4,7 +4,7 @@
 
 use std::{rc::Rc, sync::Arc, time::Duration};
 
-use astryx_tokens::{Component, Tokens};
+use astryx_tokens::{Component, Property, Tokens};
 use gpui::{
     AnyElement, App, ElementId, Entity, Focusable as _, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _,
@@ -312,6 +312,7 @@ impl NumberInput {
     #[must_use]
     pub fn size(mut self, size: ElementSize) -> Self {
         self.field.size = size;
+        self.field.size_set = true;
         self
     }
 
@@ -723,6 +724,7 @@ fn display(
 
 impl RenderOnce for NumberInput {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let member = self.field.join(cx);
         let id = self.field.id.clone();
         let named = |name: &'static str| ElementId::NamedChild(Arc::new(id.clone()), name.into());
         let disabled = self.field.disabled;
@@ -891,13 +893,18 @@ impl RenderOnce for NumberInput {
         let focus = editor.read(cx).focus_handle(cx);
 
         let status = f.status_type();
-        let frame = FieldFrame::new(
+        let mut frame = FieldFrame::new(
             t,
             &themed,
             status,
             shows_focus(&focus, disabled, window),
             disabled,
         );
+        if let Some(member) = member
+            && themed.edges(Property::BorderRadius).is_none()
+        {
+            frame.corners = member.corners(t.radius.element);
+        }
         let border_width = frame.border_width;
         let [_, radius_tr, radius_br, _] = frame.corners;
         let [pad_start, pad_end] = super::themed_padding_inline(&themed).unwrap_or([t.space.s2; 2]);
@@ -934,8 +941,9 @@ impl RenderOnce for NumberInput {
                 icon(glyph.of(icons), rem, t.color.icon_secondary.hsla()).into_any_element()
             })
         });
+        // A group's status shows under the group.
         let trailing_status = status
-            .filter(|_| self.status_variant != FieldStatusVariant::Detached)
+            .filter(|_| member.is_none() && self.status_variant != FieldStatusVariant::Detached)
             .map(|status| {
                 let icon = status_icon(status, t, icons, 20.0, disabled);
                 match f.status.as_ref().and_then(InputStatus::message_text) {
@@ -1094,6 +1102,9 @@ impl RenderOnce for NumberInput {
             .flex()
             .items_center()
             .h(px(height))
+            .when_some(member, |this, member| {
+                member.place(this, border_width, true)
+            })
             .pl(px(border_width + pad_start))
             .pr(px(border_width
                 + if self.has_number_steppers {
@@ -1127,12 +1138,21 @@ impl RenderOnce for NumberInput {
         let element = match self.disabled_message.clone().filter(|_| disabled) {
             Some(message) => Tooltip::new(named("disabled-message"), element)
                 .content(message)
-                .trigger_style(StyleRefinement::default().flex_col())
+                .trigger_style(match member {
+                    Some(_) => StyleRefinement::default().flex_col().flex_1().min_w_0(),
+                    None => StyleRefinement::default().flex_col(),
+                })
                 .into_any_element(),
             None => element.into_any_element(),
         };
+        // In a group, the group's field draws the label and status.
+        if member.is_some() {
+            return element;
+        }
         self.field.label_icon = self.label_icon.take().map(|icon| icon.resolve(window, cx));
-        self.field.wrap(element, self.status_variant, t, cx)
+        self.field
+            .wrap(element, self.status_variant, t, cx)
+            .into_any_element()
     }
 }
 

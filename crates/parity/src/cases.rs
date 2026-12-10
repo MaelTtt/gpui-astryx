@@ -24,8 +24,9 @@ use gpui_astryx::{
     DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
     EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
-    FieldStatusVariant, HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize,
-    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, HStack, Heading,
+    HeadingType, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus,
+    InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
     ListStyle, MediaTheme, MediaThemeMode, MoreMenu, NavIcon, NumberInput, Overlay, OverlayAlign,
     OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
@@ -125,6 +126,9 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<MoreMenuProps>("MoreMenu", false, more_menu),
     mapping::<OverlayProps>("Overlay", true, overlay),
     mapping::<MediaThemeProps>("MediaTheme", true, media_theme),
+    mapping::<FormLayoutProps>("FormLayout", true, form_layout),
+    mapping::<InputGroupProps>("InputGroup", true, input_group),
+    mapping::<InputGroupTextProps>("InputGroupText", false, input_group_text),
     mapping::<SelectorProps>("Selector", false, selector),
     mapping::<LayoutProps>("Layout", true, layout),
     mapping::<LayoutHeaderProps>("LayoutHeader", true, layout_header),
@@ -3524,6 +3528,86 @@ fn media_theme(
     };
     Ok(MediaTheme::new(p.mode.0, child).into_any_element())
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct FormLayoutProps {
+    direction: Option<Astryx<FormLayoutDirection>>,
+    default_optionality: Option<Astryx<FormOptionality>>,
+    default_entry_error_behavior: Option<Astryx<EntryErrorBehavior>>,
+    style: Option<WidthStyle>,
+}
+
+fn form_layout(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: FormLayoutProps = parse(props)?;
+    let elements = children.elements(&id)?;
+    let layout = FormLayout::new(id)
+        .when_some(p.direction, |layout, d| layout.direction(d.0))
+        .when_some(p.default_optionality, |layout, o| {
+            layout.default_optionality(o.0)
+        })
+        .when_some(p.default_entry_error_behavior, |layout, b| {
+            layout.default_entry_error_behavior(b.0)
+        })
+        .children(elements);
+    Ok(sized(layout, p.style.map(|style| style.width)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct InputGroupProps {
+    label: String,
+    #[serde(default)]
+    is_label_hidden: bool,
+    description: Option<String>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    size: Option<Astryx<ElementSize>>,
+    status: Option<StatusProps>,
+    label_tooltip: Option<String>,
+    style: Option<WidthStyle>,
+}
+
+fn input_group(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: InputGroupProps = parse(props)?;
+    let elements = children.elements(&id)?;
+    let group = InputGroup::new(id, p.label)
+        .label_hidden(p.is_label_hidden)
+        .when_some(p.description, InputGroup::description)
+        .disabled(p.is_disabled)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .when_some(p.size, |group, size| group.size(size.0))
+        .when_some(p.status, |group, status| group.status(status.status()))
+        .when_some(p.label_tooltip, InputGroup::label_tooltip)
+        .children(elements);
+    Ok(sized(group, p.style.map(|style| style.width)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InputGroupTextProps {}
+
+fn input_group_text(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    _: ElementId,
+) -> Result<AnyElement, String> {
+    let _: InputGroupTextProps = parse(props)?;
+    Ok(InputGroupText::new(children.text()?).into_any_element())
+}
 /// Astryx's `DropdownMenuOption[]` data rows, as the compound children
 /// `menu_entries` reads: an item (a submenu when it has `items`), a
 /// `{type: "divider"}` or a `{type: "section", title, items}`.
@@ -5343,17 +5427,18 @@ mod tests {
         CodeSize, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType,
         ControlSize, DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
         DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
-        EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant, HeadingType, InfoTipSize,
-        InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, MediaThemeMode,
-        OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize,
-        PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
-        SectionVariant, SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout,
-        SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade,
-        SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition,
-        SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity, TableDividers,
-        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
-        TableTextOverflow, TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize,
-        TextWeight, ToggleButtonGroupType, TooltipFocusTrigger,
+        EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection,
+        FormOptionality, HeadingType, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight,
+        ListDensity, ListEdge, ListStyle, MediaThemeMode, OverlayAlign, OverlayPosition,
+        OverlayScrim, OverlayShowOn, PaginationSize, PaginationVariant, PillPlacement,
+        PopoverAlignment, PopoverPlacement, ProgressBarVariant, SectionVariant,
+        SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
+        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
+        StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing,
+        TabListLayout, TabListOverflow, TableDensity, TableDividers, TableFilterVariant,
+        TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableTextOverflow,
+        TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize, TextWeight,
+        ToggleButtonGroupType, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -5659,6 +5744,18 @@ mod tests {
             ("Overlay", "position", names::<OverlayPosition>()),
             ("Overlay", "align", names::<OverlayAlign>()),
             ("MediaTheme", "mode", names::<MediaThemeMode>()),
+            ("FormLayout", "direction", names::<FormLayoutDirection>()),
+            ("InputGroup", "size", names::<ElementSize>()),
+            (
+                "FormLayout",
+                "defaultOptionality",
+                names::<FormOptionality>(),
+            ),
+            (
+                "FormLayout",
+                "defaultEntryErrorBehavior",
+                names::<EntryErrorBehavior>(),
+            ),
             (
                 "DropdownMenuItem",
                 "variant",

@@ -496,3 +496,95 @@ impl Element for PublishedToggleGroup {
         self.child.paint(window, cx);
     }
 }
+
+/// A stack of `T` values, for [`publish_scoped`].
+struct Scoped<T>(RefCell<Vec<T>>);
+
+impl<T: 'static> gpui::Global for Scoped<T> {}
+
+/// The innermost `T` published around the component rendering now.
+pub(crate) fn current_scoped<T: Clone + 'static>(cx: &App) -> Option<T> {
+    cx.try_global::<Scoped<T>>()
+        .and_then(|scope| scope.0.borrow().last().cloned())
+}
+
+/// The innermost `T` published as `Some` with [`publish_scoped`], taken so
+/// that the components rendered inside the taker (a field's own clear
+/// button) do not take it too.
+pub(crate) fn take_scoped<T: 'static>(cx: &App) -> Option<T> {
+    cx.try_global::<Scoped<Option<T>>>()
+        .and_then(|scope| scope.0.borrow_mut().last_mut().and_then(Option::take))
+}
+
+/// Wraps `child` so the components in it read `value` through
+/// [`current_scoped`] while they render (a React context). It adds no
+/// layout node.
+pub(crate) fn publish_scoped<T: Clone + 'static>(value: T, child: impl IntoElement) -> AnyElement {
+    PublishedScoped {
+        value,
+        child: child.into_any_element(),
+    }
+    .into_any_element()
+}
+
+struct PublishedScoped<T> {
+    value: T,
+    child: AnyElement,
+}
+
+impl<T: Clone + 'static> Element for PublishedScoped<T> {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        if !cx.has_global::<Scoped<T>>() {
+            cx.set_global(Scoped::<T>(RefCell::new(Vec::new())));
+        }
+        cx.global::<Scoped<T>>()
+            .0
+            .borrow_mut()
+            .push(self.value.clone());
+        let layout_id = self.child.request_layout(window, cx);
+        cx.global::<Scoped<T>>().0.borrow_mut().pop();
+        (layout_id, ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
+}

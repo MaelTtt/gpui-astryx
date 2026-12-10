@@ -1017,6 +1017,69 @@ impl Render for Gallery {
                     .value("Can't touch this"),
             );
 
+        let forms = row()
+            .items_start()
+            .child(
+                div().w(px(400.0)).child(
+                    FormLayout::new("form-labels")
+                        .direction(FormLayoutDirection::HorizontalLabels)
+                        .default_optionality(FormOptionality::Required)
+                        .child(TextInput::new("form-name", "Name").value("Ada Lovelace"))
+                        .child(
+                            TextInput::new("form-handle", "Display name")
+                                .description("Shown on your profile")
+                                .optional(true),
+                        )
+                        .child(TextArea::new("form-bio", "Bio").value("Mathematician.")),
+                ),
+            )
+            .child(
+                div().w(px(360.0)).child(
+                    FormLayout::new("form-stack")
+                        .child(
+                            FormLayout::new("form-row")
+                                .direction(FormLayoutDirection::Horizontal)
+                                .child(TextInput::new("form-city", "City").value("London"))
+                                .child(TextInput::new("form-postcode", "Postcode")),
+                        )
+                        .child(TextInput::new("form-street", "Street").required(true)),
+                ),
+            );
+
+        let input_groups = div()
+            .flex()
+            .flex_col()
+            .gap_5()
+            .w(px(320.0))
+            .child(
+                InputGroup::new("price-group", "Price")
+                    .description("Before tax")
+                    .child(InputGroupText::new("$"))
+                    .child(TextInput::new("price", "Amount").value("42"))
+                    .child(InputGroupText::new("USD")),
+            )
+            .child(
+                InputGroup::new("search-group", "Search")
+                    .label_hidden(true)
+                    .size(ElementSize::Sm)
+                    .child(
+                        TextInput::new("search-docs", "Query").placeholder("Search docs (small)"),
+                    )
+                    .child(Button::new("search-go", "Go")),
+            )
+            .child(
+                InputGroup::new("seats-group", "Seats")
+                    .status(InputStatus::warning("More seats than your plan has"))
+                    .child(NumberInput::new("seats-count", "Seats").value(12.0))
+                    .child(InputGroupText::new("seats")),
+            )
+            .child(
+                InputGroup::new("invite-group", "Invite link")
+                    .disabled(true)
+                    .child(Button::new("invite-copy", "Copy"))
+                    .child(TextInput::new("invite-link", "Link").value("astryx.dev/i/42")),
+            );
+
         let numbers = div()
             .flex()
             .flex_col()
@@ -3186,6 +3249,16 @@ impl Render for Gallery {
                                         "TextInput",
                                         "Controlled; labels, statuses, sizes, masking, clear and start icon.",
                                         inputs,
+                                    ))
+                                    .child(section(
+                                        "FormLayout",
+                                        "Labels beside their fields in a shared column, or fields stacked and in rows; markers only where a field differs from the form's default.",
+                                        forms,
+                                    ))
+                                    .child(section(
+                                        "InputGroup",
+                                        "An input joined with text and button addons; the group's size, status and disabled state carry to its members.",
+                                        input_groups,
                                     ))
                                     .child(section(
                                         "NumberInput",

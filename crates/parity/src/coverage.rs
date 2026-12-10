@@ -16,6 +16,16 @@ const UNDOCUMENTED: &[(&str, &str, &str)] = &[
         "ResizeHandle.tsx takes it and Resizable.doc.mjs describes it; the contract omits it",
     ),
     (
+        "FormLayout",
+        "style",
+        "a case sets the form's width as a page would; Astryx passes it to the root",
+    ),
+    (
+        "InputGroup",
+        "style",
+        "a case sets the group's width as a page would; Astryx passes it to the row",
+    ),
+    (
         "Banner",
         "style",
         "a case widens the banner as a page would; Astryx passes it to the frame",

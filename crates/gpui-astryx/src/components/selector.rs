@@ -1934,10 +1934,10 @@ impl RenderOnce for Selector {
             disabled,
             optionality: Optionality::new(self.optional, self.required),
             status: field_status,
+            width: self.width.map(Into::into),
             ..Field::new(self.label)
         }
-        .render(popover, cx)
-        .when_some(self.width, |this, width| this.w(width));
+        .render(popover, cx);
 
         scope(scoped, wrapped)
     }

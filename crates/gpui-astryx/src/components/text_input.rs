@@ -1,6 +1,6 @@
 use std::{rc::Rc, sync::Arc};
 
-use astryx_tokens::Component;
+use astryx_tokens::{Component, Property};
 use gpui::{
     AnyElement, App, ElementId, Focusable as _, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, RenderOnce, SharedString, StyleRefinement, Styled as _, Window,
@@ -205,7 +205,8 @@ impl TextInput {
 field_setters!(TextInput);
 
 impl RenderOnce for TextInput {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let member = self.field.join(cx);
         let base = cx.tokens();
         let f = &self.field;
         let props = f.theme_props();
@@ -237,13 +238,18 @@ impl RenderOnce for TextInput {
         let focus = editor.read(cx).focus_handle(cx);
         let disabled = f.disabled;
         let status = f.status_type();
-        let frame = FieldFrame::new(
+        let mut frame = FieldFrame::new(
             t,
             &themed,
             status,
             shows_focus(&focus, disabled, window),
             disabled,
         );
+        if let Some(member) = member
+            && themed.edges(Property::BorderRadius).is_none()
+        {
+            frame.corners = member.corners(t.radius.element);
+        }
         let border_width = frame.border_width;
         let [pad_start, pad_end] = super::themed_padding_inline(&themed).unwrap_or([t.space.s2; 2]);
         let height = f
@@ -276,14 +282,15 @@ impl RenderOnce for TextInput {
                 )
             });
         // Icon size `md`, 1.25rem (`Icon/IconSize.stylex.ts`). A detached
-        // status shows its icon in its own box instead.
+        // status shows its icon in its own box instead, and a group's
+        // status shows under the group.
         let start_icon = self.start_icon.or_else(|| {
             self.start_glyph.map(|glyph| {
                 icon(glyph.of(icons), rem, t.color.icon_secondary.hsla()).into_any_element()
             })
         });
         let trailing_status = status
-            .filter(|_| self.status_variant != FieldStatusVariant::Detached)
+            .filter(|_| member.is_none() && self.status_variant != FieldStatusVariant::Detached)
             .map(|status| {
                 let icon = status_icon(status, t, icons, 20.0, disabled);
                 match f.status.as_ref().and_then(InputStatus::message_text) {
@@ -304,6 +311,9 @@ impl RenderOnce for TextInput {
             .items_center()
             .gap(px(t.space.s2))
             .h(px(height))
+            .when_some(member, |this, member| {
+                member.place(this, border_width, true)
+            })
             .pl(px(border_width + pad_start))
             .pr(px(border_width + pad_end))
             .font_stack(cx.theme().body_font())
@@ -359,11 +369,21 @@ impl RenderOnce for TextInput {
         let control = match self.disabled_message.filter(|_| disabled) {
             Some(message) => Tooltip::new(named("disabled-message"), control)
                 .content(message)
-                .trigger_style(StyleRefinement::default().flex_col())
+                .trigger_style(match member {
+                    Some(_) => StyleRefinement::default().flex_col().flex_1().min_w_0(),
+                    None => StyleRefinement::default().flex_col(),
+                })
                 .into_any_element(),
             None => control.into_any_element(),
         };
-        self.field.wrap(control, self.status_variant, t, cx)
+        // In a group, the group's field draws the label and status.
+        match member {
+            Some(_) => control,
+            None => self
+                .field
+                .wrap(control, self.status_variant, t, cx)
+                .into_any_element(),
+        }
     }
 }
 

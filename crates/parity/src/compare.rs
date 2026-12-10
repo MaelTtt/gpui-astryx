@@ -690,6 +690,16 @@ impl TextRuns {
             .sum()
     }
 
+    /// How much GPUI's text rounding can narrow `rect`, which GPUI starts
+    /// at `gpui_x`: a box that fills what its row leaves (`flex: 1`
+    /// between text cells) narrows by as much as its start was pushed right,
+    /// plus what can pull its end left.
+    fn narrows(&self, rect: [f32; 4], gpui_x: f32) -> f32 {
+        let [x, y, width, height] = rect;
+        let pushed = (gpui_x - x).clamp(0.0, self.before(x, y, y + height, None));
+        pushed + self.after(x + width, y, y + height)
+    }
+
     /// How far GPUI's text rounding can move a left edge at `x`: left and
     /// right.
     fn moves(&self, x: f32, top: f32, bottom: f32, own: Option<u32>) -> [f32; 2] {
@@ -975,10 +985,7 @@ fn compare_box(
         width,
         g.rect[2],
         TOLERANCE.geometry,
-        [
-            runs.after(w.rect[0] + w.rect[2], w.rect[1], w.rect[1] + w.rect[3]),
-            runs.stretch(w.rect),
-        ],
+        [runs.narrows(w.rect, g.rect[0]), runs.stretch(w.rect)],
         Some(w.rect),
     );
     if findings.len() == unmatched {
@@ -1155,7 +1162,7 @@ fn compare_shadow(
         width,
         g.cast[2],
         TOLERANCE.geometry,
-        [0.0, runs.across(w.cast)],
+        [runs.narrows(w.cast, g.cast[0]), runs.across(w.cast)],
         Some(area),
     );
     num(
@@ -1200,40 +1207,153 @@ fn compare_shadow(
 }
 
 /// Reading order: text lines top to bottom, each left to right, then icons
-/// and images the same way. A glyph belongs to a line when at least half of
-/// the shorter of the two overlaps: text centered beside two lines (a key
-/// hint next to a label and a description) overlaps each by a pixel or so,
-/// which Chrome's whole-pixel ink edges and GPUI's fractional ones would put
-/// on either side of a fixed threshold. A mark at most half a line tall (a
-/// comma) belongs to a line it overlaps at all: it hangs below the baseline
-/// by about as much as it rises above it, so the half rule would split it
-/// off on one side only. Lines come from glyphs alone: an
-/// icon beside a line would stretch it, and a glyph near the stretched edge
-/// (an underscore) could then fall on either side of it on the two sides.
+/// and images the same way. Glyphs side by side, at most their height
+/// apart, form a run first (a word, a label, a line of a paragraph), and
+/// runs then form lines. A glyph joins a run when at least half of the
+/// shorter of the two overlaps; a run joins a line when two fifths of the
+/// shorter does, since a run spans its ascenders and descenders. A mark at
+/// most half a line tall (a comma) belongs to a line it overlaps at all:
+/// it hangs below the baseline by about as much as it rises above it, so
+/// the half rule would split it off on one side only. Lines come from
+/// glyphs alone: an icon beside a line would stretch it, and a glyph near
+/// the stretched edge (an underscore) could then fall on either side of it
+/// on the two sides.
+///
+/// Comparing two captures, use [`reading_orders`]: runs that only partly
+/// overlap (a label beside a description that starts half a line higher,
+/// key hints centered beside a label and a description) sit near any
+/// threshold, and the two renderers' ink edges put them on either side.
 fn reading_order(ink: &[Ink]) -> Vec<&Ink> {
     let (glyphs, shapes): (Vec<&Ink>, Vec<&Ink>) = ink.iter().partition(|i| i.is_glyph());
-    let mut order = lines(glyphs);
-    order.extend(lines(shapes));
+    let mut order = lines(runs(glyphs));
+    order.extend(lines(runs(shapes)));
     order
 }
 
-fn lines(ink: Vec<&Ink>) -> Vec<&Ink> {
-    let mut by_top = ink;
-    by_top.sort_by(|a, b| a.rect[1].total_cmp(&b.rect[1]));
-    let mut lines: Vec<([f32; 2], Vec<&Ink>)> = Vec::new();
-    for glyph in by_top {
-        let (top, bottom) = (glyph.rect[1], glyph.rect[1] + glyph.rect[3]);
-        let joins = |[line_top, line_bottom]: [f32; 2]| {
-            let overlap = bottom.min(line_bottom) - top.max(line_top);
-            let mark = bottom - top <= 0.5 * (line_bottom - line_top);
-            overlap > 0.0 && (mark || overlap >= 0.5 * (bottom - top).min(line_bottom - line_top))
-        };
-        match lines.last_mut() {
-            Some((extent, glyphs)) if joins(*extent) => {
-                extent[1] = extent[1].max(bottom);
-                glyphs.push(glyph);
+/// The web capture's [`reading_order`], and GPUI's glyphs in the same
+/// order: each web run of glyphs pairs with the nearest GPUI run of as many
+/// glyphs, and its glyphs with that run's, left to right. Runs form the
+/// same way in both renderers; how runs join lines does not always. When a
+/// run finds no partner (a ligature, a missing glyph), GPUI's ink takes its
+/// own reading order.
+fn reading_orders<'a>(web: &'a [Ink], gpui: &'a [Ink]) -> (Vec<&'a Ink>, Vec<&'a Ink>) {
+    let order = reading_order(web);
+    let followed = follow(&order, web, gpui);
+    (order, followed.unwrap_or_else(|| reading_order(gpui)))
+}
+
+fn follow<'a>(order: &[&Ink], web: &[Ink], gpui: &'a [Ink]) -> Option<Vec<&'a Ink>> {
+    let glyphs = |ink: &'a [Ink]| ink.iter().filter(|i| i.is_glyph()).collect::<Vec<_>>();
+    let web_runs = runs(web.iter().filter(|i| i.is_glyph()).collect());
+    let gpui_glyphs = glyphs(gpui);
+    let web_count: usize = web_runs.iter().map(|r| r.1.len()).sum();
+    if web_count != gpui_glyphs.len() {
+        return None;
+    }
+    let mut gpui_runs: Vec<Option<([f32; 2], Vec<&Ink>)>> =
+        runs(gpui_glyphs).into_iter().map(Some).collect();
+    let center = |glyphs: &[&Ink]| {
+        let [mut left, mut top, mut right, mut bottom] = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        for g in glyphs {
+            left = left.min(g.rect[0]);
+            top = top.min(g.rect[1]);
+            right = right.max(g.rect[0] + g.rect[2]);
+            bottom = bottom.max(g.rect[1] + g.rect[3]);
+        }
+        [(left + right) / 2.0, (top + bottom) / 2.0]
+    };
+    // Each web glyph's partner, keyed by where the web glyph lives.
+    let mut partner: BTreeMap<*const Ink, &'a Ink> = BTreeMap::new();
+    for (_, run) in &web_runs {
+        let [x, y] = center(run);
+        let nearest = gpui_runs
+            .iter()
+            .enumerate()
+            .filter_map(|(k, r)| r.as_ref().map(|r| (k, r)))
+            .filter(|(_, r)| r.1.len() == run.len())
+            .map(|(k, r)| {
+                let [gx, gy] = center(&r.1);
+                (k, (gx - x).hypot(gy - y))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))?
+            .0;
+        let (_, matched) = gpui_runs[nearest].take()?;
+        for (w, g) in run.iter().zip(matched) {
+            partner.insert(std::ptr::from_ref(*w), g);
+        }
+    }
+    let mut followed: Vec<&'a Ink> = order
+        .iter()
+        .filter(|i| i.is_glyph())
+        .map(|i| partner.get(&std::ptr::from_ref(*i)).copied())
+        .collect::<Option<_>>()?;
+    followed.extend(lines(runs(gpui.iter().filter(|i| !i.is_glyph()).collect())));
+    Some(followed)
+}
+
+/// Whether ink spanning `[top, bottom]` joins a line or run spanning
+/// `[line_top, line_bottom]`: it overlaps by `share` of the shorter's
+/// height, or is a mark (at most half as tall) that overlaps at all.
+fn joins([top, bottom]: [f32; 2], [line_top, line_bottom]: [f32; 2], share: f32) -> bool {
+    let overlap = bottom.min(line_bottom) - top.max(line_top);
+    let (height, line_height) = (bottom - top, line_bottom - line_top);
+    let mark = height.min(line_height) <= 0.5 * height.max(line_height);
+    overlap > 0.0 && (mark || overlap >= share * height.min(line_height))
+}
+
+/// Glyphs side by side: on one line, and no further apart than the taller
+/// one's height, past a word space (about half an x-height glyph's height).
+fn adjacent(a: &Ink, b: &Ink) -> bool {
+    let gap = a.rect[0].max(b.rect[0]) - (a.rect[0] + a.rect[2]).min(b.rect[0] + b.rect[2]);
+    let span = |i: &Ink| [i.rect[1], i.rect[1] + i.rect[3]];
+    gap <= a.rect[3].max(b.rect[3]) && joins(span(a), span(b), 0.5)
+}
+
+/// The connected sets of glyphs side by side, top to bottom, each with its
+/// vertical span and its glyphs left to right.
+fn runs(ink: Vec<&Ink>) -> Vec<([f32; 2], Vec<&Ink>)> {
+    let mut run_of: Vec<usize> = (0..ink.len()).collect();
+    fn root(run_of: &mut [usize], mut i: usize) -> usize {
+        while run_of[i] != i {
+            run_of[i] = run_of[run_of[i]];
+            i = run_of[i];
+        }
+        i
+    }
+    for i in 0..ink.len() {
+        for j in i + 1..ink.len() {
+            if adjacent(ink[i], ink[j]) {
+                let (a, b) = (root(&mut run_of, i), root(&mut run_of, j));
+                run_of[a] = b;
             }
-            _ => lines.push(([top, bottom], vec![glyph])),
+        }
+    }
+    let mut runs: BTreeMap<usize, ([f32; 2], Vec<&Ink>)> = BTreeMap::new();
+    for (i, glyph) in ink.iter().enumerate() {
+        let (top, bottom) = (glyph.rect[1], glyph.rect[1] + glyph.rect[3]);
+        let run = runs
+            .entry(root(&mut run_of, i))
+            .or_insert(([top, bottom], Vec::new()));
+        run.0 = [run.0[0].min(top), run.0[1].max(bottom)];
+        run.1.push(glyph);
+    }
+    let mut by_top: Vec<([f32; 2], Vec<&Ink>)> = runs.into_values().collect();
+    for (_, glyphs) in &mut by_top {
+        glyphs.sort_by(|a, b| a.rect[0].total_cmp(&b.rect[0]));
+    }
+    by_top.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+    by_top
+}
+
+fn lines(runs: Vec<([f32; 2], Vec<&Ink>)>) -> Vec<&Ink> {
+    let mut lines: Vec<([f32; 2], Vec<&Ink>)> = Vec::new();
+    for (span, glyphs) in runs {
+        match lines.last_mut() {
+            Some((extent, line)) if joins(span, *extent, 0.4) => {
+                extent[1] = extent[1].max(span[1]);
+                line.extend(glyphs);
+            }
+            _ => lines.push((span, glyphs)),
         }
     }
     lines
@@ -1244,7 +1364,6 @@ fn lines(ink: Vec<&Ink>) -> Vec<&Ink> {
         })
         .collect()
 }
-
 /// How far below GPUI's baseline Chrome puts a glyph's baseline.
 ///
 /// Both centre the font's ascent and descent in the line height. Chrome
@@ -1432,7 +1551,7 @@ fn compare_ink(
     faces: &Faces,
     backdrop: &Backdrop<'_>,
 ) {
-    let (w, g) = (reading_order(web), reading_order(gpui));
+    let (w, g) = reading_orders(web, gpui);
     let ligatures;
     let w = if w.len() > g.len() {
         let joined;
@@ -1742,7 +1861,7 @@ struct TextMask {
 /// by their recorded ink and color, and each mask by the ink its pixels show
 /// (`text_ink`).
 fn text_masks(w: &CasePaint, g: &CasePaint, faces: &Faces) -> Vec<TextMask> {
-    let (web, gpui) = (reading_order(&w.ink), reading_order(&g.ink));
+    let (web, gpui) = reading_orders(&w.ink, &g.ink);
     let paired = web.len() == gpui.len();
     let grow = |[x, y, width, height]: [f32; 4]| [x - 1.0, y - 1.0, width + 2.0, height + 2.0];
     let mut masks: Vec<TextMask> = Vec::new();
@@ -2776,6 +2895,22 @@ mod tests {
         );
         assert!(close(runs.across([0.0, 0.0, 30.0, 10.0]), 1.25));
 
+        // A box filling what a row leaves between two text cells narrows by
+        // the push its start took, up to the first cell's rounding, plus the
+        // second cell's rounding.
+        let cells = [
+            web_glyph([0.0, 0.0, 10.0, 10.0], 0),
+            web_glyph([40.0, 0.0, 10.0, 10.0], 1),
+        ];
+        let row = TextRuns::new(&cells, &widths, &[]);
+        let between = [12.0, 0.0, 26.0, 10.0];
+        assert!(close(row.narrows(between, 12.5), 1.25));
+        assert!(
+            close(row.narrows(between, 13.0), 1.25),
+            "at most the rounding"
+        );
+        assert!(close(row.narrows(between, 12.0), 0.75), "not pushed");
+
         // A divider filling a menu's width widens with the menu's text rows;
         // a box lined up with only one of its edges does not.
         let menu = PaintBox {
@@ -2999,6 +3134,40 @@ mod tests {
     }
 
     #[test]
+    fn gpui_glyphs_follow_the_web_reading_order() {
+        // A label beside a description: Chrome's runs overlap past the
+        // line threshold, GPUI's (its description a few pixels higher) do
+        // not, so each side alone would read them in another order.
+        let named = |mut ink: Vec<Ink>| {
+            for (k, name) in ["S", "p", "E", "m"].iter().enumerate() {
+                ink[k].what = (*name).into();
+            }
+            ink
+        };
+        let web = named(vec![
+            web_glyph([120.0, 49.0, 8.0, 9.0], 1),
+            web_glyph([129.0, 51.5, 6.0, 9.5], 1),
+            web_glyph([0.0, 53.5, 8.0, 11.0], 0),
+            web_glyph([9.0, 56.0, 7.0, 8.5], 0),
+        ]);
+        let gpui = named(vec![
+            gpui_glyph([120.0, 46.0, 8.0, 9.0]),
+            gpui_glyph([129.0, 48.5, 6.0, 9.0]),
+            gpui_glyph([0.0, 54.0, 8.0, 10.5]),
+            gpui_glyph([9.0, 56.0, 7.0, 8.5]),
+        ]);
+        let names = |order: Vec<&Ink>| order.iter().map(|i| i.what.clone()).collect::<Vec<_>>();
+        assert_eq!(names(reading_order(&gpui)), ["S", "p", "E", "m"]);
+        let (w, g) = reading_orders(&web, &gpui);
+        assert_eq!(names(w), ["E", "m", "S", "p"]);
+        assert_eq!(names(g), ["E", "m", "S", "p"]);
+
+        // A run with no partner leaves GPUI to its own order.
+        let (_, g) = reading_orders(&web, &gpui[..3]);
+        assert_eq!(names(g), ["S", "p", "E"]);
+    }
+
+    #[test]
     fn reading_order_is_lines_then_icons() {
         let mut icon = gpui_glyph([50.0, 0.0, 10.0, 10.0]);
         icon.glyph = false;
@@ -3051,6 +3220,30 @@ mod tests {
                 .map(|i| i.what.as_str())
                 .collect();
             assert_eq!(order, ["1", ",", "5"], "digits bottom {digits_bottom}");
+        }
+
+        // A label beside a description that starts half a line higher
+        // reads on the description's line, whichever way each glyph's
+        // overlap with it rounds: their runs overlap well past half.
+        for (label_top, lift) in [(53.5, 0.0), (54.0, 0.0), (53.5, 2.0), (54.0, 1.0)] {
+            let mut ink = vec![
+                web_glyph([120.0, 49.0 - lift, 8.0, 9.0], 1),
+                web_glyph([129.0, 51.5 - lift, 6.0, 9.5], 1),
+                web_glyph([0.0, label_top, 8.0, 64.0 - label_top], 0),
+                web_glyph([9.0, 56.0, 7.0, 8.5], 0),
+            ];
+            for (k, name) in ["S", "p", "E", "m"].iter().enumerate() {
+                ink[k].what = (*name).into();
+            }
+            let order: Vec<&str> = reading_order(&ink)
+                .iter()
+                .map(|i| i.what.as_str())
+                .collect();
+            assert_eq!(
+                order,
+                ["E", "m", "S", "p"],
+                "label top {label_top}, description lifted {lift}"
+            );
         }
     }
 

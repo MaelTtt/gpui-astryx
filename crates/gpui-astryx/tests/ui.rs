@@ -18,23 +18,23 @@ use gpui_astryx::{
     DialogPosition, DialogPurpose, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
     DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize,
-    Elevation, EnterKeyHint, FieldStatus, FieldStatusPlacement, Heading, IconButton, InfoTip,
-    InputStatus, InputStatusType, InteractiveElement as _, IntoElement, ItemAlign, Kbd,
-    KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader,
-    LayoutPanel, Link, List, ListItem, ListStyle, Modifiers, MoreMenu, MouseButton, NavIcon,
-    NumberInput, Overlay, OverlayShowOn, Pagination, PaginationVariant, ParentElement as _,
-    Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable,
-    Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry, SelectorOption,
-    SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner,
-    SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _, StatusDot,
-    StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList,
-    TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
-    TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
-    TextInput, TextRole, Theme, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Toolbar,
-    Tooltip, VStack, VisualTestContext, Window,
+    Elevation, EnterKeyHint, FieldStatus, FieldStatusPlacement, FormLayout, FormLayoutDirection,
+    Heading, IconButton, InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType,
+    InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
+    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem,
+    ListStyle, Modifiers, MoreMenu, MouseButton, NavIcon, NumberInput, Overlay, OverlayShowOn,
+    Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle,
+    ScrollDelta, ScrollEvent, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    Selector, SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue,
+    SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, StackItem,
+    StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
+    SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
+    Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
+    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
+    TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, ToggleButton,
+    ToggleButtonGroup, ToggleButtonGroupType, Toolbar, Tooltip, VStack, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -964,6 +964,106 @@ fn a_more_menu_opens_from_its_dots_and_runs_a_row(cx: &mut TestAppContext) {
     assert_eq!(opened.borrow().first(), Some(&true));
     assert_eq!(opened.borrow().last(), Some(&false));
 }
+/// Where the bordered boxes a form paints (its fields' frames) start.
+fn form_frames(cx: &mut VisualTestContext) -> Vec<(f32, f32)> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let mut frames: Vec<(f32, f32)> = window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter(|q| q.border_widths.left.0 > 0.0)
+            .map(|q| (q.bounds.origin.x.0 / scale, q.bounds.origin.y.0 / scale))
+            .collect();
+        frames.dedup();
+        frames
+    })
+}
+
+#[gpui::test]
+fn a_horizontal_labels_form_lines_its_controls_up_past_the_widest_label(cx: &mut TestAppContext) {
+    let direction = Rc::new(Cell::new(FormLayoutDirection::HorizontalLabels));
+    let cx = mount(cx, {
+        let direction = direction.clone();
+        move || {
+            FormLayout::new("form")
+                .direction(direction.get())
+                .child(TextInput::new("name", "Name"))
+                .child(TextInput::new("address", "Mailing address"))
+                .into_any_element()
+        }
+    });
+    let frames = form_frames(cx);
+    assert_eq!(frames.len(), 2, "{frames:?}");
+    let (name, address) = (frames[0], frames[1]);
+    assert_eq!(name.0, address.0, "one column for both controls");
+    assert!(name.0 > 100.0, "past the longer label: {name:?}");
+    assert!(address.1 > name.1);
+
+    direction.set(FormLayoutDirection::Vertical);
+    let frames = form_frames(cx);
+    assert!(
+        frames.iter().all(|f| f.0 == 0.0),
+        "labels above: {frames:?}"
+    );
+}
+#[gpui::test]
+fn an_input_group_joins_its_members_into_one_row(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        InputGroup::new("price", "Price")
+            .label_hidden(true)
+            .child(InputGroupText::new("$"))
+            .child(TextInput::new("amount", "Amount").value("42"))
+            .into_any_element()
+    });
+    // The bordered boxes: the text cell and the input's frame, with their
+    // left edge, width and top-left and top-right corners.
+    let boxes = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let mut boxes: Vec<[f32; 4]> = Vec::new();
+        for q in &window.rendered_scene().quads {
+            if q.border_widths.left.0 == 0.0 {
+                continue;
+            }
+            let found = [
+                q.bounds.origin.x.0 / scale,
+                q.bounds.size.width.0 / scale,
+                q.corner_radii.top_left.0 / scale,
+                q.corner_radii.top_right.0 / scale,
+            ];
+            // GPUI may paint one box in pieces with the same bounds.
+            match boxes.iter_mut().find(|b| b[..2] == found[..2]) {
+                Some(b) => (b[2], b[3]) = (b[2].max(found[2]), b[3].max(found[3])),
+                None => boxes.push(found),
+            }
+        }
+        boxes
+    });
+    let (border, radius) =
+        cx.update(|_, cx| (cx.tokens().size.border_width, cx.tokens().radius.element));
+    assert_eq!(boxes.len(), 2, "{boxes:?}");
+    let (cell, input) = (boxes[0], boxes[1]);
+    assert_eq!(cell[0], 0.0);
+    assert_eq!(
+        input[0],
+        cell[0] + cell[1] - border,
+        "the input overlaps the cell's border"
+    );
+    assert_eq!(
+        [cell[2], cell[3]],
+        [radius, 0.0],
+        "the cell rounds the start only"
+    );
+    assert_eq!(
+        [input[2], input[3]],
+        [0.0, radius],
+        "the input rounds the end only"
+    );
+    assert_eq!(input[0] + input[1], 300.0, "the input takes the free width");
+}
+
 /// The scrims an overlay paints: quads in the theme's overlay color.
 fn scrims(cx: &mut VisualTestContext) -> usize {
     cx.update(|window, cx| {

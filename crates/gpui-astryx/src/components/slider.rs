@@ -1112,10 +1112,10 @@ impl RenderOnce for Slider {
             disabled,
             optionality: Optionality::new(self.optional, self.required),
             status: self.status.and_then(InputStatus::detached),
+            width: self.width,
             ..Field::new(self.label)
         }
         .render(slider_row, cx)
-        .when_some(self.width, |this, width| this.w(width))
     }
 }
 

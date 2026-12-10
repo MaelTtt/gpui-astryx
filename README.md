@@ -101,7 +101,10 @@ cargo run -- --theme matcha --mode dark
 | `DropdownMenu` | controlled or uncontrolled; a `Button` or any trigger, with or without a chevron; items with icons, descriptions, end content, links, destructive and disabled; checkbox items; radio groups; titled groups; dividers; submenus that fly out (with hover intent and a safe triangle toward the flyout) or drill in with a Back row; a header and footer around the rows; a trigger click callback; sm, md, lg from the trigger; menu width, max height; above, below, start, end; start, center, end alignment; flips and stays inside the window; arrow keys, Home, End and typeahead move between rows, hover follows the pointer; Enter, Space or a click activates; Escape and Tab close and focus goes back to the trigger |
 | `MoreMenu` | a `DropdownMenu` behind a ghost, icon-only three-dot button with a "More options" name and tooltip; trigger variant, sm, md, lg (or the surrounding size), custom icon, disabled; placement and alignment; controlled or uncontrolled |
 | `Overlay` | content over media on a scrim; shown always, on hover or focus, on focus, or controlled; dark, light or no scrim, with the content drawn for the scrim's surface; over the whole media or as a strip along the top or bottom that slides in; start, center, end alignment; fades on Astryx's timing; corner radius to clip to |
-| `MediaTheme` | content drawn for a dark or light surface: the theme's dark or light tokens with its on-dark or on-light overrides, text in the surface's primary color; off; auto takes its fallback side || `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; disabled message tooltip; optional, required, description, label tooltip and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
+| `MediaTheme` | content drawn for a dark or light surface: the theme's dark or light tokens with its on-dark or on-light overrides, text in the surface's primary color; off; auto takes its fallback side |
+| `FormLayout` | fields stacked (the default), in a row of equal columns, or beside their labels in a shared label column that puts labels back above the controls in a viewport 480px wide or less; a default optionality that marks only the fields that differ from it; nests |
+| `InputGroup`, `InputGroupText` | a text or number input joined with text cells and button addons in one row: only the row's outer corners rounded, each member's start border over the one before it; the group's label, description, optional or required marker, info button and detached status message; sm, md, lg for the members that set no size; disabled dims the row and disables its members |
+| `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; disabled message tooltip; optional, required, description, label tooltip and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
 | `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; vertical resize grip (Chrome's, down to one row); Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
 | `NumberInput` | controlled; typed text stays a draft until Enter or blur, read in the locale's way of writing numbers (grouping, decimal comma, other digit scripts, accounting negatives, exponents); clamps to min and max; integer only; text that is no number stays, marked "Invalid number", with an entry error callback; step on the grid from min with Up and Down, the wheel over the focused field, and steppers that repeat while held and commit once on release; units; formatted value at rest; clear button; start icon; sm, md, lg; disabled, read-only, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label icon; label tooltip; on Enter, focus and blur; autofocus |
 | `Pagination` | controlled; pages (with ellipses and sibling count), count, compact, dots (a radio group the arrow keys move), input (a page box that commits on Enter or blur) and arrows-only variants; total items with page size, total pages, or `has_more` for cursor pagination; first and last buttons; multi-page step, named for screen readers; page-size selector that goes back to page 1; sm, md; disabled; landmark label |
@@ -350,7 +353,25 @@ the pinned packages.
   tap to toggle.
 - `MediaTheme`'s `auto` mode takes its `fallback` side: Astryx measures
   the surface painted behind it, which GPUI cannot read. `fallback` has
-  no parity case for that reason.- `Selector`'s popup defaults to below the trigger rather than overlaying
+  no parity case for that reason.
+- `FormLayout`'s horizontal-labels layout gives only fields (text
+  inputs, text areas, number inputs, selectors, sliders and radio lists)
+  their two cells; anything else takes a whole row, where Astryx's grid
+  puts it in the next cell. GPUI's grid has only equal columns, so the
+  label column is as wide as the widest label measured on the frame
+  before: the first frame lays each label out at its own width. Labels
+  in it do not wrap. Its `defaultEntryErrorBehavior` changes nothing
+  yet: it is read by Astryx's date and time inputs, which are not ported,
+  and a `NumberInput` shows its entry error at Enter or blur under both
+  values. A form's default optionality sets only which marker a label
+  shows: GPUI has no `aria-required`.
+- `InputGroup` takes `TextInput`, `NumberInput`, `Button` and
+  `InputGroupText` members; `Selector` and the inputs not ported yet
+  (date, time, typeahead, tokenizer) do not join it. A focused member is
+  not raised over the member after it, which draws its start border over
+  the focused input's end border, or over the end of a focused button's
+  ring: GPUI paints siblings in order and has no z-index in flow.
+- `Selector`'s popup defaults to below the trigger rather than overlaying
   the selected option over it, and has no bottom-sheet presentation
   (`presentation`). `changeAction`, `renderOption`,
   `renderValue`, `htmlName`, and `InputGroup` integration are not
@@ -616,7 +637,7 @@ the pinned packages.
 ### Coverage
 
 <!-- coverage: generated by the readme_coverage_is_current test in crates/parity; refresh with UPDATE_README=1 cargo test -p astryx-parity readme_coverage -->
-91 of 205 Astryx components are ported. For each, the Astryx props its
+94 of 205 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see above) or ported without a parity mapping yet:
 
@@ -679,6 +700,9 @@ ported (see above) or ported without a parity mapping yet:
 | `MoreMenu` | `items`, `label`, `variant`, `size`, `icon`, `isDisabled`, `placement`, `alignment`, `isMenuOpen`, `onOpenChange` | `presentation`, `xstyle` |
 | `Overlay` | `content`, `children`, `showOn`, `isOpen`, `scrim`, `position`, `align` | `xstyle`, `className`, `style`, `ref` |
 | `MediaTheme` | `mode`, `children` | `fallback` |
+| `FormLayout` | `direction`, `defaultOptionality`, `defaultEntryErrorBehavior`, `children` | `xstyle` |
+| `InputGroup` | `children`, `label`, `isLabelHidden`, `description`, `isDisabled`, `isOptional`, `isRequired`, `size`, `status`, `labelTooltip` | `xstyle`, `data-testid` |
+| `InputGroupText` | none | `children`, `xstyle`, `className`, `style`, `ref` |
 | `Selector` | `label`, `options`, `value`, `onChange`, `hasClear`, `hasSearch`, `searchPlaceholder`, `emptyText`, `emptySearchText`, `placeholder`, `size`, `variant`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLabelHidden`, `description`, `labelTooltip`, `isOptional`, `isRequired`, `status`, `statusVariant`, `indicatorPosition`, `placement`, `isDefaultOpen`, `width`, `startIcon`, `isLoading` | `changeAction`, `htmlName`, `renderOption`, `renderValue`, `presentation`, `onClick`, `onFocus`, `onKeyDown`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `Layout` | `content`, `header`, `footer`, `start`, `end`, `height`, `contentWidth`, `padding`, `children`, `defaultHasDividers` | `ref` |
 | `LayoutHeader` | `children`, `hasDivider`, `height`, `label`, `padding`, `paddingBlockEnd`, `role` | `ref` |

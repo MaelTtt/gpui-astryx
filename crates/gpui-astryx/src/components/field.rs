@@ -1,11 +1,13 @@
 use astryx_tokens::{Component, Property, Tokens};
 use gpui::{
-    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, Length,
+    MouseButton, ParentElement as _, SharedString, Styled as _, StyledText, TextLayout, Window,
+    canvas, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{
     AstryxValue as _, Button, ButtonVariant, ElementSize, InfoTip, InputStatusType, astryx_values,
+    form_layout::{FormOptionality, LabelPlacement, current_form},
     icon::{Glyph, current_color_icon, icon},
 };
 use crate::{
@@ -32,6 +34,16 @@ impl Optionality {
             Self::Required
         } else {
             Self::Unmarked
+        }
+    }
+
+    /// The marker shown under a form's `default`: a field that restates
+    /// the default shows none (Astryx's `useResolvedOptionality`).
+    fn under(self, default: Option<FormOptionality>) -> Self {
+        match (self, default) {
+            (Self::Optional, Some(FormOptionality::Optional))
+            | (Self::Required, Some(FormOptionality::Required)) => Self::Unmarked,
+            _ => self,
         }
     }
 
@@ -140,6 +152,8 @@ pub(crate) struct Field {
     pub label_tooltip: Option<(ElementId, SharedString)>,
     /// An icon before the label text (`labelIcon`), in the label's color.
     pub label_icon: Option<AnyElement>,
+    /// The field's width; a horizontal-labels layout ignores it.
+    pub width: Option<Length>,
 }
 
 impl Field {
@@ -153,6 +167,7 @@ impl Field {
             status: None,
             label_tooltip: None,
             label_icon: None,
+            width: None,
         }
     }
 
@@ -189,30 +204,52 @@ impl Field {
                 .label(name)
                 .hidden_until_focus(self.label_hidden)
         });
+        let (hidden_info_tip, info_tip) = if self.label_hidden {
+            (info_tip, None)
+        } else {
+            (None, info_tip)
+        };
+        let mut layouts = Vec::new();
+        let label = (!self.label_hidden).then(|| {
+            let (label, text) = measured_field_label(
+                self.label,
+                self.disabled,
+                self.optionality,
+                self.label_icon,
+                cx,
+            );
+            layouts = text;
+            match info_tip {
+                Some(info_tip) => div()
+                    .flex()
+                    .items_center()
+                    .gap(px(t.space.s1))
+                    .child(label)
+                    .child(info_tip)
+                    .into_any_element(),
+                None => label.into_any_element(),
+            }
+        });
+        let info_tip = hidden_info_tip;
+        if let Some(placement) = current_form(cx).labels {
+            return horizontal_labels(
+                placement,
+                label.or(info_tip.map(IntoElement::into_any_element)),
+                layouts,
+                self.description.filter(|_| !self.label_hidden),
+                control,
+                detached,
+                t,
+                cx,
+            );
+        }
         div()
             .flex()
             .flex_col()
             .min_w_0()
-            .map(|this| {
-                if self.label_hidden {
-                    return this.children(info_tip);
-                }
-                let label = marked_field_label(
-                    self.label,
-                    self.disabled,
-                    self.optionality,
-                    self.label_icon,
-                    cx,
-                );
-                let label = match info_tip {
-                    Some(info_tip) => div()
-                        .flex()
-                        .items_center()
-                        .gap(px(t.space.s1))
-                        .child(label)
-                        .child(info_tip),
-                    None => label,
-                };
+            .when_some(self.width, |this, width| this.w(width))
+            .children(info_tip)
+            .when_some(label, |this, label| {
                 this.gap(px(t.space.s1)).child(
                     div()
                         .flex()
@@ -228,6 +265,73 @@ impl Field {
     }
 }
 
+/// A field in a horizontal-labels [`FormLayout`](super::FormLayout), where
+/// Astryx's `Field` draws no box (`display: contents`): its label goes in
+/// the layout's label column, with top padding that lines its text up with
+/// the control's, and the description, control and status in the column
+/// beside it. In a narrow viewport the two stack. The field's width has no
+/// effect here, as in Astryx.
+fn horizontal_labels(
+    placement: LabelPlacement,
+    label: Option<AnyElement>,
+    layouts: Vec<TextLayout>,
+    description: Option<SharedString>,
+    control: AnyElement,
+    detached: Option<Div>,
+    t: &Tokens,
+    cx: &App,
+) -> Div {
+    let label_cell = div()
+        .flex_none()
+        .pt(px(t.size.border_width + t.space.s1))
+        .map(|this| match &placement {
+            LabelPlacement::Beside { width, column } => {
+                let column = column.clone();
+                // The column is as wide as the widest label in the browser:
+                // a label GPUI rounds wider spills less than a pixel into
+                // the gap, and the controls beside it stay where Astryx puts
+                // them. Before the first measure, labels size the column.
+                this.flex()
+                    .when(*width > 0.0, |this| this.w(px(*width)))
+                    .child(
+                        div()
+                            .relative()
+                            .flex_none()
+                            .whitespace_nowrap()
+                            .children(label)
+                            .child(
+                                canvas(
+                                    move |bounds, _, _| {
+                                        let width = f32::from(bounds.size.width);
+                                        column.record(width - text_rounding(&layouts));
+                                    },
+                                    |_, (), _, _| {},
+                                )
+                                .absolute()
+                                .size_full(),
+                            ),
+                    )
+            }
+            LabelPlacement::Above => this.children(label),
+        });
+    let input_cell = div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
+        .when_some(description, |this, description| {
+            this.child(supporting_text(description, t, cx))
+        })
+        .child(control)
+        .children(detached);
+    match placement {
+        LabelPlacement::Beside { .. } => div().flex().items_start().gap(px(t.space.s4)),
+        LabelPlacement::Above => div().flex().flex_col().gap(px(t.space.s4)),
+    }
+    .child(label_cell)
+    .child(input_cell)
+}
+
 /// The visible label beside a checkbox or switch, or above a field, as
 /// Astryx's `FieldLabel` draws it: label type in semibold, primary text,
 /// disabled text when the control is disabled (the control's own dimming
@@ -241,6 +345,19 @@ pub(crate) fn marked_field_label(
     icon: Option<AnyElement>,
     cx: &App,
 ) -> Div {
+    measured_field_label(label, disabled, optionality, icon, cx).0
+}
+
+/// [`marked_field_label`], with the layouts of its text, which tell how
+/// much GPUI's rounding of each text element's width up to a whole pixel
+/// (`elements/text.rs` in gpui-pre) widened it.
+fn measured_field_label(
+    label: SharedString,
+    disabled: bool,
+    optionality: Optionality,
+    icon: Option<AnyElement>,
+    cx: &App,
+) -> (Div, Vec<TextLayout>) {
     let theme = cx.theme();
     let t = cx.tokens();
     let color = if disabled {
@@ -248,13 +365,22 @@ pub(crate) fn marked_field_label(
     } else {
         t.color.text_primary
     };
-    div()
+    let label = StyledText::new(label);
+    let mut layouts = vec![label.layout().clone()];
+    let marker = optionality
+        .under(current_form(cx).default_optionality)
+        .text(cx)
+        .map(|marker| {
+            let marker = StyledText::new(format!("∙ {marker}"));
+            layouts.push(marker.layout().clone());
+            marker
+        });
+    let div = div()
         .font_stack(theme.body_font())
         .type_style(&t.text.label)
         .font_weight(FontWeight(t.font.weight.semibold))
         .text_color(color.hsla())
         .map(|this| {
-            let marker = optionality.text(cx);
             if marker.is_none() && icon.is_none() {
                 return this.child(label);
             }
@@ -271,12 +397,25 @@ pub(crate) fn marked_field_label(
                             .type_style(&t.text.supporting)
                             .font_weight(FontWeight(t.font.weight.normal))
                             .text_color(t.color.text_secondary.hsla())
-                            .child(format!("∙ {marker}")),
+                            .child(marker),
                     )
                 })
-        })
+        });
+    (div, layouts)
 }
 
+/// How much wider GPUI lays out `layouts` than their text: each text
+/// element's width rounded up to a whole pixel, less the width.
+fn text_rounding(layouts: &[TextLayout]) -> f32 {
+    layouts
+        .iter()
+        .flat_map(TextLayout::line_layouts)
+        .map(|line| {
+            let width = f32::from(line.width());
+            width.ceil() - width
+        })
+        .sum()
+}
 /// Supporting text in the secondary color, as Astryx draws descriptions.
 /// `t` may be scoped to a theme rule.
 pub(crate) fn supporting_text(text: SharedString, t: &Tokens, cx: &App) -> Div {

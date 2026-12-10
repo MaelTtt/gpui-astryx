@@ -8,8 +8,9 @@ use gpui::{
 };
 
 use super::{
-    ElementSize, Elevation, Spinner, SpinnerShade, SpinnerSize, ThemedBox, Tooltip, drop_shadows,
-    focus::ControlFocus, padding_box, themed_padding_inline, truncate::truncated_line,
+    ElementSize, Elevation, GROUP_DISABLED_OPACITY, GroupMember, Spinner, SpinnerShade,
+    SpinnerSize, ThemedBox, Tooltip, drop_shadows, focus::ControlFocus, padding_box,
+    themed_padding_inline, truncate::truncated_line,
 };
 use crate::{
     AstryxStyled as _,
@@ -284,7 +285,11 @@ impl ParentElement for Button {
 impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let member = crate::container::take_button_group_member(cx);
-        let disabled = self.disabled || member.is_some_and(|m| m.disabled);
+        // An addon of an input group, unless it is in a button group there.
+        let addon = member.is_none().then(|| GroupMember::take(cx)).flatten();
+        let disabled = self.disabled
+            || member.is_some_and(|m| m.disabled)
+            || addon.is_some_and(|a| a.disabled);
         let focus = ControlFocus::new(&self.id, disabled, window, cx);
         let state = window.use_keyed_state(
             ElementId::NamedChild(Arc::new(self.id.clone()), "loading".into()),
@@ -355,7 +360,13 @@ impl RenderOnce for Button {
         // Astryx fades the whole button with `opacity: 0.5`; GPUI paints what
         // that shows for the fill, border and label. Extra children fade on
         // their own, as GPUI fades any element.
-        let fade = disabled.then(|| Fade::new(0.5, cx));
+        // A disabled input group fades its addon once more.
+        let group_fade = if addon.is_some_and(|a| a.disabled) {
+            GROUP_DISABLED_OPACITY
+        } else {
+            1.0
+        };
+        let fade = disabled.then(|| Fade::new(0.5 * group_fade, cx));
         // A spinner's translucent track over the fill: what the faded group
         // shows there, worked out before the fill and label are faded.
         let spinner_paint = fade.map(|fade| {
@@ -399,6 +410,19 @@ impl RenderOnce for Button {
                 frame.border.1 = themed
                     .color(Property::BorderColor, on_fill)
                     .unwrap_or(divider);
+            }
+        }
+        // An input group's addon squares the corners it shares with its
+        // neighbors (Astryx's `groupStyles.buttonAddon`).
+        if let Some(addon) = addon
+            && themed.edges(Property::BorderRadius).is_none()
+        {
+            let [tl, tr, br, bl] = &mut frame.corners;
+            if !addon.first {
+                (*tl, *bl) = (0.0, 0.0);
+            }
+            if !addon.last {
+                (*tr, *br) = (0.0, 0.0);
             }
         }
         if let Some(fade) = fade {
@@ -465,6 +489,7 @@ impl RenderOnce for Button {
         let button = gpui::base::Button::new(self.id)
             .flex_none()
             .h(height)
+            .when(addon.is_some(), |this| this.h_full())
             // Astryx's icon-only button drops its padding, but a theme's
             // `padding-inline` outranks that and can widen a small one past
             // square: the border box never gets narrower than its padding.

@@ -1,0 +1,66 @@
+{
+  "component": "InputGroup",
+  "cases": [
+    {"name": "prefix", "props": {"label": "Price", "style": {"width": 320}}, "children": [
+      {"component": "InputGroupText", "children": "$"},
+      {"component": "TextInput", "props": {"label": "Amount", "value": "42"}}
+    ]},
+    {"name": "suffix", "fuzzy": {"pixels": 220, "maxDelta": 100, "rect": [0, 20, 320, 48], "reason": "A text cell is as wide as its text, a fractional width in Chrome, so the edge it shares with the input sits between device pixels, where Chrome antialiases the two borders over each other; GPUI rounds the text, and so the cell, to whole pixels. It shows only in butter, whose cell border is darker than the input's"}, "props": {"label": "Weight", "style": {"width": 320}}, "children": [
+      {"component": "TextInput", "props": {"label": "Weight", "value": "", "placeholder": "0"}},
+      {"component": "InputGroupText", "children": "kg"}
+    ]},
+    {"name": "both", "fuzzy": {"pixels": 220, "maxDelta": 100, "rect": [0, 20, 320, 48], "reason": "A text cell is as wide as its text, a fractional width in Chrome, so the edge it shares with the input sits between device pixels, where Chrome antialiases the two borders over each other; GPUI rounds the text, and so the cell, to whole pixels. It shows only in butter, whose cell border is darker than the input's"}, "props": {"label": "Website", "description": "Your public page", "style": {"width": 360}}, "children": [
+      {"component": "InputGroupText", "children": "https://"},
+      {"component": "TextInput", "props": {"label": "Domain", "value": "example"}},
+      {"component": "InputGroupText", "children": ".com"}
+    ]},
+    {"name": "button-end", "props": {"label": "Search", "isLabelHidden": true, "style": {"width": 320}}, "children": [
+      {"component": "TextInput", "props": {"label": "Query", "value": "", "placeholder": "Search docs"}},
+      {"component": "Button", "props": {"label": "Go"}}
+    ]},
+    {"name": "button-start", "props": {"label": "Invite", "style": {"width": 320}}, "children": [
+      {"component": "Button", "props": {"label": "Copy", "variant": "primary"}},
+      {"component": "TextInput", "props": {"label": "Link", "value": "astryx.dev/i/42"}}
+    ]},
+    {"name": "number", "fuzzy": {"pixels": 220, "maxDelta": 100, "rect": [0, 20, 320, 48], "reason": "A text cell is as wide as its text, a fractional width in Chrome, so the edge it shares with the input sits between device pixels, where Chrome antialiases the two borders over each other; GPUI rounds the text, and so the cell, to whole pixels. It shows only in butter, whose cell border is darker than the input's"}, "props": {"label": "Budget", "isOptional": true, "style": {"width": 320}}, "children": [
+      {"component": "NumberInput", "props": {"label": "Budget", "value": 1200}},
+      {"component": "InputGroupText", "children": "USD"}
+    ]},
+    {"name": "sm", "props": {"label": "Price", "size": "sm", "style": {"width": 320}}, "children": [
+      {"component": "InputGroupText", "children": "$"},
+      {"component": "TextInput", "props": {"label": "Amount", "value": "42"}},
+      {"component": "Button", "props": {"label": "Apply"}}
+    ]},
+    {"name": "lg", "props": {"label": "Price", "size": "lg", "style": {"width": 320}}, "children": [
+      {"component": "InputGroupText", "children": "$"},
+      {"component": "TextInput", "props": {"label": "Amount", "value": "42"}},
+      {"component": "Button", "props": {"label": "Apply"}}
+    ]},
+    {"name": "member-size", "props": {"label": "Price", "style": {"width": 320}}, "children": [
+      {"component": "InputGroupText", "children": "$"},
+      {"component": "TextInput", "props": {"label": "Amount", "value": "42", "size": "sm"}}
+    ]},
+    {"name": "disabled", "props": {"label": "Price", "isDisabled": true, "style": {"width": 320}}, "children": [
+      {"component": "InputGroupText", "children": "$"},
+      {"component": "TextInput", "props": {"label": "Amount", "value": "42"}},
+      {"component": "Button", "props": {"label": "Apply"}}
+    ]},
+    {"name": "status", "props": {"label": "Price", "isRequired": true, "labelTooltip": "Before tax", "status": {"type": "error", "message": "Enter a price above zero"}, "style": {"width": 320}}, "children": [
+      {"component": "InputGroupText", "children": "$"},
+      {"component": "TextInput", "props": {"label": "Amount", "value": "0", "status": {"type": "error"}}}
+    ]},
+    {"name": "status-warning", "fuzzy": {"pixels": 220, "maxDelta": 100, "rect": [0, 20, 320, 48], "reason": "A text cell is as wide as its text, a fractional width in Chrome, so the edge it shares with the input sits between device pixels, where Chrome antialiases the two borders over each other; GPUI rounds the text, and so the cell, to whole pixels. It shows only in butter, whose cell border is darker than the input's"}, "props": {"label": "Price", "status": {"type": "warning", "message": "Higher than usual"}, "style": {"width": 320}}, "children": [
+      {"component": "TextInput", "props": {"label": "Amount", "value": "9000"}},
+      {"component": "InputGroupText", "children": "USD"}
+    ]},
+    {"name": "focus", "fuzzy": {"pixels": 180, "maxDelta": 255, "rect": [260, 20, 60, 48], "reason": "Astryx raises the focused input (z-index 2) so its focus border covers the start border of the cell after it; GPUI paints siblings in order and has no z-index in flow, so the cell's start border covers the input's end border (Known gaps)"}, "state": "focus", "props": {"label": "Price", "style": {"width": 320}}, "children": [
+      {"component": "InputGroupText", "children": "$"},
+      {"component": "TextInput", "props": {"label": "Amount", "value": "42"}},
+      {"component": "InputGroupText", "children": "USD"}
+    ]},
+    {"name": "focus-button", "fuzzy": {"pixels": 700, "maxDelta": 255, "rect": [0, 16, 100, 56], "reason": "Astryx raises the focused button (z-index 2) so its focus ring covers the input after it; GPUI paints siblings in order and has no z-index in flow, so the input covers the ring's end (Known gaps)"}, "state": "focus", "props": {"label": "Invite", "style": {"width": 320}}, "children": [
+      {"component": "Button", "props": {"label": "Copy"}},
+      {"component": "TextInput", "props": {"label": "Link", "value": "astryx.dev/i/42"}}
+    ]}
+  ]
+}
