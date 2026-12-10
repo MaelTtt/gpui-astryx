@@ -2139,6 +2139,7 @@ name = "gallery"
 version = "0.1.0"
 dependencies = [
  "gpui-astryx",
+ "gpui-kit",
 ]
 
 [[package]]

@@ -4,6 +4,7 @@
 //!
 //! ```text
 //! gallery-shot <out-dir> <theme:mode,...> [--size <width>x<height>] [--locale <tag>]
+//!              [--page <page>]
 //! ```
 
 // A command-line tool reports on stdout.
@@ -31,16 +32,22 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), String> {
     let usage = "usage: gallery-shot <out-dir> <theme:mode,...> [--size <width>x<height>] \
-                 [--locale <tag>]";
+                 [--locale <tag>] [--page <page>]";
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [out, combos, flags @ ..] = args.as_slice() else {
         return Err(usage.into());
     };
-    let (mut window, mut locale) = ("1440x2000", None);
+    let (mut window, mut locale, mut page) = ("1440x2000", None, None);
     for pair in flags.chunks(2) {
         match pair {
             [flag, size] if flag == "--size" => window = size,
             [flag, tag] if flag == "--locale" => locale = Some(tag.clone()),
+            [flag, name] if flag == "--page" => {
+                page = Some((
+                    name.replace('/', "-"),
+                    gallery::Page::parse(name).ok_or_else(|| format!("unknown page {name:?}"))?,
+                ));
+            }
             _ => return Err(usage.into()),
         }
     }
@@ -73,7 +80,13 @@ fn run() -> Result<(), String> {
                     ..Default::default()
                 },
                 cx,
-                |_, cx| cx.new(|_| gallery::Gallery::new()),
+                |_, cx| {
+                    let page = page
+                        .as_ref()
+                        .map(|(_, page)| page.clone())
+                        .unwrap_or_default();
+                    cx.new(|_| gallery::Gallery::new().with_page(page))
+                },
             )
         })
         .map_err(|e| format!("could not open a headless window: {e}"))?;
@@ -97,7 +110,11 @@ fn run() -> Result<(), String> {
         let shot = cx
             .capture_screenshot(handle)
             .map_err(|e| format!("GPUI's offscreen renderer is unavailable: {e}"))?;
-        let path = out.join(format!("gallery-{}.png", combos::stem(theme, mode)));
+        let prefix = page.as_ref().map_or_else(
+            || "gallery".to_owned(),
+            |(name, _)| format!("gallery-{name}"),
+        );
+        let path = out.join(format!("{prefix}-{}.png", combos::stem(theme, mode)));
         shot.save(&path)
             .map_err(|e| format!("{}: {e}", path.display()))?;
         println!("{}", path.display());

@@ -1,15 +1,31 @@
 //! The gallery view: every component, for the gallery app and its headless
-//! screenshots (`cargo xtask shot`).
+//! screenshots (`cargo xtask shot`), laid out like Astryx's website.
 
-use gpui_astryx::{
-    CheckboxList, CheckboxListItem, ClickableCard, SelectableCard, Token, TokenColor,
-    prelude::FluentBuilder as _,
-    tokens::{Mode, themes},
-    *,
-};
+mod site;
+mod templates;
+
+use gpui_astryx::{prelude::FluentBuilder as _, *};
+
+use site::Demo;
+pub use site::Page;
+pub use templates::Template;
 
 /// Every component, with the state its controlled ones need.
 pub struct Gallery {
+    /// The page shown.
+    page: Page,
+    /// The component library's search text.
+    component_query: SharedString,
+    /// The templates index's category filter.
+    template_filter: &'static str,
+    /// The Dashboard template's state.
+    dash_range: SharedString,
+    dash_nav: SharedString,
+    /// The Login template's state.
+    login_email: SharedString,
+    login_password: SharedString,
+    login_remember: bool,
+    login_signed_in: bool,
     clicks: usize,
     notifications: bool,
     compact: bool,
@@ -105,6 +121,15 @@ impl Gallery {
     #[must_use]
     pub fn new() -> Self {
         Self {
+            page: Page::default(),
+            component_query: SharedString::default(),
+            template_filter: "All",
+            dash_range: "30d".into(),
+            dash_nav: "dashboard".into(),
+            login_email: "ada@acme.dev".into(),
+            login_password: SharedString::default(),
+            login_remember: true,
+            login_signed_in: false,
             clicks: 0,
             notifications: true,
             compact: false,
@@ -176,90 +201,27 @@ impl Gallery {
         }
     }
 
-    fn sidebar(&self, cx: &mut Context<'_, Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let t = theme.tokens();
-        let active = theme.astryx().name;
-        let mode = theme.mode();
-        let follows = theme.follows_system();
-        div()
-            .id("sidebar")
-            .flex()
-            .flex_col()
-            .flex_none()
-            .w(px(220.0))
-            .h_full()
-            .overflow_y_scroll()
-            // A sideways (Shift) wheel is not a vertical scroll.
-            .restrict_scroll_to_axis()
-            .gap(px(t.space.s2))
-            .p(px(t.space.s4))
-            .bg(t.color.background_surface.hsla())
-            .border_r(px(t.size.border_width))
-            .border_color(t.color.border.hsla())
-            .child(Heading::new(5, "gpui-astryx"))
-            .child(
-                Text::new("Theme")
-                    .role(TextRole::Label)
-                    .color(TextColor::Secondary),
-            )
-            .children(themes::ALL.iter().map(|theme| {
-                let theme: &'static tokens::Theme = theme;
-                Button::new(
-                    SharedString::from(format!("theme-{}", theme.name)),
-                    theme.name,
-                )
-                .variant(ButtonVariant::Ghost)
-                .size(ElementSize::Sm)
-                .selected(theme.name == active)
-                .justify_start()
-                .on_click(move |_, _, cx| Theme::set_theme(theme, cx))
-            }))
-            .child(Divider::horizontal().my(px(t.space.s2)))
-            .child(
-                Text::new("Mode")
-                    .role(TextRole::Label)
-                    .color(TextColor::Secondary),
-            )
-            .child(
-                Switch::new("dark-mode", "Dark")
-                    .checked(mode == Mode::Dark)
-                    .on_change(|dark, _, cx| {
-                        Theme::set_mode(if *dark { Mode::Dark } else { Mode::Light }, cx);
-                    }),
-            )
-            .child(
-                Checkbox::new("follow-system", "Follow system")
-                    .checked(follows)
-                    .on_change(move |follow, _, cx| {
-                        if *follow {
-                            Theme::follow_system(cx);
-                        } else {
-                            Theme::set_mode(mode, cx);
-                        }
-                    }),
-            )
+    /// The page shown.
+    #[must_use]
+    pub fn page(&self) -> &Page {
+        &self.page
     }
-}
 
-fn section(title: &'static str, description: &'static str, content: impl IntoElement) -> Card {
-    Card::new()
-        .gap_3()
-        .child(Heading::new(4, title))
-        .child(Text::new(description).color(TextColor::Secondary))
-        .child(content)
+    /// The gallery opened on `page`.
+    #[must_use]
+    pub fn with_page(mut self, page: Page) -> Self {
+        self.page = page;
+        self
+    }
 }
 
 fn row() -> Div {
     div().flex().flex_wrap().items_center().gap_3()
 }
 
-/// One of the gallery's columns; they wrap under each other when narrow.
-fn column() -> Div {
-    div().flex().flex_col().flex_1().min_w(px(400.0)).gap_5()
-}
 impl Render for Gallery {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        let tooltip_page = self.page == Page::Components(Some("Tooltip".into()));
         let t = cx.tokens();
         let clicks = self.clicks;
 
@@ -1984,7 +1946,9 @@ impl Render for Gallery {
                                 .variant(ButtonVariant::Secondary),
                         )
                         .placement(PopoverPlacement::End)
-                        .default_open(true)
+                        // Only on its own page: an open tooltip escapes the
+                        // overview tile that clips its trigger.
+                        .default_open(tooltip_page)
                         .content("Hover and leave to hide it"),
                     ),
             );
@@ -3398,306 +3362,276 @@ impl Render for Gallery {
                         TableCell::text("$97k"),
                     ]))),
             );
-        div()
-            .flex()
-            .size_full()
-            .astryx_page(cx)
-            .child(self.sidebar(cx))
-            .child(
-                div()
-                    .id("content")
-                    .flex_1()
-                    .h_full()
-                    .overflow_y_scroll()
-                    .restrict_scroll_to_axis()
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .items_start()
-                            .gap(px(t.space.s5))
-                            .p(px(t.space.s6))
-                            .child(
-                                column()
-                                    .child(section(
-                                        "Button",
-                                        "Variants, sizes, icons, loading and children.",
-                                        buttons,
-                                    ))
-                                    .child(section(
-                                        "ButtonGroup",
-                                        "Related actions joined into one control; arrow keys move between them.",
-                                        button_groups,
-                                    ))
-                                    .child(section(
-                                        "ToggleButton",
-                                        "Buttons that stay pressed, alone or as a single or multiple choice.",
-                                        toggle_buttons,
-                                    ))
-                                    .child(section(
-                                        "Badge",
-                                        "Status and decorative colors.",
-                                        badges,
-                                    ))
-                                    .child(section(
-                                        "Token",
-                                        "Removable, clickable and link tokens in every color and size.",
-                                        tokens,
-                                    ))
-                                    .child(section(
-                                        "StatusDot",
-                                        "Statuses, a pulse for activity, and a tooltip on hover.",
-                                        status_dots,
-                                    ))
-                                    .child(section(
-                                        "FieldStatus",
-                                        "A field's message, attached under a control or detached with an icon.",
-                                        field_statuses,
-                                    ))
-                                    .child(section(
-                                        "NavIcon",
-                                        "An accent circle for a navigation header's icon.",
-                                        nav_icons,
-                                    ))
-                                    .child(section(
-                                        "Breadcrumbs",
-                                        "The trail to the current page; links underline on hover.",
-                                        breadcrumbs,
-                                    ))
-                                    .child(section(
-                                        "Citation",
-                                        "Sources as numbered badges or titled chips; linked ones open their URL.",
-                                        citations,
-                                    ))
-                                    .child(section(
-                                        "Link",
-                                        "URLs, actions, underlines, external and disabled links.",
-                                        links,
-                                    ))
-                                    .child(section(
-                                        "Kbd",
-                                        "Keyboard shortcuts; modifiers follow the platform.",
-                                        shortcuts,
-                                    ))
-                                    .child(section(
-                                        "Blockquote",
-                                        "Quotations beside a rule, with an attribution.",
-                                        quotes,
-                                    ))
-                                    .child(section(
-                                        "Code",
-                                        "Code in running text: primary, secondary, inherited size.",
-                                        codes,
-                                    ))
-                                    .child(section(
-                                        "EmptyState",
-                                        "What a view shows with nothing in it; default and compact.",
-                                        empty_states,
-                                    ))
-                                    .child(section(
-                                        "Center",
-                                        "Content centered on both axes or one, with spacing-step padding.",
-                                        centers,
-                                    ))
-                                    .child(section(
-                                        "AspectRatio",
-                                        "Boxes as wide as their container and as tall as a ratio.",
-                                        ratios,
-                                    ))
-                                    .child(section(
-                                        "Overlay",
-                                        "Content over media on a scrim: always, on hover or focus, or as a strip; drawn for the scrim's surface.",
-                                        overlays,
-                                    ))
-                                    .child(section(
-                                        "Avatar",
-                                        "Initials, icon, sizes, shapes, status and groups; hover for the name.",
-                                        avatars,
-                                    ))
-                                    .child(section(
-                                        "Switch and Checkbox",
-                                        "Controlled; click or use Tab and Space.",
-                                        controls,
-                                    ))
-                                    .child(section(
-                                        "Banner",
-                                        "Statuses, actions, dismissal and collapsible details.",
-                                        banners,
-                                    ))
-                                    .child(section(
-                                        "Popover",
-                                        "Click a trigger or press Enter; Escape closes.",
-                                        popovers,
-                                    ))
-                                    .child(section(
-                                        "Selector",
-                                        "Controlled dropdown field; arrows, typeahead, search and clear.",
-                                        selectors,
-                                    ))
-                                    .child(section(
-                                        "DropdownMenu",
-                                        "Click a trigger or press Down; arrows, Home, End and letters move. The three dots are a MoreMenu.",
-                                        menus,
-                                    ))
-                                    .child(section(
-                                        "Tooltip",
-                                        "Rest the pointer on a trigger, or Tab to it.",
-                                        tooltips,
-                                    ))
-                                    .child(section(
-                                        "Dialog",
-                                        "Modal; focus stays inside until it closes.",
-                                        dialogs,
-                                    ))
-                                    .child(section(
-                                        "SideNav",
-                                        "Collapsible navigation sidebar with sections, nesting and icon rail.",
-                                        side_navs,
-                                    ))
-                                    .child(section(
-                                        "Table",
-                                        "Sortable, selectable, expandable data table in a Card plus a children-mode summary.",
-                                        tables,
-                                    )),
-                            )
-                            .child(
-                                column()
-                                    .child(section(
-                                        "Typography",
-                                        "Text roles, headings and color roles.",
-                                        typography,
-                                    ))
-                                    .child(section(
-                                        "RadioList",
-                                        "Controlled; one option of several.",
-                                        radios,
-                                    ))
-                                    .child(section(
-                                        "CheckboxList",
-                                        "Controlled; any number of options, a press anywhere on a row toggles it.",
-                                        checkbox_lists,
-                                    ))
-                                    .child(section(
-                                        "SegmentedControl",
-                                        "Controlled; the selection slides between segments.",
-                                        segmented,
-                                    ))
-                                    .child(section(
-                                        "List",
-                                        "Rows with content, selection, dividers and numbers.",
-                                        lists,
-                                    ))
-                                    .child(section(
-                                        "TabList",
-                                        "Controlled; arrows move between tabs, Enter picks; too many tabs scroll.",
-                                        tabs,
-                                    ))
-                                    .child(section(
-                                        "TextInput",
-                                        "Controlled; labels, statuses, sizes, masking, clear and start icon.",
-                                        inputs,
-                                    ))
-                                    .child(section(
-                                        "FormLayout",
-                                        "Labels beside their fields in a shared column, or fields stacked and in rows; markers only where a field differs from the form's default.",
-                                        forms,
-                                    ))
-                                    .child(section(
-                                        "InputGroup",
-                                        "An input joined with text and button addons; the group's size, status and disabled state carry to its members.",
-                                        input_groups,
-                                    ))
-                                    .child(section(
-                                        "ScrollableArea",
-                                        "A viewport that scrolls its padded content; it takes keyboard focus, and arrow, Page, Home and End keys, only while its content overflows.",
-                                        scrollable_areas,
-                                    ))
-                                    .child(section(
-                                        "MetadataList",
-                                        "Labeled values beside or above their labels, in one column, several or a wrapping row; past its limit a toggle shows the rest.",
-                                        metadata_lists,
-                                    ))                                    .child(section(
-                                        "NumberInput",
-                                        "Controlled; commits on Enter or blur, steppers, units, clear and statuses.",
-                                        numbers,
-                                    ))
-                                    .child(section(
-                                        "Pagination",
-                                        "Controlled; page numbers with a page-size selector, count, page box, dots and cursor pages.",
-                                        pagination,
-                                    ))
-                                    .child(section(
-                                        "TextArea",
-                                        "Controlled; rows, counter, statuses and sizes.",
-                                        areas,
-                                    ))
-                                    .child(section(
-                                        "ProgressBar",
-                                        "Determinate with marks, variants, indeterminate and disabled.",
-                                        progress,
-                                    ))
-                                    .child(section(
-                                        "Slider",
-                                        "Single, range, marks, vertical and disabled sliders.",
-                                        sliders,
-                                    ))
-                                    .child(section(
-                                        "Timer",
-                                        "Time since mount or since an operation began, as compact units or a stopwatch clock; it redraws only when its text changes.",
-                                        timers,
-                                    ))                                    .child(section(
-                                        "Spinner",
-                                        "Sizes, shades and a label; slower under reduced motion.",
-                                        spinners,
-                                    ))
-                                    .child(section(
-                                        "Resizable",
-                                        "Panels sized by a handle: drag, arrows, Home/End, Enter or double-click to collapse, snap points.",
-                                        resizables,
-                                    ))
-                                    .child(section("Card", "Variants and elevation.", cards))
-                                    .child(section(
-                                        "ClickableCard",
-                                        "One target: click, Enter or Space; a nested button keeps its own click.",
-                                        clickable_cards,
-                                    ))
-                                    .child(section(
-                                        "SelectableCard",
-                                        "Toggles on a click, Space or Enter; a selected card shows its ring.",
-                                        selectable_cards,
-                                    ))
-                                    .child(section(
-                                        "Section and Toolbar",
-                                        "Sections bleed to their card's edges; toolbar lanes, arrow keys between controls.",
-                                        sections,
-                                    ))
-                                    .child(section(
-                                        "Layout",
-                                        "Header, panels, content and footer, inset by their container.",
-                                        layouts,
-                                    ))
-                                    .child(section(
-                                        "Divider",
-                                        "Subtle, strong, labelled and vertical.",
-                                        dividers,
-                                    ))
-                                    .child(section(
-                                        "Stack",
-                                        "Gaps, alignment, and items that fill the rest.",
-                                        stacks,
-                                    ))
-                                    .child(section(
-                                        "Skeleton",
-                                        "Placeholders pulsing in turn while content loads.",
-                                        skeletons,
-                                    ))
-                                    .child(section(
-                                        "Collapsible",
-                                        "A group keeping one item open, and a standalone item.",
-                                        collapsibles,
-                                    )),
-                            ),
-                    ),
-            )
+        let demos = vec![
+            Demo::new(
+                "Button",
+                "Variants, sizes, icons, loading and children.",
+                buttons,
+            ),
+            Demo::new(
+                "ButtonGroup",
+                "Related actions joined into one control; arrow keys move between them.",
+                button_groups,
+            ),
+            Demo::new(
+                "ToggleButton",
+                "Buttons that stay pressed, alone or as a single or multiple choice.",
+                toggle_buttons,
+            ),
+            Demo::new("Badge", "Status and decorative colors.", badges),
+            Demo::new(
+                "Token",
+                "Removable, clickable and link tokens in every color and size.",
+                tokens,
+            ),
+            Demo::new(
+                "StatusDot",
+                "Statuses, a pulse for activity, and a tooltip on hover.",
+                status_dots,
+            ),
+            Demo::new(
+                "FieldStatus",
+                "A field's message, attached under a control or detached with an icon.",
+                field_statuses,
+            ),
+            Demo::new(
+                "NavIcon",
+                "An accent circle for a navigation header's icon.",
+                nav_icons,
+            ),
+            Demo::new(
+                "Breadcrumbs",
+                "The trail to the current page; links underline on hover.",
+                breadcrumbs,
+            ),
+            Demo::new(
+                "Citation",
+                "Sources as numbered badges or titled chips; linked ones open their URL.",
+                citations,
+            ),
+            Demo::new(
+                "Link",
+                "URLs, actions, underlines, external and disabled links.",
+                links,
+            ),
+            Demo::new(
+                "Kbd",
+                "Keyboard shortcuts; modifiers follow the platform.",
+                shortcuts,
+            ),
+            Demo::new(
+                "Blockquote",
+                "Quotations beside a rule, with an attribution.",
+                quotes,
+            ),
+            Demo::new(
+                "Code",
+                "Code in running text: primary, secondary, inherited size.",
+                codes,
+            ),
+            Demo::new(
+                "EmptyState",
+                "What a view shows with nothing in it; default and compact.",
+                empty_states,
+            ),
+            Demo::new(
+                "Center",
+                "Content centered on both axes or one, with spacing-step padding.",
+                centers,
+            ),
+            Demo::new(
+                "AspectRatio",
+                "Boxes as wide as their container and as tall as a ratio.",
+                ratios,
+            ),
+            Demo::new(
+                "Overlay",
+                "Content over media on a scrim: always, on hover or focus, or as a strip; drawn for the scrim's surface.",
+                overlays,
+            ),
+            Demo::new(
+                "Avatar",
+                "Initials, icon, sizes, shapes, status and groups; hover for the name.",
+                avatars,
+            ),
+            Demo::new(
+                "Switch and Checkbox",
+                "Controlled; click or use Tab and Space.",
+                controls,
+            ),
+            Demo::new(
+                "Banner",
+                "Statuses, actions, dismissal and collapsible details.",
+                banners,
+            ),
+            Demo::new(
+                "Popover",
+                "Click a trigger or press Enter; Escape closes.",
+                popovers,
+            ),
+            Demo::new(
+                "Selector",
+                "Controlled dropdown field; arrows, typeahead, search and clear.",
+                selectors,
+            ),
+            Demo::new(
+                "DropdownMenu",
+                "Click a trigger or press Down; arrows, Home, End and letters move. The three dots are a MoreMenu.",
+                menus,
+            ),
+            Demo::new(
+                "Tooltip",
+                "Rest the pointer on a trigger, or Tab to it.",
+                tooltips,
+            ),
+            Demo::new(
+                "Dialog",
+                "Modal; focus stays inside until it closes.",
+                dialogs,
+            ),
+            Demo::new(
+                "SideNav",
+                "Collapsible navigation sidebar with sections, nesting and icon rail.",
+                side_navs,
+            ),
+            Demo::new(
+                "Table",
+                "Sortable, selectable, expandable data table in a Card plus a children-mode summary.",
+                tables,
+            ),
+            Demo::new(
+                "Typography",
+                "Text roles, headings and color roles.",
+                typography,
+            ),
+            Demo::new("RadioList", "Controlled; one option of several.", radios),
+            Demo::new(
+                "CheckboxList",
+                "Controlled; any number of options, a press anywhere on a row toggles it.",
+                checkbox_lists,
+            ),
+            Demo::new(
+                "SegmentedControl",
+                "Controlled; the selection slides between segments.",
+                segmented,
+            ),
+            Demo::new(
+                "List",
+                "Rows with content, selection, dividers and numbers.",
+                lists,
+            ),
+            Demo::new(
+                "TabList",
+                "Controlled; arrows move between tabs, Enter picks; too many tabs scroll.",
+                tabs,
+            ),
+            Demo::new(
+                "TextInput",
+                "Controlled; labels, statuses, sizes, masking, clear and start icon.",
+                inputs,
+            ),
+            Demo::new(
+                "FormLayout",
+                "Labels beside their fields in a shared column, or fields stacked and in rows; markers only where a field differs from the form's default.",
+                forms,
+            ),
+            Demo::new(
+                "InputGroup",
+                "An input joined with text and button addons; the group's size, status and disabled state carry to its members.",
+                input_groups,
+            ),
+            Demo::new(
+                "ScrollableArea",
+                "A viewport that scrolls its padded content; it takes keyboard focus, and arrow, Page, Home and End keys, only while its content overflows.",
+                scrollable_areas,
+            ),
+            Demo::new(
+                "MetadataList",
+                "Labeled values beside or above their labels, in one column, several or a wrapping row; past its limit a toggle shows the rest.",
+                metadata_lists,
+            ),
+            Demo::new(
+                "NumberInput",
+                "Controlled; commits on Enter or blur, steppers, units, clear and statuses.",
+                numbers,
+            ),
+            Demo::new(
+                "Pagination",
+                "Controlled; page numbers with a page-size selector, count, page box, dots and cursor pages.",
+                pagination,
+            ),
+            Demo::new(
+                "TextArea",
+                "Controlled; rows, counter, statuses and sizes.",
+                areas,
+            ),
+            Demo::new(
+                "ProgressBar",
+                "Determinate with marks, variants, indeterminate and disabled.",
+                progress,
+            ),
+            Demo::new(
+                "Slider",
+                "Single, range, marks, vertical and disabled sliders.",
+                sliders,
+            ),
+            Demo::new(
+                "Timer",
+                "Time since mount or since an operation began, as compact units or a stopwatch clock; it redraws only when its text changes.",
+                timers,
+            ),
+            Demo::new(
+                "Spinner",
+                "Sizes, shades and a label; slower under reduced motion.",
+                spinners,
+            ),
+            Demo::new(
+                "Resizable",
+                "Panels sized by a handle: drag, arrows, Home/End, Enter or double-click to collapse, snap points.",
+                resizables,
+            ),
+            Demo::new("Card", "Variants and elevation.", cards),
+            Demo::new(
+                "ClickableCard",
+                "One target: click, Enter or Space; a nested button keeps its own click.",
+                clickable_cards,
+            ),
+            Demo::new(
+                "SelectableCard",
+                "Toggles on a click, Space or Enter; a selected card shows its ring.",
+                selectable_cards,
+            ),
+            Demo::new(
+                "Section and Toolbar",
+                "Sections bleed to their card's edges; toolbar lanes, arrow keys between controls.",
+                sections,
+            ),
+            Demo::new(
+                "Layout",
+                "Header, panels, content and footer, inset by their container.",
+                layouts,
+            ),
+            Demo::new(
+                "Divider",
+                "Subtle, strong, labelled and vertical.",
+                dividers,
+            ),
+            Demo::new(
+                "Stack",
+                "Gaps, alignment, and items that fill the rest.",
+                stacks,
+            ),
+            Demo::new(
+                "Skeleton",
+                "Placeholders pulsing in turn while content loads.",
+                skeletons,
+            ),
+            Demo::new(
+                "Collapsible",
+                "A group keeping one item open, and a standalone item.",
+                collapsibles,
+            ),
+        ];
+        self.site(demos, window, cx)
     }
 }

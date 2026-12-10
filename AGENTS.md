@@ -21,6 +21,7 @@ cargo xtask export-tokens [--check]        # Astryx packages -> tokens.json -> g
 cargo xtask parity <Component|all>         # compare against Astryx web (parity/README.md)
 cargo xtask parity <Component> --case a,b  # only these cases; --fresh recaptures the web side
 cargo xtask shot [--theme a,b --mode dark] # headless gallery screenshots in target/shots
+cargo xtask shot --page templates/login    # a gallery page: components[/<Title>], templates[/<slug>]
 cargo xtask astryx <Component>             # Astryx's props, theme targets and the rules read, parity coverage
 cargo deny check
 ```

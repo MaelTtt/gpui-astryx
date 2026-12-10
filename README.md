@@ -47,9 +47,15 @@ snapshot.
 
 ## Gallery
 
+Laid out like the Astryx website: a Components page (a searchable sidebar,
+an overview of live previews by category, and a page per component with its
+usage) and a Templates page with full-page examples (a store dashboard and a
+sign-in form).
+
 ```sh
-cargo run                                   # every component, theme picker, mode switch
+cargo run                                   # Components page, theme picker, mode switch
 cargo run -- --theme matcha --mode dark
+cargo run -- --page components/Button       # or templates, templates/dashboard, templates/login
 ```
 
 ## Components

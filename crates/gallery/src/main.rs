@@ -1,10 +1,11 @@
 //! The gpui-astryx gallery: every component in every bundled theme.
 //!
 //! `cargo run` (the gallery is the default member), optionally with
-//! `-- --theme <name> --mode <light|dark> --locale <tag>`. `cargo xtask shot` saves
+//! `-- --theme <name> --mode <light|dark> --locale <tag> --page <page>` (`components`,
+//! `components/<title>`, `templates` or `templates/<name>`). `cargo xtask shot` saves
 //! screenshots of it without a display.
 
-use gallery::Gallery;
+use gallery::{Gallery, Page};
 use gpui_astryx::{
     tokens::{Mode, themes},
     *,
@@ -14,11 +15,16 @@ fn main() {
     let mut theme = None;
     let mut mode = None;
     let mut locale = None;
+    let mut page = Page::default();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--theme" => theme = args.next(),
             "--mode" => mode = args.next(),
             "--locale" => locale = args.next(),
+            "--page" => match args.next().as_deref().map(Page::parse) {
+                Some(Some(parsed)) => page = parsed,
+                _ => eprintln!("unknown page; use components[/<title>] or templates[/<name>]"),
+            },
             _ => {}
         }
     }
@@ -47,7 +53,7 @@ fn main() {
             }
         }
 
-        let bounds = Bounds::centered(None, size(px(1180.0), px(860.0)), cx);
+        let bounds = Bounds::centered(None, size(px(1280.0), px(860.0)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
@@ -57,8 +63,10 @@ fn main() {
             app_id: Some("gpui-astryx-gallery".into()),
             ..Default::default()
         };
-        gpui_astryx::open_window(options, cx, |_, cx| cx.new(|_| Gallery::new()))
-            .expect("failed to open the gallery window");
+        gpui_astryx::open_window(options, cx, |_, cx| {
+            cx.new(|_| Gallery::new().with_page(page))
+        })
+        .expect("failed to open the gallery window");
         cx.activate(true);
     });
 }

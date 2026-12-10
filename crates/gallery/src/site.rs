@@ -1,0 +1,800 @@
+//! The gallery's pages, laid out like Astryx's website
+//! (<https://astryx.atmeta.com>): a home page, the component library with
+//! one page per component, templates and themes.
+
+use gpui_astryx::{
+    prelude::FluentBuilder as _,
+    tokens::{Mode, Tokens, themes},
+    *,
+};
+
+use crate::{Gallery, templates::Template};
+
+const REPOSITORY: &str = "https://github.com/maelttt/gpui-astryx";
+
+/// The library's categories, in the order Astryx's website lists them.
+const CATEGORIES: [&str; 9] = [
+    "Action",
+    "Container",
+    "Content",
+    "Feedback & Status",
+    "Form Controls",
+    "Layout",
+    "Navigation",
+    "Overlay",
+    "Table & List",
+];
+
+/// The category Astryx's website files a gallery example under.
+fn category(title: &str) -> &'static str {
+    match title {
+        "Button" | "ButtonGroup" | "ToggleButton" | "DropdownMenu" | "Link"
+        | "SegmentedControl" => "Action",
+        "Card" | "ClickableCard" | "SelectableCard" | "Collapsible" => "Container",
+        "Avatar" | "Blockquote" | "Citation" | "Code" | "EmptyState" | "Typography" | "Kbd"
+        | "Timer" | "Token" => "Content",
+        "Badge" | "Banner" | "ProgressBar" | "Skeleton" | "Spinner" | "StatusDot"
+        | "FieldStatus" => "Feedback & Status",
+        "Switch and Checkbox"
+        | "CheckboxList"
+        | "RadioList"
+        | "Selector"
+        | "NumberInput"
+        | "Slider"
+        | "TextArea"
+        | "TextInput"
+        | "InputGroup" => "Form Controls",
+        "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" => "Navigation",
+        "Dialog" | "Overlay" | "Popover" | "Tooltip" => "Overlay",
+        "List" | "MetadataList" | "Table" => "Table & List",
+        _ => "Layout",
+    }
+}
+
+/// The import an example's components need.
+fn usage(title: &str) -> String {
+    let names = match title {
+        "Typography" => "Heading, Text".to_owned(),
+        "Resizable" => "Resizable, ResizableState".to_owned(),
+        other => other.replace(" and ", ", "),
+    };
+    if names.contains(',') {
+        format!("use gpui_astryx::{{{names}}};")
+    } else {
+        format!("use gpui_astryx::{names};")
+    }
+}
+
+/// One component's live example.
+pub(crate) struct Demo {
+    title: &'static str,
+    description: &'static str,
+    element: AnyElement,
+}
+
+impl Demo {
+    pub(crate) fn new(
+        title: &'static str,
+        description: &'static str,
+        element: impl IntoElement,
+    ) -> Self {
+        Self {
+            title,
+            description,
+            element: element.into_any_element(),
+        }
+    }
+}
+
+/// A page of the gallery.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Page {
+    /// The component library: its overview, or one component's page by
+    /// title.
+    Components(Option<SharedString>),
+    /// The templates: their index, or one template full size.
+    Templates(Option<Template>),
+}
+
+impl Default for Page {
+    fn default() -> Self {
+        Self::Components(None)
+    }
+}
+
+impl Page {
+    /// Parses `components`, `components/<title>`, `templates` or
+    /// `templates/<name>`.
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        let (head, tail) = match name.split_once('/') {
+            Some((head, tail)) => (head, Some(tail)),
+            None => (name, None),
+        };
+        Some(match (head, tail) {
+            ("components", None) => Self::Components(None),
+            ("components", Some(title)) => Self::Components(Some(title.to_owned().into())),
+            ("templates", None) => Self::Templates(None),
+            ("templates", Some(name)) => Self::Templates(Some(
+                Template::ALL
+                    .into_iter()
+                    .find(|t| t.slug().eq_ignore_ascii_case(name))?,
+            )),
+            _ => return None,
+        })
+    }
+
+    /// The top bar entry the page sits under.
+    fn section(&self) -> &'static str {
+        match self {
+            Self::Components(_) => "components",
+            Self::Templates(_) => "templates",
+        }
+    }
+}
+
+/// The gallery's mark: four accent squares.
+fn mark(t: &Tokens, cell: f32) -> Div {
+    let square = || {
+        div()
+            .size(px(cell))
+            .rounded(px(cell / 3.0))
+            .bg(t.color.accent.hsla())
+    };
+    div()
+        .grid()
+        .grid_cols(2)
+        .gap(px((cell / 4.0).round()))
+        .child(square())
+        .child(square())
+        .child(square())
+        .child(square())
+}
+
+fn wordmark(t: &Tokens) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(t.space.s2))
+        .child(mark(t, 9.0))
+        .child(Text::new("gpui-astryx").weight(TextWeight::Semibold))
+}
+
+/// A cover over a live preview: a press anywhere on it runs `on_click`
+/// instead of reaching the controls the preview shows. It is a link named
+/// `label`, in the tab order, ringed while it has keyboard focus.
+fn preview_link(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    t: &Tokens,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> base::Button {
+    let ring = t.focus.outline_color.hsla();
+    let width = t.focus.outline_width;
+    base::Button::new(id)
+        .role(Role::Link)
+        .accessibility_label(label)
+        .absolute()
+        .inset_0()
+        .occlude()
+        .rounded(px(t.radius.container))
+        .cursor_pointer()
+        .focus_visible(move |style| style.border(px(width)).border_color(ring))
+        .on_click(on_click)
+}
+
+impl Gallery {
+    /// A click handler showing `page`.
+    fn go(
+        page: Page,
+        cx: &mut Context<'_, Self>,
+    ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        cx.listener(move |this, _: &ClickEvent, _, cx| {
+            this.page = page.clone();
+            cx.notify();
+        })
+    }
+
+    pub(crate) fn site(
+        &mut self,
+        demos: Vec<Demo>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) -> AnyElement {
+        let body = match self.page.clone() {
+            Page::Components(selected) => self.components(selected, demos, cx),
+            Page::Templates(None) => self.templates_index(cx),
+            Page::Templates(Some(template)) => self.template_page(template, window, cx),
+        };
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .astryx_page(cx)
+            .bg(cx.tokens().color.background_surface.hsla())
+            .child(self.top_bar(cx))
+            .child(div().flex().flex_1().min_h_0().child(body))
+            .into_any_element()
+    }
+
+    fn top_bar(&self, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        let t = cx.tokens();
+        let active_theme = cx.theme().astryx().name;
+        let dark = cx.theme().mode() == Mode::Dark;
+        let section = self.page.section();
+        let mut links = Vec::new();
+        for (id, label, page) in [
+            ("top-components", "Components", Page::Components(None)),
+            ("top-templates", "Templates", Page::Templates(None)),
+        ] {
+            let selected = page.section() == section;
+            links.push(
+                Button::new(id, label)
+                    .variant(ButtonVariant::Ghost)
+                    .size(ElementSize::Sm)
+                    .selected(selected)
+                    .on_click(Self::go(page, cx)),
+            );
+        }
+        let home = Self::go(Page::Components(None), cx);
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(56.0))
+            .px(px(t.space.s4))
+            .gap(px(t.space.s4))
+            .child(
+                div().flex_1().flex().items_center().child(
+                    div()
+                        .id("top-home")
+                        .cursor_pointer()
+                        .on_click(home)
+                        .child(wordmark(t)),
+                ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(t.space.s1))
+                    .children(links),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap(px(t.space.s2))
+                    .child(
+                        Selector::new("top-theme", "Theme")
+                            .label_hidden(true)
+                            .size(ElementSize::Sm)
+                            .variant(SelectorVariant::Ghost)
+                            .value(active_theme)
+                            .options(
+                                themes::ALL
+                                    .iter()
+                                    .map(|theme| SelectorOption::new(theme.name, theme.name)),
+                            )
+                            .on_change(|name: &SharedString, _, cx| {
+                                if let Some(theme) = themes::by_name(name) {
+                                    Theme::set_theme(theme, cx);
+                                }
+                            }),
+                    )
+                    .child(
+                        IconButton::new(
+                            "top-mode",
+                            if dark { "Light mode" } else { "Dark mode" },
+                            if dark { "☀" } else { "☾" },
+                        )
+                        .variant(ButtonVariant::Ghost)
+                        .size(ElementSize::Sm)
+                        .tooltip(if dark { "Light mode" } else { "Dark mode" })
+                        .on_click(move |_, _, cx| {
+                            Theme::set_mode(if dark { Mode::Light } else { Mode::Dark }, cx);
+                        }),
+                    )
+                    .child(
+                        Button::new("top-start", "Get started")
+                            .variant(ButtonVariant::Primary)
+                            .size(ElementSize::Sm)
+                            .href(REPOSITORY),
+                    ),
+            )
+    }
+
+    // ----- Components -----
+
+    fn components(
+        &mut self,
+        selected: Option<SharedString>,
+        demos: Vec<Demo>,
+        cx: &mut Context<'_, Self>,
+    ) -> AnyElement {
+        let t = cx.tokens();
+        let query = self.component_query.to_lowercase();
+        let mut titles: Vec<&'static str> = demos.iter().map(|demo| demo.title).collect();
+        titles.sort_unstable_by_key(|title| title.to_lowercase());
+        let mut nav = vec![
+            Button::new("nav-overview", "Overview")
+                .variant(ButtonVariant::Ghost)
+                .size(ElementSize::Sm)
+                .selected(selected.is_none())
+                .justify_start()
+                .w_full()
+                .on_click(Self::go(Page::Components(None), cx)),
+        ];
+        for &title in titles
+            .iter()
+            .filter(|title| title.to_lowercase().contains(&query))
+        {
+            nav.push(
+                Button::new(SharedString::from(format!("nav-{title}")), title)
+                    .variant(ButtonVariant::Ghost)
+                    .size(ElementSize::Sm)
+                    .selected(selected.as_deref() == Some(title))
+                    .justify_start()
+                    .w_full()
+                    .on_click(Self::go(Page::Components(Some(title.into())), cx)),
+            );
+        }
+        let sidebar = div()
+            .id("components-nav")
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(220.0))
+            .h_full()
+            .overflow_y_scroll()
+            .restrict_scroll_to_axis()
+            .gap(px(t.space.s0_5))
+            .p(px(t.space.s2))
+            .child(
+                div().pb(px(t.space.s2)).child(
+                    TextInput::new("component-search", "Search components")
+                        .label_hidden(true)
+                        .size(ElementSize::Sm)
+                        .placeholder("Search components…")
+                        .start_icon_named("search")
+                        .has_clear(true)
+                        .value(self.component_query.clone())
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.component_query = value.clone();
+                            cx.notify();
+                        })),
+                ),
+            )
+            .children(nav);
+        let index =
+            selected.and_then(|title| demos.iter().position(|demo| demo.title == title.as_ref()));
+        let main = match index {
+            Some(index) => Self::component_page(demos, index, &titles, cx),
+            None => self.overview(demos, cx),
+        };
+        div()
+            .flex()
+            .size_full()
+            .child(sidebar)
+            .child(main)
+            .into_any_element()
+    }
+
+    fn overview(&self, demos: Vec<Demo>, cx: &mut Context<'_, Self>) -> AnyElement {
+        let t = cx.tokens();
+        let query = self.component_query.to_lowercase();
+        let mut groups: Vec<(&'static str, Vec<Demo>)> =
+            CATEGORIES.iter().map(|&name| (name, Vec::new())).collect();
+        for demo in demos {
+            if !demo.title.to_lowercase().contains(&query) {
+                continue;
+            }
+            let name = category(demo.title);
+            if let Some((_, group)) = groups.iter_mut().find(|(n, _)| *n == name) {
+                group.push(demo);
+            }
+        }
+        for (_, group) in &mut groups {
+            group.sort_unstable_by_key(|demo| demo.title.to_lowercase());
+        }
+        let sections = groups
+            .into_iter()
+            .filter(|(_, group)| !group.is_empty())
+            .map(|(name, group)| {
+                let tiles = group
+                    .into_iter()
+                    .map(|demo| {
+                        let open = Self::go(Page::Components(Some(demo.title.into())), cx);
+                        div()
+                            .flex()
+                            .flex_col()
+                            .min_w_0()
+                            .gap(px(t.space.s2))
+                            .child(
+                                div()
+                                    .relative()
+                                    .h(px(220.0))
+                                    .rounded(px(t.radius.container))
+                                    .bg(t.color.background_body.hsla())
+                                    .overflow_hidden()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .p(px(t.space.s5))
+                                    .child(div().max_w_full().child(demo.element))
+                                    .child(preview_link(
+                                        SharedString::from(format!("tile-{}", demo.title)),
+                                        format!("Open {}", demo.title),
+                                        t,
+                                        open,
+                                    )),
+                            )
+                            .child(Text::new(demo.title).role(TextRole::Supporting))
+                    })
+                    .collect::<Vec<_>>();
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(t.space.s4))
+                    .pt(px(t.space.s8))
+                    .border_t(px(t.size.border_width))
+                    .border_color(t.color.border.hsla())
+                    .child(Heading::new(3, name))
+                    .child(
+                        div()
+                            .grid()
+                            .grid_cols(3)
+                            .gap(px(t.space.s4))
+                            .children(tiles),
+                    )
+            })
+            .collect::<Vec<_>>();
+        div()
+            .id("components-overview")
+            .flex_1()
+            .h_full()
+            .overflow_y_scroll()
+            .restrict_scroll_to_axis()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(t.space.s8))
+                    .px(px(t.space.s8))
+                    .pb(px(t.space.s10))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .gap(px(t.space.s3))
+                            .pt(px(t.space.s10))
+                            .child(Heading::new(1, "Browse the library"))
+                            .child(
+                                Text::new(
+                                    "Every component, with live examples for every variant, state and pattern.",
+                                )
+                                .color(TextColor::Secondary),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap(px(t.space.s2))
+                                    .pt(px(t.space.s2))
+                                    .child(
+                                        Button::new("overview-install", "Install the crate")
+                                            .variant(ButtonVariant::Primary)
+                                            .size(ElementSize::Sm)
+                                            .href(REPOSITORY),
+                                    )
+                                    .child(
+                                        Button::new("overview-astryx", "Astryx on GitHub")
+                                            .size(ElementSize::Sm)
+                                            .href("https://github.com/meta/astryx"),
+                                    ),
+                            ),
+                    )
+                    .children(sections),
+            )
+            .into_any_element()
+    }
+
+    fn component_page(
+        demos: Vec<Demo>,
+        index: usize,
+        order: &[&'static str],
+        cx: &mut Context<'_, Self>,
+    ) -> AnyElement {
+        let t = cx.tokens();
+        let Some(demo) = demos.into_iter().nth(index) else {
+            return div().into_any_element();
+        };
+        let position = order
+            .iter()
+            .position(|title| *title == demo.title)
+            .unwrap_or(0);
+        let neighbor =
+            |label: &'static str, title: Option<&&'static str>, cx: &mut Context<'_, Self>| {
+                title.map(|&title| {
+                    ClickableCard::new(SharedString::from(format!("{label}-{title}")), title)
+                        .on_click(Self::go(Page::Components(Some(title.into())), cx))
+                        .flex_1()
+                        .child(
+                            Text::new(label)
+                                .role(TextRole::Supporting)
+                                .color(TextColor::Secondary),
+                        )
+                        .child(Heading::new(5, title))
+                })
+            };
+        let previous = neighbor(
+            "Previous",
+            position.checked_sub(1).and_then(|i| order.get(i)),
+            cx,
+        );
+        let next = neighbor("Next", order.get(position + 1), cx);
+        let code = SharedString::from(usage(demo.title));
+        div()
+            .id(SharedString::from(format!("component-{}", demo.title)))
+            .flex_1()
+            .h_full()
+            .overflow_y_scroll()
+            .restrict_scroll_to_axis()
+            .child(
+                div()
+                    .flex()
+                    .justify_center()
+                    .px(px(t.space.s8))
+                    .py(px(t.space.s10))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(t.space.s6))
+                            .w_full()
+                            .max_w(px(900.0))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(t.space.s1))
+                                    .child(Heading::new(1, demo.title))
+                                    .child(
+                                        Text::new(format!(
+                                            "gpui-astryx · {}",
+                                            category(demo.title)
+                                        ))
+                                        .role(TextRole::Supporting)
+                                        .color(TextColor::Secondary),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .min_h(px(360.0))
+                                    .p(px(t.space.s8))
+                                    .rounded(px(t.radius.container))
+                                    .bg(t.color.background_body.hsla())
+                                    .child(div().max_w_full().child(demo.element)),
+                            )
+                            .child(Heading::new(2, "Usage"))
+                            .child(Text::new(demo.description))
+                            .child(Self::code_block("usage-copy", "rust", code, cx))
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap(px(t.space.s4))
+                                    .pt(px(t.space.s4))
+                                    .children(previous)
+                                    .when(position == 0, |this| this.child(div().flex_1()))
+                                    .children(next),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn code_block(
+        id: &'static str,
+        language: &'static str,
+        code: SharedString,
+        cx: &mut Context<'_, Self>,
+    ) -> impl IntoElement {
+        let t = cx.tokens();
+        let copied = code.clone();
+        div()
+            .flex()
+            .flex_col()
+            .rounded(px(t.radius.container))
+            .border(px(t.size.border_width))
+            .border_color(t.color.border.hsla())
+            .overflow_hidden()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .px(px(t.space.s3))
+                    .py(px(t.space.s1))
+                    .bg(t.color.background_muted.hsla())
+                    .child(
+                        Text::new(language)
+                            .role(TextRole::Supporting)
+                            .color(TextColor::Secondary),
+                    )
+                    .child(
+                        Button::new(id, "Copy")
+                            .variant(ButtonVariant::Ghost)
+                            .size(ElementSize::Sm)
+                            .on_click(move |_, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(
+                                    copied.to_string(),
+                                ));
+                            }),
+                    ),
+            )
+            .child(
+                div()
+                    .px(px(t.space.s3))
+                    .py(px(t.space.s3))
+                    .bg(t.color.background_body.hsla())
+                    .child(Text::new(code).role(TextRole::Code)),
+            )
+    }
+
+    // ----- Templates -----
+
+    fn templates_index(&mut self, cx: &mut Context<'_, Self>) -> AnyElement {
+        let t = cx.tokens();
+        let filter = self.template_filter;
+        let mut filters = Vec::new();
+        for name in std::iter::once("All").chain(Template::ALL.iter().map(|t| t.category())) {
+            filters.push(
+                Button::new(SharedString::from(format!("template-filter-{name}")), name)
+                    .variant(ButtonVariant::Ghost)
+                    .size(ElementSize::Sm)
+                    .selected(filter == name)
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.template_filter = name;
+                        cx.notify();
+                    })),
+            );
+        }
+        let mut cards = Vec::new();
+        for template in Template::ALL {
+            if filter != "All" && template.category() != filter {
+                continue;
+            }
+            let (x, y) = template.thumbnail_offset();
+            let open = Self::go(Page::Templates(Some(template)), cx);
+            cards.push(
+                div()
+                    .flex()
+                    .flex_col()
+                    .min_w_0()
+                    .gap(px(t.space.s1))
+                    .child(
+                        div()
+                            .relative()
+                            .h(px(300.0))
+                            .mb(px(t.space.s2))
+                            .rounded(px(t.radius.container))
+                            .border(px(t.size.border_width))
+                            .border_color(t.color.border.hsla())
+                            .bg(t.color.background_body.hsla())
+                            .overflow_hidden()
+                            .child(
+                                div()
+                                    .absolute()
+                                    .left(px(x))
+                                    .top(px(y))
+                                    .w(px(1100.0))
+                                    .h(px(720.0))
+                                    .child(self.template(template, cx)),
+                            )
+                            .child(preview_link(
+                                SharedString::from(format!("template-card-{}", template.slug())),
+                                format!("Open the {} template", template.name()),
+                                t,
+                                open,
+                            )),
+                    )
+                    .child(Text::new(template.name()).role(TextRole::Label))
+                    .child(
+                        Text::new(template.description())
+                            .role(TextRole::Supporting)
+                            .color(TextColor::Secondary),
+                    ),
+            );
+        }
+        div()
+            .id("page-templates")
+            .size_full()
+            .overflow_y_scroll()
+            .restrict_scroll_to_axis()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap(px(t.space.s3))
+                    .px(px(t.space.s6))
+                    .py(px(t.space.s10))
+                    .child(Heading::new(1, "Templates"))
+                    .child(
+                        Text::new("Ready-to-use page templates to kickstart your project.")
+                            .color(TextColor::Secondary),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(t.space.s1))
+                            .pt(px(t.space.s3))
+                            .children(filters),
+                    )
+                    .child(
+                        div()
+                            .grid()
+                            .grid_cols(3)
+                            .gap(px(t.space.s5))
+                            .w_full()
+                            .max_w(px(1200.0))
+                            .pt(px(t.space.s5))
+                            .children(cards),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn template_page(
+        &mut self,
+        template: Template,
+        _window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) -> AnyElement {
+        let t = cx.tokens();
+        let back = Self::go(Page::Templates(None), cx);
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(t.space.s2))
+                    .px(px(t.space.s4))
+                    .py(px(t.space.s2))
+                    .border_t(px(t.size.border_width))
+                    .border_b(px(t.size.border_width))
+                    .border_color(t.color.border.hsla())
+                    .child(
+                        Button::new("template-back", "← Templates")
+                            .variant(ButtonVariant::Ghost)
+                            .size(ElementSize::Sm)
+                            .on_click(back),
+                    )
+                    .child(Text::new("/").color(TextColor::Secondary))
+                    .child(Text::new(template.name()).role(TextRole::Label))
+                    .child(div().flex_1())
+                    .child(
+                        Text::new(template.description())
+                            .role(TextRole::Supporting)
+                            .color(TextColor::Secondary),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.template(template, cx)),
+            )
+            .into_any_element()
+    }
+}
