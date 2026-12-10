@@ -51,6 +51,7 @@ mod scroll_chain;
 mod scrollable_area;
 mod section;
 mod segmented;
+mod selectable_card;
 mod selector;
 mod side_nav;
 mod skeleton;
@@ -132,6 +133,7 @@ pub use resizable::{PillPlacement, Resizable, ResizableState, ResizeHandle, Resi
 pub use scrollable_area::{ScrollAxis, ScrollableArea, ScrollableAreaRole};
 pub use section::{Section, SectionDivider, SectionVariant};
 pub use segmented::{SegmentedControl, SegmentedControlItem, SegmentedControlLayout};
+pub use selectable_card::SelectableCard;
 pub use selector::{
     Selector, SelectorDivider, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
     SelectorOptionLayout, SelectorSection, SelectorVariant,

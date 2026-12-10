@@ -1,0 +1,97 @@
+{
+  "component": "SelectableCard",
+  "cases": [
+    {
+      "name": "default",
+      "props": {"label": "Starter plan", "isSelected": false, "width": 240},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Starter plan"},
+        {"component": "Text", "props": {"type": "supporting", "display": "block"}, "children": "For small teams"}
+      ]
+    },
+    {
+      "name": "selected",
+      "props": {"label": "Starter plan", "isSelected": true, "width": 240},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Starter plan"},
+        {"component": "Text", "props": {"type": "supporting", "display": "block"}, "children": "For small teams"}
+      ]
+    },
+    {
+      "name": "hover",
+      "props": {"label": "Starter plan", "isSelected": false, "width": 240},
+      "state": "hover",
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Starter plan"}
+    },
+    {
+      "name": "selected-pressed",
+      "props": {"label": "Starter plan", "isSelected": true, "width": 240},
+      "state": "pressed",
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Starter plan"}
+    },
+    {
+      "name": "focus",
+      "props": {"label": "Starter plan", "isSelected": false, "width": 240},
+      "state": "focus",
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Starter plan"}
+    },
+    {
+      "name": "muted-selected",
+      "props": {"label": "Billing", "isSelected": true, "width": 240, "variant": "muted"},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Billing"},
+        {"component": "Text", "props": {"color": "secondary", "display": "block"}, "children": "Invoices and plans"}
+      ]
+    },
+    {
+      "name": "transparent-hover",
+      "props": {"label": "Usage", "isSelected": false, "width": 240, "variant": "transparent"},
+      "state": "hover",
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Usage"}
+    },
+    {
+      "name": "green-selected",
+      "props": {"label": "Usage", "isSelected": true, "width": 240, "variant": "green"},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Usage"}
+    },
+    {
+      "name": "purple-selected-hover",
+      "props": {"label": "Usage", "isSelected": true, "width": 240, "variant": "purple"},
+      "state": "hover",
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Usage"}
+    },
+    {
+      "name": "elevation-selected",
+      "props": {"label": "Deployments", "isSelected": true, "width": 240, "elevation": "med"},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Deployments"}
+    },
+    {
+      "name": "padding",
+      "props": {"label": "Deployments", "isSelected": false, "width": 240, "padding": 2},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Deployments"}
+    },
+    {
+      "name": "sizing",
+      "width": 320,
+      "props": {"label": "Reports", "isSelected": true, "maxWidth": 200, "height": 96},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Reports"},
+        {"component": "Skeleton", "props": {"width": 260, "height": 12}}
+      ]
+    },
+    {
+      "name": "disabled",
+      "props": {"label": "Archived", "isSelected": true, "width": 240, "isDisabled": true},
+      "state": "hover",
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Archived"}
+    },
+    {
+      "name": "nested-button",
+      "props": {"label": "Team", "isSelected": false, "width": 240},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Team"},
+        {"component": "HStack", "children": {"component": "Button", "props": {"label": "Invite", "size": "sm"}}}
+      ]
+    }
+  ]
+}

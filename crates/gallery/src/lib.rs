@@ -2,7 +2,7 @@
 //! screenshots (`cargo xtask shot`).
 
 use gpui_astryx::{
-    ClickableCard,
+    ClickableCard, SelectableCard,
     prelude::FluentBuilder as _,
     tokens::{Mode, themes},
     *,
@@ -33,6 +33,8 @@ pub struct Gallery {
     build_started: std::time::SystemTime,
     /// How often the gallery's clickable cards were activated.
     card_opens: usize,
+    /// The gallery's selected selectable cards, by id.
+    selected_cards: std::collections::HashSet<&'static str>,
     budget: Option<f64>,
     results_page: usize,
     results_page_size: usize,
@@ -109,6 +111,7 @@ impl Gallery {
             seats: Some(4.0),
             build_started: std::time::SystemTime::now() - std::time::Duration::from_secs(3725),
             card_opens: 0,
+            selected_cards: ["selectable-pro"].into_iter().collect(),
             budget: Some(1250.0),
             results_page: 3,
             results_page_size: 10,
@@ -1559,6 +1562,67 @@ impl Render for Gallery {
                 )
                 .into_any_element(),
         ]);
+        let selectable_cards = row().items_start().children(
+            [
+                (
+                    "selectable-starter",
+                    "Starter",
+                    "For small teams",
+                    CardVariant::Default,
+                ),
+                (
+                    "selectable-pro",
+                    "Pro",
+                    "For growing teams",
+                    CardVariant::Default,
+                ),
+                (
+                    "selectable-muted",
+                    "Muted",
+                    "A muted card",
+                    CardVariant::Muted,
+                ),
+                (
+                    "selectable-green",
+                    "Green",
+                    "A hue's own ring",
+                    CardVariant::Green,
+                ),
+            ]
+            .map(|(id, title, note, variant)| {
+                SelectableCard::new(id, title)
+                    .variant(variant)
+                    .selected(self.selected_cards.contains(id))
+                    .on_change(cx.listener(move |this, selected: &bool, _, cx| {
+                        if *selected {
+                            this.selected_cards.insert(id);
+                        } else {
+                            this.selected_cards.remove(id);
+                        }
+                        cx.notify();
+                    }))
+                    .w(px(170.0))
+                    .child(Text::new(title).role(TextRole::Label))
+                    .child(
+                        Text::new(note)
+                            .role(TextRole::Supporting)
+                            .color(TextColor::Secondary),
+                    )
+                    .into_any_element()
+            })
+            .into_iter()
+            .chain([SelectableCard::new("selectable-disabled", "Archived")
+                .selected(true)
+                .disabled(true)
+                .w(px(170.0))
+                .child(Text::new("Archived").role(TextRole::Label))
+                .child(
+                    Text::new("Disabled")
+                        .role(TextRole::Supporting)
+                        .color(TextColor::Secondary),
+                )
+                .into_any_element()]),
+        );
         let sections = row()
             .items_start()
             .child(
@@ -3443,6 +3507,11 @@ impl Render for Gallery {
                                         "ClickableCard",
                                         "One target: click, Enter or Space; a nested button keeps its own click.",
                                         clickable_cards,
+                                    ))
+                                    .child(section(
+                                        "SelectableCard",
+                                        "Toggles on a click, Space or Enter; a selected card shows its ring.",
+                                        selectable_cards,
                                     ))
                                     .child(section(
                                         "Section and Toolbar",

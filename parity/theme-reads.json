@@ -456,6 +456,11 @@
         "height"
       ]
     },
+    "selectable-card": {
+      "reads": [
+        "--*"
+      ]
+    },
     "selector": {
       "reads": [
         "--*",

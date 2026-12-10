@@ -11,8 +11,8 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, Card, CardVariant, Elevation, citation::is_safe_url, focus::ControlFocus,
-    focus::hover_group,
+    AstryxValue as _, Card, CardVariant, Elevation, card::Pressable, citation::is_safe_url,
+    focus::ControlFocus, focus::hover_group,
 };
 use crate::theme::ActiveTheme as _;
 
@@ -184,7 +184,17 @@ impl RenderOnce for ClickableCard {
             .elevation(self.elevation)
             .when_some(self.padding, Card::padding)
             .flex_grow(1.0)
-            .when(enabled, |card| card.pressable(group.clone()))
+            .when(enabled, |card| {
+                card.pressable(Pressable {
+                    group: group.clone(),
+                    target: (
+                        Component::ClickableCard,
+                        vec![("variant", self.variant.astryx_name())],
+                    ),
+                    emphasize_border: true,
+                    inherit_radius: false,
+                })
+            })
             .children(self.children);
         let href = self.href.clone();
         div()

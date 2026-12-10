@@ -35,7 +35,7 @@ use gpui_astryx::{
     ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
     ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
     ScrollableAreaRole, Section, SectionDivider, SectionVariant, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
+    SegmentedControlItem, SegmentedControlLayout, SelectableCard, Selector, SelectorEntry,
     SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
     SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
     Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
@@ -94,6 +94,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TextProps>("Text", true, text),
     mapping::<TimerProps>("Timer", false, timer),
     mapping::<ClickableCardProps>("ClickableCard", true, clickable_card),
+    mapping::<SelectableCardProps>("SelectableCard", true, selectable_card),
     mapping::<HeadingProps>("Heading", true, heading),
     mapping::<LinkProps>("Link", true, link),
     mapping::<SwitchProps>("Switch", false, switch),
@@ -984,6 +985,43 @@ fn clickable_card(
         .when_some(p.height, |card, height| card.h(px(height)))
         .when_some(p.max_width, |card, width| card.max_w(px(width)))
         .when_some(space_step("padding", p.padding)?, ClickableCard::padding)
+        .into_any_element())
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SelectableCardProps {
+    label: String,
+    #[serde(default)]
+    is_selected: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    variant: Astryx<CardVariant>,
+    #[serde(default)]
+    elevation: Astryx<Elevation>,
+    width: Option<f32>,
+    height: Option<f32>,
+    max_width: Option<f32>,
+    padding: Option<f32>,
+}
+
+fn selectable_card(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SelectableCardProps = parse(props)?;
+    Ok(SelectableCard::new(id.clone(), p.label)
+        .selected(p.is_selected)
+        .on_change(|_, _, _| {})
+        .disabled(p.is_disabled)
+        .variant(p.variant.0)
+        .elevation(p.elevation.0)
+        .children(children.elements(&id)?)
+        .when_some(p.width, |card, width| card.w(px(width)))
+        .when_some(p.height, |card, height| card.h(px(height)))
+        .when_some(p.max_width, |card, width| card.max_w(px(width)))
+        .when_some(space_step("padding", p.padding)?, SelectableCard::padding)
         .into_any_element())
 }
 #[derive(Deserialize)]

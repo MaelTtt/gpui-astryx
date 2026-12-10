@@ -1,8 +1,8 @@
-use astryx_tokens::{Component, Property};
+use astryx_tokens::{Color, Component, Property};
 use gpui::{
-    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement, Refineable as _,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
-    div, prelude::FluentBuilder as _, px,
+    AnyElement, App, BoxShadow, InteractiveElement as _, IntoElement, ParentElement,
+    Refineable as _, RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement,
+    Styled, Window, div, point, prelude::FluentBuilder as _, px,
 };
 
 use super::{Elevation, drop_shadows, padding_box, snap_border_width};
@@ -42,9 +42,25 @@ pub struct Card {
     padding: Option<f32>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
-    /// The hover group of a [`ClickableCard`](super::ClickableCard) around
-    /// the card, which tints it on hover and press.
-    press: Option<SharedString>,
+    /// How a clickable or selectable card around this one restyles it.
+    press: Option<Pressable>,
+    /// A selected card's ring color.
+    ring: Option<Color>,
+}
+
+/// How an interactive card wrapping a [`Card`] (`ClickableCard`,
+/// `SelectableCard`) restyles it.
+pub(crate) struct Pressable {
+    /// The hover group around the card, which tints it on hover and press.
+    pub(crate) group: SharedString,
+    /// The wrapper's theme target and its props: its rules sit on the same
+    /// element as the card's in Astryx, and win over them.
+    pub(crate) target: (Component, Vec<(&'static str, &'static str)>),
+    /// Emphasize the default variant's border on hover.
+    pub(crate) emphasize_border: bool,
+    /// Round the tint with the card's own corners (`border-radius:
+    /// inherit`) rather than its padding box's.
+    pub(crate) inherit_radius: bool,
 }
 
 impl Card {
@@ -56,15 +72,23 @@ impl Card {
             children: Vec::new(),
             style: StyleRefinement::default(),
             press: None,
+            ring: None,
         }
     }
 
-    /// Tint the card while the pointer is over `group` or presses it, over
-    /// its content (Astryx's interaction overlay), and emphasize the default
-    /// variant's border on hover.
+    /// Tint the card while the pointer is over the wrapper's group or
+    /// presses it, over its content (Astryx's interaction overlay).
     #[must_use]
-    pub(crate) fn pressable(mut self, group: SharedString) -> Self {
-        self.press = Some(group);
+    pub(crate) fn pressable(mut self, press: Pressable) -> Self {
+        self.press = Some(press);
+        self
+    }
+
+    /// Show the card selected: a 2px inset ring and a border in `color`
+    /// (Astryx's `SelectableCard`, through the card's `--_card-ring`).
+    #[must_use]
+    pub(crate) fn selected(mut self, color: Option<Color>) -> Self {
+        self.ring = color;
         self
     }
 
@@ -87,6 +111,10 @@ impl Card {
         self
     }
 }
+
+/// The width of a selected card's inset ring (Astryx's `SelectableCard`
+/// `inset 0 0 0 2px`).
+const SELECTED_RING: f32 = 2.0;
 
 impl Default for Card {
     fn default() -> Self {
@@ -144,9 +172,11 @@ impl RenderOnce for Card {
                         .length(Property::BorderWidth)
                         .unwrap_or(t.size.border_width),
                 ),
-                themed
-                    .color(Property::BorderColor, c.text_primary)
-                    .unwrap_or(c.border),
+                self.ring.unwrap_or_else(|| {
+                    themed
+                        .color(Property::BorderColor, c.text_primary)
+                        .unwrap_or(c.border)
+                }),
             )
         });
         let border_width = border.map_or(0.0, |(width, _)| width);
@@ -203,8 +233,16 @@ impl RenderOnce for Card {
                 )
             })
             .collect();
-        let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))
+        let ring = self.ring.map(|color| BoxShadow {
+            color: color.hsla(),
+            offset: point(px(0.0), px(0.0)),
+            blur_radius: px(0.0),
+            spread_radius: px(SELECTED_RING),
+            inset: true,
+        });
+        let (inset, outset): (Vec<_>, Vec<_>) = ring
             .into_iter()
+            .chain(shadows(self.elevation.layers(t)))
             .partition(|shadow| shadow.inset);
         let mut style = self.style;
         // Astryx's card clips what overflows it inside its border (CSS
@@ -264,17 +302,25 @@ impl RenderOnce for Card {
                 this.child(padding_box(border_width, [tl, tr, br, bl]).shadow(inset))
             })
             .child(content)
-            .when_some(self.press.clone(), |this, group| {
+            .when_some(self.press.as_ref(), |this, press| {
+                let group = press.group.clone();
                 let (hover, pressed) = (c.overlay_hover.hsla(), c.overlay_pressed.hsla());
                 let emphasized = c.border_emphasized.hsla();
-                this.when(border.is_some(), |this| {
+                this.when(border.is_some() && press.emphasize_border, |this| {
                     this.group_hover(group.clone(), move |s| s.border_color(emphasized))
                 })
                 .child(
-                    padding_box(border_width, [tl, tr, br, bl])
-                        .id("astryx-press")
-                        .group_hover(group.clone(), move |s| s.bg(hover))
-                        .group_active(group, move |s| s.bg(pressed)),
+                    padding_box(
+                        if press.inherit_radius {
+                            0.0
+                        } else {
+                            border_width
+                        },
+                        [tl, tr, br, bl],
+                    )
+                    .id("astryx-press")
+                    .group_hover(group.clone(), move |s| s.bg(hover))
+                    .group_active(group, move |s| s.bg(pressed)),
                 )
             })
             .map(|mut this| {
@@ -282,16 +328,11 @@ impl RenderOnce for Card {
                 this
             });
         let tokens = scoped_tokens(t, Component::Card, &props, cx);
-        // A clickable card's own variant rules sit on the same element as the
-        // card's in Astryx, and win over them.
         let tokens = match self.press {
-            Some(_) => scoped_tokens(
-                tokens.unwrap_or(t),
-                Component::ClickableCard,
-                &[("variant", self.variant.astryx_name())],
-                cx,
-            )
-            .or(tokens),
+            Some(Pressable {
+                target: (target, props),
+                ..
+            }) => scoped_tokens(tokens.unwrap_or(t), target, &props, cx).or(tokens),
             None => tokens,
         };
         scope(tokens, card)

@@ -27,10 +27,10 @@ use gpui_astryx::{
     PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList,
     RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta,
     ScrollEvent, ScrollableArea, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    Selector, SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue,
-    SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, StackItem,
-    StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
+    SelectableCard, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
+    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
+    SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
+    StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
     SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
     Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
     TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
@@ -1305,6 +1305,48 @@ fn a_wheel_scrolls_only_the_innermost_area_until_its_end(cx: &mut TestAppContext
     );
     wheel(cx, -50.0);
     assert_eq!(scrolled(cx), (50.0, 210.0), "past its end the page scrolls");
+}
+#[gpui::test]
+fn a_selectable_card_toggles_on_its_surface_and_keys(cx: &mut TestAppContext) {
+    let selected = Rc::new(Cell::new(false));
+    let nested = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let (selected, nested) = (selected.clone(), nested.clone());
+        move || {
+            let (selected, nested) = (selected.clone(), nested.clone());
+            div()
+                .size_full()
+                .child(
+                    SelectableCard::new("plan", "Pro plan")
+                        .w(px(240.0))
+                        .selected(selected.get())
+                        .on_change(move |next, _, _| selected.set(*next))
+                        .child(div().h(px(40.0)).child("Pro plan"))
+                        .child(
+                            div().flex().child(
+                                Button::new("details", "Details")
+                                    .on_click(move |_, _, _| nested.set(nested.get() + 1)),
+                            ),
+                        ),
+                )
+                .into_any_element()
+        }
+    });
+    cx.run_until_parked();
+    click(cx, 120.0, 24.0);
+    assert!(selected.get(), "a click on the surface selects it");
+    click(cx, 120.0, 24.0);
+    assert!(!selected.get(), "a second click deselects it");
+    click(cx, 30.0, 68.0);
+    assert_eq!(
+        (selected.get(), nested.get()),
+        (false, 1),
+        "the nested button keeps its click"
+    );
+    // Tab from the button wraps to the card's checkbox.
+    press(cx, "tab");
+    press(cx, "space");
+    assert!(selected.get(), "Space toggles the focused card");
 }
 /// The scrims an overlay paints: quads in the theme's overlay color.
 fn scrims(cx: &mut VisualTestContext) -> usize {
