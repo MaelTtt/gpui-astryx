@@ -149,6 +149,11 @@
         "--*"
       ]
     },
+    "clickable-card": {
+      "reads": [
+        "--*"
+      ]
+    },
     "code": {
       "reads": [
         "--*"

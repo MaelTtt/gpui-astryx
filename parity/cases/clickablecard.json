@@ -1,0 +1,93 @@
+{
+  "component": "ClickableCard",
+  "cases": [
+    {
+      "name": "default",
+      "props": {"label": "Project settings", "width": 240},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Project settings"},
+        {"component": "Text", "props": {"type": "supporting", "display": "block"}, "children": "Members and access"}
+      ]
+    },
+    {
+      "name": "hover",
+      "props": {"label": "Project settings", "width": 240},
+      "state": "hover",
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Project settings"},
+        {"component": "Text", "props": {"type": "supporting", "display": "block"}, "children": "Members and access"}
+      ]
+    },
+    {
+      "name": "pressed",
+      "props": {"label": "Project settings", "width": 240},
+      "state": "pressed",
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Project settings"}
+    },
+    {
+      "name": "focus",
+      "props": {"label": "Project settings", "width": 240},
+      "state": "focus",
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Project settings"}
+    },
+    {
+      "name": "muted-hover",
+      "props": {"label": "Billing", "width": 240, "variant": "muted"},
+      "state": "hover",
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Billing"},
+        {"component": "Text", "props": {"color": "secondary", "display": "block"}, "children": "Invoices and plans"}
+      ]
+    },
+    {
+      "name": "blue",
+      "props": {"label": "Usage", "width": 240, "variant": "blue"},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Usage"}
+    },
+    {
+      "name": "transparent-pressed",
+      "props": {"label": "Usage", "width": 240, "variant": "transparent"},
+      "state": "pressed",
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Usage"}
+    },
+    {
+      "name": "elevation",
+      "props": {"label": "Deployments", "width": 240, "elevation": "low"},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Deployments"}
+    },
+    {
+      "name": "padding",
+      "props": {"label": "Deployments", "width": 240, "padding": 2},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Deployments"}
+    },
+    {
+      "name": "sizing",
+      "width": 320,
+      "props": {"label": "Reports", "maxWidth": 200, "height": 96},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Reports"},
+        {"component": "Skeleton", "props": {"width": 260, "height": 12}}
+      ]
+    },
+    {
+      "name": "link",
+      "props": {"label": "Documentation", "href": "https://example.com/docs", "width": 240},
+      "state": "focus",
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Documentation"}
+    },
+    {
+      "name": "disabled",
+      "props": {"label": "Archived", "width": 240, "isDisabled": true},
+      "state": "hover",
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Archived"}
+    },
+    {
+      "name": "nested-button",
+      "props": {"label": "Team", "width": 240},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Team"},
+        {"component": "HStack", "children": {"component": "Button", "props": {"label": "Invite", "size": "sm"}}}
+      ]
+    }
+  ]
+}

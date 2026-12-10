@@ -767,6 +767,11 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
         let mut plain_strips = Vec::new();
         // A rounded or translucent border's strips are each the whole quad.
         let mut whole: Vec<(usize, Quad)> = Vec::new();
+        // The masks of each whole quad's pieces: two boxes on one rectangle
+        // with the same paint (a card's background and the hover tint over
+        // it) split into the same pieces, so a piece repeating a mask already
+        // met starts another box.
+        let mut masks: Vec<Vec<Bounds<ScaledPixels>>> = Vec::new();
         for &n in &pieces {
             let q = &quads[n];
             // A border strip's mask lies inside the box; a background cut by
@@ -780,15 +785,19 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
                 interiors.push(n);
             } else if plain(q) {
                 plain_strips.push(n);
-            } else if let Some((_, w)) = whole.iter_mut().find(|(_, w)| {
+            } else if let Some(at) = whole.iter().zip(&masks).position(|((_, w), seen)| {
                 w.corner_radii == q.corner_radii
                     && w.border_widths == q.border_widths
                     && w.border_color == q.border_color
                     && w.background == q.background
+                    && !seen.contains(&q.content_mask.bounds)
             }) {
+                let w = &mut whole[at].1;
                 w.content_mask.bounds = w.content_mask.bounds.union(&q.content_mask.bounds);
+                masks[at].push(q.content_mask.bounds);
             } else {
                 whole.push((n, *q));
+                masks.push(vec![q.content_mask.bounds]);
             }
         }
         // Two boxes on the same rectangle each draw their own border (a

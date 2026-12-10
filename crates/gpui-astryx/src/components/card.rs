@@ -1,7 +1,8 @@
 use astryx_tokens::{Component, Property};
 use gpui::{
-    AnyElement, App, IntoElement, ParentElement, Refineable as _, RenderOnce, StyleRefinement,
-    Styled, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement, Refineable as _,
+    RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
+    div, prelude::FluentBuilder as _, px,
 };
 
 use super::{Elevation, drop_shadows, padding_box, snap_border_width};
@@ -41,6 +42,9 @@ pub struct Card {
     padding: Option<f32>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
+    /// The hover group of a [`ClickableCard`](super::ClickableCard) around
+    /// the card, which tints it on hover and press.
+    press: Option<SharedString>,
 }
 
 impl Card {
@@ -51,7 +55,17 @@ impl Card {
             padding: None,
             children: Vec::new(),
             style: StyleRefinement::default(),
+            press: None,
         }
+    }
+
+    /// Tint the card while the pointer is over `group` or presses it, over
+    /// its content (Astryx's interaction overlay), and emphasize the default
+    /// variant's border on hover.
+    #[must_use]
+    pub(crate) fn pressable(mut self, group: SharedString) -> Self {
+        self.press = Some(group);
+        self
     }
 
     #[must_use]
@@ -250,11 +264,37 @@ impl RenderOnce for Card {
                 this.child(padding_box(border_width, [tl, tr, br, bl]).shadow(inset))
             })
             .child(content)
+            .when_some(self.press.clone(), |this, group| {
+                let (hover, pressed) = (c.overlay_hover.hsla(), c.overlay_pressed.hsla());
+                let emphasized = c.border_emphasized.hsla();
+                this.when(border.is_some(), |this| {
+                    this.group_hover(group.clone(), move |s| s.border_color(emphasized))
+                })
+                .child(
+                    padding_box(border_width, [tl, tr, br, bl])
+                        .id("astryx-press")
+                        .group_hover(group.clone(), move |s| s.bg(hover))
+                        .group_active(group, move |s| s.bg(pressed)),
+                )
+            })
             .map(|mut this| {
                 this.style().refine(&style);
                 this
             });
-        scope(scoped_tokens(t, Component::Card, &props, cx), card)
+        let tokens = scoped_tokens(t, Component::Card, &props, cx);
+        // A clickable card's own variant rules sit on the same element as the
+        // card's in Astryx, and win over them.
+        let tokens = match self.press {
+            Some(_) => scoped_tokens(
+                tokens.unwrap_or(t),
+                Component::ClickableCard,
+                &[("variant", self.variant.astryx_name())],
+                cx,
+            )
+            .or(tokens),
+            None => tokens,
+        };
+        scope(tokens, card)
     }
 }
 #[cfg(test)]

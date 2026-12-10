@@ -13,29 +13,30 @@ use gpui_astryx::{
     ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Avatar, AvatarGroup,
     AvatarGroupOverflow, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge, BadgeVariant,
     Banner, BannerStatus, BreadcrumbItem, Breadcrumbs, Button, ButtonGroup, ButtonVariant, Card,
-    CardVariant, Checkbox, Citation, CitationVariant, ClipboardItem, Collapsible, CollapsibleGroup,
-    CollapsibleGroupType, ColorExt as _, ColumnWidth, Context, ControlSize, Dialog, DialogHeader,
-    DialogPosition, DialogPurpose, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
-    DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
-    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize,
-    Elevation, EnterKeyHint, FieldStatus, FieldStatusPlacement, FormLayout, FormLayoutDirection,
-    Heading, IconButton, InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType,
-    InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
-    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem,
-    ListStyle, MetadataList, MetadataListItem, Modifiers, MoreMenu, MouseButton, NavIcon,
-    NumberInput, Overlay, OverlayShowOn, Pagination, PaginationVariant, ParentElement as _,
-    Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable,
-    Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, ScrollableArea,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, Selector, SelectorEntry,
-    SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
-    SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
-    Spinner, SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _, StatusDot,
-    StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList,
-    TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
-    TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
-    TextInput, TextRole, Theme, Timer, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType,
-    Toolbar, Tooltip, VStack, VisualTestContext, Window,
+    CardVariant, Checkbox, Citation, CitationVariant, ClickableCard, ClipboardItem, Collapsible,
+    CollapsibleGroup, CollapsibleGroupType, ColorExt as _, ColumnWidth, Context, ControlSize,
+    Dialog, DialogHeader, DialogPosition, DialogPurpose, Divider, DividerVariant, DropdownMenu,
+    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant,
+    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, FieldStatus,
+    FieldStatusPlacement, FormLayout, FormLayoutDirection, Heading, IconButton, InfoTip,
+    InputGroup, InputGroupText, InputStatus, InputStatusType, InteractiveElement as _, IntoElement,
+    ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutPanel, Link, List, ListItem, ListStyle, MetadataList, MetadataListItem,
+    Modifiers, MoreMenu, MouseButton, NavIcon, NumberInput, Overlay, OverlayShowOn, Pagination,
+    PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList,
+    RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta,
+    ScrollEvent, ScrollableArea, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    Selector, SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue,
+    SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, StackItem,
+    StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
+    SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
+    Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
+    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
+    TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Timer,
+    ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Toolbar, Tooltip, VStack,
+    VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -1180,6 +1181,60 @@ fn a_timer_redraws_when_its_text_changes(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(builds.get() > drawn, "the next minute redraws");
 }
+#[gpui::test]
+fn a_clickable_card_runs_on_its_surface_but_not_on_a_nested_button(cx: &mut TestAppContext) {
+    let (card, nested) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+    let disabled = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let (card, nested, disabled) = (card.clone(), nested.clone(), disabled.clone());
+        move || {
+            let (card, nested) = (card.clone(), nested.clone());
+            div()
+                .size_full()
+                .child(
+                    ClickableCard::new("team", "Team")
+                        .w(px(240.0))
+                        .disabled(disabled.get())
+                        .on_click(move |_, _, _| card.set(card.get() + 1))
+                        .child(div().h(px(40.0)).child("Team"))
+                        .child(
+                            div().flex().child(
+                                Button::new("invite", "Invite")
+                                    .on_click(move |_, _, _| nested.set(nested.get() + 1)),
+                            ),
+                        ),
+                )
+                .into_any_element()
+        }
+    });
+    cx.run_until_parked();
+    // The card's surface, above the button.
+    click(cx, 120.0, 24.0);
+    assert_eq!(
+        (card.get(), nested.get()),
+        (1, 0),
+        "a click on the surface runs the card"
+    );
+    // The button, below the 40px row inside the card's padding.
+    click(cx, 30.0, 68.0);
+    assert_eq!(
+        (card.get(), nested.get()),
+        (1, 1),
+        "the nested button keeps its click"
+    );
+    // Tab from the button wraps to the card, the first tab stop.
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(card.get(), 2, "Enter on the focused card runs it");
+    disabled.set(true);
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    click(cx, 120.0, 24.0);
+    assert_eq!(card.get(), 2, "a disabled card ignores clicks");
+}
+
 /// The scrims an overlay paints: quads in the theme's overlay color.
 fn scrims(cx: &mut VisualTestContext) -> usize {
     cx.update(|window, cx| {

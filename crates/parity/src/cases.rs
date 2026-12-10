@@ -16,12 +16,12 @@ use gpui_astryx::{
     AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis,
     Badge, BadgeVariant, Banner, BannerContainer, BannerStatus, Blockquote, BreadcrumbItem,
     Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup, ButtonVariant, Card, CardVariant, Center,
-    CenterAxis, Checkbox, Citation, CitationVariant, Code, CodeColor, CodeSize, Collapsible,
-    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
-    ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant,
-    Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
-    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
-    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    CenterAxis, Checkbox, Citation, CitationVariant, ClickableCard, Code, CodeColor, CodeSize,
+    Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
+    CollapsibleGroupType, ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition,
+    DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
+    DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
+    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
     EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
     FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, HStack, Heading,
@@ -93,6 +93,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TableSelectionToolbarProps>("TableSelectionToolbar", false, table_selection_toolbar),
     mapping::<TextProps>("Text", true, text),
     mapping::<TimerProps>("Timer", false, timer),
+    mapping::<ClickableCardProps>("ClickableCard", true, clickable_card),
     mapping::<HeadingProps>("Heading", true, heading),
     mapping::<LinkProps>("Link", true, link),
     mapping::<SwitchProps>("Switch", false, switch),
@@ -950,6 +951,41 @@ fn card(
         .into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ClickableCardProps {
+    label: String,
+    href: Option<String>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    variant: Astryx<CardVariant>,
+    #[serde(default)]
+    elevation: Astryx<Elevation>,
+    width: Option<f32>,
+    height: Option<f32>,
+    max_width: Option<f32>,
+    padding: Option<f32>,
+}
+
+fn clickable_card(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ClickableCardProps = parse(props)?;
+    Ok(ClickableCard::new(id.clone(), p.label)
+        .when_some(p.href, ClickableCard::href)
+        .disabled(p.is_disabled)
+        .variant(p.variant.0)
+        .elevation(p.elevation.0)
+        .children(children.elements(&id)?)
+        .when_some(p.width, |card, width| card.w(px(width)))
+        .when_some(p.height, |card, height| card.h(px(height)))
+        .when_some(p.max_width, |card, width| card.max_w(px(width)))
+        .when_some(space_step("padding", p.padding)?, ClickableCard::padding)
+        .into_any_element())
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct SectionProps {

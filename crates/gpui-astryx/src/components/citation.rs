@@ -101,7 +101,7 @@ impl Citation {
 
 /// Astryx's `isSafeUrl`: every URL but a blocked scheme, compared without
 /// control characters, in lowercase and without spaces after the colon.
-fn is_safe_url(url: &str) -> bool {
+pub(crate) fn is_safe_url(url: &str) -> bool {
     let normalized: String = url.chars().filter(|c| !c.is_ascii_control()).collect();
     let lower = normalized.trim().to_lowercase();
     let lower = match lower.split_once(':') {

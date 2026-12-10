@@ -14,6 +14,7 @@ mod card;
 mod center;
 mod checkbox;
 mod citation;
+mod clickable_card;
 mod code;
 mod collapsible;
 mod dialog;
@@ -86,6 +87,7 @@ pub use card::{Card, CardVariant};
 pub use center::{Center, CenterAxis};
 pub use checkbox::Checkbox;
 pub use citation::{Citation, CitationVariant};
+pub use clickable_card::ClickableCard;
 pub use code::{Code, CodeColor, CodeSize};
 pub use collapsible::{
     Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,

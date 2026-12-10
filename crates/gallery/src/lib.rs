@@ -2,6 +2,7 @@
 //! screenshots (`cargo xtask shot`).
 
 use gpui_astryx::{
+    ClickableCard,
     prelude::FluentBuilder as _,
     tokens::{Mode, themes},
     *,
@@ -30,6 +31,8 @@ pub struct Gallery {
     seats: Option<f64>,
     /// When the build the gallery's Timer measures began.
     build_started: std::time::SystemTime,
+    /// How often the gallery's clickable cards were activated.
+    card_opens: usize,
     budget: Option<f64>,
     results_page: usize,
     results_page_size: usize,
@@ -105,6 +108,7 @@ impl Gallery {
             note: "The engine weaves algebraic patterns as the loom weaves flowers.".into(),
             seats: Some(4.0),
             build_started: std::time::SystemTime::now() - std::time::Duration::from_secs(3725),
+            card_opens: 0,
             budget: Some(1250.0),
             results_page: 3,
             results_page_size: 10,
@@ -1502,6 +1506,57 @@ impl Render for Gallery {
             }),
         );
 
+        let clickable_cards = row().items_start().children([
+            ClickableCard::new("clickable-open", "Open project")
+                .w(px(200.0))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.card_opens += 1;
+                    cx.notify();
+                }))
+                .child(Text::new("Open project").role(TextRole::Label))
+                .child(
+                    Text::new(format!("Opened {} times", self.card_opens))
+                        .role(TextRole::Supporting)
+                        .color(TextColor::Secondary),
+                )
+                .into_any_element(),
+            ClickableCard::new("clickable-docs", "Documentation")
+                .href("https://github.com/facebook/astryx")
+                .variant(CardVariant::Muted)
+                .w(px(200.0))
+                .child(Text::new("Documentation").role(TextRole::Label))
+                .child(
+                    Text::new("Opens in your browser")
+                        .role(TextRole::Supporting)
+                        .color(TextColor::Secondary),
+                )
+                .into_any_element(),
+            ClickableCard::new("clickable-team", "Team")
+                .elevation(Elevation::Low)
+                .w(px(200.0))
+                .gap_2()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.card_opens += 1;
+                    cx.notify();
+                }))
+                .child(Text::new("Team").role(TextRole::Label))
+                .child(
+                    div()
+                        .flex()
+                        .child(Button::new("clickable-invite", "Invite").size(ElementSize::Sm)),
+                )
+                .into_any_element(),
+            ClickableCard::new("clickable-archived", "Archived")
+                .disabled(true)
+                .w(px(200.0))
+                .child(Text::new("Archived").role(TextRole::Label))
+                .child(
+                    Text::new("Disabled")
+                        .role(TextRole::Supporting)
+                        .color(TextColor::Secondary),
+                )
+                .into_any_element(),
+        ]);
         let sections = row()
             .items_start()
             .child(
@@ -3381,6 +3436,11 @@ impl Render for Gallery {
                                         resizables,
                                     ))
                                     .child(section("Card", "Variants and elevation.", cards))
+                                    .child(section(
+                                        "ClickableCard",
+                                        "One target: click, Enter or Space; a nested button keeps its own click.",
+                                        clickable_cards,
+                                    ))
                                     .child(section(
                                         "Section and Toolbar",
                                         "Sections bleed to their card's edges; toolbar lanes, arrow keys between controls.",

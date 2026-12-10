@@ -1089,7 +1089,8 @@ export function extractCase(root) {
       }
     }
     if (after) after();
-    else if (boxed) visitPseudo(el, cs, r, '::after', opacity, clip, what);
+    // The element's own overflow clips its `::after`, as it clips its children.
+    else if (boxed) visitPseudo(el, cs, r, '::after', opacity, childClip, what);
     if (before) before();
   }
 

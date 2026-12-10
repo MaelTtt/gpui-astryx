@@ -59,7 +59,7 @@ pub use components::{
     AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge,
     BadgeVariant, Banner, BannerContainer, BannerStatus, Blockquote, BreadcrumbItem, Breadcrumbs,
     BreadcrumbsVariant, Button, ButtonGroup, ButtonVariant, Card, CardVariant, Center, CenterAxis,
-    Checkbox, Citation, CitationVariant, Code, CodeColor, CodeSize, Collapsible,
+    Checkbox, Citation, CitationVariant, ClickableCard, Code, CodeColor, CodeSize, Collapsible,
     CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
     ColumnWidth, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant,
     Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
