@@ -18,6 +18,10 @@ pub struct Gallery {
     component_query: SharedString,
     /// The templates index's category filter.
     template_filter: &'static str,
+    /// The scroll positions of the overview and the templates index, which
+    /// their preview covers move on the wheel.
+    overview_scroll: ScrollHandle,
+    templates_scroll: ScrollHandle,
     /// The Dashboard template's state.
     dash_range: SharedString,
     dash_nav: SharedString,
@@ -124,6 +128,8 @@ impl Gallery {
             page: Page::default(),
             component_query: SharedString::default(),
             template_filter: "All",
+            overview_scroll: ScrollHandle::new(),
+            templates_scroll: ScrollHandle::new(),
             dash_range: "30d".into(),
             dash_nav: "dashboard".into(),
             login_email: "ada@acme.dev".into(),

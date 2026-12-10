@@ -1,6 +1,6 @@
 //! The gallery's pages, laid out like Astryx's website
-//! (<https://astryx.atmeta.com>): a home page, the component library with
-//! one page per component, templates and themes.
+//! (<https://astryx.atmeta.com>): the component library with one page per
+//! component, and templates.
 
 use gpui_astryx::{
     prelude::FluentBuilder as _,
@@ -162,11 +162,13 @@ fn wordmark(t: &Tokens) -> Div {
 
 /// A cover over a live preview: a press anywhere on it runs `on_click`
 /// instead of reaching the controls the preview shows. It is a link named
-/// `label`, in the tab order, ringed while it has keyboard focus.
+/// `label`, in the tab order, ringed while it has keyboard focus. The wheel
+/// over it scrolls `page`, the container the preview sits in.
 fn preview_link(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     t: &Tokens,
+    page: ScrollHandle,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> base::Button {
     let ring = t.focus.outline_color.hsla();
@@ -180,6 +182,21 @@ fn preview_link(
         .rounded(px(t.radius.container))
         .cursor_pointer()
         .focus_visible(move |style| style.border(px(width)).border_color(ring))
+        // Occluding the preview also hides the page's own scroll container
+        // from the wheel, and letting the wheel through would scroll any
+        // container inside the preview instead, so the cover scrolls the
+        // page itself.
+        .on_scroll(move |event, window, cx| {
+            let delta = event.delta.pixel_delta(window.line_height());
+            let max = page.max_offset();
+            let mut offset = page.offset();
+            offset.y = (offset.y + delta.y).clamp(-max.y, px(0.0));
+            if offset != page.offset() {
+                page.set_offset(offset);
+                window.refresh();
+            }
+            cx.stop_propagation();
+        })
         .on_click(on_click)
 }
 
@@ -428,6 +445,7 @@ impl Gallery {
                                         SharedString::from(format!("tile-{}", demo.title)),
                                         format!("Open {}", demo.title),
                                         t,
+                                        self.overview_scroll.clone(),
                                         open,
                                     )),
                             )
@@ -456,6 +474,7 @@ impl Gallery {
             .flex_1()
             .h_full()
             .overflow_y_scroll()
+            .track_scroll(&self.overview_scroll)
             .restrict_scroll_to_axis()
             .child(
                 div()
@@ -700,6 +719,7 @@ impl Gallery {
                                 SharedString::from(format!("template-card-{}", template.slug())),
                                 format!("Open the {} template", template.name()),
                                 t,
+                                self.templates_scroll.clone(),
                                 open,
                             )),
                     )
@@ -715,6 +735,7 @@ impl Gallery {
             .id("page-templates")
             .size_full()
             .overflow_y_scroll()
+            .track_scroll(&self.templates_scroll)
             .restrict_scroll_to_axis()
             .child(
                 div()

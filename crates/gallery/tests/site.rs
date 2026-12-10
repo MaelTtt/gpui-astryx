@@ -5,7 +5,8 @@ extern crate gpui_kit as gpui;
 
 use gallery::{Gallery, Page, Template};
 use gpui_astryx::{
-    Entity, Modifiers, TestAppContext, VisualTestContext, px, size, test::TestQueryExt as _,
+    Entity, Modifiers, Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
+    point, px, size, test::TestQueryExt as _,
 };
 
 fn mount(cx: &mut TestAppContext) -> (Entity<Gallery>, &mut VisualTestContext) {
@@ -30,6 +31,11 @@ fn click_label(cx: &mut VisualTestContext, label: &str, filter: impl Fn(f32) -> 
     });
     cx.simulate_click(center, Modifiers::default());
     cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+/// The center of the one element named `label`.
+fn center_of(cx: &mut VisualTestContext, label: &str) -> Point<Pixels> {
+    cx.update(|window, _| window.find_by_label(label).bounds().center())
 }
 
 fn page(gallery: &Entity<Gallery>, cx: &mut VisualTestContext) -> Page {
@@ -74,6 +80,44 @@ fn the_gallery_navigates_between_its_pages(cx: &mut TestAppContext) {
     assert_eq!(page(&gallery, cx), Page::Templates(None));
     click_label(cx, "Components", |_| true);
     assert_eq!(page(&gallery, cx), Page::Components(None));
+}
+
+/// Turns the wheel by `dy` pixels at `at`.
+fn wheel(cx: &mut VisualTestContext, at: Point<Pixels>, dy: f32) {
+    cx.simulate_event(ScrollEvent {
+        position: at,
+        delta: ScrollDelta::Pixels(point(px(0.0), px(dy))),
+        ..Default::default()
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+#[gpui::test]
+fn the_wheel_scrolls_the_overview_over_a_preview(cx: &mut TestAppContext) {
+    let (_gallery, cx) = mount(cx);
+    let at = center_of(cx, "Open Button");
+    wheel(cx, at, -120.0);
+    assert_eq!(
+        center_of(cx, "Open Button").y,
+        at.y - px(120.0),
+        "the overview scrolls under the pointer over a preview"
+    );
+
+    // The Table preview, the last one, holds a scroll container of its own;
+    // the page scrolls over it all the same.
+    for _ in 0..100 {
+        if center_of(cx, "Open Table").y < px(700.0) {
+            break;
+        }
+        wheel(cx, at, -400.0);
+    }
+    let table = center_of(cx, "Open Table");
+    assert!(
+        table.y < px(700.0),
+        "the wheel reaches the end of the overview"
+    );
+    wheel(cx, table, 120.0);
+    assert_eq!(center_of(cx, "Open Table").y, table.y + px(120.0));
 }
 
 #[test]
