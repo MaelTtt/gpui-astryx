@@ -309,6 +309,8 @@ pub enum Component {
     TextAreaCounter,
     /// `text-input`
     TextInput,
+    /// `timer`
+    Timer,
     /// `toggle-button`
     ToggleButton,
     /// `toggle-button-group`
@@ -321,7 +323,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 151;
+    pub const COUNT: usize = 152;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -472,6 +474,7 @@ impl Component {
         Self::TextAreaControl,
         Self::TextAreaCounter,
         Self::TextInput,
+        Self::Timer,
         Self::ToggleButton,
         Self::ToggleButtonGroup,
         Self::Toolbar,
@@ -629,6 +632,7 @@ impl Component {
             Self::TextAreaControl => "text-area-control",
             Self::TextAreaCounter => "text-area-counter",
             Self::TextInput => "text-input",
+            Self::Timer => "timer",
             Self::ToggleButton => "toggle-button",
             Self::ToggleButtonGroup => "toggle-button-group",
             Self::Toolbar => "toolbar",
@@ -1657,6 +1661,7 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
     &[],
     &[],
     &[],
@@ -4447,6 +4452,7 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -4596,6 +4602,7 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_DARK_NUMBER_INPUT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -6320,6 +6327,7 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -6465,6 +6473,7 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -8568,6 +8577,7 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const GOTHIC_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0xE8F1F6FF),
@@ -10121,6 +10131,7 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -10266,6 +10277,7 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -12294,6 +12306,7 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -12439,6 +12452,7 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_TEXT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -14927,6 +14941,7 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -15076,6 +15091,7 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_DARK_NUMBER_INPUT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -17316,6 +17332,7 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -17469,6 +17486,7 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const Y2K_ON_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -17618,6 +17636,7 @@ const Y2K_ON_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_DARK_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],

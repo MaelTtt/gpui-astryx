@@ -106,7 +106,7 @@ cargo run -- --theme matcha --mode dark
 | `InputGroup`, `InputGroupText` | a text or number input joined with text cells and button addons in one row: only the row's outer corners rounded, each member's start border over the one before it; the group's label, description, optional or required marker, info button and detached status message; sm, md, lg for the members that set no size; disabled dims the row and disables its members |
 | `ScrollableArea` | a viewport scrolling along the inline axis, the block axis or both, sized by width, height, max width and min height; content padding on the spacing scale per edge, which full-bleed children inside reach past; full bleed past its own container's padding; a tab stop named by its label, with the focus outline, only while its content overflows, scrolled by arrow, Page, Space, Home and End keys; group or region role |
 | `MetadataList`, `MetadataListItem` | labeled values, each with an optional icon, labels above or beside their values in a shared label column of a fixed or the widest label's width; one column, a set number of columns, or as many columns at least 280px wide as fit; a wrapping row of stacked items; values meeting their labels on the first line's baseline; a title; past a maximum number of items a Show more / Show less toggle || `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; disabled message tooltip; optional, required, description, label tooltip and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
-| `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; vertical resize grip (Chrome's, down to one row); Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
+| `Timer` | the time since mount or since an operation began, in compact units in the locale's words (seconds, then minutes and seconds, then hours and minutes) or as a stopwatch clock; a start time still ahead reads zero; redraws only when its text changes; tabular digits; Astryx's text types, sizes, colors and weights || `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; vertical resize grip (Chrome's, down to one row); Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
 | `NumberInput` | controlled; typed text stays a draft until Enter or blur, read in the locale's way of writing numbers (grouping, decimal comma, other digit scripts, accounting negatives, exponents); clamps to min and max; integer only; text that is no number stays, marked "Invalid number", with an entry error callback; step on the grid from min with Up and Down, the wheel over the focused field, and steppers that repeat while held and commit once on release; units; formatted value at rest; clear button; start icon; sm, md, lg; disabled, read-only, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label icon; label tooltip; on Enter, focus and blur; autofocus |
 | `Pagination` | controlled; pages (with ellipses and sibling count), count, compact, dots (a radio group the arrow keys move), input (a page box that commits on Enter or blur) and arrows-only variants; total items with page size, total pages, or `has_more` for cursor pagination; first and last buttons; multi-page step, named for screen readers; page-size selector that goes back to page 1; sm, md; disabled; landmark label |
 | `List`, `ListItem` | compact, balanced, spacious density; dividers; edge (flush rows); text or element header; disc, decimal and custom markers with a start number; rows with descriptions, start and end content, center, start and first-line alignment; links, clickable, selected and disabled rows; reorderable rows (`Reorderable`) with a handle that a mouse drags, showing an insertion line, or that Enter, Space or a click puts in reorder mode, where the arrow keys move the row and a hint offers the same moves; rows that stay put |
@@ -382,7 +382,14 @@ the pinned packages.
   each label out at its own width. GPUI has no baseline alignment, so a
   label and its value are lined up from the font's metrics, as Chrome's
   grid places them. The Show more toggle draws Astryx's focus ring where
-  Chrome draws its default focus outline with the same values.- `Selector`'s popup defaults to below the trigger rather than overlaying
+  Chrome draws its default focus outline with the same values.- `Timer` writes its compact units as `Intl` does for Astryx's locales
+  (narrow unit style and list joining, from Node's ICU) and as English for
+  any other; `pseudo` is English. Its `<time>` element's ISO 8601
+  `dateTime` has no GPUI counterpart. Parity pins Chrome's clock for its
+  cases (`PARITY_NOW` in the web harness), and its code-type case shows no
+  colon: Chrome draws a theme's bundled JetBrains Mono, which leaves a
+  colon between digits on the baseline, where GPUI draws the installed
+  JetBrains Mono, which raises it.- `Selector`'s popup defaults to below the trigger rather than overlaying
   the selected option over it, and has no bottom-sheet presentation
   (`presentation`). `changeAction`, `renderOption`,
   `renderValue`, `htmlName`, and `InputGroup` integration are not
@@ -648,7 +655,7 @@ the pinned packages.
 ### Coverage
 
 <!-- coverage: generated by the readme_coverage_is_current test in crates/parity; refresh with UPDATE_README=1 cargo test -p astryx-parity readme_coverage -->
-97 of 205 Astryx components are ported. For each, the Astryx props its
+98 of 205 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see above) or ported without a parity mapping yet:
 
@@ -675,6 +682,7 @@ ported (see above) or ported without a parity mapping yet:
 | `Toolbar` | `label`, `startContent`, `centerContent`, `endContent`, `size`, `gap`, `orientation`, `variant`, `dividers` | `xstyle` |
 | `TableSelectionToolbar` | `selection`, `startContent`, `label`, `renderSelectionLabel`, `clearLabel`, `size`, `variant` | `xstyle` |
 | `Text` | `type`, `children`, `size`, `color`, `weight`, `display`, `maxLines`, `justify`, `hasStrikethrough`, `hasTabularNumbers` | `as`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `hasCapsize`, `id`, `xstyle` |
+| `Timer` | `startTime`, `format`, `type`, `size`, `color`, `weight` | `xstyle`, `className`, `style` |
 | `Heading` | `level`, `type`, `weight`, `children`, `color`, `maxLines`, `justify`, `hasStrikethrough`, `style` | `accessibilityLevel`, `display`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `hasCapsize`, `id`, `xstyle`, `className`, `ref` |
 | `Link` | `label`, `href`, `hasUnderline`, `isDisabled`, `isExternalLink`, `newTabLabel`, `onClick`, `tooltip`, `isStandalone`, `type`, `size`, `weight`, `color`, `maxLines`, `children` | `as`, `target`, `rel`, `download`, `referrerPolicy`, `display`, `ref` |
 | `Switch` | `label`, `value`, `isLoading`, `isLabelHidden`, `description`, `isDisabled`, `size`, `disabledMessage`, `isOptional`, `isRequired`, `status`, `labelIcon`, `labelTooltip`, `labelPosition`, `labelSpacing`, `width` | `ref`, `onChange`, `changeAction`, `htmlName`, `onFocus`, `onBlur` |

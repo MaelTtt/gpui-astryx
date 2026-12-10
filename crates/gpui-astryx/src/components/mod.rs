@@ -67,6 +67,7 @@ mod text;
 mod text_area;
 mod text_field;
 mod text_input;
+mod timer;
 mod toggle_button;
 mod toolbar;
 mod tooltip;
@@ -160,6 +161,7 @@ pub use text::{
 pub use text_area::{TextArea, is_grip_ink};
 pub use text_field::{AutoCapitalize, EnterKeyHint, hide_carets};
 pub use text_input::{InputStatus, InputStatusType, TextInput};
+pub use timer::{Timer, TimerFormat};
 pub use toggle_button::{ToggleButton, ToggleButtonGroup, ToggleButtonGroupType};
 pub use toolbar::Toolbar;
 pub use tooltip::{Tooltip, TooltipFocusTrigger};

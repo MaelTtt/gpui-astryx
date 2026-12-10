@@ -21,6 +21,12 @@ for (const [name, module] of Object.entries(themeModules)) {
 
 const root = createRoot(document.getElementById('root'));
 
+// Timer cases read the time from Date.now(), pinned for them to this instant
+// so each shows the same text on every run (`PARITY_NOW` in
+// crates/parity/src/cases.rs places their start times on the GPUI side).
+const PARITY_NOW = Date.UTC(2026, 0, 1);
+const realNow = Date.now;
+
 // MediaTheme is exported from core's theme entry point.
 function coreComponent(component) {
   const Component = Core[component] ?? CoreTheme[component];
@@ -366,6 +372,7 @@ function caseElement(component, c, i) {
 // another.
 window.__parityRender = async ({component, cases, theme, mode, only}) => {
   if (!(theme in THEMES)) throw new Error(`unknown theme ${theme}`);
+  Date.now = component === 'Timer' ? () => PARITY_NOW : realNow;
   const shown = cases
     .map((c, i) => [c, i])
     .filter(([c, i]) => (only == null ? !c.overlay : i === only));

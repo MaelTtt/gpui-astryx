@@ -28,6 +28,8 @@ pub struct Gallery {
     bio: SharedString,
     note: SharedString,
     seats: Option<f64>,
+    /// When the build the gallery's Timer measures began.
+    build_started: std::time::SystemTime,
     budget: Option<f64>,
     results_page: usize,
     results_page_size: usize,
@@ -102,6 +104,7 @@ impl Gallery {
             bio: "Mathematician and writer.\nFirst to publish an algorithm for a machine.".into(),
             note: "The engine weaves algebraic patterns as the loom weaves flowers.".into(),
             seats: Some(4.0),
+            build_started: std::time::SystemTime::now() - std::time::Duration::from_secs(3725),
             budget: Some(1250.0),
             results_page: 3,
             results_page_size: 10,
@@ -1319,6 +1322,20 @@ impl Render for Gallery {
                     .value(30.0)
                     .value_label(true)
                     .disabled(true),
+            );
+        let timers = div()
+            .flex()
+            .items_baseline()
+            .gap_6()
+            .child(Timer::new("timer-elapsed"))
+            .child(Timer::new("timer-clock").format(TimerFormat::Clock))
+            .child(
+                Timer::new("timer-build")
+                    .start_time(self.build_started)
+                    .role(TextRole::Body)
+                    .size(TextSize::Lg)
+                    .color(TextColor::Primary)
+                    .weight(TextWeight::Semibold),
             );
         let spinners = div()
             .flex()
@@ -3350,6 +3367,10 @@ impl Render for Gallery {
                                         sliders,
                                     ))
                                     .child(section(
+                                        "Timer",
+                                        "Time since mount or since an operation began, as compact units or a stopwatch clock; it redraws only when its text changes.",
+                                        timers,
+                                    ))                                    .child(section(
                                         "Spinner",
                                         "Sizes, shades and a label; slower under reduced motion.",
                                         spinners,

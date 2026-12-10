@@ -1,0 +1,14 @@
+{
+  "component": "Timer",
+  "cases": [
+    {"name": "mount", "props": {}},
+    {"name": "seconds", "props": {"startTime": 1767225565600}},
+    {"name": "minutes", "props": {"startTime": 1767225471600}},
+    {"name": "hours", "props": {"startTime": 1767221872600}},
+    {"name": "ahead", "props": {"startTime": 1767225660000}},
+    {"name": "clock", "props": {"format": "clock", "startTime": 1767225471600}},
+    {"name": "clock-hours", "props": {"format": "clock", "startTime": 1767221872600}},
+    {"name": "prominent", "props": {"type": "body", "size": "lg", "color": "primary", "weight": "semibold", "startTime": 1767225471600}},
+    {"name": "code", "props": {"type": "code", "color": "accent", "startTime": 1767225471600}}
+  ]
+}

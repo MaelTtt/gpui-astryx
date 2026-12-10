@@ -47,8 +47,8 @@ use gpui_astryx::{
     TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
     TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
     TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
-    TextWeight, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Toolbar, Tooltip,
-    TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    TextWeight, Timer, TimerFormat, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType,
+    Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -92,6 +92,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<ToolbarProps>("Toolbar", false, toolbar),
     mapping::<TableSelectionToolbarProps>("TableSelectionToolbar", false, table_selection_toolbar),
     mapping::<TextProps>("Text", true, text),
+    mapping::<TimerProps>("Timer", false, timer),
     mapping::<HeadingProps>("Heading", true, heading),
     mapping::<LinkProps>("Link", true, link),
     mapping::<SwitchProps>("Switch", false, switch),
@@ -1222,6 +1223,47 @@ fn text(
         .into_any_element())
 }
 
+/// The time the web harness's `Date.now()` reads while it draws Timer cases
+/// (`PARITY_NOW` in `tools/parity-web/harness.jsx`): a case's `startTime`
+/// is that far from now on the GPUI side.
+const PARITY_NOW: i64 = 1_767_225_600_000;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TimerProps {
+    start_time: Option<i64>,
+    format: Option<Astryx<TimerFormat>>,
+    #[serde(rename = "type")]
+    role: Option<Astryx<TextRole>>,
+    size: Option<Astryx<TextSize>>,
+    color: Option<Astryx<TextColor>>,
+    weight: Option<Astryx<TextWeight>>,
+}
+
+fn timer(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TimerProps = parse(props)?;
+    let start = p.start_time.map(|ms| {
+        let now = std::time::SystemTime::now();
+        let ahead = std::time::Duration::from_millis((ms - PARITY_NOW).unsigned_abs());
+        if ms >= PARITY_NOW {
+            now + ahead
+        } else {
+            now - ahead
+        }
+    });
+    Ok(Timer::new(id)
+        .when_some(start, Timer::start_time)
+        .when_some(p.format, |timer, format| timer.format(format.0))
+        .when_some(p.role, |timer, role| timer.role(role.0))
+        .when_some(p.size, |timer, size| timer.size(size.0))
+        .when_some(p.color, |timer, color| timer.color(color.0))
+        .when_some(p.weight, |timer, weight| timer.weight(weight.0))
+        .into_any_element())
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct LinkProps {
@@ -5588,7 +5630,7 @@ mod tests {
         StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing, TabListLayout,
         TabListOverflow, TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
         TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
-        TextColor, TextJustify, TextRole, TextSize, TextWeight, ToggleButtonGroupType,
+        TextColor, TextJustify, TextRole, TextSize, TextWeight, TimerFormat, ToggleButtonGroupType,
         TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
@@ -5835,6 +5877,11 @@ mod tests {
             ("Text", "size", names::<TextSize>()),
             ("Text", "weight", names::<TextWeight>()),
             ("Text", "justify", names::<TextJustify>()),
+            ("Timer", "format", names::<TimerFormat>()),
+            ("Timer", "type", names::<TextRole>()),
+            ("Timer", "color", names::<TextColor>()),
+            ("Timer", "size", names::<TextSize>()),
+            ("Timer", "weight", names::<TextWeight>()),
             ("Heading", "type", names::<HeadingType>()),
             ("Heading", "color", names::<TextColor>()),
             ("Heading", "weight", names::<TextWeight>()),

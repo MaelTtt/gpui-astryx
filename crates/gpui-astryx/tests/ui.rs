@@ -34,8 +34,8 @@ use gpui_astryx::{
     TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
     TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
     TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
-    TextInput, TextRole, Theme, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Toolbar,
-    Tooltip, VStack, VisualTestContext, Window,
+    TextInput, TextRole, Theme, Timer, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType,
+    Toolbar, Tooltip, VStack, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -1157,6 +1157,28 @@ fn a_metadata_list_lines_its_values_up_and_shows_more_past_its_limit(cx: &mut Te
     assert_eq!(values(cx).len(), 3, "Show more shows every item");
     press(cx, "enter");
     assert_eq!(values(cx).len(), 2, "Show less hides them again");
+}
+#[gpui::test]
+fn a_timer_redraws_when_its_text_changes(cx: &mut TestAppContext) {
+    let builds = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let builds = builds.clone();
+        move || {
+            builds.set(builds.get() + 1);
+            // An hour in, the elapsed format changes each minute.
+            Timer::new("wait")
+                .start_time(std::time::SystemTime::now() - Duration::from_secs(3600))
+                .into_any_element()
+        }
+    });
+    cx.run_until_parked();
+    let drawn = builds.get();
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.run_until_parked();
+    assert_eq!(builds.get(), drawn, "no redraw within the minute");
+    cx.executor().advance_clock(Duration::from_secs(60));
+    cx.run_until_parked();
+    assert!(builds.get() > drawn, "the next minute redraws");
 }
 /// The scrims an overlay paints: quads in the theme's overlay color.
 fn scrims(cx: &mut VisualTestContext) -> usize {

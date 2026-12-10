@@ -732,6 +732,95 @@ fn plain_digits(n: f64) -> String {
     }
 }
 
+/// A unit of an elapsed duration ([`elapsed_duration`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DurationUnit {
+    Hour,
+    Minute,
+    Second,
+}
+
+/// A compact elapsed duration as Astryx's `formatElapsedDuration` writes it
+/// with `Intl` in `locale`: one or two parts, largest unit first, each in
+/// the narrow unit style, the second with two digits, joined as a narrow
+/// unit list (en: `[(Minute, 2), (Second, 8)]` is "2m 08s"). Astryx's
+/// locales only; any other writes it as English does.
+pub(crate) fn elapsed_duration(locale: &str, parts: &[(DurationUnit, u64)]) -> String {
+    debug_assert!(
+        parts.len() <= 2,
+        "a narrow unit list of three joins otherwise"
+    );
+    let rules = rules(locale);
+    let (units, joiner) = duration_units(locale);
+    let written: Vec<String> = parts
+        .iter()
+        .enumerate()
+        .map(|(i, &(unit, n))| {
+            let digits: String = format!("{n:0width$}", width = if i > 0 { 2 } else { 1 })
+                .chars()
+                .map(|c| {
+                    c.to_digit(10)
+                        .and_then(|d| char::from_u32(rules.zero as u32 + d))
+                        .unwrap_or(c)
+                })
+                .collect();
+            #[allow(clippy::cast_precision_loss)]
+            let category = (rules.plural)(Operands::of(n as f64));
+            let pattern = match unit {
+                // Turkish alone writes an hour by its plural category.
+                DurationUnit::Hour if units[0] == TURKISH_HOUR && category != "one" => "{0}s",
+                DurationUnit::Hour => units[0],
+                DurationUnit::Minute => units[1],
+                DurationUnit::Second => units[2],
+            };
+            pattern.replace("{0}", &digits)
+        })
+        .collect();
+    written.join(joiner)
+}
+
+const TURKISH_HOUR: &str = "{0} sa";
+
+/// `locale`'s narrow hour, minute and second patterns and the text between
+/// the two items of a narrow unit list, as `Intl` gives them.
+fn duration_units(locale: &str) -> ([&'static str; 3], &'static str) {
+    let mut subtags = locale.split(['-', '_']);
+    let language = subtags.next().unwrap_or_default().to_ascii_lowercase();
+    let rest: Vec<String> = subtags.map(str::to_ascii_lowercase).collect();
+    let has = |tag: &str| rest.iter().any(|s| s == tag);
+    const LATIN: [&str; 3] = ["{0}h", "{0}min", "{0}s"];
+    match language.as_str() {
+        "af" => (["{0} u.", "{0} min.", "{0} s."], " "),
+        "ar" => (["{0} س", "{0} د", "{0} ث"], " و"),
+        "ca" => (["{0} h", "{0} min", "{0} s"], " i "),
+        "pl" => (["{0} h", "{0} min", "{0} s"], " i "),
+        "cs" => (["{0} h", "{0} m", "{0} s"], " "),
+        "da" => (["{0} t", "{0} m", "{0} s"], " og "),
+        "de" => (["{0}h", "{0} Min.", "{0} Sek."], ", "),
+        "el" => (["{0} ώ", "{0} λ", "{0} δ"], " "),
+        "es" | "fr" | "it" => (LATIN, " "),
+        "fi" => (["{0}t", "{0}min", "{0}s"], " "),
+        "he" => (["{0} שע׳", "{0} דק׳", "{0} שנ׳"], " "),
+        "hu" => (["{0} ó", "{0} p", "{0} mp"], " és "),
+        "ja" => (["{0}h", "{0}m", "{0}s"], ""),
+        "ko" => (["{0}시간", "{0}분", "{0}초"], " "),
+        "nl" => (["{0} u", "{0} m", "{0} s"], ", "),
+        "no" | "nb" | "nn" => (["{0}t", "{0}m", "{0}s"], ", "),
+        "pt" if has("pt") => (["{0} h", "{0} min", "{0} s"], " e "),
+        "pt" => (["{0} h", "{0} min", "{0} s"], " "),
+        "ro" => (["{0} h", "{0} m", "{0} s"], ", "),
+        "ru" => (["{0} ч", "{0} мин", "{0} с"], " "),
+        "sr" => (["{0} ч", "{0} м", "{0} с"], " и "),
+        "tr" => ([TURKISH_HOUR, "{0}d", "{0}sn"], " "),
+        "uk" => (["{0}г", "{0}х", "{0}с"], " і "),
+        "vi" => (["{0} giờ", "{0} phút", "{0} giây"], " "),
+        "zh" if has("tw") || has("hk") || has("mo") || has("hant") => {
+            (["{0} 小時", "{0} 分鐘", "{0} 秒"], "")
+        }
+        "zh" => (["{0}小时", "{0}分钟", "{0}秒"], ""),
+        _ => (["{0}h", "{0}m", "{0}s"], " "),
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1096,6 +1185,173 @@ mod tests {
         }
     }
 
+    /// `formatElapsedDuration` in Node's `Intl` for `ELAPSED_SAMPLES`.
+    const ELAPSED: &[(&str, [&str; 5])] = &[
+        ("en", ["1h 02m", "21h 00m", "12m 08s", "34s", "1s"]),
+        (
+            "af-ZA",
+            [
+                "1 u. 02 min.",
+                "21 u. 00 min.",
+                "12 min. 08 s.",
+                "34 s.",
+                "1 s.",
+            ],
+        ),
+        (
+            "ar-SA",
+            ["١ س و٠٢ د", "٢١ س و٠٠ د", "١٢ د و٠٨ ث", "٣٤ ث", "١ ث"],
+        ),
+        (
+            "ca-ES",
+            [
+                "1 h i 02 min",
+                "21 h i 00 min",
+                "12 min i 08 s",
+                "34 s",
+                "1 s",
+            ],
+        ),
+        (
+            "cs-CZ",
+            ["1 h 02 m", "21 h 00 m", "12 m 08 s", "34 s", "1 s"],
+        ),
+        (
+            "da-DK",
+            ["1 t og 02 m", "21 t og 00 m", "12 m og 08 s", "34 s", "1 s"],
+        ),
+        (
+            "de-DE",
+            [
+                "1h, 02 Min.",
+                "21h, 00 Min.",
+                "12 Min., 08 Sek.",
+                "34 Sek.",
+                "1 Sek.",
+            ],
+        ),
+        (
+            "el-GR",
+            ["1 ώ 02 λ", "21 ώ 00 λ", "12 λ 08 δ", "34 δ", "1 δ"],
+        ),
+        ("es-ES", ["1h 02min", "21h 00min", "12min 08s", "34s", "1s"]),
+        ("fi-FI", ["1t 02min", "21t 00min", "12min 08s", "34s", "1s"]),
+        ("fr-FR", ["1h 02min", "21h 00min", "12min 08s", "34s", "1s"]),
+        (
+            "he-IL",
+            [
+                "1 שע׳ 02 דק׳",
+                "21 שע׳ 00 דק׳",
+                "12 דק׳ 08 שנ׳",
+                "34 שנ׳",
+                "1 שנ׳",
+            ],
+        ),
+        (
+            "hu-HU",
+            [
+                "1 ó és 02 p",
+                "21 ó és 00 p",
+                "12 p és 08 mp",
+                "34 mp",
+                "1 mp",
+            ],
+        ),
+        ("it-IT", ["1h 02min", "21h 00min", "12min 08s", "34s", "1s"]),
+        ("ja-JP", ["1h02m", "21h00m", "12m08s", "34s", "1s"]),
+        (
+            "ko-KR",
+            ["1시간 02분", "21시간 00분", "12분 08초", "34초", "1초"],
+        ),
+        (
+            "nl-NL",
+            ["1 u, 02 m", "21 u, 00 m", "12 m, 08 s", "34 s", "1 s"],
+        ),
+        ("no-NO", ["1t, 02m", "21t, 00m", "12m, 08s", "34s", "1s"]),
+        (
+            "pl-PL",
+            [
+                "1 h i 02 min",
+                "21 h i 00 min",
+                "12 min i 08 s",
+                "34 s",
+                "1 s",
+            ],
+        ),
+        (
+            "pt-BR",
+            ["1 h 02 min", "21 h 00 min", "12 min 08 s", "34 s", "1 s"],
+        ),
+        (
+            "pt-PT",
+            [
+                "1 h e 02 min",
+                "21 h e 00 min",
+                "12 min e 08 s",
+                "34 s",
+                "1 s",
+            ],
+        ),
+        (
+            "ro-RO",
+            ["1 h, 02 m", "21 h, 00 m", "12 m, 08 s", "34 s", "1 s"],
+        ),
+        (
+            "ru-RU",
+            ["1 ч 02 мин", "21 ч 00 мин", "12 мин 08 с", "34 с", "1 с"],
+        ),
+        (
+            "sr-SP",
+            ["1 ч и 02 м", "21 ч и 00 м", "12 м и 08 с", "34 с", "1 с"],
+        ),
+        ("sv-SE", ["1h 02m", "21h 00m", "12m 08s", "34s", "1s"]),
+        ("tr-TR", ["1 sa 02d", "21s 00d", "12d 08sn", "34sn", "1sn"]),
+        ("uk-UA", ["1г і 02х", "21г і 00х", "12х і 08с", "34с", "1с"]),
+        (
+            "vi-VN",
+            [
+                "1 giờ 02 phút",
+                "21 giờ 00 phút",
+                "12 phút 08 giây",
+                "34 giây",
+                "1 giây",
+            ],
+        ),
+        (
+            "zh-CN",
+            ["1小时02分钟", "21小时00分钟", "12分钟08秒", "34秒", "1秒"],
+        ),
+        (
+            "zh-TW",
+            [
+                "1 小時02 分鐘",
+                "21 小時00 分鐘",
+                "12 分鐘08 秒",
+                "34 秒",
+                "1 秒",
+            ],
+        ),
+    ];
+
+    #[test]
+    fn elapsed_durations_follow_intl() {
+        use DurationUnit::{Hour, Minute, Second};
+        let samples: [&[(DurationUnit, u64)]; 5] = [
+            &[(Hour, 1), (Minute, 2)],
+            &[(Hour, 21), (Minute, 0)],
+            &[(Minute, 12), (Second, 8)],
+            &[(Second, 34)],
+            &[(Second, 1)],
+        ];
+        for (tag, expected) in ELAPSED {
+            let written = samples.map(|parts| elapsed_duration(tag, parts));
+            assert_eq!(written, *expected, "elapsed durations in {tag}");
+        }
+        let tags: Vec<_> = ELAPSED.iter().map(|(tag, _)| *tag).collect();
+        for tag in locales().filter(|tag| *tag != "pseudo") {
+            assert!(tags.contains(&tag), "no elapsed duration fixture for {tag}");
+        }
+    }
     #[test]
     fn every_bundled_locale_has_rules() {
         let tags: Vec<_> = INTL.iter().map(|(tag, ..)| *tag).collect();
