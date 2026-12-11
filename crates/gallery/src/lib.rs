@@ -22,6 +22,16 @@ pub struct Gallery {
     /// their preview covers move on the wheel.
     overview_scroll: ScrollHandle,
     templates_scroll: ScrollHandle,
+    /// The scroll positions of the library's sidebar, the component page
+    /// shown (back at the top on each page) and the Dashboard's main column.
+    nav_scroll: ScrollHandle,
+    page_scroll: ScrollHandle,
+    dash_scroll: ScrollHandle,
+    /// Where each overview tile's preview was last painted, and the
+    /// overview's scroll offset then: a preview far from the viewport is left
+    /// empty, since laying out every component's example made each scrolled
+    /// frame slow.
+    tile_bounds: site::TileBounds,
     /// The Outline example's article, which its outline follows.
     outline_scroll: ScrollHandle,
     /// The Dashboard template's state.
@@ -137,6 +147,10 @@ impl Gallery {
             template_filter: "All",
             overview_scroll: ScrollHandle::new(),
             templates_scroll: ScrollHandle::new(),
+            nav_scroll: ScrollHandle::new(),
+            page_scroll: ScrollHandle::new(),
+            dash_scroll: ScrollHandle::new(),
+            tile_bounds: site::TileBounds::default(),
             outline_scroll: ScrollHandle::new(),
             dash_range: "30d".into(),
             dash_nav: "dashboard".into(),
@@ -2160,6 +2174,7 @@ impl Render for Gallery {
                     .h_full()
                     .overflow_y_scroll()
                     .track_scroll(&self.outline_scroll)
+                    .contain_scroll(&self.outline_scroll)
                     .flex()
                     .flex_col()
                     .gap_2()

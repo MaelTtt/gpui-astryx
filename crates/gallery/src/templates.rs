@@ -287,6 +287,8 @@ impl Gallery {
                     .min_w_0()
                     .h_full()
                     .overflow_y_scroll()
+                    .track_scroll(&self.dash_scroll)
+                    .contain_scroll(&self.dash_scroll)
                     .restrict_scroll_to_axis()
                     .child(
                         div()

@@ -1792,6 +1792,84 @@ fn an_outline_follows_the_scroll_and_scrolls_to_a_clicked_heading(cx: &mut TestA
     );
     assert_eq!(take(&log), ["start d", "active d", "end d"]);
 }
+#[gpui::test]
+fn a_mouse_wheel_step_glides_where_a_touchpad_follows_at_once(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        ScrollableArea::new("area", "Area")
+            .height(px(90.0))
+            .children((0..10).map(|k| {
+                div()
+                    .h(px(30.0))
+                    .bg(gpui::rgb(0xFF0000 + k))
+                    .into_any_element()
+            }))
+            .into_any_element()
+    });
+    let scrolled = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scale = window.scale_factor();
+            let scene = window.rendered_scene();
+            (0..10)
+                .find_map(|k| {
+                    let color = gpui::Background::from(gpui::Hsla::from(gpui::rgb(0xFF0000 + k)));
+                    scene
+                        .quads
+                        .iter()
+                        .find(|q| q.background == color)
+                        .map(|q| 30.0 * k as f32 - q.bounds.origin.y.0 / scale)
+                })
+                .expect("a row shows")
+        })
+    };
+    let wheel = |cx: &mut VisualTestContext, delta: ScrollDelta| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(20.0), px(45.0)),
+            delta,
+            ..Default::default()
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    };
+    let frame_after = |cx: &mut VisualTestContext, ms: u64| {
+        cx.executor().advance_clock(Duration::from_millis(ms));
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+            window.draw(cx).clear(cx);
+        });
+    };
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    wheel(cx, ScrollDelta::Lines(point(0.0, -1.0)));
+    let step = scrolled(cx);
+    assert!(step > 0.0, "under reduced motion a step jumps");
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+
+    wheel(cx, ScrollDelta::Lines(point(0.0, -1.0)));
+    assert_eq!(scrolled(cx), step, "a wheel step does not jump");
+    frame_after(cx, 50);
+    let partway = scrolled(cx);
+    assert!(
+        partway > step && partway < 2.0 * step,
+        "it glides: {partway} between {step} and {}",
+        2.0 * step
+    );
+    // A second step adds to where the first was going.
+    wheel(cx, ScrollDelta::Lines(point(0.0, -1.0)));
+    for _ in 0..10 {
+        frame_after(cx, 20);
+    }
+    assert_eq!(
+        scrolled(cx),
+        3.0 * step,
+        "it lands where both steps sent it"
+    );
+
+    wheel(cx, ScrollDelta::Pixels(point(px(0.0), px(-10.0))));
+    assert_eq!(
+        scrolled(cx),
+        3.0 * step + 10.0,
+        "a touchpad moves it at once"
+    );
+}
 /// The scrims an overlay paints: quads in the theme's overlay color.
 fn scrims(cx: &mut VisualTestContext) -> usize {
     cx.update(|window, cx| {

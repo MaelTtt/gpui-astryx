@@ -8,7 +8,13 @@ use gpui_astryx::{
     *,
 };
 
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
+
 use crate::{Gallery, templates::Template};
+
+/// Each overview tile's preview bounds when last painted, with the
+/// overview's vertical scroll offset at the time.
+pub(crate) type TileBounds = Rc<RefCell<HashMap<&'static str, (Bounds<Pixels>, Pixels)>>>;
 
 const REPOSITORY: &str = "https://github.com/maelttt/gpui-astryx";
 
@@ -215,6 +221,9 @@ impl Gallery {
         cx: &mut Context<'_, Self>,
     ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
         cx.listener(move |this, _: &ClickEvent, _, cx| {
+            if this.page != page {
+                this.page_scroll.set_offset(Point::default());
+            }
             this.page = page.clone();
             cx.notify();
         })
@@ -375,6 +384,8 @@ impl Gallery {
             .w(px(220.0))
             .h_full()
             .overflow_y_scroll()
+            .track_scroll(&self.nav_scroll)
+            .contain_scroll(&self.nav_scroll)
             .restrict_scroll_to_axis()
             .gap(px(t.space.s0_5))
             .p(px(t.space.s2))
@@ -397,7 +408,7 @@ impl Gallery {
         let index =
             selected.and_then(|title| demos.iter().position(|demo| demo.title == title.as_ref()));
         let main = match index {
-            Some(index) => Self::component_page(demos, index, &titles, cx),
+            Some(index) => Self::component_page(demos, index, &titles, &self.page_scroll, cx),
             None => self.overview(demos, cx),
         };
         div()
@@ -410,6 +421,19 @@ impl Gallery {
 
     fn overview(&self, demos: Vec<Demo>, cx: &mut Context<'_, Self>) -> AnyElement {
         let t = cx.tokens();
+        let viewport = self.overview_scroll.bounds();
+        let scroll_y = self.overview_scroll.offset().y;
+        // A tile shows its example when its preview has not been painted
+        // yet or, moved by the scroll since, is in view. One that a resize
+        // brings into view asks for another frame when painted.
+        let in_view = |title: &str| {
+            let Some(&(bounds, at)) = self.tile_bounds.borrow().get(title) else {
+                return true;
+            };
+            let top = bounds.top() + (scroll_y - at);
+            viewport.size.height <= Pixels::ZERO
+                || (top < viewport.bottom() && top + bounds.size.height > viewport.top())
+        };
         let query = self.component_query.to_lowercase();
         let mut groups: Vec<(&'static str, Vec<Demo>)> =
             CATEGORIES.iter().map(|&name| (name, Vec::new())).collect();
@@ -433,6 +457,12 @@ impl Gallery {
                     .into_iter()
                     .map(|demo| {
                         let open = Self::go(Page::Components(Some(demo.title.into())), cx);
+                        let shown = in_view(demo.title);
+                        let (tile_bounds, scroll, title) = (
+                            self.tile_bounds.clone(),
+                            self.overview_scroll.clone(),
+                            demo.title,
+                        );
                         div()
                             .flex()
                             .flex_col()
@@ -449,7 +479,29 @@ impl Gallery {
                                     .items_center()
                                     .justify_center()
                                     .p(px(t.space.s5))
-                                    .child(div().max_w_full().child(demo.element))
+                                    .when(shown, |this| {
+                                        this.child(div().max_w_full().child(demo.element))
+                                    })
+                                    .child(
+                                        canvas(
+                                            move |bounds, window, _| {
+                                                let scroll_y = scroll.offset().y;
+                                                tile_bounds
+                                                    .borrow_mut()
+                                                    .insert(title, (bounds, scroll_y));
+                                                let view = scroll.bounds();
+                                                if !shown
+                                                    && bounds.top() < view.bottom()
+                                                    && bounds.bottom() > view.top()
+                                                {
+                                                    window.request_animation_frame();
+                                                }
+                                            },
+                                            |_, (), _, _| {},
+                                        )
+                                        .absolute()
+                                        .size_full(),
+                                    )
                                     .child(preview_link(
                                         SharedString::from(format!("tile-{}", demo.title)),
                                         format!("Open {}", demo.title),
@@ -484,6 +536,7 @@ impl Gallery {
             .h_full()
             .overflow_y_scroll()
             .track_scroll(&self.overview_scroll)
+            .contain_scroll(&self.overview_scroll)
             .restrict_scroll_to_axis()
             .child(
                 div()
@@ -533,6 +586,7 @@ impl Gallery {
         demos: Vec<Demo>,
         index: usize,
         order: &[&'static str],
+        scroll: &ScrollHandle,
         cx: &mut Context<'_, Self>,
     ) -> AnyElement {
         let t = cx.tokens();
@@ -569,6 +623,8 @@ impl Gallery {
             .flex_1()
             .h_full()
             .overflow_y_scroll()
+            .track_scroll(scroll)
+            .contain_scroll(scroll)
             .restrict_scroll_to_axis()
             .child(
                 div()
@@ -745,6 +801,7 @@ impl Gallery {
             .size_full()
             .overflow_y_scroll()
             .track_scroll(&self.templates_scroll)
+            .contain_scroll(&self.templates_scroll)
             .restrict_scroll_to_axis()
             .child(
                 div()

@@ -142,6 +142,7 @@ pub use popover::{Popover, PopoverAlignment, PopoverPlacement};
 pub use progress_bar::{ProgressBar, ProgressBarVariant};
 pub use radio::{RadioList, RadioListItem};
 pub use resizable::{PillPlacement, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition};
+pub use scroll_chain::ContainScroll;
 pub use scrollable_area::{ScrollAxis, ScrollableArea, ScrollableAreaRole};
 pub use section::{Section, SectionDivider, SectionVariant};
 pub use segmented::{SegmentedControl, SegmentedControlItem, SegmentedControlLayout};

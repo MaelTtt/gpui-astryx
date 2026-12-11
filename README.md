@@ -394,6 +394,12 @@ the pinned packages.
   `overscroll` setting is not ported, nor `stickyContainment`, which
   only matters to a Sticky (not ported either). Its logical axes and
   padding map to left-to-right only.
+- GPUI scrolls every container under the pointer and jumps three lines
+  per mouse-wheel step. `ScrollableArea`, `Stack`, `Layout`, `SideNav`,
+  `TabList` and `Table` scroll as a browser does instead: only the
+  innermost container that still moves, a wheel step gliding over 150 ms
+  (at once under reduced motion), a touchpad following as it is. Apps get
+  the same for their own containers with `ContainScroll::contain_scroll`.
 - `MetadataList` sizes its label column from the labels and icons
   measured on the frame before, like `FormLayout`: the first frame lays
   each label out at its own width. GPUI has no baseline alignment, so a
