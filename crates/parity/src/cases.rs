@@ -30,27 +30,27 @@ use gpui_astryx::{
     InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
     ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
-    MetadataListColumns, MetadataListItem, MoreMenu, NavIcon, NumberInput, Overlay, OverlayAlign,
-    OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
-    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
-    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
-    ScrollableAreaRole, Section, SectionDivider, SectionVariant, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, SelectableCard, Selector, SelectorEntry,
-    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
-    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
-    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
-    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
-    TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
-    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
-    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
-    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
-    TextWeight, Timer, TimerFormat, Toast, ToastType, ToggleButton, ToggleButtonGroup,
-    ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip, TooltipFocusTrigger, VStack,
-    ViewElement, Window, div,
+    MetadataListColumns, MetadataListItem, MoreMenu, NavIcon, NumberInput, Outline, OutlineDensity,
+    OutlineItem, Overlay, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination,
+    PaginationSize, PaginationVariant, ParentElement as _, PillPlacement, Popover,
+    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
+    RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
+    ScrollAxis, ScrollableArea, ScrollableAreaRole, Section, SectionDivider, SectionVariant,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard, Selector,
+    SelectorEntry, SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout,
+    SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
+    SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay,
+    SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize,
+    StackWrap, StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition,
+    SwitchLabelSpacing, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption,
+    Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers,
+    TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader, TableHeaderCell,
+    TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+    TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow,
+    TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify,
+    TextRole, TextSize, TextWeight, Timer, TimerFormat, Toast, ToastType, ToggleButton,
+    ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
+    TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -133,6 +133,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<PopoverProps>("Popover", true, popover),
     mapping::<TooltipProps>("Tooltip", true, tooltip),
     mapping::<HoverCardProps>("HoverCard", true, hover_card),
+    mapping::<OutlineProps>("Outline", false, outline),
     mapping::<InfoTipProps>("InfoTip", false, info_tip),
     mapping::<DialogProps>("Dialog", true, dialog),
     mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
@@ -844,6 +845,42 @@ fn comment_pin(
         .highlighted(p.is_highlighted)
         .disabled(p.is_disabled)
         .when(p.on_click, |pin| pin.on_click(|_, _, _| {}))
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct OutlineProps {
+    items: Vec<OutlineItemProp>,
+    active_id: Option<String>,
+    label: Option<String>,
+    #[serde(default)]
+    density: Astryx<OutlineDensity>,
+}
+
+/// Astryx's `OutlineItem` record.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OutlineItemProp {
+    id: String,
+    label: String,
+    level: u8,
+}
+
+fn outline(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: OutlineProps = parse(props)?;
+    let items = p
+        .items
+        .into_iter()
+        .map(|item| OutlineItem::new(item.id, item.label, item.level));
+    Ok(Outline::new(id, items)
+        .when_some(p.active_id, Outline::active_id)
+        .when_some(p.label, Outline::label)
+        .density(p.density.0)
         .into_any_element())
 }
 #[derive(Deserialize)]
@@ -6132,16 +6169,16 @@ mod tests {
         EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection,
         FormOptionality, GridAlign, HeadingType, InfoTipSize, InputStatusType, ItemAlign,
         LayoutHeight, ListDensity, ListEdge, ListStyle, MediaThemeMode, MetadataLabelPosition,
-        MetadataListColumns, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn,
-        PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement,
-        ProgressBarVariant, ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
-        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SkeletonRadius,
-        SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign, StackItemSize,
-        StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing, TabListLayout,
-        TabListOverflow, TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
-        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
-        TextColor, TextJustify, TextRole, TextSize, TextWeight, TimerFormat, ToastType,
-        ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
+        MetadataListColumns, OutlineDensity, OverlayAlign, OverlayPosition, OverlayScrim,
+        OverlayShowOn, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
+        PopoverPlacement, ProgressBarVariant, ScrollAxis, ScrollableAreaRole, SectionVariant,
+        SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
+        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
+        StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing,
+        TabListLayout, TabListOverflow, TableDensity, TableDividers, TableFilterVariant,
+        TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableTextOverflow,
+        TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize, TextWeight, TimerFormat,
+        ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -6376,6 +6413,7 @@ mod tests {
             ("VStack", "wrap", names::<StackWrap>()),
             ("StackItem", "size", names::<StackItemSize>()),
             ("Grid", "align", names::<GridAlign>()),
+            ("Outline", "density", names::<OutlineDensity>()),
             ("Grid", "justify", names::<GridAlign>()),
             ("Banner", "status", names::<BannerStatus>()),
             ("Toast", "type", names::<ToastType>()),

@@ -183,6 +183,12 @@ pub enum Component {
     NumberInput,
     /// `number-input-stepper`
     NumberInputStepper,
+    /// `outline`
+    Outline,
+    /// `outline-indicator`
+    OutlineIndicator,
+    /// `outline-item`
+    OutlineItem,
     /// `overlay`
     Overlay,
     /// `overlay-scrim`
@@ -343,7 +349,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 162;
+    pub const COUNT: usize = 165;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -431,6 +437,9 @@ impl Component {
         Self::NavIcon,
         Self::NumberInput,
         Self::NumberInputStepper,
+        Self::Outline,
+        Self::OutlineIndicator,
+        Self::OutlineItem,
         Self::Overlay,
         Self::OverlayScrim,
         Self::Pagination,
@@ -599,6 +608,9 @@ impl Component {
             Self::NavIcon => "nav-icon",
             Self::NumberInput => "number-input",
             Self::NumberInputStepper => "number-input-stepper",
+            Self::Outline => "outline",
+            Self::OutlineIndicator => "outline-indicator",
+            Self::OutlineItem => "outline-item",
             Self::Overlay => "overlay",
             Self::OverlayScrim => "overlay-scrim",
             Self::Pagination => "pagination",
@@ -1716,6 +1728,9 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -4501,6 +4516,9 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     BUTTER_LIGHT_AVATAR_RULES,
     &[],
     BUTTER_LIGHT_PROGRESS_BAR_FILL_RULES,
@@ -4655,6 +4673,9 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_DARK_NUMBER_INPUT_RULES,
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -6410,6 +6431,9 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     CHOCOLATE_SECTION_RULES,
     &[],
     &[],
@@ -6532,6 +6556,9 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_HEADING_RULES,
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -8686,6 +8713,9 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     GOTHIC_AVATAR_RULES,
     &[],
     &[],
@@ -10263,6 +10293,9 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     MATCHA_SECTION_RULES,
     &[],
     &[],
@@ -10385,6 +10418,9 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_HEADING_RULES,
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -12452,6 +12488,9 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     NEUTRAL_LIGHT_PROGRESS_BAR_RULES,
     NEUTRAL_LIGHT_PROGRESS_BAR_FILL_RULES,
     &[],
@@ -12590,6 +12629,9 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_DARK_ITEM_RULES,
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -15112,6 +15154,9 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     STONE_LIGHT_PROGRESS_BAR_FILL_RULES,
     STONE_LIGHT_PROGRESS_BAR_MARK_RULES,
     STONE_LIGHT_PROGRESS_BAR_TRACK_RULES,
@@ -15264,6 +15309,9 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_DARK_NUMBER_INPUT_RULES,
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -17548,6 +17596,9 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     Y2K_LIGHT_AVATAR_RULES,
     &[],
     &[],
@@ -17712,6 +17763,9 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
@@ -17866,6 +17920,9 @@ const Y2K_ON_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_DARK_AVATAR_RULES,
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -18937,6 +18994,7 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ("@astryx.numberInput.decrementLabel", "Decrement {label}"),
     ("@astryx.numberInput.incrementLabel", "Increment {label}"),
     ("@astryx.numberInput.invalidNumber", "Invalid number"),
+    ("@astryx.outline.label", "Table of contents"),
     (
         "@astryx.pagination.count",
         "{from, number}–{to, number} of {total, number}",
@@ -19113,6 +19171,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Vee {label} uit"),
             ("@astryx.numberInput.decrementLabel", "Verminder {label}"),
             ("@astryx.numberInput.incrementLabel", "Vermeerder {label}"),
+            ("@astryx.outline.label", "Inhoudsopgawe"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} van {total, number}",
@@ -19261,6 +19320,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "مسح {label}"),
             ("@astryx.numberInput.decrementLabel", "إنقاص {label}"),
             ("@astryx.numberInput.incrementLabel", "زيادة {label}"),
+            ("@astryx.outline.label", "جدول المحتويات"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} من {total, number}",
@@ -19410,6 +19470,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Esborra {label}"),
             ("@astryx.numberInput.decrementLabel", "Disminueix {label}"),
             ("@astryx.numberInput.incrementLabel", "Augmenta {label}"),
+            ("@astryx.outline.label", "Índex"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} de {total, number}",
@@ -19579,6 +19640,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Vymazat {label}"),
             ("@astryx.numberInput.decrementLabel", "Snížit {label}"),
             ("@astryx.numberInput.incrementLabel", "Zvýšit {label}"),
+            ("@astryx.outline.label", "Obsah"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} z {total, number}",
@@ -19738,6 +19800,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Ryd {label}"),
             ("@astryx.numberInput.decrementLabel", "Mindsk {label}"),
             ("@astryx.numberInput.incrementLabel", "Øg {label}"),
+            ("@astryx.outline.label", "Indholdsfortegnelse"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} af {total, number}",
@@ -19876,6 +19939,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "{label} löschen"),
             ("@astryx.numberInput.decrementLabel", "{label} verringern"),
             ("@astryx.numberInput.incrementLabel", "{label} erhöhen"),
+            ("@astryx.outline.label", "Inhaltsverzeichnis"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} von {total, number}",
@@ -20038,6 +20102,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Απαλοιφή {label}"),
             ("@astryx.numberInput.decrementLabel", "Μείωση {label}"),
             ("@astryx.numberInput.incrementLabel", "Αύξηση {label}"),
+            ("@astryx.outline.label", "Πίνακας περιεχομένων"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} από {total, number}",
@@ -20206,6 +20271,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Borrar {label}"),
             ("@astryx.numberInput.decrementLabel", "Disminuir {label}"),
             ("@astryx.numberInput.incrementLabel", "Aumentar {label}"),
+            ("@astryx.outline.label", "Índice"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} de {total, number}",
@@ -20377,6 +20443,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.numberInput.incrementLabel",
                 "Suurenna arvoa: {label}",
             ),
+            ("@astryx.outline.label", "Sisällysluettelo"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} / {total, number}",
@@ -20534,6 +20601,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Effacer {label}"),
             ("@astryx.numberInput.decrementLabel", "Diminuer {label}"),
             ("@astryx.numberInput.incrementLabel", "Augmenter {label}"),
+            ("@astryx.outline.label", "Table des matières"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} sur {total, number}",
@@ -20698,6 +20766,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "ניקוי {label}"),
             ("@astryx.numberInput.decrementLabel", "הקטנת {label}"),
             ("@astryx.numberInput.incrementLabel", "הגדלת {label}"),
+            ("@astryx.outline.label", "תוכן העניינים"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} מתוך {total, number}",
@@ -20844,6 +20913,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "{label} törlése"),
             ("@astryx.numberInput.decrementLabel", "{label} csökkentése"),
             ("@astryx.numberInput.incrementLabel", "{label} növelése"),
+            ("@astryx.outline.label", "Tartalomjegyzék"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} / {total, number}",
@@ -20999,6 +21069,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Cancella {label}"),
             ("@astryx.numberInput.decrementLabel", "Diminuisci {label}"),
             ("@astryx.numberInput.incrementLabel", "Aumenta {label}"),
+            ("@astryx.outline.label", "Sommario"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} di {total, number}",
@@ -21172,6 +21243,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "{label} をクリア"),
             ("@astryx.numberInput.decrementLabel", "{label} を減らす"),
             ("@astryx.numberInput.incrementLabel", "{label} を増やす"),
+            ("@astryx.outline.label", "目次"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} / {total, number}",
@@ -21329,6 +21401,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "{label} 지우기"),
             ("@astryx.numberInput.decrementLabel", "{label} 감소"),
             ("@astryx.numberInput.incrementLabel", "{label} 증가"),
+            ("@astryx.outline.label", "목차"),
             (
                 "@astryx.pagination.count",
                 "{total, number} 중 {from, number}–{to, number}",
@@ -21469,6 +21542,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "{label} wissen"),
             ("@astryx.numberInput.decrementLabel", "{label} verlagen"),
             ("@astryx.numberInput.incrementLabel", "{label} verhogen"),
+            ("@astryx.outline.label", "Inhoudsopgave"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} van {total, number}",
@@ -21619,6 +21693,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Fjern {label}"),
             ("@astryx.numberInput.decrementLabel", "Reduser {label}"),
             ("@astryx.numberInput.incrementLabel", "Øk {label}"),
+            ("@astryx.outline.label", "Innholdsfortegnelse"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} av {total, number}",
@@ -21766,6 +21841,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Wyczyść {label}"),
             ("@astryx.numberInput.decrementLabel", "Zmniejsz {label}"),
             ("@astryx.numberInput.incrementLabel", "Zwiększ {label}"),
+            ("@astryx.outline.label", "Spis treści"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} z {total, number}",
@@ -21998,6 +22074,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.decrementLabel", "⟦Ðéçřéɱéñţ {label}⟧"),
             ("@astryx.numberInput.incrementLabel", "⟦Íñçřéɱéñţ {label}⟧"),
             ("@astryx.numberInput.invalidNumber", "⟦Íñṽàłíð ñúɱƀéř⟧"),
+            ("@astryx.outline.label", "⟦Ţàƀłé óƒ çóñţéñţš⟧"),
             (
                 "@astryx.pagination.count",
                 "⟦{from, number}–{to, number} óƒ {total, number}⟧",
@@ -22175,6 +22252,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Limpar {label}"),
             ("@astryx.numberInput.decrementLabel", "Diminuir {label}"),
             ("@astryx.numberInput.incrementLabel", "Aumentar {label}"),
+            ("@astryx.outline.label", "Índice"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} de {total, number}",
@@ -22342,6 +22420,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Limpar {label}"),
             ("@astryx.numberInput.decrementLabel", "Diminuir {label}"),
             ("@astryx.numberInput.incrementLabel", "Aumentar {label}"),
+            ("@astryx.outline.label", "Índice"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} de {total, number}",
@@ -22507,6 +22586,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Șterge {label}"),
             ("@astryx.numberInput.decrementLabel", "Micșorează {label}"),
             ("@astryx.numberInput.incrementLabel", "Mărește {label}"),
+            ("@astryx.outline.label", "Cuprins"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} din {total, number}",
@@ -22681,6 +22761,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Очистить {label}"),
             ("@astryx.numberInput.decrementLabel", "Уменьшить {label}"),
             ("@astryx.numberInput.incrementLabel", "Увеличить {label}"),
+            ("@astryx.outline.label", "Оглавление"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} из {total, number}",
@@ -22843,6 +22924,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Обриши {label}"),
             ("@astryx.numberInput.decrementLabel", "Смањи {label}"),
             ("@astryx.numberInput.incrementLabel", "Повећај {label}"),
+            ("@astryx.outline.label", "Садржај"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} од {total, number}",
@@ -23002,6 +23084,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Rensa {label}"),
             ("@astryx.numberInput.decrementLabel", "Minska {label}"),
             ("@astryx.numberInput.incrementLabel", "Öka {label}"),
+            ("@astryx.outline.label", "Innehållsförteckning"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} av {total, number}",
@@ -23150,6 +23233,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "{label} temizle"),
             ("@astryx.numberInput.decrementLabel", "{label} azalt"),
             ("@astryx.numberInput.incrementLabel", "{label} artır"),
+            ("@astryx.outline.label", "İçindekiler"),
             (
                 "@astryx.pagination.count",
                 "{total, number} içinden {from, number}–{to, number}",
@@ -23297,6 +23381,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "Очистити {label}"),
             ("@astryx.numberInput.decrementLabel", "Зменшити {label}"),
             ("@astryx.numberInput.incrementLabel", "Збільшити {label}"),
+            ("@astryx.outline.label", "Зміст"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} з {total, number}",
@@ -23515,6 +23600,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.decrementLabel", "Giảm {label}"),
             ("@astryx.numberInput.incrementLabel", "Tăng {label}"),
             ("@astryx.numberInput.invalidNumber", "Số không hợp lệ"),
+            ("@astryx.outline.label", "Mục lục"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number} trên {total, number}",
@@ -23691,6 +23777,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "清除 {label}"),
             ("@astryx.numberInput.decrementLabel", "减少 {label}"),
             ("@astryx.numberInput.incrementLabel", "增加 {label}"),
+            ("@astryx.outline.label", "目录"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number}，共 {total, number}",
@@ -23824,6 +23911,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.numberInput.clearLabel", "清除 {label}"),
             ("@astryx.numberInput.decrementLabel", "減少 {label}"),
             ("@astryx.numberInput.incrementLabel", "增加 {label}"),
+            ("@astryx.outline.label", "目錄"),
             (
                 "@astryx.pagination.count",
                 "{from, number}–{to, number}，共 {total, number}",

@@ -25,9 +25,9 @@ use gpui_astryx::{
     InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
     Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem,
     ListStyle, MetadataList, MetadataListItem, Modifiers, MoreMenu, MouseButton, NavIcon,
-    NumberInput, Overlay, OverlayShowOn, Pagination, PaginationVariant, ParentElement as _,
-    Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable,
-    Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, ScrollableArea,
+    NumberInput, Outline, OutlineItem, Overlay, OverlayShowOn, Pagination, PaginationVariant,
+    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
+    Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, ScrollableArea,
     SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard, Selector,
     SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading,
     SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay,
@@ -1689,6 +1689,108 @@ fn a_responsive_grid_reflows_with_its_width(cx: &mut TestAppContext) {
         [0.0],
         "one track shrinks to a grid narrower than it"
     );
+}
+#[gpui::test]
+fn an_outline_follows_the_scroll_and_scrolls_to_a_clicked_heading(cx: &mut TestAppContext) {
+    let page = gpui::ScrollHandle::new();
+    let log = Rc::new(RefCell::new(Vec::<String>::new()));
+    let cx = mount(cx, {
+        let (page, log) = (page.clone(), log.clone());
+        move || {
+            let sections = [
+                ("a", "Alpha"),
+                ("b", "Beta"),
+                ("c", "Gamma"),
+                ("d", "Delta"),
+            ];
+            let (change, start, end) = (log.clone(), log.clone(), log.clone());
+            div()
+                .flex()
+                .child(
+                    div()
+                        .id("article")
+                        .w(px(150.0))
+                        .h(px(120.0))
+                        .overflow_y_scroll()
+                        .track_scroll(&page)
+                        .children(sections.map(|_| div().h(px(60.0)))),
+                )
+                .child(
+                    div().w(px(150.0)).child(
+                        Outline::new(
+                            "toc",
+                            sections.iter().enumerate().map(|(ix, &(id, label))| {
+                                OutlineItem::new(id, label, 2).target(ix)
+                            }),
+                        )
+                        .scroll_handle(&page)
+                        .on_active_id_change(move |id, _, _| {
+                            change.borrow_mut().push(format!("active {id}"));
+                        })
+                        .on_navigate_start(move |id, _, _| {
+                            start.borrow_mut().push(format!("start {id}"));
+                        })
+                        .on_navigate_end(move |id, _, _| {
+                            end.borrow_mut().push(format!("end {id}"));
+                        }),
+                    ),
+                )
+                .into_any_element()
+        }
+    });
+    let wheel = |cx: &mut VisualTestContext, dy: f32| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(50.0), px(50.0)),
+            delta: ScrollDelta::Pixels(point(px(0.0), px(dy))),
+            ..Default::default()
+        });
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.run_until_parked();
+    };
+    let take = |log: &Rc<RefCell<Vec<String>>>| log.borrow_mut().drain(..).collect::<Vec<_>>();
+    cx.run_until_parked();
+    assert!(take(&log).is_empty(), "the first heading starts active");
+
+    wheel(cx, -60.0);
+    assert_eq!(
+        take(&log),
+        ["active b"],
+        "the second heading reached the top"
+    );
+    wheel(cx, -30.0);
+    assert!(take(&log).is_empty(), "the third has not");
+    wheel(cx, -30.0);
+    assert_eq!(
+        take(&log),
+        ["active d"],
+        "at the end of the scroll the last heading is active"
+    );
+
+    let (x, y) = center_of_label(cx, "Beta");
+    click(cx, x, y);
+    cx.run_until_parked();
+    assert_eq!(
+        f32::from(page.offset().y),
+        -60.0,
+        "Beta's heading lands at the top"
+    );
+    assert_eq!(take(&log), ["start b", "active b", "end b"]);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    assert!(
+        take(&log).is_empty(),
+        "the landed scroll keeps the clicked heading active"
+    );
+
+    let (x, y) = center_of_label(cx, "Delta");
+    click(cx, x, y);
+    cx.run_until_parked();
+    assert_eq!(
+        f32::from(page.offset().y),
+        -120.0,
+        "a heading near the end scrolls as far as the scroll goes"
+    );
+    assert_eq!(take(&log), ["start d", "active d", "end d"]);
 }
 /// The scrims an overlay paints: quads in the theme's overlay color.
 fn scrims(cx: &mut VisualTestContext) -> usize {

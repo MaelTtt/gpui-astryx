@@ -385,6 +385,15 @@
     "number-input-stepper": {
       "reads": []
     },
+    "outline": {
+      "reads": []
+    },
+    "outline-indicator": {
+      "reads": []
+    },
+    "outline-item": {
+      "reads": []
+    },
     "overlay": {
       "reads": [
         "--*"

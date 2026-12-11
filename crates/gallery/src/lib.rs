@@ -22,6 +22,8 @@ pub struct Gallery {
     /// their preview covers move on the wheel.
     overview_scroll: ScrollHandle,
     templates_scroll: ScrollHandle,
+    /// The Outline example's article, which its outline follows.
+    outline_scroll: ScrollHandle,
     /// The Dashboard template's state.
     dash_range: SharedString,
     dash_nav: SharedString,
@@ -135,6 +137,7 @@ impl Gallery {
             template_filter: "All",
             overview_scroll: ScrollHandle::new(),
             templates_scroll: ScrollHandle::new(),
+            outline_scroll: ScrollHandle::new(),
             dash_range: "30d".into(),
             dash_nav: "dashboard".into(),
             login_email: "ada@acme.dev".into(),
@@ -2136,6 +2139,59 @@ impl Render for Gallery {
                 ),
             );
 
+        let outline_sections = [
+            ("intro", "Introduction", 2),
+            ("install", "Installation", 2),
+            ("install-cargo", "With Cargo", 3),
+            ("usage", "Usage", 2),
+            ("usage-themes", "Themes", 3),
+            ("usage-modes", "Light and dark", 4),
+            ("faq", "Questions", 2),
+        ];
+        let outlines = div()
+            .flex()
+            .gap_4()
+            .h(px(240.0))
+            .child(
+                div()
+                    .id("outline-article")
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.outline_scroll)
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .pr_2()
+                    .children(outline_sections.iter().flat_map(|&(_, title, level)| {
+                        [
+                            Heading::new(level + 1, title).into_any_element(),
+                            Text::new(
+                                "Each section of the article scrolls under the outline, which marks \
+                                 the last heading to reach the top. Click a link to land on its \
+                                 heading.",
+                            )
+                            .color(TextColor::Secondary)
+                            .into_any_element(),
+                        ]
+                    })),
+            )
+            .child(
+                div().w(px(200.0)).flex_none().child(
+                    Outline::new(
+                        "outline-demo",
+                        outline_sections
+                            .iter()
+                            .enumerate()
+                            .map(|(ix, &(id, title, level))| {
+                                OutlineItem::new(id, title, level).target(ix * 2)
+                            }),
+                    )
+                    .scroll_handle(&self.outline_scroll),
+                ),
+            );
+
         let links = div()
             .flex()
             .flex_col()
@@ -3701,6 +3757,11 @@ impl Render for Gallery {
                 "HoverCard",
                 "Richer content on hover or focus; the pointer can move onto the card.",
                 hover_cards,
+            ),
+            Demo::new(
+                "Outline",
+                "A table of contents that follows the article's scroll; click a heading to jump to it.",
+                outlines,
             ),
             Demo::new(
                 "Dialog",

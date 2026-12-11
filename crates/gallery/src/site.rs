@@ -46,7 +46,9 @@ fn category(title: &str) -> &'static str {
         | "TextArea"
         | "TextInput"
         | "InputGroup" => "Form Controls",
-        "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" => "Navigation",
+        "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" | "Outline" => {
+            "Navigation"
+        }
         "Dialog" | "Overlay" | "Popover" | "Tooltip" | "HoverCard" => "Overlay",
         "List" | "MetadataList" | "Table" => "Table & List",
         _ => "Layout",
@@ -61,6 +63,7 @@ fn usage(title: &str) -> String {
         "Toast" => "Toast, ToastOptions, ToastViewport, show_toast".to_owned(),
         "CommentPin" => "CommentPin, CommentUser".to_owned(),
         "Grid" => "Grid, GridColumns, GridSpan".to_owned(),
+        "Outline" => "Outline, OutlineItem".to_owned(),
         other => other.replace(" and ", ", "),
     };
     if names.contains(',') {
