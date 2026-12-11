@@ -154,6 +154,30 @@ fn a_wheel_step_over_a_preview_glides_the_overview(cx: &mut TestAppContext) {
     frame_after(cx, 20);
     assert_eq!(center_of(cx, "Open Button").y, landed, "then rests");
 }
+
+#[gpui::test]
+fn the_component_search_stays_above_the_scrolled_sidebar(cx: &mut TestAppContext) {
+    let (_gallery, cx) = mount(cx);
+    let sidebar_item = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            window
+                .find_all_by_label("Avatar")
+                .into_iter()
+                .map(|element| element.bounds().center())
+                .find(|center| center.x < px(220.0))
+                .expect("Avatar in the sidebar")
+        })
+    };
+    let search = center_of(cx, "Search components");
+    let item = sidebar_item(cx);
+    wheel(cx, item, -200.0);
+    assert!(sidebar_item(cx).y < item.y, "the sidebar scrolls");
+    assert_eq!(
+        center_of(cx, "Search components"),
+        search,
+        "the search does not scroll with it"
+    );
+}
 #[test]
 fn pages_parse_from_their_names() {
     assert_eq!(Page::parse("components"), Some(Page::Components(None)));

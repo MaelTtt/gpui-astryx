@@ -370,21 +370,15 @@ impl Gallery {
                     .on_click(Self::go(Page::Components(Some(title.into())), cx)),
             );
         }
+        // The search stays above the list as it scrolls.
         let sidebar = div()
-            .id("components-nav")
             .flex()
             .flex_col()
             .flex_none()
             .w(px(220.0))
             .h_full()
-            .overflow_y_scroll()
-            .track_scroll(&self.nav_scroll)
-            .contain_scroll(&self.nav_scroll)
-            .restrict_scroll_to_axis()
-            .gap(px(t.space.s0_5))
-            .p(px(t.space.s2))
             .child(
-                div().pb(px(t.space.s2)).child(
+                div().flex_none().p(px(t.space.s2)).child(
                     TextInput::new("component-search", "Search components")
                         .label_hidden(true)
                         .size(ElementSize::Sm)
@@ -398,7 +392,22 @@ impl Gallery {
                         })),
                 ),
             )
-            .children(nav);
+            .child(
+                div()
+                    .id("components-nav")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.nav_scroll)
+                    .contain_scroll(&self.nav_scroll)
+                    .restrict_scroll_to_axis()
+                    .gap(px(t.space.s0_5))
+                    .px(px(t.space.s2))
+                    .pb(px(t.space.s2))
+                    .children(nav),
+            );
         let index =
             selected.and_then(|title| demos.iter().position(|demo| demo.title == title.as_ref()));
         let main = match index {
