@@ -205,7 +205,8 @@ impl RenderOnce for FormLayout {
                 // next frame.
                 this.on_children_prepainted(move |_, window, _| {
                     if (column.widest.get() - width).abs() > 0.01 {
-                        window.refresh();
+                        // `refresh` is ignored while the window draws.
+                        window.request_animation_frame();
                     }
                 })
             })

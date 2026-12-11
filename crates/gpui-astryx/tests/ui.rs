@@ -1870,6 +1870,86 @@ fn a_mouse_wheel_step_glides_where_a_touchpad_follows_at_once(cx: &mut TestAppCo
         "a touchpad moves it at once"
     );
 }
+/// Shows `build`'s element in a window that already drew without it, as
+/// opening a page does, then runs only the frames components ask for.
+fn reveal(
+    cx: &mut TestAppContext,
+    build: impl Fn() -> AnyElement + 'static,
+) -> &mut VisualTestContext {
+    let shown = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let shown = shown.clone();
+        move || {
+            if shown.get() {
+                build()
+            } else {
+                div().into_any_element()
+            }
+        }
+    });
+    shown.set(true);
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        for _ in 0..4 {
+            if window.simulate_next_frame(cx) == 0 {
+                break;
+            }
+            window.draw(cx).clear(cx);
+        }
+    });
+    cx
+}
+
+#[gpui::test]
+fn measured_layouts_correct_their_first_frame_without_another_event(cx: &mut TestAppContext) {
+    let tile: gpui_astryx::Hsla = gpui_astryx::rgb(0x00ff_0000).into();
+    let grid = reveal(cx, move || {
+        div()
+            .w(px(300.0))
+            .child(
+                Grid::new("tiles")
+                    .columns(GridColumns::min_width(100.0))
+                    .children((0..4).map(|_| div().h(px(20.0)).bg(tile))),
+            )
+            .into_any_element()
+    });
+    let columns = grid.update(|window, _| {
+        let scale = window.scale_factor();
+        let mut xs: Vec<f32> = window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter(|q| q.background == gpui::Background::from(tile))
+            .map(|q| (q.bounds.origin.x.0 / scale).round())
+            .collect();
+        xs.sort_by(f32::total_cmp);
+        xs.dedup();
+        xs
+    });
+    assert_eq!(columns, [0.0, 100.0, 200.0]);
+
+    let form = reveal(cx, || {
+        FormLayout::new("form")
+            .direction(FormLayoutDirection::HorizontalLabels)
+            .child(TextInput::new("name", "Name"))
+            .child(TextInput::new("address", "Mailing address"))
+            .into_any_element()
+    });
+    let controls: Vec<f32> = form.update(|window, _| {
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter(|q| q.border_widths.left.0 > 0.0)
+            .map(|q| q.bounds.origin.x.0 / scale)
+            .collect()
+    });
+    assert!(
+        !controls.is_empty() && controls.iter().all(|&x| x > 100.0),
+        "controls past the longer label: {controls:?}"
+    );
+}
 /// The scrims an overlay paints: quads in the theme's overlay color.
 fn scrims(cx: &mut VisualTestContext) -> usize {
     cx.update(|window, cx| {

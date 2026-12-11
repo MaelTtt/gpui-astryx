@@ -546,7 +546,8 @@ impl RenderOnce for MetadataList {
                     *measures.width.borrow_mut() = list_width;
                 }
                 if width_moved || *measures.icons.borrow() != icons {
-                    window.refresh();
+                    // `refresh` is ignored while the window draws.
+                    window.request_animation_frame();
                 }
             })
             .when_some(self.title, |this, title| {

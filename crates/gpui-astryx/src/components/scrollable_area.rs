@@ -338,7 +338,8 @@ impl RenderOnce for ScrollableArea {
         let viewport = div()
             .on_children_prepainted(move |_, window, _| {
                 if scrolls(&watched, axis) != scrollable {
-                    window.refresh();
+                    // `refresh` is ignored while the window draws.
+                    window.request_animation_frame();
                 }
             })
             .id(self.id.clone())

@@ -412,7 +412,8 @@ impl ScrollRegion {
             .when_some(self.handle.clone(), |this, handle| {
                 this.on_children_prepainted(move |_, window, _| {
                     if overflowing(&handle) != overflows {
-                        window.refresh();
+                        // `refresh` is ignored while the window draws.
+                        window.request_animation_frame();
                     }
                 })
             })

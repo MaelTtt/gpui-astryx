@@ -496,7 +496,8 @@ impl RenderOnce for Grid {
                         move |bounds, window, _| {
                             let width = f32::from(bounds.size.width);
                             if (measured.replace(width) - width).abs() > 0.01 {
-                                window.refresh();
+                                // `refresh` is ignored while the window draws.
+                                window.request_animation_frame();
                             }
                         },
                         |_, (), _, _| {},
