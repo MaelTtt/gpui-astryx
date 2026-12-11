@@ -120,6 +120,40 @@ fn the_wheel_scrolls_the_overview_over_a_preview(cx: &mut TestAppContext) {
     assert_eq!(center_of(cx, "Open Table").y, table.y + px(120.0));
 }
 
+#[gpui::test]
+fn a_wheel_step_over_a_preview_glides_the_overview(cx: &mut TestAppContext) {
+    let (_gallery, cx) = mount(cx);
+    let at = center_of(cx, "Open Button");
+    cx.simulate_event(ScrollEvent {
+        position: at,
+        delta: ScrollDelta::Lines(point(0.0, -1.0)),
+        ..Default::default()
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(
+        center_of(cx, "Open Button").y,
+        at.y,
+        "a wheel step does not jump"
+    );
+    let frame_after = |cx: &mut VisualTestContext, ms: u64| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(ms));
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+            window.draw(cx).clear(cx);
+        });
+    };
+    frame_after(cx, 50);
+    let partway = center_of(cx, "Open Button").y;
+    assert!(partway < at.y, "it glides");
+    for _ in 0..10 {
+        frame_after(cx, 20);
+    }
+    let landed = center_of(cx, "Open Button").y;
+    assert!(landed < partway, "and lands further on");
+    frame_after(cx, 20);
+    assert_eq!(center_of(cx, "Open Button").y, landed, "then rests");
+}
 #[test]
 fn pages_parse_from_their_names() {
     assert_eq!(Page::parse("components"), Some(Page::Components(None)));

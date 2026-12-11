@@ -177,12 +177,13 @@ fn wordmark(t: &Tokens) -> Div {
 /// A cover over a live preview: a press anywhere on it runs `on_click`
 /// instead of reaching the controls the preview shows. It is a link named
 /// `label`, in the tab order, ringed while it has keyboard focus. The wheel
-/// over it scrolls `page`, the container the preview sits in.
+/// over it scrolls `page`, the container the preview sits in, gliding with
+/// the container's `glide`.
 fn preview_link(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     t: &Tokens,
-    page: ScrollHandle,
+    (page, glide): (ScrollHandle, ScrollGlide),
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> base::Button {
     let ring = t.focus.outline_color.hsla();
@@ -201,14 +202,7 @@ fn preview_link(
         // container inside the preview instead, so the cover scrolls the
         // page itself.
         .on_scroll(move |event, window, cx| {
-            let delta = event.delta.pixel_delta(window.line_height());
-            let max = page.max_offset();
-            let mut offset = page.offset();
-            offset.y = (offset.y + delta.y).clamp(-max.y, px(0.0));
-            if offset != page.offset() {
-                page.set_offset(offset);
-                window.refresh();
-            }
+            glide.scroll(&page, event, window, cx);
             cx.stop_propagation();
         })
         .on_click(on_click)
@@ -506,7 +500,7 @@ impl Gallery {
                                         SharedString::from(format!("tile-{}", demo.title)),
                                         format!("Open {}", demo.title),
                                         t,
-                                        self.overview_scroll.clone(),
+                                        (self.overview_scroll.clone(), self.overview_glide.clone()),
                                         open,
                                     )),
                             )
@@ -536,7 +530,7 @@ impl Gallery {
             .h_full()
             .overflow_y_scroll()
             .track_scroll(&self.overview_scroll)
-            .contain_scroll(&self.overview_scroll)
+            .contain_scroll_with(&self.overview_scroll, &self.overview_glide)
             .restrict_scroll_to_axis()
             .child(
                 div()
@@ -784,7 +778,7 @@ impl Gallery {
                                 SharedString::from(format!("template-card-{}", template.slug())),
                                 format!("Open the {} template", template.name()),
                                 t,
-                                self.templates_scroll.clone(),
+                                (self.templates_scroll.clone(), self.templates_glide.clone()),
                                 open,
                             )),
                     )
@@ -801,7 +795,7 @@ impl Gallery {
             .size_full()
             .overflow_y_scroll()
             .track_scroll(&self.templates_scroll)
-            .contain_scroll(&self.templates_scroll)
+            .contain_scroll_with(&self.templates_scroll, &self.templates_glide)
             .restrict_scroll_to_axis()
             .child(
                 div()

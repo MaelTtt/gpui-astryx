@@ -22,6 +22,10 @@ pub struct Gallery {
     /// their preview covers move on the wheel.
     overview_scroll: ScrollHandle,
     templates_scroll: ScrollHandle,
+    /// Their wheel glides, shared with the preview covers that take the
+    /// wheel for them.
+    overview_glide: ScrollGlide,
+    templates_glide: ScrollGlide,
     /// The scroll positions of the library's sidebar, the component page
     /// shown (back at the top on each page) and the Dashboard's main column.
     nav_scroll: ScrollHandle,
@@ -147,6 +151,8 @@ impl Gallery {
             template_filter: "All",
             overview_scroll: ScrollHandle::new(),
             templates_scroll: ScrollHandle::new(),
+            overview_glide: ScrollGlide::new(),
+            templates_glide: ScrollGlide::new(),
             nav_scroll: ScrollHandle::new(),
             page_scroll: ScrollHandle::new(),
             dash_scroll: ScrollHandle::new(),

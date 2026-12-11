@@ -78,7 +78,7 @@ pub use components::{
     OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, PageRangeItem, Pagination,
     PaginationSize, PaginationVariant, PillPlacement, Popover, PopoverAlignment, PopoverPlacement,
     ProgressBar, ProgressBarVariant, RadioList, RadioListItem, ReorderMove, Reorderable, Resizable,
-    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
+    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollGlide, ScrollableArea,
     ScrollableAreaRole, Section, SectionDivider, SectionVariant, SegmentedControl,
     SegmentedControlItem, SegmentedControlLayout, SelectableCard, Selector, SelectorDivider,
     SelectorEntry, SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout,

@@ -399,7 +399,10 @@ the pinned packages.
   `TabList` and `Table` scroll as a browser does instead: only the
   innermost container that still moves, a wheel step gliding over 150 ms
   (at once under reduced motion), a touchpad following as it is. Apps get
-  the same for their own containers with `ContainScroll::contain_scroll`.
+  the same for their own containers with `ContainScroll::contain_scroll`;
+  something that takes the wheel for a container (a cover over live
+  content) shares its `ScrollGlide` (`contain_scroll_with`,
+  `ScrollGlide::scroll`).
 - `MetadataList` sizes its label column from the labels and icons
   measured on the frame before, like `FormLayout`: the first frame lays
   each label out at its own width. GPUI has no baseline alignment, so a
