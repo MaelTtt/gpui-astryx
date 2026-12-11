@@ -14,16 +14,23 @@ use gpui::{
     px,
 };
 
-use super::{PopoverAlignment, PopoverPlacement, astryx_values, focus::is_focus_visible};
+use super::{
+    PopoverAlignment, PopoverPlacement, astryx_values, drop_shadows, focus::is_focus_visible,
+    padding_box,
+};
 use crate::{
     AstryxStyled as _,
     scope::{scope, scoped_tokens},
-    theme::{ActiveTheme as _, ColorExt as _},
+    theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
 /// Paints over popovers, as GPUI Kit's own tooltips do: a tooltip on a
 /// control inside an open popover shows above it.
 const TOOLTIP_PRIORITY: usize = 200;
+
+/// A hover card paints over popovers but under tooltips, so a tooltip on a
+/// control inside the card shows above it.
+const HOVER_CARD_PRIORITY: usize = 100;
 
 /// Astryx's `maxWidth: 300` on the tooltip content (Tooltip/useTooltip.tsx).
 const MAX_WIDTH: f32 = 300.0;
@@ -34,6 +41,18 @@ const MAX_WIDTH: f32 = 300.0;
 const HOVER_BRIDGE_DELAY: Duration = Duration::from_millis(100);
 
 type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+
+/// Which of Astryx's hover layers a [`Tooltip`] draws.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum LayerKind {
+    /// A short hint on an inverted surface; only keyboard focus opens it.
+    #[default]
+    Tooltip,
+    /// A card of richer content on the surface; any focus opens it, a
+    /// press leaves it, and its hide delay is all the pointer gets to reach
+    /// it.
+    HoverCard,
+}
 
 enum Trigger {
     Element(AnyElement),
@@ -89,6 +108,7 @@ pub struct Tooltip {
     trigger_style: StyleRefinement,
     press_hides: bool,
     dismissals: u64,
+    kind: LayerKind,
 }
 
 impl Tooltip {
@@ -123,6 +143,7 @@ impl Tooltip {
             trigger_style: StyleRefinement::default(),
             press_hides: true,
             dismissals: 0,
+            kind: LayerKind::Tooltip,
         }
     }
 
@@ -241,6 +262,13 @@ impl Tooltip {
         self.dismissals = dismissals;
         self
     }
+
+    /// Which layer it draws: a tooltip by default.
+    #[must_use]
+    pub(crate) fn kind(mut self, kind: LayerKind) -> Self {
+        self.kind = kind;
+        self
+    }
 }
 
 /// A tooltip's state across frames.
@@ -257,6 +285,11 @@ struct TooltipState {
     controlled: Option<bool>,
     enabled: bool,
     opens_on_focus: bool,
+    /// Whether only keyboard (focus-visible) focus opens it.
+    keyboard_focus_only: bool,
+    /// Whether, without a hide delay, the pointer gets
+    /// [`HOVER_BRIDGE_DELAY`] to reach the surface.
+    bridges: bool,
     press_hides: bool,
     /// The owner's dismissal count at the last render.
     dismissals: u64,
@@ -286,6 +319,8 @@ impl TooltipState {
             controlled: None,
             enabled: true,
             opens_on_focus: true,
+            keyboard_focus_only: true,
+            bridges: true,
             press_hides: true,
             dismissals: 0,
             delay: Duration::ZERO,
@@ -316,7 +351,10 @@ impl TooltipState {
     /// Astryx shows a tooltip on focus that matches `:focus-visible`: after
     /// keyboard input. Held closed, it reports the request instead.
     fn focus_in(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        if !self.enabled || !self.opens_on_focus || !window.last_input_was_keyboard() {
+        if !self.enabled
+            || !self.opens_on_focus
+            || (self.keyboard_focus_only && !window.last_input_was_keyboard())
+        {
             return;
         }
         match self.controlled {
@@ -349,7 +387,7 @@ impl TooltipState {
         if self.controlled.is_some() {
             return;
         }
-        let delay = if self.hide_delay.is_zero() {
+        let delay = if self.hide_delay.is_zero() && self.bridges {
             HOVER_BRIDGE_DELAY
         } else {
             self.hide_delay
@@ -455,7 +493,9 @@ impl RenderOnce for Tooltip {
             state.on_open_change = self.on_open_change;
             state.enabled = self.enabled;
             state.opens_on_focus = self.focus_trigger != TooltipFocusTrigger::Never;
-            state.press_hides = self.press_hides;
+            state.press_hides = self.press_hides && self.kind == LayerKind::Tooltip;
+            state.keyboard_focus_only = self.kind == LayerKind::Tooltip;
+            state.bridges = self.kind == LayerKind::Tooltip;
             if state.dismissals != self.dismissals {
                 state.dismissals = self.dismissals;
                 state.shown = false;
@@ -499,6 +539,10 @@ impl RenderOnce for Tooltip {
             Trigger::Text(text) => text_trigger_element(
                 text,
                 self.hover_indication,
+                match self.kind {
+                    LayerKind::Tooltip => UNDERLINE_OFFSET,
+                    LayerKind::HoverCard => t.space.s0_5,
+                },
                 is_focus_visible(&focus, window),
                 cx,
             ),
@@ -520,21 +564,59 @@ impl RenderOnce for Tooltip {
                     window.listener_for(&state, |state, hovered: &bool, window, cx| {
                         state.hover_surface(*hovered, window, cx);
                     }),
-                )
-                .child(
-                    gpui::base::Tooltip::new((self.id.clone(), "tooltip"))
+                );
+            let (surface, priority) = match self.kind {
+                LayerKind::Tooltip => (
+                    // Themes recolor what is inside the tooltip
+                    // (`astryx-tooltip`).
+                    scope(
+                        scoped_tokens(t, Component::Tooltip, &[], cx),
+                        surface.child(
+                            gpui::base::Tooltip::new((self.id.clone(), "tooltip"))
+                                .flex()
+                                .flex_col()
+                                .max_w(px(MAX_WIDTH).min(room))
+                                .px(px(t.space.s2))
+                                .py(px(t.space.s1))
+                                .rounded(px(t.radius.container))
+                                .bg(t.color.background_inverted.hsla())
+                                .text_color(t.color.background_surface.hsla())
+                                .font_stack(cx.theme().body_font())
+                                .type_style(&t.text.body)
+                                .children(self.content),
+                        ),
+                    ),
+                    TOOLTIP_PRIORITY,
+                ),
+                LayerKind::HoverCard => {
+                    // Themes restate the text colors on the card
+                    // (`astryx-hover-card`), its own color among them.
+                    let scoped = scoped_tokens(t, Component::HoverCard, &[], cx);
+                    let t = scoped.unwrap_or(t);
+                    let radius = t.radius.container;
+                    let (inset, outset): (Vec<_>, Vec<_>) = shadows(t.shadow.med)
+                        .into_iter()
+                        .partition(|shadow| shadow.inset);
+                    let card = div()
+                        .relative()
                         .flex()
                         .flex_col()
-                        .max_w(px(MAX_WIDTH).min(room))
-                        .px(px(t.space.s2))
-                        .py(px(t.space.s1))
-                        .rounded(px(t.radius.container))
-                        .bg(t.color.background_inverted.hsla())
-                        .text_color(t.color.background_surface.hsla())
-                        .font_stack(cx.theme().body_font())
-                        .type_style(&t.text.body)
-                        .children(self.content),
-                );
+                        .max_w(room)
+                        .p(px(t.space.s3))
+                        .rounded(px(radius))
+                        .bg(t.color.background_surface.hsla())
+                        .text_color(t.color.text_primary.hsla())
+                        .when(!outset.is_empty(), |this| {
+                            this.child(drop_shadows(outset, [radius; 4], 0.0))
+                        })
+                        // Before the content, so the shadow paints under it.
+                        .when(!inset.is_empty(), |this| {
+                            this.child(padding_box(0.0, [radius; 4]).shadow(inset))
+                        })
+                        .children(self.content);
+                    (scope(scoped, surface.child(card)), HOVER_CARD_PRIORITY)
+                }
+            };
             deferred(
                 Positioner::side(trigger_bounds.unwrap_or_default())
                     .placement(placement)
@@ -542,14 +624,9 @@ impl RenderOnce for Tooltip {
                     .offset(px(t.space.s1 - entering.step))
                     .margin(px(t.space.s4))
                     .occlude()
-                    // Themes recolor what is inside the tooltip
-                    // (`astryx-tooltip`).
-                    .child(scope(
-                        scoped_tokens(t, Component::Tooltip, &[], cx),
-                        surface,
-                    )),
+                    .child(surface),
             )
-            .with_priority(TOOLTIP_PRIORITY)
+            .with_priority(priority)
         });
 
         div()
@@ -646,12 +723,13 @@ pub(crate) fn entrance(
 }
 
 /// A text trigger in the surrounding font: Astryx's `<span>` with a dashed
-/// underline in the emphasized border color (`textUnderlineOffset: 2px`)
-/// and the focus outline around the line. The underline is placed from the
+/// underline in the emphasized border color, `underline_offset` below the
+/// baseline, and the focus outline around the line. The underline is placed from the
 /// font at paint, where the inherited text style is known.
 fn text_trigger_element(
     text: SharedString,
     underline: bool,
+    underline_offset: f32,
     focus_visible: bool,
     cx: &mut App,
 ) -> AnyElement {
@@ -669,7 +747,7 @@ fn text_trigger_element(
                     |_, _, _| {},
                     move |bounds, (), window, _| {
                         if underline {
-                            paint_dashed_underline(&text, bounds, dash, window);
+                            paint_dashed_underline(&text, bounds, dash, underline_offset, window);
                         }
                         if focus_visible {
                             window.paint_quad(gpui::quad(
@@ -692,7 +770,8 @@ fn text_trigger_element(
         .into_any_element()
 }
 
-/// Astryx's `textUnderlineOffset: 2px`.
+/// Astryx's `textUnderlineOffset: 2px` on a tooltip's text trigger (a hover
+/// card's is `--spacing-0-5`).
 const UNDERLINE_OFFSET: f32 = 2.0;
 
 /// Paints `text`'s dashed underline as Chrome does (`DrawLineAsStroke` in
@@ -705,6 +784,7 @@ fn paint_dashed_underline(
     text: &SharedString,
     bounds: Bounds<Pixels>,
     color: Hsla,
+    underline_offset: f32,
     window: &mut Window,
 ) {
     let style = window.text_style();
@@ -723,7 +803,7 @@ fn paint_dashed_underline(
     let thickness = (f32::from(font_size) / 10.0).max(1.0);
     let left = f32::from(bounds.left());
     let rows = stroke_rows(
-        f32::from(bounds.top()) + baseline + UNDERLINE_OFFSET,
+        f32::from(bounds.top()) + baseline + underline_offset,
         thickness,
         window.scale_factor(),
     );
@@ -928,6 +1008,41 @@ mod tests {
         assert_eq!(tooltip.hide_delay, Duration::ZERO);
         assert!(tooltip.enabled && tooltip.hover_indication);
         assert_eq!(tooltip.open, None);
+    }
+
+    #[test]
+    fn hover_card_builder_and_defaults_follow_astryx() {
+        use super::super::HoverCard;
+        let card = HoverCard::text("term", "Term").inner;
+        assert!(matches!(card.kind, LayerKind::HoverCard));
+        assert!(matches!(card.trigger, Trigger::Text(_)));
+        assert_eq!(card.placement, PopoverPlacement::Above);
+        assert_eq!(card.delay, Duration::from_millis(300));
+        assert_eq!(card.hide_delay, Duration::from_millis(200));
+        assert!(card.enabled && card.hover_indication);
+
+        let card = HoverCard::new("profile", "Ada")
+            .content("Wrote the first program")
+            .placement(PopoverPlacement::End)
+            .alignment(PopoverAlignment::Start)
+            .delay(Duration::from_millis(100))
+            .hide_delay(Duration::from_millis(400))
+            .enabled(false)
+            .open(true)
+            .default_open(true)
+            .on_open_change(|_, _, _| {})
+            .hover_indication(false)
+            .focus_trigger(TooltipFocusTrigger::Never)
+            .inner;
+        assert!(card.content.is_some());
+        assert_eq!(card.placement, PopoverPlacement::End);
+        assert_eq!(card.alignment, PopoverAlignment::Start);
+        assert_eq!(card.delay, Duration::from_millis(100));
+        assert_eq!(card.hide_delay, Duration::from_millis(400));
+        assert!(!card.enabled && !card.hover_indication && card.default_open);
+        assert_eq!(card.open, Some(true));
+        assert!(card.on_open_change.is_some());
+        assert!(matches!(card.focus_trigger, TooltipFocusTrigger::Never));
     }
 
     #[test]

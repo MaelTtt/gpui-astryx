@@ -47,7 +47,7 @@ fn category(title: &str) -> &'static str {
         | "TextInput"
         | "InputGroup" => "Form Controls",
         "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" => "Navigation",
-        "Dialog" | "Overlay" | "Popover" | "Tooltip" => "Overlay",
+        "Dialog" | "Overlay" | "Popover" | "Tooltip" | "HoverCard" => "Overlay",
         "List" | "MetadataList" | "Table" => "Table & List",
         _ => "Layout",
     }

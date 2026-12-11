@@ -236,6 +236,7 @@ fn row() -> Div {
 impl Render for Gallery {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let tooltip_page = self.page == Page::Components(Some("Tooltip".into()));
+        let hover_card_page = self.page == Page::Components(Some("HoverCard".into()));
         let t = cx.tokens();
         let clicks = self.clicks;
 
@@ -2101,6 +2102,40 @@ impl Render for Gallery {
                     ),
             );
 
+        let hover_cards = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                row().child(
+                    HoverCard::new(
+                        "card-profile",
+                        Link::new("card-profile-link", "Ada Lovelace"),
+                    )
+                    // Only on its own page, as the tooltip's: an open card
+                    // escapes the overview tile that clips its trigger.
+                    .default_open(hover_card_page)
+                    .content(
+                        VStack::new()
+                            .gap(SpacingStep::S1)
+                            .child(Heading::new(4, "Ada Lovelace"))
+                            .child(
+                                Text::new("Wrote the first published program.")
+                                    .role(TextRole::Supporting)
+                                    .color(TextColor::Secondary),
+                            ),
+                    ),
+                ),
+            )
+            .child(
+                row().child(Text::new("Deployed by")).child(
+                    HoverCard::text("card-deploy", "the release bot")
+                        .placement(PopoverPlacement::Below)
+                        .alignment(PopoverAlignment::Start)
+                        .content("Runs every weekday at 09:00 UTC"),
+                ),
+            );
+
         let links = div()
             .flex()
             .flex_col()
@@ -3661,6 +3696,11 @@ impl Render for Gallery {
                 "Tooltip",
                 "Rest the pointer on a trigger, or Tab to it.",
                 tooltips,
+            ),
+            Demo::new(
+                "HoverCard",
+                "Richer content on hover or focus; the pointer can move onto the card.",
+                hover_cards,
             ),
             Demo::new(
                 "Dialog",

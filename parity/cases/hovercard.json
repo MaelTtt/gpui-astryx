@@ -1,0 +1,20 @@
+{
+  "component": "HoverCard",
+  "cases": [
+    {"name":"closed","props":{"content":{"component":"Text","props":{"type":"body"},"children":"Additional details shown on hover."}},"children":{"component":"Button","props":{"label":"Hover me","variant":"secondary"}}},
+    {"name":"text-trigger","props":{"content":"Details"},"children":"Hover for details"},
+    {"name":"text-trigger-plain","props":{"content":"Details","hasHoverIndication":false},"children":"No underline"},
+    {"name":"focus-opens","state":"focus","overlay":true,"at":[160,140],"props":{"content":{"component":"Text","props":{"type":"body"},"children":"Opened by focus."}},"children":{"component":"Button","props":{"label":"Focus me","variant":"secondary"}}},
+    {"name":"focus-never","state":"focus","props":{"content":{"component":"Text","props":{"type":"body"},"children":"Never by focus."},"focusTrigger":"never"},"children":{"component":"Button","props":{"label":"Focus me","variant":"secondary"}}},
+    {"name":"open","overlay":true,"at":[160,140],"props":{"isOpen":true,"content":{"component":"Text","props":{"type":"body"},"children":"Additional details shown on hover."}},"children":{"component":"Button","props":{"label":"Hover me","variant":"secondary"}}},
+    {"name":"text-open","overlay":true,"at":[160,140],"props":{"isOpen":true,"content":"Plain text content"},"children":"Hover for details"},
+    {"name":"link-trigger","overlay":true,"at":[160,160],"props":{"isOpen":true,"content":{"component":"Text","props":{"type":"body"},"children":"Wrote the first published program."}},"children":{"component":"Link","props":{"href":"#"},"children":"Ada Lovelace"}},
+    {"name":"below","overlay":true,"props":{"isOpen":true,"placement":"below","content":{"component":"Text","props":{"type":"body"},"children":"Below the trigger"}},"children":{"component":"Button","props":{"label":"Trigger"}}},
+    {"name":"end","overlay":true,"at":[24,100],"props":{"isOpen":true,"placement":"end","content":{"component":"Text","props":{"type":"body"},"children":"Beside the end"}},"children":{"component":"Button","props":{"label":"Trigger"}}},
+    {"name":"start","overlay":true,"at":[320,100],"props":{"isOpen":true,"placement":"start","content":{"component":"Text","props":{"type":"body"},"children":"Beside the start"}},"children":{"component":"Button","props":{"label":"Trigger"}}},
+    {"name":"above-start","overlay":true,"at":[24,140],"props":{"isOpen":true,"alignment":"start","content":{"component":"Text","props":{"type":"body"},"children":"Lined up at the start"}},"children":{"component":"Button","props":{"label":"Trigger","variant":"primary"}}},
+    {"name":"above-end","overlay":true,"at":[320,140],"props":{"isOpen":true,"alignment":"end","content":{"component":"Text","props":{"type":"body"},"children":"Lined up at the end"}},"children":{"component":"Button","props":{"label":"Trigger","variant":"primary"}}},
+    {"name":"flips-below","overlay":true,"at":[160,24],"props":{"isOpen":true,"content":{"component":"Text","props":{"type":"body"},"children":"No room above"}},"children":{"component":"Button","props":{"label":"Trigger"}}},
+    {"name":"wraps","overlay":true,"at":[200,200],"props":{"isOpen":true,"content":{"component":"Text","props":{"type":"body"},"children":"Cards have no maximum width of their own: content runs on until the viewport edge, less a margin, halts its growth, and from there on the words wrap onto a second line."}},"children":{"component":"Button","props":{"label":"Long content"}}}
+  ]
+}

@@ -20,24 +20,24 @@ use gpui_astryx::{
     DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant,
     DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, FieldStatus,
-    FieldStatusPlacement, FormLayout, FormLayoutDirection, Grid, GridColumns, Heading, IconButton,
-    InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType, InteractiveElement as _,
-    IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent,
-    LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem, ListStyle, MetadataList,
-    MetadataListItem, Modifiers, MoreMenu, MouseButton, NavIcon, NumberInput, Overlay,
-    OverlayShowOn, Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState,
-    ResizeHandle, ScrollDelta, ScrollEvent, ScrollableArea, SegmentedControl, SegmentedControlItem,
-    SegmentedControlLayout, SelectableCard, Selector, SelectorEntry, SelectorOption, SharedString,
-    SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
-    SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
-    StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
-    SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
-    Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
-    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
-    TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Timer,
-    ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, Toolbar, Tooltip, VStack,
-    VisualTestContext, Window,
+    FieldStatusPlacement, FormLayout, FormLayoutDirection, Grid, GridColumns, Heading, HoverCard,
+    IconButton, InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType,
+    InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
+    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem,
+    ListStyle, MetadataList, MetadataListItem, Modifiers, MoreMenu, MouseButton, NavIcon,
+    NumberInput, Overlay, OverlayShowOn, Pagination, PaginationVariant, ParentElement as _,
+    Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable,
+    Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, ScrollableArea,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard, Selector,
+    SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading,
+    SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay,
+    SpacingStep, Spinner, SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _,
+    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
+    TabList, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
+    TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
+    TextInput, TextRole, Theme, Timer, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType,
+    Token, Toolbar, Tooltip, VStack, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -5087,6 +5087,58 @@ fn tooltip_stays_while_the_pointer_is_over_it(cx: &mut TestAppContext) {
     hover(cx, 290.0, 290.0);
     wait(cx, 150);
     assert!(tooltip_shown(cx, &shown).is_none());
+}
+
+#[gpui::test]
+fn a_hover_card_waits_longer_stays_for_the_pointer_and_survives_a_press(cx: &mut TestAppContext) {
+    let shown = Shown::default();
+    let cx = mount(cx, {
+        let shown = shown.clone();
+        move || {
+            let shown = shown.clone();
+            HoverCard::new("card", Button::new("trigger", "Profile"))
+                .content(
+                    div().size(px(40.0)).child(
+                        gpui_astryx::canvas(
+                            move |bounds, _, _| shown.set(Some(bounds.center())),
+                            |_, _, _, _| {},
+                        )
+                        .size_full(),
+                    ),
+                )
+                .into_any_element()
+        }
+    });
+    hover(cx, 10.0, 10.0);
+    wait(cx, 250);
+    assert!(
+        tooltip_shown(cx, &shown).is_none(),
+        "a card waits 300 ms, longer than a tooltip"
+    );
+    wait(cx, 100);
+    let (x, y) = tooltip_shown(cx, &shown).expect("shown after the delay");
+
+    click(cx, 10.0, 10.0);
+    assert!(
+        tooltip_shown(cx, &shown).is_some(),
+        "pressing the trigger leaves it open"
+    );
+
+    hover(cx, x, y);
+    wait(cx, 500);
+    assert!(
+        tooltip_shown(cx, &shown).is_some(),
+        "it stays while the pointer is on the card"
+    );
+
+    hover(cx, 290.0, 290.0);
+    wait(cx, 150);
+    assert!(
+        tooltip_shown(cx, &shown).is_some(),
+        "the pointer has 200 ms to come back"
+    );
+    wait(cx, 100);
+    assert!(tooltip_shown(cx, &shown).is_none(), "then it hides");
 }
 
 #[gpui::test]

@@ -26,8 +26,8 @@ use gpui_astryx::{
     ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
     FieldStatusPlacement, FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality,
     Grid, GridAlign, GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading,
-    HeadingType, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus,
-    InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    HeadingType, HoverCard, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText,
+    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
     ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
     MetadataListColumns, MetadataListItem, MoreMenu, NavIcon, NumberInput, Overlay, OverlayAlign,
@@ -132,6 +132,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<PaginationProps>("Pagination", false, pagination),
     mapping::<PopoverProps>("Popover", true, popover),
     mapping::<TooltipProps>("Tooltip", true, tooltip),
+    mapping::<HoverCardProps>("HoverCard", true, hover_card),
     mapping::<InfoTipProps>("InfoTip", false, info_tip),
     mapping::<DialogProps>("Dialog", true, dialog),
     mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
@@ -4709,6 +4710,59 @@ fn tooltip(
         .into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct HoverCardProps {
+    content: Value,
+    placement: Option<Astryx<PopoverPlacement>>,
+    alignment: Option<Astryx<PopoverAlignment>>,
+    is_open: Option<bool>,
+    has_hover_indication: Option<bool>,
+    focus_trigger: Option<Astryx<TooltipFocusTrigger>>,
+}
+
+fn hover_card(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: HoverCardProps = parse(props)?;
+    let card = if let Some(Value::String(text)) = children.value {
+        children.used = true;
+        HoverCard::text(id.clone(), text.clone())
+    } else {
+        let mut trigger = children.elements(&id)?;
+        match (trigger.pop(), trigger.is_empty()) {
+            (Some(trigger), true) => HoverCard::new(id.clone(), trigger),
+            _ => return Err("children must be text or one trigger component".into()),
+        }
+    };
+    let card = match &p.content {
+        Value::String(text) => card.content(text.clone()),
+        content => {
+            let content_id = ElementId::Name(format!("{id}-content").into());
+            let mut content = Children {
+                value: Some(content),
+                used: false,
+            }
+            .elements(&content_id)
+            .map_err(|e| format!("content: {e}"))?;
+            match (content.pop(), content.is_empty()) {
+                (Some(content), true) => card.content(content),
+                _ => return Err("content must be text or one component".into()),
+            }
+        }
+    };
+    Ok(card
+        .when_some(p.placement, |card, placement| card.placement(placement.0))
+        .when_some(p.alignment, |card, alignment| card.alignment(alignment.0))
+        .when_some(p.is_open, HoverCard::open)
+        .when_some(p.has_hover_indication, HoverCard::hover_indication)
+        .when_some(p.focus_trigger, |card, focus_trigger| {
+            card.focus_trigger(focus_trigger.0)
+        })
+        .into_any_element())
+}
 /// A divider fills its parent, which a case shrinks to fit; `style` gives
 /// it a size, as a page would. A Layout takes the same.
 #[derive(Deserialize)]
@@ -6418,6 +6472,9 @@ mod tests {
             ("Popover", "alignment", names::<PopoverAlignment>()),
             ("Tooltip", "placement", names::<PopoverPlacement>()),
             ("Tooltip", "alignment", names::<PopoverAlignment>()),
+            ("HoverCard", "placement", names::<PopoverPlacement>()),
+            ("HoverCard", "alignment", names::<PopoverAlignment>()),
+            ("HoverCard", "focusTrigger", names::<TooltipFocusTrigger>()),
             ("DropdownMenu", "placement", names::<PopoverPlacement>()),
             ("DropdownMenu", "alignment", names::<PopoverAlignment>()),
             ("MoreMenu", "placement", names::<PopoverPlacement>()),

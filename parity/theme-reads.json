@@ -288,6 +288,11 @@
         "line-height"
       ]
     },
+    "hover-card": {
+      "reads": [
+        "--*"
+      ]
+    },
     "input-clear-button": {
       "reads": []
     },
