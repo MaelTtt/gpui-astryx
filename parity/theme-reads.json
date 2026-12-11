@@ -274,6 +274,12 @@
         "--*"
       ]
     },
+    "grid": {
+      "reads": []
+    },
+    "grid-span": {
+      "reads": []
+    },
     "heading": {
       "reads": [
         "font-family",

@@ -25,8 +25,9 @@ use gpui_astryx::{
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
     ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
     FieldStatusPlacement, FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality,
-    HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText,
-    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    Grid, GridAlign, GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading,
+    HeadingType, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus,
+    InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
     ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
     MetadataListColumns, MetadataListItem, MoreMenu, NavIcon, NumberInput, Overlay, OverlayAlign,
@@ -120,6 +121,8 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<DirectedStackProps>("HStack", true, h_stack),
     mapping::<DirectedStackProps>("VStack", true, v_stack),
     mapping::<StackItemProps>("StackItem", true, stack_item),
+    mapping::<GridProps>("Grid", true, grid),
+    mapping::<GridSpanProps>("GridSpan", true, grid_span),
     mapping::<SegmentedControlProps>("SegmentedControl", true, segmented_control),
     mapping::<TabListProps>("TabList", true, tab_list),
     mapping::<ListProps>("List", true, list),
@@ -2158,6 +2161,131 @@ fn v_stack(
     directed_stack(VStack::new(), props, children, &id)
 }
 
+/// Astryx's `columns`: a count or responsive columns.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum GridColumnsProp {
+    Count(u16),
+    Responsive(ResponsiveColumnsProp),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ResponsiveColumnsProp {
+    min_width: f32,
+    max: Option<u16>,
+    repeat: Option<Astryx<GridRepeat>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct GridProps {
+    columns: Option<GridColumnsProp>,
+    width: Option<CssLength>,
+    height: Option<CssLength>,
+    max_width: Option<CssLength>,
+    min_height: Option<CssLength>,
+    gap: Option<Step>,
+    row_gap: Option<Step>,
+    column_gap: Option<Step>,
+    row_height: Option<f32>,
+    align: Option<Astryx<GridAlign>>,
+    justify: Option<Astryx<GridAlign>>,
+}
+
+fn grid(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: GridProps = parse(props)?;
+    // A rem is the root font size, which Astryx leaves at the browser's.
+    let rem = 16.0;
+    let length = |l: Option<CssLength>| l.map(|l| l.length(rem)).transpose();
+    let (width, height) = (length(p.width)?, length(p.height)?);
+    let (max_width, min_height) = (length(p.max_width)?, length(p.min_height)?);
+    let columns = p.columns.map(|c| match c {
+        GridColumnsProp::Count(n) => GridColumns::Count(n),
+        GridColumnsProp::Responsive(r) => {
+            let columns = GridColumns::min_width(r.min_width)
+                .repeat(r.repeat.map_or(GridRepeat::Fill, |r| r.0));
+            match r.max {
+                Some(max) => columns.max(max),
+                None => columns,
+            }
+        }
+    });
+    let mut grid = Grid::new(id.clone())
+        .when_some(columns, Grid::columns)
+        .when_some(p.gap, |g, s| g.gap(s.0))
+        .when_some(p.row_gap, |g, s| g.row_gap(s.0))
+        .when_some(p.column_gap, |g, s| g.column_gap(s.0))
+        .when_some(p.row_height, Grid::row_height)
+        .when_some(p.align, |g, a| g.align(a.0))
+        .when_some(p.justify, |g, a| g.justify(a.0))
+        .when_some(width, |g, w| g.w(w))
+        .when_some(height, |g, h| g.h(h))
+        .when_some(max_width, |g, w| g.max_w(w))
+        .when_some(min_height, |g, h| g.min_h(h));
+    for (i, child) in children.components()?.into_iter().enumerate() {
+        let child_id = ElementId::Name(format!("{id}-{i}").into());
+        if child.component == "GridSpan" {
+            let p: GridSpanProps = parse(child.props)?;
+            let mut nested = Children {
+                value: child.children,
+                used: false,
+            };
+            let span = GridSpan::new()
+                .map(|s| match p.columns {
+                    Some(GridSpanColumnsProp::Count(n)) => s.columns(n),
+                    Some(GridSpanColumnsProp::Full(_)) => s.columns(GridSpanColumns::Full),
+                    None => s,
+                })
+                .when_some(p.rows, GridSpan::rows)
+                .children(nested.elements(&child_id)?);
+            grid = grid.span(span);
+        } else {
+            grid = grid.child(node(
+                child.component,
+                child.props,
+                child.children,
+                child_id,
+            )?);
+        }
+    }
+    Ok(grid.into_any_element())
+}
+
+/// `GridSpan`'s `columns`: a count or `'full'`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum GridSpanColumnsProp {
+    Count(u16),
+    Full(FullSpan),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum FullSpan {
+    Full,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct GridSpanProps {
+    columns: Option<GridSpanColumnsProp>,
+    rows: Option<u16>,
+}
+
+/// A `GridSpan` is only drawn by the `Grid` it is a child of.
+fn grid_span(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    _: ElementId,
+) -> Result<AnyElement, String> {
+    parse::<GridSpanProps>(props)?;
+    Err("a GridSpan is only drawn as a child of a Grid".into())
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct StackItemProps {
@@ -5948,8 +6076,8 @@ mod tests {
         ControlSize, DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
         DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
         EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection,
-        FormOptionality, HeadingType, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight,
-        ListDensity, ListEdge, ListStyle, MediaThemeMode, MetadataLabelPosition,
+        FormOptionality, GridAlign, HeadingType, InfoTipSize, InputStatusType, ItemAlign,
+        LayoutHeight, ListDensity, ListEdge, ListStyle, MediaThemeMode, MetadataLabelPosition,
         MetadataListColumns, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn,
         PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement,
         ProgressBarVariant, ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
@@ -6193,6 +6321,8 @@ mod tests {
             ("HStack", "wrap", names::<StackWrap>()),
             ("VStack", "wrap", names::<StackWrap>()),
             ("StackItem", "size", names::<StackItemSize>()),
+            ("Grid", "align", names::<GridAlign>()),
+            ("Grid", "justify", names::<GridAlign>()),
             ("Banner", "status", names::<BannerStatus>()),
             ("Toast", "type", names::<ToastType>()),
             ("Banner", "container", names::<BannerContainer>()),

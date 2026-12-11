@@ -2352,6 +2352,26 @@ impl Render for Gallery {
                     .child(tile("Static")),
             );
 
+        let grids = VStack::new()
+            .w(px(440.0))
+            .gap(SpacingStep::S3)
+            .child(
+                Grid::new("grid-responsive")
+                    .columns(GridColumns::min_width(120.0).max(4))
+                    .gap(SpacingStep::S2)
+                    .children(["One", "Two", "Three", "Four", "Five", "Six"].map(tile)),
+            )
+            .child(
+                Grid::new("grid-masonry")
+                    .columns(3)
+                    .gap(SpacingStep::S2)
+                    .row_height(44.0)
+                    .span(GridSpan::new().rows(2).child(tile("Two rows").h_full()))
+                    .child(tile("One"))
+                    .child(tile("Two"))
+                    .span(GridSpan::new().columns(2).child(tile("Two columns"))),
+            );
+
         let collapsibles = VStack::new()
             .gap(SpacingStep::S5)
             .child(
@@ -3778,6 +3798,11 @@ impl Render for Gallery {
                 "Stack",
                 "Gaps, alignment, and items that fill the rest.",
                 stacks,
+            ),
+            Demo::new(
+                "Grid",
+                "Responsive columns that reflow, and items spanning rows and columns.",
+                grids,
             ),
             Demo::new(
                 "Skeleton",

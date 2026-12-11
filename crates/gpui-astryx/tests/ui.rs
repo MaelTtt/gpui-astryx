@@ -20,16 +20,16 @@ use gpui_astryx::{
     DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant,
     DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, FieldStatus,
-    FieldStatusPlacement, FormLayout, FormLayoutDirection, Heading, IconButton, InfoTip,
-    InputGroup, InputGroupText, InputStatus, InputStatusType, InteractiveElement as _, IntoElement,
-    ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutPanel, Link, List, ListItem, ListStyle, MetadataList, MetadataListItem,
-    Modifiers, MoreMenu, MouseButton, NavIcon, NumberInput, Overlay, OverlayShowOn, Pagination,
-    PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList,
-    RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta,
-    ScrollEvent, ScrollableArea, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    SelectableCard, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
-    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
+    FieldStatusPlacement, FormLayout, FormLayoutDirection, Grid, GridColumns, Heading, IconButton,
+    InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType, InteractiveElement as _,
+    IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent,
+    LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem, ListStyle, MetadataList,
+    MetadataListItem, Modifiers, MoreMenu, MouseButton, NavIcon, NumberInput, Overlay,
+    OverlayShowOn, Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState,
+    ResizeHandle, ScrollDelta, ScrollEvent, ScrollableArea, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, SelectableCard, Selector, SelectorEntry, SelectorOption, SharedString,
+    SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
     SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
     StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
     SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
@@ -1640,6 +1640,56 @@ fn a_comment_pin_opens_on_press_and_a_disabled_one_keeps_its_tab_stop(cx: &mut T
     assert_eq!(opened.get(), 2);
 }
 
+/// The left edges of the quads painted in `color`, in window pixels.
+fn columns_of(cx: &mut VisualTestContext, color: gpui_astryx::Hsla) -> Vec<f32> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let mut xs: Vec<f32> = window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter(|q| q.background == gpui::Background::from(color))
+            .map(|q| (q.bounds.origin.x.0 / scale).round())
+            .collect();
+        xs.sort_by(f32::total_cmp);
+        xs.dedup();
+        xs
+    })
+}
+
+#[gpui::test]
+fn a_responsive_grid_reflows_with_its_width(cx: &mut TestAppContext) {
+    let width = Rc::new(Cell::new(300.0f32));
+    let tile: gpui_astryx::Hsla = gpui_astryx::rgb(0x00ff_0000).into();
+    let cx = mount(cx, {
+        let width = width.clone();
+        move || {
+            div()
+                .w(px(width.get()))
+                .child(
+                    Grid::new("tiles")
+                        .columns(GridColumns::min_width(100.0))
+                        .children((0..4).map(|_| div().h(px(20.0)).bg(tile))),
+                )
+                .into_any_element()
+        }
+    });
+    // The first frame measures the grid; the next counts its columns.
+    assert_eq!(columns_of(cx, tile), [0.0, 100.0, 200.0]);
+
+    width.set(250.0);
+    columns_of(cx, tile);
+    assert_eq!(columns_of(cx, tile), [0.0, 125.0], "two 100px tracks fit");
+
+    width.set(80.0);
+    columns_of(cx, tile);
+    assert_eq!(
+        columns_of(cx, tile),
+        [0.0],
+        "one track shrinks to a grid narrower than it"
+    );
+}
 /// The scrims an overlay paints: quads in the theme's overlay color.
 fn scrims(cx: &mut VisualTestContext) -> usize {
     cx.update(|window, cx| {

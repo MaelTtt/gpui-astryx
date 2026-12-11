@@ -60,6 +60,7 @@ fn usage(title: &str) -> String {
         "Resizable" => "Resizable, ResizableState".to_owned(),
         "Toast" => "Toast, ToastOptions, ToastViewport, show_toast".to_owned(),
         "CommentPin" => "CommentPin, CommentUser".to_owned(),
+        "Grid" => "Grid, GridColumns, GridSpan".to_owned(),
         other => other.replace(" and ", ", "),
     };
     if names.contains(',') {
