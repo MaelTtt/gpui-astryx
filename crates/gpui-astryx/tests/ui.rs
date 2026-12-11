@@ -6190,10 +6190,16 @@ fn table_sort_header_cycles_and_supports_shift_multi_sort(cx: &mut TestAppContex
         "third click clears sort when allow_unsorted"
     );
 
-    // Headers are tab stops: the click focused "name", so Tab reaches
-    // "role", and Enter steps its cycle once.
+    // A press on a label sorts without focusing anything; the Sort buttons
+    // are the tab stops. Tab reaches "name"'s, and Enter steps its cycle.
     press(cx, "tab");
     press(cx, "enter");
+    assert_eq!(*sort.borrow(), vec![TableSortEntry::ascending("name")]);
+
+    // A click on a Sort button sorts once, not once for the button and
+    // again for the label row around it.
+    let (x, y) = center_of_label(cx, "Role");
+    click(cx, x, y);
     assert_eq!(*sort.borrow(), vec![TableSortEntry::ascending("role")]);
 }
 

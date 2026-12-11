@@ -7,9 +7,8 @@ use std::rc::Rc;
 
 use astryx_tokens::Tokens;
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Role,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, base::TestSupportExt as _,
-    div, prelude::FluentBuilder as _, px,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -155,8 +154,6 @@ const TRIGGER_INACTIVE_OPACITY: f32 = 0.35;
 /// (`placeholder`, `placeholderCompact`).
 const PLACEHOLDER_HEIGHT: f32 = 32.0;
 const PLACEHOLDER_COMPACT_HEIGHT: f32 = 28.0;
-/// Icon `xsm`: 0.75rem.
-const FUNNEL_SIZE: f32 = 12.0;
 
 /// One filtered column, as the table hands it to a slot.
 pub(crate) struct FilterColumn<'a> {
@@ -333,38 +330,41 @@ pub(crate) fn popover_trigger(
     );
 
     let trigger_id: ElementId = (column.id.clone(), "filter-trigger").into();
-    let focus = ControlFocus::new(&trigger_id, false, window, cx);
+    // The Button's own focus, read to show the resting trigger in full while
+    // it has a visible ring.
+    let focus_visible = ControlFocus::new(&trigger_id, false, window, cx).visible;
     let icons = &cx.theme().astryx().icons;
+    let rem = f32::from(window.rem_size());
     let color = if has_value {
         t.color.accent
     } else {
         t.color.icon_secondary
     };
+    // Astryx's trigger: a ghost `sm` IconButton in a 1.25rem box
+    // (`tableHeaderControl.stylex.ts`). The popover toggles on its press.
+    let side = rem * 1.25;
     let trigger = div()
-        .id(trigger_id)
-        .relative()
-        .test_support()
-        .track_focus(&focus.handle.clone().tab_stop(true))
         .flex()
         .flex_none()
-        .items_center()
-        .justify_center()
-        .rounded(px(t.radius.element))
-        .cursor_pointer()
-        .role(Role::Button)
-        .aria_label(label)
-        .aria_expanded(open)
-        .text_color(color.hsla())
-        .when(!has_value && !focus.visible, |this| {
+        .when(!has_value && !focus_visible, |this| {
             this.opacity(TRIGGER_INACTIVE_OPACITY)
                 .group_hover(hover_group, |style| style.opacity(1.0))
         })
-        .child(current_color_icon(
-            Glyph::Funnel.of(icons),
-            FUNNEL_SIZE,
-            0.0,
-        ))
-        .children(focus.ring(t, t.focus.outline_color, t.radius.element, 0.0));
+        .child(
+            Button::new(trigger_id, label)
+                .variant(ButtonVariant::Ghost)
+                .size(ElementSize::Sm)
+                .icon_only(true)
+                .icon(
+                    div()
+                        .flex()
+                        .text_color(color.hsla())
+                        .child(current_color_icon(Glyph::Funnel.of(icons), rem, 0.0)),
+                )
+                .expanded(open)
+                .w(px(side))
+                .h(px(side)),
+        );
 
     let content = open.then(|| {
         let draft_value = draft.read(cx).value.clone();

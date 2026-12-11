@@ -34,6 +34,7 @@ pub(crate) enum Glyph {
     Funnel,
     ExternalLink,
     MoreHorizontal,
+    Drag,
 }
 
 impl Glyph {
@@ -59,6 +60,7 @@ impl Glyph {
             "funnel" => Self::Funnel,
             "externalLink" => Self::ExternalLink,
             "moreHorizontal" => Self::MoreHorizontal,
+            "drag" => Self::Drag,
             _ => return None,
         })
     }
@@ -85,6 +87,7 @@ impl Glyph {
             Self::Funnel => &icons.funnel,
             Self::ExternalLink => &icons.external_link,
             Self::MoreHorizontal => &icons.more_horizontal,
+            Self::Drag => &icons.drag,
         }
     }
 }

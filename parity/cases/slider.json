@@ -22,6 +22,7 @@
     },
     {
       "name": "range",
+      "fuzzy": {"pixels": 160, "maxDelta": 128, "rect": [0, 22, 160, 34], "reason": "The thumbs and fill travel by translate, which Chrome does not snap: where the value text's width leaves the track a hair over a whole pixel (y2k, matcha, gothic), Chrome antialiases their edges at half a device pixel, while GPUI rounds the reserved width to a device pixel before layout and draws them on whole pixels"},
       "props": {
         "label": "Price range",
         "value": [25, 75],

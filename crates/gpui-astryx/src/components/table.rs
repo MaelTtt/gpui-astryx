@@ -15,7 +15,8 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, Button, Checkbox, ControlSize, EmptyState, astryx_values,
+    AstryxValue as _, Button, ButtonVariant, Checkbox, ControlSize, ElementSize, EmptyState,
+    astryx_values,
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon, icon},
     scroll_chain::ContainScroll as _,
@@ -57,6 +58,11 @@ const SORT_RANK_FONT_SIZE: f32 = 10.0;
 
 /// Unsorted sort-indicator resting opacity (`useTableSortable.tsx`).
 const SORT_UNSORTED_OPACITY: f32 = 0.35;
+
+/// Flex shrink of the strut holding a header cell's end room: high enough
+/// that it gives up all its width before the label row shrinks by any
+/// visible amount.
+const HEADER_END_ROOM_SHRINK: f32 = 1.0e6;
 
 /// A group heading's chevron: an `sm` Icon, turning in 150ms
 /// (`useTableGroupedRows.tsx`).
@@ -2641,6 +2647,31 @@ struct HeaderSlots {
     group: Option<SharedString>,
 }
 
+/// Places a header label row so it may take the cell's end padding as well
+/// as its content width, CSS's `max-width: calc(100% + end-room)`: the box
+/// reaches into the padding, and a trailing strut the padding's width keeps
+/// that room free until the row needs it. The strut gives up its width
+/// before the row shrinks, and keeps the column's alignment measured from
+/// the content box.
+fn header_end_room(row: impl IntoElement, end_room: f32, align: TableColumnAlign) -> AnyElement {
+    div()
+        .mr(px(-end_room))
+        .min_w_0()
+        .flex()
+        .map(|this| match align {
+            TableColumnAlign::Start => this.justify_start(),
+            TableColumnAlign::Center => this.justify_center(),
+            TableColumnAlign::End => this.justify_end(),
+        })
+        .child(row)
+        .child(
+            div()
+                .flex_basis(px(end_room))
+                .flex_shrink(HEADER_END_ROOM_SHRINK),
+        )
+        .into_any_element()
+}
+
 /// Renders a header cell (`<th>`) with optional sort control.
 #[allow(clippy::too_many_arguments)]
 fn render_header_cell(
@@ -2672,17 +2703,25 @@ fn render_header_cell(
         group: cell_group,
     } = slots;
     let has_after = after.is_some();
+    let sorted_row = sort_info.is_some();
     let end = (col_idx + col_span.max(1)).min(total_cols);
     let (pad_l, pad_r) = ctx.cell_pad_inline(col_idx, end, total_cols);
     let right_border = ctx.dividers.has_columns() && end < total_cols;
 
+    // A sortable header's resting Sort button shows in full while the cell
+    // is hovered (`:is(th:hover *)`), so the cell needs a hover group.
+    let cell_group =
+        cell_group.or_else(|| sort_info.is_some().then(|| hover_group("table-head", &id)));
     let inner = if let Some((sort_key, active)) = sort_info {
         let direction = active.map(|(d, _)| d);
         let rank = active.and_then(|(_, r)| r);
+        let row_id: ElementId = (id.clone(), SharedString::from("sort-row")).into();
         let btn_id: ElementId = (id.clone(), SharedString::from("sort")).into();
-        let focus = ControlFocus::new(&btn_id, false, window, cx);
-        let group = hover_group("table-sort", &btn_id);
+        // The Button's own focus, read to show the resting button in full
+        // while it has a visible ring.
+        let focus_visible = ControlFocus::new(&btn_id, false, window, cx).visible;
         let icons = &cx.theme().astryx().icons;
+        let rem = f32::from(window.rem_size());
         let glyph = match direction {
             Some(TableSortDirection::Ascending) => Glyph::ArrowUp,
             Some(TableSortDirection::Descending) => Glyph::ArrowDown,
@@ -2691,14 +2730,11 @@ fn render_header_cell(
         let icon_color = if direction.is_some() {
             t.color.accent
         } else {
-            t.color
-                .icon_secondary
-                .with_alpha_factor(SORT_UNSORTED_OPACITY)
-        };
-        let icon_hover_color = if direction.is_some() {
-            t.color.accent
-        } else {
             t.color.icon_secondary
+        };
+        let button_label = match &content {
+            CellContent::Text(text) => text.clone(),
+            CellContent::Element(_) => SharedString::default(),
         };
 
         let label_el = match content {
@@ -2716,79 +2752,76 @@ fn render_header_cell(
             CellContent::Element(el) => div().min_w_0().child(el).into_any_element(),
         };
 
-        let click_handler = on_sort_change.cloned();
-        let key_handler = on_sort_change.cloned();
-        let sort_snapshot = current_sort.to_vec();
-        let sort_snapshot_key = sort_snapshot.clone();
-        let sort_key_click = sort_key.clone();
-        let sort_key_kb = sort_key;
+        let sort_press = on_sort_change.cloned().map(|handler| {
+            let sort_snapshot = current_sort.to_vec();
+            Rc::new(move |shift: bool, window: &mut Window, cx: &mut App| {
+                let next =
+                    next_sort_state(&sort_snapshot, &sort_key, allow_unsorted, multi_sort, shift);
+                handler(&next, window, cx);
+            })
+        });
+        // Astryx's Sort button: a ghost `sm` IconButton in a 1.25rem box
+        // (`tableHeaderControl.stylex.ts`), kept the ring's reach from the
+        // label. A press on the label row sorts as the button does, so the
+        // row takes the pointer's click and the button only the keyboard's.
+        let side = rem * 1.25;
+        let button = Button::new(btn_id, button_label)
+            .variant(ButtonVariant::Ghost)
+            .size(ElementSize::Sm)
+            .icon_only(true)
+            .icon(
+                div()
+                    .flex()
+                    .text_color(icon_color.hsla())
+                    .child(current_color_icon(glyph.of(icons), rem, 0.0)),
+            )
+            .w(px(side))
+            .h(px(side))
+            .when_some(sort_press.clone(), |this, press| {
+                this.on_click(move |event: &ClickEvent, window, cx| {
+                    if event.is_keyboard() {
+                        press(event.modifiers().shift, window, cx);
+                    }
+                })
+            });
+        let button = div()
+            .flex()
+            .flex_none()
+            .ml(px(t.focus.outline_width + t.focus.outline_offset))
+            .when(direction.is_none() && !focus_visible, |this| {
+                this.opacity(SORT_UNSORTED_OPACITY)
+                    .when_some(cell_group.clone(), |this, group| {
+                        this.group_hover(group, |s| s.opacity(1.0))
+                    })
+            })
+            .child(button);
 
         div()
-            .id(btn_id)
-            .relative()
-            .group(group.clone())
-            .track_focus(&focus.handle.clone().tab_stop(true))
+            .id(row_id)
             .flex()
             .flex_row()
             .items_center()
             .gap(px(t.space.s1))
-            // Beside an `after` slot the button is as wide as its content,
-            // its label truncating before the slot does.
-            .when(!has_after, |this| this.w_full())
+            // At least the cell's content width (`minWidth: 100%`); beside an
+            // `after` slot as wide as its content, its label truncating before
+            // the slot does.
+            .when(!has_after, |this| this.flex_grow(1.0))
             .min_w_0()
-            .rounded(px(t.radius.inner))
             .cursor_pointer()
             .map(|this| match align {
                 TableColumnAlign::Start => this.justify_start(),
                 TableColumnAlign::Center => this.justify_center(),
                 TableColumnAlign::End => this.justify_end(),
             })
-            .when_some(click_handler, |this, handler| {
+            .when_some(sort_press, |this, press| {
                 this.on_click(move |event: &ClickEvent, window, cx| {
-                    if event.is_keyboard() {
-                        return;
-                    }
-                    let shift = event.modifiers().shift;
-                    let next = next_sort_state(
-                        &sort_snapshot,
-                        &sort_key_click,
-                        allow_unsorted,
-                        multi_sort,
-                        shift,
-                    );
-                    handler(&next, window, cx);
-                })
-            })
-            .when_some(key_handler, |this, handler| {
-                this.on_key_down(move |event: &KeyDownEvent, window, cx| {
-                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                        cx.stop_propagation();
-                        let shift = event.keystroke.modifiers.shift;
-                        let next = next_sort_state(
-                            &sort_snapshot_key,
-                            &sort_key_kb,
-                            allow_unsorted,
-                            multi_sort,
-                            shift,
-                        );
-                        handler(&next, window, cx);
+                    if !event.is_keyboard() {
+                        press(event.modifiers().shift, window, cx);
                     }
                 })
             })
             .child(label_el)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .flex_none()
-                    .text_color(if focus.visible {
-                        icon_hover_color.hsla()
-                    } else {
-                        icon_color.hsla()
-                    })
-                    .group_hover(group, |s| s.text_color(icon_hover_color.hsla()))
-                    .child(current_color_icon(glyph.of(icons), ICON_XSM_SIZE, 0.0)),
-            )
+            .child(button)
             .when_some(rank, |this, rank| {
                 this.child(
                     div()
@@ -2799,7 +2832,6 @@ fn render_header_cell(
                         .child(rank.to_string()),
                 )
             })
-            .children(focus.ring(t, t.focus.outline_color, t.radius.inner, 0.0))
             .into_any_element()
     } else if has_after {
         match content {
@@ -2858,28 +2890,22 @@ fn render_header_cell(
         None => inner,
     };
     // `BaseTable`'s label row: the label then the `after` slot, as wide as
-    // they are and placed by the column's alignment.
+    // they are and placed by the column's alignment. The row may grow into
+    // the cell's end padding (`--_table-header-end-room`) before the label
+    // gives up width.
     let inner = match after {
-        Some(after) => div()
-            .w_full()
-            .min_w_0()
-            .flex()
-            .map(|this| match align {
-                TableColumnAlign::Start => this.justify_start(),
-                TableColumnAlign::Center => this.justify_center(),
-                TableColumnAlign::End => this.justify_end(),
-            })
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(t.space.s1))
-                    .min_w_0()
-                    .max_w_full()
-                    .child(inner)
-                    .child(after),
-            )
-            .into_any_element(),
+        Some(after) => header_end_room(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(t.space.s1))
+                .min_w_0()
+                .child(inner)
+                .child(after),
+            pad_r,
+            align,
+        ),
+        None if sorted_row => header_end_room(inner, pad_r, align),
         None => inner,
     };
     let inner = match below {

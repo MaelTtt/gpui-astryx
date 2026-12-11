@@ -711,11 +711,7 @@ impl FieldFrame {
     ) -> Self {
         let c = &t.color;
         let border = status.map_or(
-            if focused {
-                c.accent
-            } else {
-                c.border_emphasized
-            },
+            if focused { c.accent } else { c.border_control },
             |status| match status {
                 InputStatusType::Warning => c.border_warning,
                 InputStatusType::Error => c.border_error,
@@ -741,7 +737,7 @@ impl FieldFrame {
                 .unwrap_or(border),
             ring: focused.then(|| vec![ring(c.accent_muted)]),
             hover_ring: match status {
-                None => vec![ring(c.border_emphasized.with_alpha_factor(0.3))],
+                None => vec![ring(c.border_control.with_alpha_factor(0.3))],
                 Some(InputStatusType::Warning) => shadows(t.shadow.inset_warning),
                 Some(InputStatusType::Error) => shadows(t.shadow.inset_error),
                 Some(InputStatusType::Success) => shadows(t.shadow.inset_success),

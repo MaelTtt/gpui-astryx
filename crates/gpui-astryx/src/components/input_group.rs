@@ -266,7 +266,7 @@ impl RenderOnce for InputGroupText {
             .px(px(t.space.s2))
             .bg(t.color.background_muted.hsla())
             .border(px(border_width))
-            .border_color(t.color.border_emphasized.hsla())
+            .border_color(t.color.border_control.hsla())
             .rounded_tl(px(tl))
             .rounded_tr(px(tr))
             .rounded_br(px(br))

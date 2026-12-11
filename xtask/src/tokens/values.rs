@@ -101,6 +101,7 @@ pub(super) fn render_icons(name: &str, icons: &Value) -> Result<String> {
         ("funnel", "funnel"),
         ("externalLink", "external_link"),
         ("moreHorizontal", "more_horizontal"),
+        ("drag", "drag"),
     ] {
         let icon = &icons[which];
         let missing = || format!("{name} has no {which} icon");

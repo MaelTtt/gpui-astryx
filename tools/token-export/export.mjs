@@ -220,8 +220,14 @@ function convertDeclaration(prop, raw, block, tokens, mode, notes, where) {
   switch (kind) {
     case 'color':
       return toComponentColor(value, notes);
-    case 'length':
-      return {kind: 'length', value: toPoints(value, notes)};
+    case 'length': {
+      // A height written `max(<length>, 1lh)` keeps a box at least one line of
+      // its own text tall. That line is the component's, so the component
+      // applies the floor and the rule carries the length.
+      const floor = /^max\(\s*(.+?)\s*,\s*1lh\s*\)$/s.exec(value.trim());
+      if (floor) notes.push('1lh floor applied by the component from its own line height');
+      return {kind: 'length', value: toPoints(floor ? floor[1] : value, notes)};
+    }
     case 'borderWidth':
       return {kind: 'length', value: toPoints(value, notes, {borderWidth: true})};
     case 'lengths':
@@ -306,7 +312,7 @@ function componentRules(theme, mode, tokens, warnings) {
 // box with one paint. A theme's icon registry swaps in another icon library
 // (Lucide in every published theme), so the shapes come from rendering the
 // icon each theme resolves. An icon this cannot express fails the export.
-const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight', 'chevronsLeft', 'chevronsRight', 'numberInput:stepperDown', 'check', 'search', 'arrowUp', 'arrowDown', 'arrowsUpDown', 'funnel', 'externalLink', 'moreHorizontal'];
+const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight', 'chevronsLeft', 'chevronsRight', 'numberInput:stepperDown', 'check', 'search', 'arrowUp', 'arrowDown', 'arrowsUpDown', 'funnel', 'externalLink', 'moreHorizontal', 'drag'];
 
 function svgTags(markup) {
   return [...markup.matchAll(/<(\w+)((?:\s+[\w:-]+="[^"]*")*)\s*\/?>/g)].map(([, tag, attrs]) => [

@@ -10,7 +10,7 @@ use std::{rc::Rc, sync::Arc};
 
 use astryx_tokens::Tokens;
 use gpui::{
-    AnyElement, App, Bounds, BoxShadow, ClickEvent, CursorStyle, DispatchPhase, ElementId, Entity,
+    AnyElement, App, Bounds, ClickEvent, CursorStyle, DispatchPhase, ElementId, Entity,
     FocusHandle, InteractiveElement as _, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent,
     ParentElement as _, Pixels, Point, Role, SharedString, StatefulInteractiveElement as _,
     Styled as _, Window,
@@ -25,7 +25,8 @@ use gpui::{
 
 use super::{
     ItemAlign, Kbd, PopoverAlignment, PopoverPlacement,
-    focus::is_focus_visible,
+    focus::{is_focus_visible, outline},
+    icon::{Glyph, current_color_icon},
     keyboard_hint::{FADE, anchored_hint, keys_below},
     popover::{Placed, place},
 };
@@ -34,19 +35,15 @@ use crate::{
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
-/// The handle's side (`HANDLE_SIZE` in `ListReorderHandle.tsx`).
-const HANDLE_SIZE: f32 = 28.0;
-/// The three lines' height, which is all the handle takes of its row's
-/// height (`LINES_HEIGHT`).
-const LINES_HEIGHT: f32 = 14.0;
-/// The lines' length and thickness, and the distance between them.
-const LINE_WIDTH: f32 = 20.0;
-const LINE_THICKNESS: f32 = 2.0;
-const LINE_GAP: f32 = (LINES_HEIGHT - LINE_THICKNESS) / 2.0;
-/// The most of its row's inline inset the handle reaches into
-/// (`min(8px, var(--_item-inset-inline))`).
-const HANDLE_REACH: f32 = 8.0;
+/// How far a pointer's target reaches past the 1rem grip, to 24px and at
+/// least 4px (`targetReach` in `internal/reorderHandle.stylex.ts`).
+fn target_reach(grip: f32) -> f32 {
+    ((24.0 - grip) / 2.0).max(4.0)
+}
 const HANDLE_RADIUS: f32 = 4.0;
+/// A disabled handle outside an end slot dims itself as its row's label
+/// does (`styles.shown`).
+const DISABLED_OPACITY: f32 = 0.5;
 /// The hint buttons' corner radius (`hintStyles.button`).
 const HINT_BUTTON_RADIUS: f32 = 4.0;
 /// `INSERTION_LINE_THICKNESS`.
@@ -673,21 +670,11 @@ impl RowReorder {
                 &[("label", label.clone().into())],
             )
         };
-        // The three lines: one bar and its two shadows, in the handle's color.
-        let shadow = |dy: f32| BoxShadow {
-            color,
-            offset: point(px(0.0), px(dy)),
-            blur_radius: px(0.0),
-            spread_radius: px(0.0),
-            inset: false,
-        };
-        let lines = div()
-            .flex_none()
-            .w(px(LINE_WIDTH))
-            .h(px(LINE_THICKNESS))
-            .rounded(px(LINE_THICKNESS / 2.0))
-            .bg(color)
-            .shadow(vec![shadow(-LINE_GAP), shadow(LINE_GAP)]);
+        // The grip: the theme's `drag` icon at the `sm` size, in a 1rem box
+        // (no theme maps the `list-reorder-handle` slot).
+        let grip = f32::from(window.rem_size());
+        let reach = target_reach(grip);
+        let icon = current_color_icon(Glyph::Drag.of(&cx.theme().astryx().icons), grip, 0.0);
         let cursor = if disabled {
             CursorStyle::Arrow
         } else if dragging {
@@ -708,31 +695,28 @@ impl RowReorder {
         .accessibility_label(name)
         .aria_description(translate(cx, "@astryx.list.reorderHint", &[]))
         .relative()
+        .flex()
         .flex_none()
-        .size(px(HANDLE_SIZE))
-        // It takes only the lines' height in the row's layout, and
-        // reaches past it into the row's padding, never past the row's
-        // own inline inset.
-        .my(px((LINES_HEIGHT - HANDLE_SIZE) / 2.0))
-        .mr(px(-inset_end.min(HANDLE_REACH)))
+        .items_center()
+        .justify_center()
+        .size(px(grip))
+        // Clear of the row's end by its target's reach, less the row's own
+        // inset, so a list that clips never cuts the target or its ring.
+        .mr(px((reach - inset_end).max(0.0)))
         .rounded(px(HANDLE_RADIUS))
+        .text_color(color)
         .map(|this| match in_row {
             None | Some(ItemAlign::Center) => this.self_center(),
             Some(ItemAlign::Start) => this.self_start(),
             // Astryx centers it on the label's first line with
-            // `calc((var(--text-body-leading) - 28px) / 2)`, but the leading
+            // `calc((var(--text-body-leading) - 1rem) / 2)`, but the leading
             // token is unitless, so the declaration is invalid and its top
             // margin computes to 0: the handle's top meets the content's.
             Some(ItemAlign::FirstLine) => this.self_start().mt_0(),
         })
-        .when(in_row.is_some(), |this| this.ml_auto())
-        // Pressed while its row is in reorder mode.
-        .when(in_mode, |this| this.bg(c.overlay_pressed.hsla()))
-        // Its focus ring sits inside it: the list clips what passes
-        // the row's end.
-        .when(visible, |this| {
-            this.border(px(t.focus.outline_width))
-                .border_color(t.focus.outline_color.hsla())
+        .when(in_row.is_some(), |this| {
+            this.ml_auto()
+                .when(disabled, |this| this.opacity(DISABLED_OPACITY))
         })
         .cursor(cursor)
         .on_mouse_down(MouseButton::Left, move |event, window, cx| {
@@ -782,17 +766,38 @@ impl RowReorder {
             session.toggle_mode(key, cx);
             window.focus(focus, cx);
         })
-        .child(lines)
+        // Reorder mode fills the target, an invisible square round the
+        // grip, as a pressed toggle button, under the grip.
         .when(in_mode, |this| {
-            // The hint anchors to the handle's border box, which its focus
-            // ring's border would inset an absolute child from.
-            let border = if visible { t.focus.outline_width } else { 0.0 };
             this.child(
                 div()
                     .absolute()
-                    .top(px(-border))
-                    .left(px(-border))
-                    .size(px(HANDLE_SIZE))
+                    .top(px(-reach))
+                    .right(px(-reach))
+                    .bottom(px(-reach))
+                    .left(px(-reach))
+                    .rounded(px(HANDLE_RADIUS))
+                    .bg(c.overlay_pressed.hsla()),
+            )
+        })
+        .child(icon)
+        // The ring's outer edge is the target's edge, clear of the grip.
+        .when(visible, |this| {
+            this.child(outline(
+                t,
+                t.focus.outline_color,
+                [HANDLE_RADIUS; 4],
+                [0.0; 4],
+                reach - t.focus.outline_width,
+            ))
+        })
+        .when(in_mode, |this| {
+            this.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size(px(grip))
                     .child(self.session.hint.measure_trigger(true)),
             )
         })

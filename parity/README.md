@@ -136,6 +136,9 @@ accepted because no port could remove them:
   as it takes its room and GPUI rounds it all the same; a hidden copy that
   only reserves a label's width (ToggleButton's semibold label) is a
   zero-height block, so it counts on the rows of the box around it.
+  The screenshots let what the rounding moved move as far, even where the
+  move is within the box or glyph tolerance (an icon after a label, half
+  a pixel to the right) but past the half pixel the screenshots allow.
 - GPUI does not grow a shadow's radii with its spread; a shadow matches when
   it uses the element's radii.
 - GPUI caps each corner of a box at half the box's shorter side, where CSS

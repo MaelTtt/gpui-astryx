@@ -1,5 +1,5 @@
 {
- "astryx": "0.7.17",
+ "astryx": "0.7.22",
  "components": {
   "AlertDialog": {
    "source": "AlertDialog",
@@ -221,7 +221,7 @@
     },
     {
      "name": "size",
-     "type": "'xsm' | 'sm' | 'md' | 'lg' | 'xl' | 16 | 20 | 24 | 32 | 36 | 40 | 48 | 60 | 64 | 72 | 96 | 128 | 144 | 180",
+     "type": "'xsm' | 'sm' | 'md' | 'lg' | 'xl' | 16 | 20 | 24 | 28 | 32 | 36 | 40 | 48 | 60 | 64 | 72 | 96 | 128 | 144 | 180",
      "default": "'md'",
      "description": "Avatar size: named sizes are 'xsm' (20px), 'sm' (24px), 'md' (36px), 'lg' (48px), and 'xl' (128px); numeric sizes must be one of the pixel values listed in the type."
     },
@@ -307,7 +307,7 @@
     },
     {
      "name": "size",
-     "type": "'xsm' | 'sm' | 'md' | 'lg' | 'xl' | 16 | 20 | 24 | 32 | 36 | 40 | 48 | 60 | 64 | 72 | 96 | 128 | 144 | 180",
+     "type": "'xsm' | 'sm' | 'md' | 'lg' | 'xl' | 16 | 20 | 24 | 28 | 32 | 36 | 40 | 48 | 60 | 64 | 72 | 96 | 128 | 144 | 180",
      "default": "'md'",
      "description": "Size applied to all avatars: named sizes are 'xsm' (20px), 'sm' (24px), 'md' (36px), 'lg' (48px), and 'xl' (128px); numeric sizes must be one of the pixel values listed in the type."
     },
@@ -411,7 +411,7 @@
      "name": "variant",
      "type": "'neutral' | 'info' | 'success' | 'warning' | 'error' | 'blue' | 'cyan' | 'green' | 'orange' | 'pink' | 'purple' | 'red' | 'teal' | 'yellow'",
      "default": "'neutral'",
-     "description": "Visual style variant."
+     "description": "Visual style variant; a status repeated on every item reads quieter as a StatusDot with Text (a `neutral` dot for done states such as Resolved), so keep a solid semantic Badge for the rare item that needs attention."
     },
     {
      "name": "label",
@@ -1309,7 +1309,7 @@
     {
      "name": "children",
      "type": "ReactNode",
-     "description": "Content to render inside the card."
+     "description": "Content to render inside the card: one discrete item; a page’s people, principles or contacts are page content, so set them under headings with Dividers or in one List, not a Card each, on a phone too."
     },
     {
      "name": "padding",
@@ -1385,10 +1385,10 @@
      "description": "Inline padding inside the scroll container, with matching scroll-padding so snap points align to the content edge."
     },
     {
-     "name": "aria-label",
+     "name": "label",
      "type": "string",
      "default": "'Carousel'",
-     "description": "Accessible label for the carousel region."
+     "description": "Names the carousel region for assistive technology, such as \"Featured products\"."
     },
     {
      "name": "ref",
@@ -2069,7 +2069,11 @@
      "description": "StyleX styles for layout customization (margins, positioning, sizing)."
     }
    ],
-   "themeTargets": []
+   "themeTargets": [
+    {
+     "name": "chat-send-button"
+    }
+   ]
   },
   "ChatSystemMessage": {
    "source": "Chat",
@@ -2299,7 +2303,7 @@
     {
      "name": "labelIcon",
      "type": "ReactNode | IconType",
-     "description": "Semantic icon name or custom content displayed before the label text."
+     "description": "Built-in meaning or custom content displayed before the label text."
     },
     {
      "name": "status",
@@ -3366,6 +3370,71 @@
    ],
    "themeTargets": []
   },
+  "CommentPin": {
+   "source": "CommentPin",
+   "props": [
+    {
+     "name": "label",
+     "type": "string",
+     "required": true,
+     "description": "Required accessible action name and hover/focus tooltip."
+    },
+    {
+     "name": "participants",
+     "type": "readonly [CommentUser, ...CommentUser[]]",
+     "required": true,
+     "description": "Non-empty ordered participants, lead first."
+    },
+    {
+     "name": "size",
+     "type": "'sm' | 'md' | 'lg'",
+     "default": "'sm'",
+     "description": "Pin height on the element-size scale: sm 28px, md 32px, lg 36px, with 20px, 24px, and 28px participant circles."
+    },
+    {
+     "name": "threadCount",
+     "type": "number",
+     "default": "1",
+     "description": "Total represented threads."
+    },
+    {
+     "name": "unreadCount",
+     "type": "number",
+     "default": "0",
+     "description": "Represented threads with unread activity."
+    },
+    {
+     "name": "isHighlighted",
+     "type": "boolean",
+     "default": "false",
+     "description": "Draws the pin as the current annotation target: a solid 2px accent outline outside the pin, keeping its elevation; the shared offset focus outline remains farther outside for keyboard focus."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "default": "false",
+     "description": "Disables activation: the pin exposes aria-disabled, keeps its tab stop, and blocks every activation path."
+    },
+    {
+     "name": "onClick",
+     "type": "MouseEventHandler<HTMLButtonElement>",
+     "description": "Opens or closes the area the pin annotates: the `toggle` of `usePopover`, or a setter for an inline thread or a side panel."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX layout customization for the button root."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "comment-pin",
+     "props": [
+      "size"
+     ]
+    }
+   ]
+  },
   "ComplexSelector": {
    "source": "ComplexSelector",
    "props": [
@@ -3477,7 +3546,7 @@
     {
      "name": "startIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon displayed at the start of the trigger; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon displayed at the start of the trigger; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "width",
@@ -3652,7 +3721,7 @@
     {
      "name": "icon",
      "type": "ReactNode | IconType",
-     "description": "Icon to display before the label; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon to display before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "label",
@@ -4063,7 +4132,13 @@
      "name": "numberOfMonths",
      "type": "1 | 2",
      "default": "2",
-     "description": "Number of months in the calendar."
+     "description": "Number of months in the popover calendar."
+    },
+    {
+     "name": "presentation",
+     "type": "'popover' | 'bottom-sheet' | 'adaptive-bottom-sheet'",
+     "default": "'adaptive-bottom-sheet'",
+     "description": "The surface that collects the range."
     },
     {
      "name": "weekStartsOn",
@@ -4808,7 +4883,7 @@
     {
      "name": "icon",
      "type": "ReactNode | IconType",
-     "description": "Icon to display before the label; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon to display before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "value",
@@ -4913,7 +4988,7 @@
     {
      "name": "icon",
      "type": "ReactNode | IconType",
-     "description": "Icon to display before the label; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon to display before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "label",
@@ -5054,7 +5129,7 @@
     {
      "name": "icon",
      "type": "ReactNode | IconType",
-     "description": "Icon to display before the label; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon to display before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "isDisabled",
@@ -5087,7 +5162,7 @@
     {
      "name": "icon",
      "type": "ReactNode | IconType",
-     "description": "Icon to display before the label; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon to display before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "description",
@@ -5300,7 +5375,7 @@
     {
      "name": "labelIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon to display before the label text; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon to display before the label text; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "labelTooltip",
@@ -5429,7 +5504,7 @@
     {
      "name": "labelIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon before the label text; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon before the label text; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "labelTooltip",
@@ -6204,7 +6279,7 @@
      "name": "icon",
      "type": "IconName | NamespacedIconName | ComponentType<SVGProps>",
      "required": true,
-     "description": "Semantic icon name or SVG component."
+     "description": "Built-in meaning, or any SVG component from your icon library (`icon={TrashIcon}`)."
     },
     {
      "name": "color",
@@ -6221,7 +6296,7 @@
     {
      "name": "variant",
      "type": "IconVariant",
-     "description": "Requests the active theme's alternate artwork for a semantic icon name, such as 'filled'."
+     "description": "Requests the active theme's alternate artwork for a built-in meaning, such as 'filled'."
     },
     {
      "name": "label",
@@ -6246,7 +6321,7 @@
     {
      "name": "ref",
      "type": "Ref<SVGSVGElement>",
-     "description": "Ref to the rendered SVG element, for an icon component and for a semantic or namespaced name."
+     "description": "Ref to the rendered SVG element, for an icon component and for a built-in meaning or namespaced key."
     }
    ],
    "themeTargets": [
@@ -6272,7 +6347,7 @@
      "name": "icon",
      "type": "ReactNode",
      "required": true,
-     "description": "Icon element rendered inside the button."
+     "description": "Icon element rendered inside the button: `<Icon icon=\"close\" />` for a built-in meaning, or `<Icon icon={TrashIcon} />` for any SVG component from your icon library."
     },
     {
      "name": "variant",
@@ -7297,7 +7372,7 @@
     {
      "name": "reorderable",
      "type": "Reorderable",
-     "description": "Makes the rows reorderable, with the object createReorderable({onReorder, isReorderable}) makes: each ListItem with an itemKey gets a reorder handle at its end, and each committed move calls onReorder once with the row's key and its index after the move ({key, to}); render the rows in the new order to apply it."
+     "description": "Makes the rows reorderable, with the object createReorderable({onReorder, isReorderable, handle}) makes: each ListItem with an itemKey gets a reorder handle, at its end unless the object's handle.placement is 'start'."
     },
     {
      "name": "edge",
@@ -8055,6 +8130,11 @@
      "description": "Helper text displayed below the label."
     },
     {
+     "name": "labelTooltip",
+     "type": "string",
+     "description": "Tooltip text for an info icon at the end of the label; it has no effect inside an InputGroup (set the group's labelTooltip) or with renderTrigger, where MultiSelector renders no label of its own."
+    },
+    {
      "name": "isOptional",
      "type": "boolean",
      "description": "Marks the field as optional."
@@ -8105,7 +8185,7 @@
     {
      "name": "startIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon displayed at the start of the selector trigger; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon displayed at the start of the selector trigger; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "hasClear",
@@ -8148,6 +8228,11 @@
      "name": "onKeyDown",
      "type": "(event: KeyboardEvent) => void",
      "description": "Key handler on the trigger button."
+    },
+    {
+     "name": "ref",
+     "type": "Ref<HTMLElement>",
+     "description": "Ref to the trigger button, or with renderTrigger to the caller's control."
     },
     {
      "name": "containerXstyle",
@@ -8355,12 +8440,12 @@
     {
      "name": "startIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon to display at the start of the input; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon to display at the start of the input; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "labelIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon to display before the label text; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon to display before the label text; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "status",
@@ -8431,7 +8516,7 @@
      "name": "hasClear",
      "type": "boolean",
      "default": "false",
-     "description": "Shows a clear (×) button when the input has a value."
+     "description": "Shows a clear (×) button while the input has a value and is editable (not disabled or read-only)."
     },
     {
      "name": "htmlName",
@@ -9092,7 +9177,7 @@
     {
      "name": "startIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon to display at the start of the input, before any filter tokens; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon to display at the start of the input, before any filter tokens; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "statusVariant",
@@ -9121,7 +9206,7 @@
     {
      "name": "menuWidth",
      "type": "number",
-     "description": "Width in pixels for the main field/search menu."
+     "description": "Width in pixels for the main field/search menu; it never shrinks below the input width."
     },
     {
      "name": "popoverSaveButtonLabel",
@@ -9156,14 +9241,9 @@
      "description": "Size of the search input and tokens."
     },
     {
-     "name": "menuWidth",
-     "type": "number",
-     "description": "Maximum width for the operator/value dropdown menu in pixels."
-    },
-    {
-     "name": "maxOperatorMenuItems",
-     "type": "number",
-     "description": "Maximum number of items displayed in the operator dropdown."
+     "name": "components",
+     "type": "PowerSearchComponents",
+     "description": "Per-type overrides for the filter token and the filter editor."
     },
     {
      "name": "tokenOverflowBehavior",
@@ -9431,17 +9511,22 @@
     {
      "name": "controlXstyle",
      "type": "StyleXStyles",
-     "description": "StyleX styles for the visual control box: the element that paints the border and background and holds icons and end controls."
+     "description": "StyleX styles for the role=\"radiogroup\" element that lays out the options."
     },
     {
      "name": "controlClassName",
      "type": "string",
-     "description": "Class name for the visual control box."
+     "description": "Class name for the role=\"radiogroup\" element."
     },
     {
      "name": "controlStyle",
      "type": "CSSProperties",
-     "description": "Inline styles for the visual control box."
+     "description": "Inline styles for the role=\"radiogroup\" element."
+    },
+    {
+     "name": "ref",
+     "type": "React.Ref<HTMLDivElement>",
+     "description": "Ref forwarded to the role=\"radiogroup\" element."
     }
    ],
    "themeTargets": [
@@ -9512,12 +9597,17 @@
     {
      "name": "startContent",
      "type": "ReactNode",
-     "description": "Content to render before the radio circle."
+     "description": "Content to render after the radio circle, before the label."
     },
     {
      "name": "endContent",
      "type": "ReactNode",
      "description": "Content to render after the label."
+    },
+    {
+     "name": "ref",
+     "type": "React.Ref<HTMLDivElement>",
+     "description": "Ref forwarded to the option row element."
     }
    ],
    "themeTargets": []
@@ -9553,7 +9643,7 @@
      "name": "isAlwaysVisible",
      "type": "boolean",
      "default": "true",
-     "description": "Show the pill grip at rest instead of only on hover."
+     "description": "Show the pill grip at rest."
     },
     {
      "name": "pillPlacement",
@@ -9904,19 +9994,22 @@
      "name": "label",
      "type": "string",
      "required": true,
-     "description": "Accessibility label."
+     "description": "Accessible name of the card's checkbox, or of its radio in a single-choice card group."
     },
     {
      "name": "isSelected",
      "type": "boolean",
-     "required": true,
      "description": "Controlled selection state."
     },
     {
      "name": "onChange",
      "type": "(isSelected: boolean) => void",
-     "required": true,
      "description": "Called when toggled."
+    },
+    {
+     "name": "value",
+     "type": "string",
+     "description": "The value this card stands for in its card group's `value`."
     },
     {
      "name": "isDisabled",
@@ -9978,6 +10071,108 @@
     }
    ]
   },
+  "SelectableCardGroup": {
+   "source": "SelectableCardGroup",
+   "props": [
+    {
+     "name": "label",
+     "type": "string",
+     "required": true,
+     "description": "The group's visible label and accessible name."
+    },
+    {
+     "name": "type",
+     "type": "'single' | 'multiple'",
+     "default": "'single'",
+     "description": "`single`: a radio group with one value."
+    },
+    {
+     "name": "value",
+     "type": "string | null | ReadonlyArray<string>",
+     "required": true,
+     "description": "The chosen value (`single`, `null` while none is chosen) or values (`multiple`)."
+    },
+    {
+     "name": "onChange",
+     "type": "(value: string) => void | (value: string[]) => void",
+     "required": true,
+     "description": "Called with the chosen value (`single`) or the new list of values (`multiple`)."
+    },
+    {
+     "name": "isLabelHidden",
+     "type": "boolean",
+     "default": "false",
+     "description": "Hides the label visually; it still names the group."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "description": "Helper text under the label, linked to the group."
+    },
+    {
+     "name": "htmlName",
+     "type": "string",
+     "description": "The name the group's value is submitted under."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "default": "false",
+     "description": "Disables every card; they stay focusable and announce disabled."
+    },
+    {
+     "name": "orientation",
+     "type": "'horizontal' | 'vertical'",
+     "default": "'horizontal'",
+     "description": "`horizontal` wraps the cards in rows; `vertical` stacks them."
+    },
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "required": true,
+     "description": "SelectableCard cards, each with a `value` in place of isSelected and onChange."
+    },
+    {
+     "name": "containerXstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the Field box around the label, description and cards (margins, positioning, sizing)."
+    },
+    {
+     "name": "containerClassName",
+     "type": "string",
+     "description": "Class name for the Field box."
+    },
+    {
+     "name": "containerStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the Field box."
+    },
+    {
+     "name": "controlXstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the group element (role=\"radiogroup\" or role=\"group\") that lays out the cards."
+    },
+    {
+     "name": "controlClassName",
+     "type": "string",
+     "description": "Class name for the group element that lays out the cards."
+    },
+    {
+     "name": "controlStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the group element that lays out the cards."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "selectable-card-group",
+     "props": [
+      "orientation",
+      "type"
+     ]
+    }
+   ]
+  },
   "Selector": {
    "source": "Selector",
    "props": [
@@ -9989,7 +10184,7 @@
     },
     {
      "name": "options",
-     "type": "SelectorOption[]",
+     "type": "SelectorOptionType[]",
      "required": true,
      "description": "Array of items: strings, objects with value/label/description/icon/disabled, dividers ({type: \"divider\"}), or sections ({type: \"section\", title, options})."
     },
@@ -10158,7 +10353,7 @@
     {
      "name": "startIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon displayed at the start of the selector trigger; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon displayed at the start of the selector trigger; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "isLoading",
@@ -10180,6 +10375,11 @@
      "name": "onKeyDown",
      "type": "(event: KeyboardEvent) => void",
      "description": "Key handler on the trigger button."
+    },
+    {
+     "name": "ref",
+     "type": "Ref<HTMLButtonElement>",
+     "description": "Ref to the trigger button, which shows the value and carries the accessible name."
     },
     {
      "name": "containerXstyle",
@@ -10262,12 +10462,12 @@
     {
      "name": "icon",
      "type": "ReactNode | IconType",
-     "description": "Icon displayed before the label; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon displayed before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "description",
      "type": "ReactNode",
-     "description": "Secondary description text displayed below the label."
+     "description": "Secondary description text: below the label in the stacked layout, on the same line in the inline layout."
     },
     {
      "name": "layout",
@@ -10279,6 +10479,11 @@
      "name": "endContent",
      "type": "ReactNode",
      "description": "Additional content rendered after the label and description."
+    },
+    {
+     "name": "ref",
+     "type": "React.Ref<HTMLElement>",
+     "description": "Ref to the row element."
     }
    ],
    "themeTargets": []
@@ -10371,7 +10576,7 @@
     {
      "name": "label",
      "type": "string",
-     "description": "Custom button label."
+     "description": "Accessible name for the icon-only button, used in both states."
     },
     {
      "name": "size",
@@ -10381,7 +10586,7 @@
     {
      "name": "children",
      "type": "ReactNode",
-     "description": "Custom button content."
+     "description": "Replaces the chevron icon; the button stays icon-only and keeps its name."
     }
    ],
    "themeTargets": []
@@ -10431,9 +10636,14 @@
      "description": "Menu content rendered inside a popover."
     },
     {
+     "name": "as",
+     "type": "LinkComponentType",
+     "description": "Custom link component for the icon link, the whole-heading link and, with `menu`, the heading link."
+    },
+    {
      "name": "headerEndContent",
      "type": "ReactNode",
-     "description": "Content rendered at the trailing edge of the heading row, between text and chevron."
+     "description": "Content at the trailing edge of the heading, after the text and, with `menu`, after the chevron."
     }
    ],
    "themeTargets": []
@@ -10455,12 +10665,12 @@
     {
      "name": "icon",
      "type": "ReactNode | IconType",
-     "description": "Icon displayed in the outline (unselected) variant; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon displayed in the outline (unselected) variant; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "selectedIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon displayed when the item is selected (filled variant); pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon displayed when the item is selected (filled variant); pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "isSelected",
@@ -10487,7 +10697,7 @@
     {
      "name": "endContent",
      "type": "ReactNode",
-     "description": "Passive right-side content only (badges, counts)."
+     "description": "Passive content only (badges, counts), after the label and before any chevron, expand toggle or actions: on the right of the label in a left-to-right layout, on the left in a right-to-left one."
     },
     {
      "name": "actions",
@@ -10536,13 +10746,13 @@
     {
      "name": "endContent",
      "type": "ReactNode",
-     "description": "Right-side content in the section header."
+     "description": "Content at the inline end of the section header, after the title: on the right in a left-to-right layout, on the left in a right-to-left one."
     },
     {
      "name": "isHeaderHidden",
      "type": "boolean",
      "default": "false",
-     "description": "Visually hides the section header while keeping it accessible to screen readers."
+     "description": "Visually hides the section header."
     },
     {
      "name": "xstyle",
@@ -10604,12 +10814,12 @@
     {
      "name": "onChange",
      "type": "(value: number) => void | (value: [number, number]) => void",
-     "description": "Callback fired on value change during drag."
+     "description": "Callback fired on each value step: through a pointer drag and a finger’s coast, at once on a mouse press on the track, from the lift of a finger’s or a pen’s tap on the track, and on each keyboard step."
     },
     {
      "name": "onChangeEnd",
      "type": "(value: number) => void | (value: [number, number]) => void",
-     "description": "Callback fired when drag ends."
+     "description": "Callback fired at most once when an interaction ends, usually at a pointer release (after a finger’s coast or a track tap’s spring settles) or a completed keyboard step."
     },
     {
      "name": "min",
@@ -11329,7 +11539,7 @@
     {
      "name": "labelIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon displayed before the label text; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon displayed before the label text; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "labelTooltip",
@@ -11384,7 +11594,7 @@
    "props": [
     {
      "name": "theme",
-     "type": "SyntaxTheme",
+     "type": "SyntaxThemeDefinition",
      "required": true,
      "description": "Syntax highlighting theme: a preset from @astryxdesign/core/theme/syntax or a custom theme created with defineSyntaxTheme()."
     },
@@ -11467,7 +11677,7 @@
     {
      "name": "columns",
      "type": "TableColumn<T>[]",
-     "description": "Column definitions: each column has {key, header, width?, align?, renderCell?}, and Table has no onRowClick prop: to open a row, put a Link or Button in its main cell's renderCell."
+     "description": "Column definitions: each column has {key, header, width?, align?, renderCell?}, and Table has no onRowClick prop; the supported way to open a dialog, side panel or detail page from a row is a Link or Button in the row's main cell (renderCell) that opens it, and to show a row's details inline on a click anywhere on it, use useTableRowExpansion with hasRowClickExpansion; on a phone, column floors wider than the screen scroll sideways, so for a phone-first page also render one List with `hasDividers` (not a Card per item) and switch with a StyleX `display` rule under `@media` (Best practices)."
     },
     {
      "name": "idKey",
@@ -12078,7 +12288,7 @@
     {
      "name": "startIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon rendered inside the leading edge of the textarea wrapper; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon rendered inside the leading edge of the textarea wrapper; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "hasSpellCheck",
@@ -12301,7 +12511,7 @@
     {
      "name": "startIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon displayed at the start of the input; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon displayed at the start of the input; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "status",
@@ -12807,6 +13017,26 @@
      "name": "weight",
      "type": "'normal' | 'medium' | 'semibold' | 'bold'",
      "description": "Font weight override."
+    },
+    {
+     "name": "href",
+     "type": "string",
+     "description": "When set, the timestamp is a link to this destination, such as a comment's permalink."
+    },
+    {
+     "name": "as",
+     "type": "LinkComponentType",
+     "description": "Custom link component used when `href` is set (e.g. `next/link`)."
+    },
+    {
+     "name": "target",
+     "type": "string",
+     "description": "Link target attribute."
+    },
+    {
+     "name": "rel",
+     "type": "string",
+     "description": "Link rel attribute."
     }
    ],
    "themeTargets": [
@@ -12841,12 +13071,13 @@
     {
      "name": "isAutoHide",
      "type": "boolean",
+     "required": true,
      "description": "Whether the toast auto-dismisses."
     },
     {
      "name": "autoHideDuration",
      "type": "number",
-     "default": "5000",
+     "required": true,
      "description": "Duration in ms before auto-dismiss."
     },
     {
@@ -12859,22 +13090,6 @@
      "name": "endContent",
      "type": "ReactNode",
      "description": "Content rendered at the trailing end (e.g. Undo button, link)."
-    },
-    {
-     "name": "uniqueID",
-     "type": "string",
-     "description": "Unique identifier for deduplication."
-    },
-    {
-     "name": "collisionBehavior",
-     "type": "'overwrite' | 'ignore'",
-     "default": "'overwrite'",
-     "description": "Behavior when a toast with matching uniqueID already exists."
-    },
-    {
-     "name": "onHide",
-     "type": "(reason: \"auto\" | \"manual\") => void",
-     "description": "Callback fired when the toast is removed."
     },
     {
      "name": "onDismiss",
@@ -13309,7 +13524,7 @@
     {
      "name": "startIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon to display at the start of the input, before any tokens; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon to display at the start of the input, before any tokens; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "endContent",
@@ -13881,6 +14096,373 @@
    ],
    "themeTargets": []
   },
+  "TransferList": {
+   "source": "TransferList",
+   "props": [
+    {
+     "name": "label",
+     "type": "string",
+     "required": true,
+     "description": "Accessible name for the complete transfer control."
+    },
+    {
+     "name": "isLabelHidden",
+     "type": "boolean",
+     "default": "false",
+     "description": "Visually hides the control label while retaining its accessible name."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "description": "Supporting guidance shown below the control label."
+    },
+    {
+     "name": "options",
+     "type": "readonly TransferListOption<T>[]",
+     "required": true,
+     "description": "Complete option pool with optional metadata, grouping, transfer constraints, and reorder constraints."
+    },
+    {
+     "name": "value",
+     "type": "readonly T[]",
+     "required": true,
+     "description": "Selected option values in display order."
+    },
+    {
+     "name": "onChange",
+     "type": "(nextValue: T[]) => void",
+     "required": true,
+     "description": "Called immediately after a permitted option is added, removed, or bulk changed."
+    },
+    {
+     "name": "selectedLabel",
+     "type": "string",
+     "default": "'Selected'",
+     "description": "Heading and accessible name for the selected list."
+    },
+    {
+     "name": "availableLabel",
+     "type": "string",
+     "default": "'Available'",
+     "description": "Heading and accessible name for the available list."
+    },
+    {
+     "name": "hasSearch",
+     "type": "boolean",
+     "default": "false",
+     "description": "Shows a shared search field that filters both lists by label, description and group."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "default": "false",
+     "description": "Disables every transfer, reorder, Clear, Add all and search control."
+    },
+    {
+     "name": "searchLabel",
+     "type": "string",
+     "description": "Accessible label for the shared search field."
+    },
+    {
+     "name": "searchPlaceholder",
+     "type": "string",
+     "default": "'Search...'",
+     "description": "Placeholder shown in the shared search field."
+    },
+    {
+     "name": "reorderable",
+     "type": "Reorderable<T>",
+     "description": "Makes the selected options reorderable through a handle on each row: pass the object createReorderable makes."
+    },
+    {
+     "name": "hasSelectAll",
+     "type": "boolean",
+     "default": "false",
+     "description": "Shows Add all for transfer-enabled available options."
+    },
+    {
+     "name": "hasClear",
+     "type": "boolean",
+     "default": "false",
+     "description": "Shows Clear for transfer-enabled selected options; transfer-disabled values remain selected."
+    },
+    {
+     "name": "renderOption",
+     "type": "(option: TransferListOption<T>) => ReactNode",
+     "description": "Customizes row content without replacing built-in actions and constraints."
+    },
+    {
+     "name": "selectedEmptyText",
+     "type": "string",
+     "default": "'No selected options'",
+     "description": "Message shown when the selected list is empty."
+    },
+    {
+     "name": "availableEmptyText",
+     "type": "string",
+     "default": "'No available options'",
+     "description": "Message shown when every option has been selected."
+    },
+    {
+     "name": "emptySearchText",
+     "type": "ReactNode",
+     "default": "'No results'",
+     "description": "Shown in a list while the search matches none of its options."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the TransferList root."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "transfer-list"
+    },
+    {
+     "name": "transfer-list-panel",
+     "props": [
+      "side"
+     ]
+    },
+    {
+     "name": "transfer-list-item",
+     "props": [
+      "side",
+      "state",
+      "reorder"
+     ]
+    }
+   ]
+  },
+  "TransferListSelector": {
+   "source": "TransferList",
+   "props": [
+    {
+     "name": "label",
+     "type": "string",
+     "required": true,
+     "description": "Accessible field label shown outside the popover unless isLabelHidden is true."
+    },
+    {
+     "name": "options",
+     "type": "readonly TransferListOption<T>[]",
+     "required": true,
+     "description": "Complete option pool."
+    },
+    {
+     "name": "value",
+     "type": "readonly T[]",
+     "required": true,
+     "description": "Committed selected values in display order."
+    },
+    {
+     "name": "onChange",
+     "type": "(nextValue: T[]) => void",
+     "required": true,
+     "description": "Called after every permitted list edit in immediate behavior, or once when Apply commits a changed draft in staged behavior."
+    },
+    {
+     "name": "commitBehavior",
+     "type": "'immediate' | 'staged'",
+     "default": "'immediate'",
+     "description": "Controls when changes commit."
+    },
+    {
+     "name": "triggerLabel",
+     "type": "ReactNode",
+     "default": "`${value.length} selected`",
+     "description": "Content shown in the closed selector trigger."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "description": "Supporting field guidance shown with the external label."
+    },
+    {
+     "name": "isLabelHidden",
+     "type": "boolean",
+     "default": "false",
+     "description": "Visually hides the field label while preserving its accessible name."
+    },
+    {
+     "name": "selectedLabel",
+     "type": "string",
+     "default": "'Selected'",
+     "description": "Heading and accessible name for the selected list."
+    },
+    {
+     "name": "availableLabel",
+     "type": "string",
+     "default": "'Available'",
+     "description": "Heading and accessible name for the available list."
+    },
+    {
+     "name": "hasSearch",
+     "type": "boolean",
+     "default": "false",
+     "description": "Shows a shared search field that filters both lists by label, description and group."
+    },
+    {
+     "name": "searchLabel",
+     "type": "string",
+     "default": "'Search ' followed by label",
+     "description": "Accessible label for the shared search field."
+    },
+    {
+     "name": "searchPlaceholder",
+     "type": "string",
+     "default": "'Search...'",
+     "description": "Placeholder shown in the shared search field."
+    },
+    {
+     "name": "reorderable",
+     "type": "Reorderable<T>",
+     "description": "Makes the selected options reorderable: pass the object createReorderable makes."
+    },
+    {
+     "name": "hasSelectAll",
+     "type": "boolean",
+     "default": "false",
+     "description": "Shows Add all and adds every transfer-enabled available option to the current selection."
+    },
+    {
+     "name": "hasClear",
+     "type": "boolean",
+     "default": "false",
+     "description": "Shows Clear and removes every transfer-enabled selected option from the current selection."
+    },
+    {
+     "name": "renderOption",
+     "type": "(option: TransferListOption<T>) => ReactNode",
+     "description": "Customizes row content while retaining built-in labels, actions, constraints, and reorder interaction."
+    },
+    {
+     "name": "selectedEmptyText",
+     "type": "string",
+     "default": "'No selected options'",
+     "description": "Message shown when the selected list is empty."
+    },
+    {
+     "name": "availableEmptyText",
+     "type": "string",
+     "default": "'No available options'",
+     "description": "Message shown when every option has been selected."
+    },
+    {
+     "name": "emptySearchText",
+     "type": "ReactNode",
+     "default": "'No results'",
+     "description": "Shown in a list while the search matches none of its options."
+    },
+    {
+     "name": "applyLabel",
+     "type": "string",
+     "default": "'Apply'",
+     "description": "Label for the staged Apply action."
+    },
+    {
+     "name": "cancelLabel",
+     "type": "string",
+     "default": "'Cancel'",
+     "description": "Label for the staged Cancel action."
+    },
+    {
+     "name": "size",
+     "type": "'sm' | 'md' | 'lg'",
+     "default": "'md'",
+     "description": "Trigger and field size."
+    },
+    {
+     "name": "width",
+     "type": "SizeValue",
+     "default": "'min(41rem, calc(100vw - 32px))'",
+     "description": "Width of the field and its popup; both track this one value."
+    },
+    {
+     "name": "placement",
+     "type": "'above' | 'below' | 'start' | 'end'",
+     "default": "'below'",
+     "description": "Popover placement relative to the trigger."
+    },
+    {
+     "name": "isOptional",
+     "type": "boolean",
+     "description": "Marks the field optional."
+    },
+    {
+     "name": "isRequired",
+     "type": "boolean",
+     "description": "Marks the field required."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "description": "Disables the selector trigger and transfer interaction."
+    },
+    {
+     "name": "isLoading",
+     "type": "boolean",
+     "description": "Shows loading state on the trigger and disables transfer interaction while busy."
+    },
+    {
+     "name": "status",
+     "type": "{type: 'warning' | 'error' | 'success', message?: string}",
+     "description": "Validation status for the field."
+    },
+    {
+     "name": "statusVariant",
+     "type": "'attached' | 'detached' | 'tooltip'",
+     "description": "Placement treatment for the status message."
+    },
+    {
+     "name": "labelTooltip",
+     "type": "string",
+     "description": "Tooltip text displayed next to the field label."
+    },
+    {
+     "name": "changeAction",
+     "type": "(value: T[]) => void | Promise<void>",
+     "description": "Optional async action run after each immediate commit or a changed staged Apply; drives optimistic and busy state."
+    },
+    {
+     "name": "containerXstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the field container (label, control, and status together)."
+    },
+    {
+     "name": "containerClassName",
+     "type": "string",
+     "description": "Class name for the field container."
+    },
+    {
+     "name": "containerStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the field container."
+    },
+    {
+     "name": "controlXstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the external selector's bordered control box."
+    },
+    {
+     "name": "controlClassName",
+     "type": "string",
+     "description": "Class name applied to the external selector's control box."
+    },
+    {
+     "name": "controlStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles applied to the external selector's control box."
+    },
+    {
+     "name": "data-testid",
+     "type": "string",
+     "description": "Test ID for the selector trigger button, which also takes `ref`, `id`, other `data-*` and `aria-*` attributes, and DOM event handlers."
+    }
+   ],
+   "themeTargets": []
+  },
   "TreeList": {
    "source": "TreeList",
    "props": [
@@ -14106,7 +14688,7 @@
     {
      "name": "startIcon",
      "type": "ReactNode | IconType",
-     "description": "Icon displayed at the start of the input; pass a semantic icon name such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
+     "description": "Icon displayed at the start of the input; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element."
     },
     {
      "name": "containerXstyle",
@@ -14205,7 +14787,7 @@
    "props": [
     {
      "name": "show",
-     "type": "(options: AlertDialogOptions) => void",
+     "type": "(options: Omit<AlertDialogProps, 'isOpen' | 'onOpenChange'>) => void",
      "description": "Show the alert dialog with the given options."
     },
     {
@@ -14231,7 +14813,7 @@
    "props": [
     {
      "name": "show",
-     "type": "(content: ReactNode, options?: DialogOptions) => void",
+     "type": "(content: ReactNode, options?: Omit<DialogProps, 'isOpen' | 'onOpenChange' | 'children'>) => void",
      "description": "Show the dialog with the given content."
     },
     {

@@ -560,10 +560,6 @@ impl RenderOnce for TabList {
         // selection (`TabList.tsx` reveals `[data-tab-value]` stops).
         let selected = held.filter(|&i| matches!(entries[i], Entry::Tab(_)));
         let focused = handles.iter().position(|handle| handle.is_focused(window));
-        let ring_shown = entries
-            .iter()
-            .zip(&handles)
-            .any(|(entry, handle)| !entry.disabled() && is_focus_visible(handle, window));
         let hint = KeyboardHint::new(
             &self.id,
             true,
@@ -573,22 +569,17 @@ impl RenderOnce for TabList {
             cx,
         );
 
-        // A scrolling strip clips at its padding box, and the focus ring and
-        // the indicator paint outside a tab. As in Astryx, the strip pads by
-        // what they need, the ring's share only while a ring shows, and takes
-        // the padding back with a negative margin, so the tabs stay put.
+        // A scrolling strip clips at its padding box, and the indicator
+        // paints below a tab. As in Astryx, the strip pads by that much and
+        // takes the padding back with a negative margin, so the tabs stay
+        // put. A tab's focus ring draws inside the tab, so it needs no room.
         let scrolls = self.overflow != TabListOverflow::Visible;
-        let ring_bleed = if scrolls && ring_shown {
-            t.focus.outline_width + t.focus.outline_offset
-        } else {
-            0.0
-        };
-        let end_bleed = ring_bleed.max(drop);
+        let end_bleed = drop;
         // A full-bleed strip pads back in by what the container's padding
         // exceeds a tab's own, so the end labels stay on its content edge.
         let [_, reach_end, _, reach_start] = reach.padding;
-        let pad_start = ring_bleed + (reach_start - t.space.s3).max(0.0);
-        let pad_end = ring_bleed + (reach_end - t.space.s3).max(0.0);
+        let pad_start = (reach_start - t.space.s3).max(0.0);
+        let pad_end = (reach_end - t.space.s3).max(0.0);
         let strip = scrolls.then(|| {
             let id = ElementId::Name(format!("{}-strip", self.id).into());
             let state = window.use_keyed_state(id, cx, |_, _| StripScroll {
@@ -796,7 +787,12 @@ impl RenderOnce for TabList {
                                     t.radius.full,
                                 ))
                             })
-                            .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
+                            .children(focus.ring_at(
+                                t,
+                                t.focus.outline_color,
+                                radius,
+                                tab_ring_offset(t),
+                            ))
                             .children(measure_hint)
                             .into_any_element()
                     }
@@ -852,10 +848,6 @@ impl RenderOnce for TabList {
                     .restrict_scroll_to_axis()
                     .track_scroll(&state.read(cx).handle)
                     .contain_scroll(&state.read(cx).handle)
-                    .ml(px(-ring_bleed))
-                    .mr(px(-ring_bleed))
-                    .pt(px(ring_bleed))
-                    .mt(px(-ring_bleed))
                     .pb(px(end_bleed))
                     .mb(px(-end_bleed))
             })
@@ -867,7 +859,7 @@ impl RenderOnce for TabList {
                 slots,
                 reveal: *reveal,
                 selected,
-                inset: ring_bleed + t.space.s8,
+                inset: t.space.s8,
                 end_padding: pad_end,
                 snapping,
                 edges: edges.clone(),
@@ -882,7 +874,6 @@ impl RenderOnce for TabList {
         let wrapper_pb = if self.divider { drop } else { 0.0 };
         let fades = strip.as_ref().map(|_| {
             let geometry = EdgeFade {
-                bleed: ring_bleed,
                 width: t.space.s8,
                 below: end_bleed - wrapper_pb,
                 divider: self
@@ -1201,7 +1192,7 @@ fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyEle
                 t.radius.full,
             ))
         })
-        .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
+        .children(focus.ring_at(t, t.focus.outline_color, radius, tab_ring_offset(t)))
         .children(hint)
         .child(popup)
         .into_any_element()
@@ -1761,12 +1752,16 @@ impl Element for Shown {
     }
 }
 
+/// Astryx's `tabFocusRing.inside`: a tab's or menu trigger's ring draws
+/// inside it, 2px clear of the edge so it clears the selected indicator, and
+/// whatever the theme's outline offset.
+fn tab_ring_offset(t: &astryx_tokens::Tokens) -> f32 {
+    -(t.focus.outline_width + 2.0)
+}
+
 /// Where and in what colors a faded edge paints, in the list's box.
 #[derive(Clone, Copy)]
 struct EdgeFade {
-    /// How far the strip reaches past the list's box: the fade is solid
-    /// there, as Astryx's mask is transparent up to the list's edge.
-    bleed: f32,
     /// How far the fade runs in from the list's edge.
     width: f32,
     /// How far the strip reaches below the list's box.
@@ -1779,7 +1774,6 @@ struct EdgeFade {
 impl EdgeFade {
     fn element(self, side: Side) -> AnyElement {
         let Self {
-            bleed,
             width,
             below,
             divider,
@@ -1788,8 +1782,6 @@ impl EdgeFade {
         canvas(
             |_, _, _| {},
             move |bounds, (), window, _| {
-                // Solid over the bleed, then fading out over `width`.
-                let solid = bleed / (bleed + width);
                 let angle = match side {
                     Side::Start => 90.0,
                     Side::End => 270.0,
@@ -1806,7 +1798,7 @@ impl EdgeFade {
                         ),
                         linear_gradient(
                             angle,
-                            linear_color_stop(opaque, solid),
+                            linear_color_stop(opaque, 0.0),
                             linear_color_stop(opaque.opacity(0.0), 1.0),
                         ),
                     ));
@@ -1827,12 +1819,12 @@ impl EdgeFade {
             },
         )
         .absolute()
-        .top(px(-bleed))
+        .top_0()
         .bottom(px(-below))
-        .w(px(bleed + width))
+        .w(px(width))
         .map(|this| match side {
-            Side::Start => this.left(px(-bleed)),
-            Side::End => this.right(px(-bleed)),
+            Side::Start => this.left_0(),
+            Side::End => this.right_0(),
         })
         .into_any_element()
     }

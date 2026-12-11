@@ -25,7 +25,7 @@ use super::{
 use crate::{
     AstryxStyled as _,
     fade::{Fade, shown},
-    i18n::translate,
+    i18n::{MessageArg, translate},
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -1076,14 +1076,48 @@ impl RenderOnce for Slider {
 
         // Optional text value readout beside the track.
         let text_value = (self.value_display == SliderValueDisplay::Text).then(|| {
+            let range_text = |start: SharedString, end: SharedString| {
+                translate(
+                    cx,
+                    "@astryx.slider.rangeValue",
+                    &[
+                        ("start", MessageArg::from(start)),
+                        ("end", MessageArg::from(end)),
+                    ],
+                )
+            };
             let formatted = match value {
                 SliderValue::Single(v) => format_val(v),
-                SliderValue::Range(s, e) => {
-                    SharedString::from(format!("{} \u{2013} {}", format_val(s), format_val(e)))
-                }
+                SliderValue::Range(s, e) => range_text(format_val(s), format_val(e)),
+            };
+            // A floor of one `ch` per character of the longest text a value
+            // shows, plus one, with the text at its end: the track keeps one
+            // length while the value changes, so a dragged thumb stays under
+            // the pointer.
+            let longest = SharedString::from("0".repeat(longest_text(min, max, step, &format_val)));
+            let reserved = if is_range {
+                range_text(longest.clone(), longest)
+            } else {
+                longest
+            };
+            let ch = {
+                let mut style = window.text_style();
+                style.font_family = cx.theme().body_font().family.clone();
+                style.font_weight = gpui::FontWeight(t.text.label.weight);
+                // Chrome's `ch` is the font's unhinted advance of "0". The
+                // platform's advance at a small size is hinted to whole 64ths,
+                // so it is measured at a size where hinting changes nothing.
+                const LARGE: f32 = 2048.0;
+                let text_system = window.text_system();
+                let font = text_system.resolve_font(&style.font());
+                f32::from(text_system.layout_width(font, px(LARGE), '0')) / LARGE
+                    * t.text.label.size
             };
             div()
                 .flex_none()
+                .min_w(px((reserved.encode_utf16().count() + 1) as f32 * ch))
+                .flex()
+                .justify_end()
                 .whitespace_nowrap()
                 .font_stack(cx.theme().body_font())
                 .type_style(&t.text.label)
@@ -1193,6 +1227,36 @@ fn fraction(value: f32, min: f32, max: f32) -> f32 {
 fn format_default(value: f32) -> SharedString {
     let v = if value == 0.0 { 0.0 } else { value };
     SharedString::from(v.to_string())
+}
+
+/// The length, in UTF-16 units as the browser counts it, of the longest text
+/// a value shows: every step's up to 200 steps, else the ends and the values
+/// one step in from them, and `max` itself, which can lie off the grid.
+fn longest_text(min: f32, max: f32, step: f32, format: &dyn Fn(f32) -> SharedString) -> usize {
+    let len = |v: f32| format(v).encode_utf16().count();
+    let count = if step > 0.0 && step.is_finite() {
+        ((max - min) / step).floor() as usize
+    } else {
+        0
+    };
+    let precision = decimal_precision(min).max(decimal_precision(step));
+    let snapped = |v: f32| {
+        let v = if step > 0.0 {
+            min + ((v - min) / step).round() * step
+        } else {
+            v
+        };
+        round_precision(v.clamp(min, max), precision)
+    };
+    let shown: Vec<f32> = if count <= 200 {
+        (0..=count).map(|i| min + i as f32 * step).collect()
+    } else {
+        vec![min, min + step, max - step]
+    };
+    shown
+        .into_iter()
+        .map(|v| len(snapped(v)))
+        .fold(len(max), usize::max)
 }
 
 fn decimal_precision(num: f32) -> u32 {

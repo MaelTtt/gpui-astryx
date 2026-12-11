@@ -7,29 +7,29 @@ settings:
 catalogs:
   default:
     '@astryxdesign/core':
-      specifier: 0.7.17
-      version: 0.7.17
+      specifier: 0.7.22
+      version: 0.7.22
     '@astryxdesign/theme-butter':
-      specifier: 0.7.17
-      version: 0.7.17
+      specifier: 0.7.22
+      version: 0.7.22
     '@astryxdesign/theme-chocolate':
-      specifier: 0.7.17
-      version: 0.7.17
+      specifier: 0.7.22
+      version: 0.7.22
     '@astryxdesign/theme-gothic':
-      specifier: 0.7.17
-      version: 0.7.17
+      specifier: 0.7.22
+      version: 0.7.22
     '@astryxdesign/theme-matcha':
-      specifier: 0.7.17
-      version: 0.7.17
+      specifier: 0.7.22
+      version: 0.7.22
     '@astryxdesign/theme-neutral':
-      specifier: 0.7.17
-      version: 0.7.17
+      specifier: 0.7.22
+      version: 0.7.22
     '@astryxdesign/theme-stone':
-      specifier: 0.7.17
-      version: 0.7.17
+      specifier: 0.7.22
+      version: 0.7.22
     '@astryxdesign/theme-y2k':
-      specifier: 0.7.17
-      version: 0.7.17
+      specifier: 0.7.22
+      version: 0.7.22
     react:
       specifier: 19.3.1
       version: 19.3.1
@@ -45,28 +45,28 @@ importers:
     dependencies:
       '@astryxdesign/core':
         specifier: 'catalog:'
-        version: 0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-butter':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-chocolate':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-gothic':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-matcha':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-neutral':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-stone':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-y2k':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@puppeteer/browsers':
         specifier: 3.3.0
         version: 3.3.0(yauzl@2.10.0)
@@ -87,28 +87,28 @@ importers:
     dependencies:
       '@astryxdesign/core':
         specifier: 'catalog:'
-        version: 0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-butter':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-chocolate':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-gothic':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-matcha':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-neutral':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-stone':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@astryxdesign/theme-y2k':
         specifier: 'catalog:'
-        version: 0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -118,53 +118,53 @@ importers:
 
 packages:
 
-  '@astryxdesign/core@0.7.17':
-    resolution: {integrity: sha512-MZ4A9a5pVqNeUbKRBAifk7PrGN80cKnghO+H+YXb2Rg0FG2PHwaXhlMkgLtlxqhP1N8us3USmRHNk/Re3dYv9A==}
+  '@astryxdesign/core@0.7.22':
+    resolution: {integrity: sha512-oxzlGdpCy3kPRUyGenFNCPjjRQbTGS8DnEaurnLZHWjAUW+PiOsSAugPc1z/yVwhzvA8yjx1mZSppWVr5e7ujA==}
     peerDependencies:
       '@stylexjs/stylex': ^0.19.0
       react: '>=19.0.0'
       react-dom: '>=19.0.0'
 
-  '@astryxdesign/theme-butter@0.7.17':
-    resolution: {integrity: sha512-yJPnQf6CgUx0L+bamUtxVCyTzl0+cfvWhZ/4n2HenzAKq1ELMA6gVR/6pPsrF7By1oJzOmA98gcBF8GOVq+hIQ==}
+  '@astryxdesign/theme-butter@0.7.22':
+    resolution: {integrity: sha512-1fKIDBABI6Zvn0EbhW87QigdSoao1QK3h+CJd0DAWfBNc6r6qrCGLDCXII9xMW00lyQ6RnSGCR0vkrzAxO69Bg==}
     peerDependencies:
-      '@astryxdesign/core': 0.7.17
+      '@astryxdesign/core': 0.7.22
       react: '>=19'
 
-  '@astryxdesign/theme-chocolate@0.7.17':
-    resolution: {integrity: sha512-c+w2yaHxj8PeUn7mGoruFOSMPGwNec8o3OXWh5bBgPEVyhaWAK4rCLh0NYGO3zXJiPCR/p13Zoqg/Q+cYojU4Q==}
+  '@astryxdesign/theme-chocolate@0.7.22':
+    resolution: {integrity: sha512-M7h5eaqkb3fLFteCDeBdiUlveUQIRbWx3z5QtFn05GBUmktj1zL3uly4qcGwDtP75NEbB8w+SjUc0bfgtq2RTg==}
     peerDependencies:
-      '@astryxdesign/core': 0.7.17
+      '@astryxdesign/core': 0.7.22
       react: '>=19'
 
-  '@astryxdesign/theme-gothic@0.7.17':
-    resolution: {integrity: sha512-JfjTP7yHSPvKnyxo6fJc5wEypaRWQ1y8dMjUeAxa9bYr+3zCu2IFRRj6w7newwMfy5CRMcfgBMeQg/1MRsTbeQ==}
+  '@astryxdesign/theme-gothic@0.7.22':
+    resolution: {integrity: sha512-RQjC8JEDaofH9D79lEX+rgxKOdwqZmiRaebdzW0lDTVlXPgoeASbqyKk+Arz02pd92XxeJdF6vZGaguIq7gU3g==}
     peerDependencies:
-      '@astryxdesign/core': 0.7.17
+      '@astryxdesign/core': 0.7.22
       react: '>=19'
 
-  '@astryxdesign/theme-matcha@0.7.17':
-    resolution: {integrity: sha512-Myr+v9JvfXrcH76K+44WyLbPh8pjU2cAlhjjb6AlRwQedmXXsnWeENZJ2JVB6oZYk8MlbLzmwVJgHlft7yGlzA==}
+  '@astryxdesign/theme-matcha@0.7.22':
+    resolution: {integrity: sha512-PQYWVYWrf9fX+tpBRW/Fh+tnhUZwaR5d2duwC8iwY4C1D3D557uGL8qHMs6DI+BSn8x1NKGVKbKNicNQkNRIqA==}
     peerDependencies:
-      '@astryxdesign/core': 0.7.17
+      '@astryxdesign/core': 0.7.22
       react: '>=19'
 
-  '@astryxdesign/theme-neutral@0.7.17':
-    resolution: {integrity: sha512-me7cPMuSx6dx9FxMoThW0qyBe7CQI/H+79Dh7ScTN4BFd3C+xiabD5elzi9udZj0AVtNrmHzxJUY/tsDJWPW2w==}
+  '@astryxdesign/theme-neutral@0.7.22':
+    resolution: {integrity: sha512-3MApqoMHoJ4s6LdnqLMM25ZbbQ6kiXQbWUmbvL+GtuNjvj/Z5dGTUXCqop0XcumGcyeEOQnCUK+2gsoUJ5rLAg==}
     peerDependencies:
-      '@astryxdesign/core': 0.7.17
+      '@astryxdesign/core': 0.7.22
       react: '>=19'
 
-  '@astryxdesign/theme-stone@0.7.17':
-    resolution: {integrity: sha512-Eel2rnlhJ5ejTIyNZAu71qNEQvIwh4kW7ygGgUcqQlAS5AZUsv6P8mVjuY8t1nkgkYiOMfT8pjThevetShNlwg==}
+  '@astryxdesign/theme-stone@0.7.22':
+    resolution: {integrity: sha512-BIuQVr/eeT9UdxqiXtKwlzlD2LV8dMHH+T7cBJ//BuyNQDJs/R7gWLWjzV8KjV/36G5/Qljd3e2K81oBRTDixw==}
     peerDependencies:
-      '@astryxdesign/core': 0.7.17
+      '@astryxdesign/core': 0.7.22
       react: '>=19'
 
-  '@astryxdesign/theme-y2k@0.7.17':
-    resolution: {integrity: sha512-bRu0ZcBF5jOiLqCu9uQGamlN06MXNOe0Oq7yS5PJyzfZbD9mY1HxSDyOT/oiA35+X6ufDLILJgrx/6v7fuSFww==}
+  '@astryxdesign/theme-y2k@0.7.22':
+    resolution: {integrity: sha512-vFiclkVkArwDz7Adzgu7KOabtG5Ty4r1zVVCGajNrlii11Wc91bOkTeTcPmqLv6rveq7RAh/b3e4DZc9PhxK+A==}
     peerDependencies:
-      '@astryxdesign/core': 0.7.17
+      '@astryxdesign/core': 0.7.22
       react: '>=19'
 
   '@esbuild/aix-ppc64@0.25.12':
@@ -764,64 +764,64 @@ packages:
 
 snapshots:
 
-  '@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@stylexjs/stylex': 0.19.2
       intl-messageformat: 11.2.15
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@astryxdesign/theme-butter@0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@astryxdesign/theme-butter@0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@astryxdesign/core': 0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/core': 0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 1.82.0(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:
       - '@types/react'
 
-  '@astryxdesign/theme-chocolate@0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@astryxdesign/theme-chocolate@0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@astryxdesign/core': 0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/core': 0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 1.82.0(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:
       - '@types/react'
 
-  '@astryxdesign/theme-gothic@0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@astryxdesign/theme-gothic@0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@astryxdesign/core': 0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/core': 0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 1.82.0(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:
       - '@types/react'
 
-  '@astryxdesign/theme-matcha@0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@astryxdesign/theme-matcha@0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@astryxdesign/core': 0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/core': 0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 1.82.0(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:
       - '@types/react'
 
-  '@astryxdesign/theme-neutral@0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@astryxdesign/theme-neutral@0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@astryxdesign/core': 0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/core': 0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 1.82.0(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:
       - '@types/react'
 
-  '@astryxdesign/theme-stone@0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@astryxdesign/theme-stone@0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@astryxdesign/core': 0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/core': 0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 1.82.0(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:
       - '@types/react'
 
-  '@astryxdesign/theme-y2k@0.7.17(@astryxdesign/core@0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@astryxdesign/theme-y2k@0.7.22(@astryxdesign/core@0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@astryxdesign/core': 0.7.17(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@astryxdesign/core': 0.7.22(@stylexjs/stylex@0.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 1.82.0(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:

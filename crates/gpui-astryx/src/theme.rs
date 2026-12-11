@@ -261,7 +261,7 @@ fn project_into_base(theme: &Theme, cx: &mut App) {
     colors.destructive = c.error.hsla();
     colors.destructive_foreground = c.on_error.hsla();
     colors.border = c.border.hsla();
-    colors.input = c.border_emphasized.hsla();
+    colors.input = c.border_control.hsla();
     colors.ring = t.focus.outline_color.hsla();
     colors.selection = c.accent.with_alpha_factor(0.3).hsla();
 

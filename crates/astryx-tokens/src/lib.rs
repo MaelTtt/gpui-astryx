@@ -169,6 +169,8 @@ pub struct Icons {
     pub external_link: Icon,
     /// An overflow menu's three dots.
     pub more_horizontal: Icon,
+    /// A reorderable list row's grip.
+    pub drag: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current

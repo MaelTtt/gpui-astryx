@@ -288,9 +288,13 @@ impl RenderOnce for Token {
                 "@astryx.token.remove",
                 &[("label", self.label.clone().into())],
             );
+            let remove_group = hover_group("token-remove", &id);
+            let (remove_hover, remove_pressed) = (c.overlay_hover.hsla(), c.overlay_pressed.hsla());
             // The button's box is its hit area; the 16px circle inside it
-            // is what shows, and rings.
+            // is what shows, takes the button's own hover and press, and
+            // rings.
             base::Button::new(id)
+                .group(remove_group.clone())
                 .track_focus(&focus.handle)
                 .accessibility_label(name)
                 .flex_none()
@@ -303,12 +307,17 @@ impl RenderOnce for Token {
                 })
                 .child(
                     div()
+                        .id("circle")
                         .relative()
                         .flex()
                         .items_center()
                         .justify_center()
                         .size(px(REMOVE_SIZE))
                         .rounded(px(remove_radius))
+                        .when(enabled, |this| {
+                            this.group_hover(remove_group.clone(), move |s| s.bg(remove_hover))
+                                .group_active(remove_group, move |s| s.bg(remove_pressed))
+                        })
                         .child(current_color_icon(
                             Glyph::Close.of(icons),
                             REMOVE_ICON_SIZE,

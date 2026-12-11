@@ -8,7 +8,7 @@
 
 use std::{cell::RefCell, collections::HashMap};
 
-use astryx_tokens::{Component, Tokens};
+use astryx_tokens::{Color, Component, Tokens};
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, Hsla, InspectorElementId,
     IntoElement, LayoutId, Pixels, TextStyleRefinement, Window,
@@ -21,6 +21,9 @@ pub(crate) struct TokenScope {
     /// that apply. Themes and their rules are static, so the set of distinct
     /// scopes is small and bounded; each is leaked once and reused.
     cache: RefCell<HashMap<(usize, Component, u64), Option<&'static Tokens>>>,
+    /// Token sets with their `--color-text-primary` restated, by base tokens
+    /// and color, leaked once each like `cache`.
+    restated: RefCell<HashMap<(usize, Color), &'static Tokens>>,
 }
 
 impl gpui::Global for TokenScope {}
@@ -57,6 +60,23 @@ pub(crate) fn scoped_tokens(
             style
                 .scoped_tokens(base)
                 .map(|tokens| &*Box::leak(Box::new(tokens)))
+        })
+}
+
+/// `base` with `--color-text-primary` restated as `color`, as a component
+/// that sets the property on its subtree, so text there follows it.
+pub(crate) fn with_text_primary(base: &'static Tokens, color: Color, cx: &App) -> &'static Tokens {
+    if base.color.text_primary == color {
+        return base;
+    }
+    cx.global::<TokenScope>()
+        .restated
+        .borrow_mut()
+        .entry((core::ptr::from_ref(base) as usize, color))
+        .or_insert_with(|| {
+            let mut tokens = *base;
+            tokens.color.text_primary = color;
+            Box::leak(Box::new(tokens))
         })
 }
 

@@ -27,9 +27,9 @@ impl IndicatorColors {
         } else {
             (
                 c.background_surface,
-                c.border_emphasized,
+                c.border_control,
                 c.background_surface.mix(c.tint_hover, 0.05),
-                c.border_emphasized.mix(c.tint_hover, 0.2),
+                c.border_control.mix(c.tint_hover, 0.2),
             )
         };
         let (fill, border) = match (disabled, filled) {

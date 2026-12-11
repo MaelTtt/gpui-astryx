@@ -331,21 +331,31 @@ impl RenderOnce for Section {
             .border_r(px(dividers[1]))
             .border_b(px(dividers[2]))
             .border_l(px(dividers[3]));
+        let mut style = self.style;
+        cap_width(&mut style);
+        // With a minimum height the painted box grows to the height the
+        // outer one reaches, and a zero minimum lets a maximum cap it.
+        let fills_min_height = style.min_size.height.is_some();
         let inner = div()
             .relative()
             .flex()
             .flex_col()
-            // A percentage of the outer box's height: it fills a set height,
-            // not a minimum one, as CSS resolves `height: 100%`.
-            .h_full()
+            .map(|this| {
+                if fills_min_height {
+                    this.flex_grow(1.0).min_h_0()
+                } else {
+                    // A percentage of the outer box's height: it fills a set
+                    // height, not a minimum one, as CSS resolves
+                    // `height: 100%`.
+                    this.h_full()
+                }
+            })
             .pt(px(padding[0] + dividers[0]))
             .pr(px(padding[1] + dividers[1]))
             .pb(px(padding[2] + dividers[2]))
             .pl(px(padding[3] + dividers[3]))
             .when(has_fill, |this| this.child(fill))
             .children(children);
-        let mut style = self.style;
-        cap_width(&mut style);
         div()
             .flex()
             .flex_col()

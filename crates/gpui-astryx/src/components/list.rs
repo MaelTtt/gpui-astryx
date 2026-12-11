@@ -758,13 +758,14 @@ impl RenderOnce for ListItem {
             .accessibility_label(self.label)
             .when(dragged, |this| this.opacity(MOVING_OPACITY))
             .when(!disabled && !dragged, |this| {
-                // A press on the row's handle presses the row too, as CSS
-                // `:active` reaches the handle's ancestors.
-                let hover = if handle_pressed { pressed } else { hover };
+                // A press on the row's handle is the handle's own: the row
+                // keeps its hover paint (`cancelNestedPress`, which the row
+                // runs in the capture phase).
+                let active = if handle_pressed { hover } else { pressed };
                 this.cursor_pointer()
                     .hover(move |s| s.bg(hover))
-                    .active(move |s| s.bg(pressed))
-                    .when(handle_pressed, |this| this.bg(pressed))
+                    .active(move |s| s.bg(active))
+                    .when(handle_pressed, |this| this.bg(hover))
             })
             .on_click(move |event, window, cx| {
                 if let Some(href) = &href {

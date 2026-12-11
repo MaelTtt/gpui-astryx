@@ -77,6 +77,7 @@ pub struct Button {
     fill: Option<Color>,
     shown_label: Option<SharedString>,
     toggled: Option<bool>,
+    expanded: Option<bool>,
     on_click: Option<ClickHandler>,
     click_action: Option<ClickAction>,
     children: Vec<AnyElement>,
@@ -103,6 +104,7 @@ impl Button {
             fill: None,
             shown_label: None,
             toggled: None,
+            expanded: None,
             on_click: None,
             click_action: None,
             children: Vec::new(),
@@ -242,6 +244,14 @@ impl Button {
     #[must_use]
     pub(crate) fn toggled(mut self, pressed: bool) -> Self {
         self.toggled = Some(pressed);
+        self
+    }
+
+    /// Announces whether the layer this button opens is open, as a
+    /// disclosure trigger's `aria-expanded`.
+    #[must_use]
+    pub(crate) fn expanded(mut self, open: bool) -> Self {
+        self.expanded = Some(open);
         self
     }
 
@@ -536,6 +546,7 @@ impl RenderOnce for Button {
                     Toggled::False
                 })
             })
+            .when_some(self.expanded, |this, open| this.aria_expanded(open))
             .when(link.is_some(), |this| this.role(Role::Link))
             .when(
                 !busy && (self.on_click.is_some() || self.click_action.is_some() || link.is_some()),

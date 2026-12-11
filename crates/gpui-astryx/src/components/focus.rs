@@ -42,6 +42,20 @@ impl ControlFocus {
         self.visible.then(|| focus_ring(t, color, radius, border))
     }
 
+    /// The outline at `offset` from the box instead of the theme's
+    /// `--focus-outline-offset`, as CSS `outline-offset` sets it; a negative
+    /// offset draws it inside the box.
+    pub(crate) fn ring_at(
+        &self,
+        t: &Tokens,
+        color: Color,
+        radius: f32,
+        offset: f32,
+    ) -> Option<Div> {
+        self.visible
+            .then(|| outline(t, color, [radius; 4], [0.0; 4], offset))
+    }
+
     /// The outline of a box whose corners (top-left, top-right,
     /// bottom-right, bottom-left) and border widths (top, right, bottom,
     /// left) differ, such as a button inside a `ButtonGroup`.
@@ -185,9 +199,27 @@ fn focus_ring(t: &Tokens, color: Color, radius: f32, border: f32) -> Div {
 /// top-right, bottom-right, bottom-left) and border width per side (top,
 /// right, bottom, left). As in CSS, a square corner keeps a square outline.
 fn focus_ring_edges(t: &Tokens, color: Color, corners: [f32; 4], borders: [f32; 4]) -> Div {
-    let ring = t.focus.outline_offset + t.focus.outline_width;
+    outline(t, color, corners, borders, t.focus.outline_offset)
+}
+
+/// The outline `offset` from the border edge. As in CSS, a square corner
+/// keeps a square outline, and a rounded one follows the outline's edge.
+pub(crate) fn outline(
+    t: &Tokens,
+    color: Color,
+    corners: [f32; 4],
+    borders: [f32; 4],
+    offset: f32,
+) -> Div {
+    let ring = offset + t.focus.outline_width;
     let [top, right, bottom, left] = borders.map(|border| px(-(border + ring)));
-    let [tl, tr, br, bl] = corners.map(|radius| px(if radius > 0.0 { radius + ring } else { 0.0 }));
+    let [tl, tr, br, bl] = corners.map(|radius| {
+        px(if radius > 0.0 {
+            (radius + ring).max(0.0)
+        } else {
+            0.0
+        })
+    });
     div()
         .absolute()
         .top(top)

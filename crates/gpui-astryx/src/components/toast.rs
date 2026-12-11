@@ -27,7 +27,7 @@ use crate::{
     AstryxStyled as _,
     components::{AstryxValue as _, astryx_values},
     i18n::translate,
-    scope::{scope, scoped_tokens},
+    scope::{scope, scope_with_color, scoped_tokens, with_text_primary},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -438,9 +438,18 @@ impl RenderOnce for Toast {
             t.color.background_inverted
         };
         let side = inverted_side(fill, t);
+        // On an inverted side, the card restates `--color-text-primary` as
+        // the side's `--color-on-dark` or `--color-on-light` as well as its
+        // text color, so a caller's text follows the side too.
         let media = match side {
-            MediaThemeMode::Dark => &astryx.on_dark,
-            MediaThemeMode::Light => &astryx.on_light,
+            MediaThemeMode::Dark => {
+                let media = &astryx.on_dark;
+                with_text_primary(media, media.color.on_dark, cx)
+            }
+            MediaThemeMode::Light => {
+                let media = &astryx.on_light;
+                with_text_primary(media, media.color.on_light, cx)
+            }
             _ => t,
         };
         let auto_hide = self.auto_hide.unwrap_or(!error);
@@ -577,7 +586,15 @@ impl RenderOnce for Toast {
             .when(!outset.is_empty(), |this| {
                 this.child(drop_shadows(outset, corners, 0.0))
             })
-            .child(MediaTheme::new(side, content))
+            .child(MediaTheme::new(
+                side,
+                match side {
+                    MediaThemeMode::Dark | MediaThemeMode::Light => {
+                        scope_with_color(media, media.color.text_primary.hsla(), content)
+                    }
+                    _ => content,
+                },
+            ))
             .when(!inset.is_empty(), |this| {
                 this.child(padding_box(0.0, corners).shadow(inset))
             })

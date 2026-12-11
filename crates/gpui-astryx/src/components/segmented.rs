@@ -403,8 +403,11 @@ impl RenderOnce for SegmentedControl {
                 let paints_surface = is_selected && sliding.is_none();
                 let (inset, outset): (Vec<_>, Vec<_>) =
                     surface_shadows.into_iter().partition(|s| s.inset);
+                // `max(<height>, 1lh)`, in Astryx and in a theme's height:
+                // a label line taller than the size grows the segment.
                 let height = themed_height
-                    .unwrap_or_else(|| (self.size.element(t) - 4.0).max(type_style.line_height()));
+                    .unwrap_or_else(|| self.size.element(t) - 4.0)
+                    .max(type_style.line_height());
                 let weight = if is_selected {
                     t.font.weight.semibold
                 } else {

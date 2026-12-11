@@ -724,18 +724,22 @@ impl TextRuns {
     ) {
         let moved = gpui - web;
         let allowance = if moved < 0.0 { left } else { right };
-        if allowance > 0.0
-            && moved.abs() > tolerance + 1e-3
-            && moved.abs() <= tolerance.max(0.0) + allowance + 1e-3
+        let rounded = allowance > 0.0 && moved.abs() <= tolerance.max(0.0) + allowance + 1e-3;
+        // The screenshot comparison allows less movement than `tolerance`
+        // (`SHIFT`), so a move text rounding explains is passed on to it
+        // even when the edge itself is within tolerance.
+        if rounded
+            && moved.abs() > SHIFT as f32 / SCALE + 1e-3
+            && let Some([x, y, width, height]) = area
         {
-            if let Some([x, y, width, height]) = area {
-                // The screenshot comparison lets pixels move right from the
-                // area; a leftward move starts that far further left.
-                let start = x + moved.min(0.0);
-                self.moved
-                    .borrow_mut()
-                    .push(([start, y, width, height], moved.abs()));
-            }
+            // The screenshot comparison lets pixels move right from the
+            // area; a leftward move starts that far further left.
+            let start = x + moved.min(0.0);
+            self.moved
+                .borrow_mut()
+                .push(([start, y, width, height], moved.abs()));
+        }
+        if rounded && moved.abs() > tolerance + 1e-3 {
             notes.push(format!(
                 "{what}: web {web}, gpui {gpui} ({TEXT_WIDTH_NOTE}; up to {allowance:.2} on its row)"
             ));
@@ -2856,6 +2860,53 @@ mod tests {
             &runs,
             &at([30.0, 20.0, 5.0, 10.0]),
             &at([30.3, 20.0, 5.3, 10.0]),
+        );
+        assert_eq!(runs.moved.borrow().len(), 1);
+    }
+
+    #[test]
+    fn a_move_within_tolerance_reaches_the_screenshot_comparison() {
+        let ink = [web_glyph([0.0, 0.0, 10.0, 10.0], 0)];
+        let widths = [RunWidth {
+            run: 0,
+            width: 9.36,
+            rect: None,
+        }];
+        let runs = TextRuns::new(&ink, &widths, &[]);
+        let (mut findings, mut notes) = (Vec::new(), Vec::new());
+        let moves = runs.moves(12.0, 0.0, 10.0, None);
+        // An icon after the text, pushed right by its rounding: within the
+        // glyph tolerance, but further than the screenshots let a pixel move.
+        let area = Some([12.0, 0.0, 10.0, 10.0]);
+        runs.check(
+            &mut findings,
+            &mut notes,
+            "icon x",
+            12.0,
+            12.64,
+            1.0,
+            moves,
+            area,
+        );
+        assert!(
+            findings.is_empty() && notes.is_empty(),
+            "{findings:?} {notes:?}"
+        );
+        let (moved_area, by) = runs.moved.borrow()[0];
+        assert!(
+            close(moved_area[0], 12.0) && close(by, 0.64),
+            "{moved_area:?} {by}"
+        );
+        // A move the screenshots allow anyway records nothing.
+        runs.check(
+            &mut findings,
+            &mut notes,
+            "icon x",
+            12.0,
+            12.3,
+            1.0,
+            moves,
+            area,
         );
         assert_eq!(runs.moved.borrow().len(), 1);
     }
