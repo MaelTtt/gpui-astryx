@@ -1,0 +1,14 @@
+{
+  "component": "Toast",
+  "cases": [
+    {"name": "info", "width": 440, "props": {"body": "Message sent", "isAutoHide": false, "onDismiss": true}},
+    {"name": "error", "width": 440, "props": {"type": "error", "body": "Couldn't send the message", "isAutoHide": false, "onDismiss": true}},
+    {"name": "wrapping", "width": 440, "props": {"body": "Sync paused while you were offline. Your changes are saved and will upload when you reconnect.", "isAutoHide": false, "onDismiss": true}},
+    {"name": "end-content", "width": 440, "props": {"body": "Conversation archived", "isAutoHide": false, "onDismiss": true, "endContent": {"component": "Button", "props": {"label": "Undo", "variant": "secondary", "size": "sm"}}}},
+    {"name": "error-end-content", "width": 440, "props": {"type": "error", "body": "Upload failed for two files", "isAutoHide": false, "onDismiss": true, "endContent": {"component": "Button", "props": {"label": "Retry", "variant": "ghost", "size": "sm"}}}},
+    {"name": "auto-hide", "width": 440, "props": {"body": "Draft saved", "isAutoHide": true, "autoHideDuration": 60000, "onDismiss": true}},
+    {"name": "close-hover", "width": 440, "state": "hover", "pointer": [374, 26], "props": {"body": "Message sent", "isAutoHide": false, "onDismiss": true}},
+    {"name": "close-pressed", "width": 440, "state": "pressed", "reducedMotion": true, "pointer": [374, 26], "props": {"type": "error", "body": "Couldn't send the message", "isAutoHide": false, "onDismiss": true}},
+    {"name": "close-focus", "width": 440, "state": "focus", "props": {"body": "Message sent", "isAutoHide": false, "onDismiss": true}}
+  ]
+}

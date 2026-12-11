@@ -43,6 +43,11 @@ use gpui_astryx::{
     px,
     tokens::{Mode, themes},
 };
+use gpui_astryx::{
+    ToastCollisionBehavior, ToastDismissReason, ToastOptions, ToastType, ToastViewport, show_toast,
+    test::TestQueryExt as _,
+};
+
 /// One control at the window's top-left corner.
 struct Harness {
     build: Box<dyn Fn() -> AnyElement>,
@@ -1469,6 +1474,122 @@ fn a_checkbox_list_row_toggles_its_value(cx: &mut TestAppContext) {
     );
 }
 
+/// The toasts a viewport shows: one close button each.
+fn shown_toasts(cx: &mut VisualTestContext) -> usize {
+    cx.update(|window, _| window.find_all_by_label("Dismiss notification").len())
+}
+
+/// The center of the one element named `label`.
+fn center_of_label(cx: &mut VisualTestContext, label: &str) -> (f32, f32) {
+    let center = cx.update(|window, _| window.find_by_label(label).bounds().center());
+    (f32::from(center.x), f32::from(center.y))
+}
+
+/// Frames past a toast's exit, which removes it once drawn out.
+fn settle_toasts(cx: &mut VisualTestContext) {
+    for _ in 0..6 {
+        wait(cx, 200);
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+}
+
+#[gpui::test]
+fn a_shown_toast_hides_itself_unless_held_and_its_close_button_dismisses_it(
+    cx: &mut TestAppContext,
+) {
+    let cx = mount(cx, || div().child(ToastViewport::new()).into_any_element());
+    activate(cx);
+    let hidden = Rc::new(RefCell::new(Vec::new()));
+    let on_hide = |hidden: &Rc<RefCell<Vec<ToastDismissReason>>>| {
+        let hidden = hidden.clone();
+        move |reason: &ToastDismissReason, _: &mut gpui_astryx::App| {
+            hidden.borrow_mut().push(*reason);
+        }
+    };
+
+    // An info toast hides itself after its five seconds.
+    let options = ToastOptions::new("Draft saved").on_hide(on_hide(&hidden));
+    cx.update(|_, cx| show_toast(options, cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(shown_toasts(cx), 1);
+    wait(cx, 4_000);
+    assert!(hidden.borrow().is_empty(), "still showing at four seconds");
+    wait(cx, 1_500);
+    assert_eq!(*hidden.borrow(), [ToastDismissReason::Auto]);
+    settle_toasts(cx);
+    assert_eq!(shown_toasts(cx), 0, "gone once it has faded out");
+
+    // The pointer over it holds the timer; leaving resumes it.
+    let options = ToastOptions::new("Message sent").on_hide(on_hide(&hidden));
+    cx.update(|_, cx| show_toast(options, cx));
+    settle_toasts(cx);
+    let close = cx.update(|window, _| window.find_by_label("Dismiss notification").bounds());
+    let card = (
+        f32::from(close.origin.x) - 100.0,
+        f32::from(close.center().y),
+    );
+    hover(cx, card.0, card.1);
+    wait(cx, 10_000);
+    assert_eq!(hidden.borrow().len(), 1, "held under the pointer");
+    hover(cx, 1.0, 1.0);
+    wait(cx, 6_000);
+    assert_eq!(hidden.borrow().len(), 2, "resumed once the pointer left");
+    settle_toasts(cx);
+
+    // An error toast stays until its close button dismisses it.
+    let options = ToastOptions::new("Couldn't send the message")
+        .kind(ToastType::Error)
+        .on_hide(on_hide(&hidden));
+    cx.update(|_, cx| show_toast(options, cx));
+    settle_toasts(cx);
+    wait(cx, 30_000);
+    assert_eq!(shown_toasts(cx), 1, "an error toast stays");
+    let close = center_of_label(cx, "Dismiss notification");
+    click(cx, close.0, close.1);
+    assert_eq!(hidden.borrow().last(), Some(&ToastDismissReason::Manual));
+    settle_toasts(cx);
+    assert_eq!(shown_toasts(cx), 0);
+}
+
+#[gpui::test]
+fn toasts_with_one_id_share_a_place_and_f6_reaches_the_newest(cx: &mut TestAppContext) {
+    let cx = mount(cx, || div().child(ToastViewport::new()).into_any_element());
+    cx.update(|_, cx| {
+        show_toast(ToastOptions::new("Syncing 1 file").unique_id("sync"), cx);
+        show_toast(ToastOptions::new("Syncing 2 files").unique_id("sync"), cx);
+        show_toast(
+            ToastOptions::new("Syncing 3 files")
+                .unique_id("sync")
+                .collision_behavior(ToastCollisionBehavior::Ignore),
+            cx,
+        );
+    });
+    settle_toasts(cx);
+    assert_eq!(
+        shown_toasts(cx),
+        1,
+        "an overwrite replaces, an ignore drops"
+    );
+
+    let handle = cx.update(|_, cx| show_toast(ToastOptions::new("Copied"), cx));
+    settle_toasts(cx);
+    assert_eq!(shown_toasts(cx), 2);
+
+    cx.update(|_, cx| handle.dismiss(cx));
+    settle_toasts(cx);
+    assert_eq!(shown_toasts(cx), 1, "a handle dismisses its toast");
+
+    // F6 moves focus to the newest toast's first control, its close button
+    // here, which Space presses.
+    cx.update(|_, cx| show_toast(ToastOptions::new("Copied"), cx));
+    settle_toasts(cx);
+    assert!(cx.update(|window, cx| window.focused(cx).is_none()));
+    press(cx, "f6");
+    assert!(cx.update(|window, cx| window.focused(cx).is_some()));
+    press(cx, "space");
+    settle_toasts(cx);
+    assert_eq!(shown_toasts(cx), 1, "Space on the focused close button");
+}
 /// The scrims an overlay paints: quads in the theme's overlay color.
 fn scrims(cx: &mut VisualTestContext) -> usize {
     cx.update(|window, cx| {

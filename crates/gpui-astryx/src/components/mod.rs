@@ -72,6 +72,7 @@ mod text_area;
 mod text_field;
 mod text_input;
 mod timer;
+mod toast;
 mod toggle_button;
 mod token;
 mod toolbar;
@@ -170,6 +171,10 @@ pub use text_area::{TextArea, is_grip_ink};
 pub use text_field::{AutoCapitalize, EnterKeyHint, hide_carets};
 pub use text_input::{InputStatus, InputStatusType, TextInput};
 pub use timer::{Timer, TimerFormat};
+pub use toast::{
+    Toast, ToastCollisionBehavior, ToastContent, ToastDismissReason, ToastHandle, ToastInset,
+    ToastOptions, ToastPosition, ToastType, ToastViewport, show_toast,
+};
 pub use toggle_button::{ToggleButton, ToggleButtonGroup, ToggleButtonGroupType};
 pub use token::{Token, TokenColor};
 pub use toolbar::Toolbar;

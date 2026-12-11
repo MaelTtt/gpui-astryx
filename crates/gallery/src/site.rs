@@ -34,7 +34,7 @@ fn category(title: &str) -> &'static str {
         "Avatar" | "Blockquote" | "Citation" | "Code" | "EmptyState" | "Typography" | "Kbd"
         | "Timer" | "Token" => "Content",
         "Badge" | "Banner" | "ProgressBar" | "Skeleton" | "Spinner" | "StatusDot"
-        | "FieldStatus" => "Feedback & Status",
+        | "FieldStatus" | "Toast" => "Feedback & Status",
         "Switch and Checkbox"
         | "CheckboxList"
         | "RadioList"
@@ -56,6 +56,7 @@ fn usage(title: &str) -> String {
     let names = match title {
         "Typography" => "Heading, Text".to_owned(),
         "Resizable" => "Resizable, ResizableState".to_owned(),
+        "Toast" => "Toast, ToastOptions, ToastViewport, show_toast".to_owned(),
         other => other.replace(" and ", ", "),
     };
     if names.contains(',') {
@@ -231,6 +232,7 @@ impl Gallery {
             .bg(cx.tokens().color.background_surface.hsla())
             .child(self.top_bar(cx))
             .child(div().flex().flex_1().min_h_0().child(body))
+            .child(ToastViewport::new())
             .into_any_element()
     }
 

@@ -77,6 +77,7 @@ cargo run -- --page components/Button       # or templates, templates/dashboard,
 | `Breadcrumbs` | default or supporting type; links (URL or click handler, secondary, underlined on hover), the current page semibold; custom text separator; start icons; an item menu (a chevron, a `DropdownMenu` below it, small rows in a supporting trail); a navigation landmark named "Breadcrumb" |
 | `Citation` | label chip (title ellipsized, optional icon or image in a circle) or numbered badge; linked (hover overlay, opens its URL) or inert, with Astryx's blocked URL schemes left inert; named "Citation {number}: {title}" |
 | `StatusDot` | success, warning, error, accent, neutral; pulsing (held still under reduced motion); accessible label; tooltip; icon |
+| `Toast`, `ToastViewport` | info and error cards on the inverted surfaces, their content in the colors that read best on them; end content centered on the first line beside a translated close button; custom content with a dismiss callback; auto-hide (info by default) after a duration, held while hovered, focused or the window is in the background, resuming with at least a second left; `show_toast` with a handle to dismiss, an id that overwrites in place or is ignored, and a hide callback with the reason; a viewport stacking up to a set number in any corner (start and end follow the layout direction), newest nearest the edge, with insets for floating bars, cards fading and sliding in and out as their rows open and fold; F6 moves focus to the newest toast's first control and back once the last one goes; a "Notifications" region, cards with alert or status roles |
 | `Skeleton` | width, height (filling its container by default); none, radius 0-4 and rounded; pulse staggered by index (held still under reduced motion) |
 | `AspectRatio` | ratio of the container's width; content at the top left, centered, or stretched to fill (cover, contain); clips |
 | `Center` | both, horizontal, vertical axis; width, height, max width, min height; padding per edge, axis or all |
@@ -115,7 +116,8 @@ cargo run -- --page components/Button       # or templates, templates/dashboard,
 | `FormLayout` | fields stacked (the default), in a row of equal columns, or beside their labels in a shared label column that puts labels back above the controls in a viewport 480px wide or less; a default optionality that marks only the fields that differ from it; nests |
 | `InputGroup`, `InputGroupText` | a text or number input joined with text cells and button addons in one row: only the row's outer corners rounded, each member's start border over the one before it; the group's label, description, optional or required marker, info button and detached status message; sm, md, lg for the members that set no size; disabled dims the row and disables its members |
 | `ScrollableArea` | a viewport scrolling along the inline axis, the block axis or both, sized by width, height, max width and min height; content padding on the spacing scale per edge, which full-bleed children inside reach past; full bleed past its own container's padding; a tab stop named by its label, with the focus outline, only while its content overflows, scrolled by arrow, Page, Space, Home and End keys; group or region role |
-| `MetadataList`, `MetadataListItem` | labeled values, each with an optional icon, labels above or beside their values in a shared label column of a fixed or the widest label's width; one column, a set number of columns, or as many columns at least 280px wide as fit; a wrapping row of stacked items; values meeting their labels on the first line's baseline; a title; past a maximum number of items a Show more / Show less toggle || `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; disabled message tooltip; optional, required, description, label tooltip and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
+| `MetadataList`, `MetadataListItem` | labeled values, each with an optional icon, labels above or beside their values in a shared label column of a fixed or the widest label's width; one column, a set number of columns, or as many columns at least 280px wide as fit; a wrapping row of stacked items; values meeting their labels on the first line's baseline; a title; past a maximum number of items a Show more / Show less toggle |
+| `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; disabled message tooltip; optional, required, description, label tooltip and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
 | `Timer` | the time since mount or since an operation began, in compact units in the locale's words (seconds, then minutes and seconds, then hours and minutes) or as a stopwatch clock; a start time still ahead reads zero; redraws only when its text changes; tabular digits; Astryx's text types, sizes, colors and weights |
 | `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; vertical resize grip (Chrome's, down to one row); Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
 | `NumberInput` | controlled; typed text stays a draft until Enter or blur, read in the locale's way of writing numbers (grouping, decimal comma, other digit scripts, accounting negatives, exponents); clamps to min and max; integer only; text that is no number stays, marked "Invalid number", with an entry error callback; step on the grid from min with Up and Down, the wheel over the focused field, and steppers that repeat while held and commit once on release; units; formatted value at rest; clear button; start icon; sm, md, lg; disabled, read-only, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label icon; label tooltip; on Enter, focus and blur; autofocus |
@@ -591,6 +593,15 @@ the pinned packages.
   takes no names from PowerSearch (Astryx's `TokenNamingContext`), and
   a link token with a remove button has no Cmd/Ctrl-click to open in a new
   tab.
+- `Toast` has no swipe to dismiss (Astryx's pointer and touch drag), and
+  its viewport draws above everything, dialogs included, rather than moving
+  into the topmost modal outlet. A `Toast` drawn on its own sits at rest:
+  only toasts shown through `show_toast` in a `ToastViewport` fade and
+  slide in and out, where Astryx animates any card's first render. New
+  toasts are not read out (GPUI has no live region; the cards carry the
+  alert and status roles), and `isExiting` is the viewport's to set. As in
+  `TextArea`, a word that fills a line exactly, followed by a space, wraps
+  to the next line.
 - `Toolbar` moves focus with GPUI Kit's `Toolbar`, with `AvatarGroup`'s
   gaps: each control is its own Tab stop where Astryx's toolbar is one Tab
   stop with roving focus, and Home and End do not jump to the ends. It
@@ -687,7 +698,7 @@ the pinned packages.
 ### Coverage
 
 <!-- coverage: generated by the readme_coverage_is_current test in crates/parity; refresh with UPDATE_README=1 cargo test -p astryx-parity readme_coverage -->
-103 of 205 Astryx components are ported. For each, the Astryx props its
+104 of 205 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see above) or ported without a parity mapping yet:
 
@@ -710,6 +721,7 @@ ported (see above) or ported without a parity mapping yet:
 | `AvatarGroup` | `children`, `size`, `shape` | `ref`, `xstyle`, `data-testid` |
 | `AvatarGroupOverflow` | `count`, `children`, `onClick` | `ref`, `xstyle` |
 | `Banner` | `status`, `title`, `description`, `icon`, `isDismissable`, `dismissLabel`, `endContent`, `container`, `elevation`, `children`, `collapsible` | `onDismiss`, `xstyle` |
+| `Toast` | `body`, `type`, `isAutoHide`, `autoHideDuration`, `endContent`, `onDismiss` | `isExiting`, `uniqueID`, `collisionBehavior`, `onHide`, `renderContent` |
 | `Card` | `width`, `height`, `maxWidth`, `minHeight`, `children`, `padding`, `variant`, `elevation` | none |
 | `Section` | `variant`, `width`, `height`, `maxWidth`, `minHeight`, `children`, `dividers`, `padding`, `paddingInline`, `paddingInlineStart`, `paddingInlineEnd`, `paddingBlock`, `paddingBlockStart`, `paddingBlockEnd` | `xstyle` |
 | `Toolbar` | `label`, `startContent`, `centerContent`, `endContent`, `size`, `gap`, `orientation`, `variant`, `dividers` | `xstyle` |

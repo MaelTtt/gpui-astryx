@@ -47,8 +47,9 @@ use gpui_astryx::{
     TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
     TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
     TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
-    TextWeight, Timer, TimerFormat, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token,
-    TokenColor, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    TextWeight, Timer, TimerFormat, Toast, ToastType, ToggleButton, ToggleButtonGroup,
+    ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip, TooltipFocusTrigger, VStack,
+    ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -88,6 +89,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<AvatarGroupProps>("AvatarGroup", true, avatar_group),
     mapping::<AvatarGroupOverflowProps>("AvatarGroupOverflow", true, avatar_group_overflow),
     mapping::<BannerProps>("Banner", true, banner),
+    mapping::<ToastProps>("Toast", false, toast),
     mapping::<CardProps>("Card", true, card),
     mapping::<SectionProps>("Section", true, section),
     mapping::<ToolbarProps>("Toolbar", false, toolbar),
@@ -3116,6 +3118,38 @@ fn banner(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ToastProps {
+    body: String,
+    #[serde(default, rename = "type")]
+    kind: Astryx<ToastType>,
+    is_auto_hide: Option<bool>,
+    /// Milliseconds.
+    auto_hide_duration: Option<u64>,
+    end_content: Option<ElementProp>,
+    #[serde(default)]
+    on_dismiss: bool,
+}
+
+fn toast(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ToastProps = parse(props)?;
+    let end = p.end_content.map(|el| el.build(&id, "end")).transpose()?;
+    Ok(Toast::new(id, p.body)
+        .kind(p.kind.0)
+        .when_some(p.is_auto_hide, Toast::auto_hide)
+        .when_some(p.auto_hide_duration, |toast, ms| {
+            toast.auto_hide_duration(std::time::Duration::from_millis(ms))
+        })
+        .when_some(end, Toast::end_content)
+        .when(p.on_dismiss, |toast| toast.on_dismiss(|_, _, _| {}))
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct PopoverProps {
     content: Value,
     #[serde(default)]
@@ -5870,8 +5904,8 @@ mod tests {
         StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing, TabListLayout,
         TabListOverflow, TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
         TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
-        TextColor, TextJustify, TextRole, TextSize, TextWeight, TimerFormat, ToggleButtonGroupType,
-        TokenColor, TooltipFocusTrigger,
+        TextColor, TextJustify, TextRole, TextSize, TextWeight, TimerFormat, ToastType,
+        ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -6106,6 +6140,7 @@ mod tests {
             ("VStack", "wrap", names::<StackWrap>()),
             ("StackItem", "size", names::<StackItemSize>()),
             ("Banner", "status", names::<BannerStatus>()),
+            ("Toast", "type", names::<ToastType>()),
             ("Banner", "container", names::<BannerContainer>()),
             ("Banner", "elevation", names::<Elevation>()),
             ("Card", "variant", names::<CardVariant>()),

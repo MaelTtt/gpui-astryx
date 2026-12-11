@@ -90,9 +90,10 @@ pub use components::{
     TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
     TableRowStatus, TableSelectionToolbar, TableSortDirection, TableSortEntry, TableTextOverflow,
     TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify,
-    TextRole, TextSize, TextWeight, Timer, TimerFormat, ToggleButton, ToggleButtonGroup,
-    ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip, TooltipFocusTrigger, VStack,
-    page_range, paginate,
+    TextRole, TextSize, TextWeight, Timer, TimerFormat, Toast, ToastCollisionBehavior,
+    ToastContent, ToastDismissReason, ToastHandle, ToastInset, ToastOptions, ToastPosition,
+    ToastType, ToastViewport, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token,
+    TokenColor, Toolbar, Tooltip, TooltipFocusTrigger, VStack, page_range, paginate, show_toast,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

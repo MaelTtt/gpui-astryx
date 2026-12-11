@@ -69,6 +69,9 @@ pub struct Gallery {
     events_page: usize,
     details_open: bool,
     welcome_dismissed: bool,
+    /// Whether the Toast example's two cards are still shown.
+    archived_toast: bool,
+    error_toast: bool,
     details: bool,
     list_selected: SharedString,
     groceries: Vec<&'static str>,
@@ -169,6 +172,8 @@ impl Gallery {
             events_page: 1,
             details_open: true,
             welcome_dismissed: false,
+            archived_toast: true,
+            error_toast: true,
             details: false,
             list_selected: "inbox".into(),
             groceries: vec!["Milk", "Eggs", "Bread", "Coffee"],
@@ -1523,6 +1528,93 @@ impl Render for Gallery {
                 Banner::new("deployed", BannerStatus::Success, "Deployed")
                     .container(BannerContainer::Section)
                     .elevation(Elevation::Med),
+            );
+
+        let toasts = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .when(self.archived_toast, |this| {
+                this.child(
+                    Toast::new("toast-archived", "Conversation archived")
+                        .auto_hide(false)
+                        .end_content(
+                            Button::new("toast-archived-undo", "Undo")
+                                .variant(ButtonVariant::Secondary)
+                                .size(ElementSize::Sm)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.archived_toast = false;
+                                    cx.notify();
+                                })),
+                        )
+                        .on_dismiss(cx.listener(|this, _: &ToastDismissReason, _, cx| {
+                            this.archived_toast = false;
+                            cx.notify();
+                        })),
+                )
+            })
+            .when(self.error_toast, |this| {
+                this.child(
+                    Toast::new("toast-error", "Couldn't send the message")
+                        .kind(ToastType::Error)
+                        .on_dismiss(cx.listener(|this, _: &ToastDismissReason, _, cx| {
+                            this.error_toast = false;
+                            cx.notify();
+                        })),
+                )
+            })
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        Button::new("toast-show", "Show a toast").on_click(|_, _, cx| {
+                            // The Undo button dismisses the toast it sits in,
+                            // whose handle exists only once it is shown.
+                            let handle =
+                                std::rc::Rc::new(std::cell::Cell::new(None::<ToastHandle>));
+                            let undo = handle.clone();
+                            let shown = show_toast(
+                                ToastOptions::new("Draft deleted").end_content(move |_, _| {
+                                    let undo = undo.clone();
+                                    Button::new("toast-show-undo", "Undo")
+                                        .variant(ButtonVariant::Secondary)
+                                        .size(ElementSize::Sm)
+                                        .on_click(move |_, _, cx| {
+                                            if let Some(handle) = undo.get() {
+                                                handle.dismiss(cx);
+                                            }
+                                        })
+                                        .into_any_element()
+                                }),
+                                cx,
+                            );
+                            handle.set(Some(shown));
+                        }),
+                    )
+                    .child(
+                        Button::new("toast-show-error", "Show an error")
+                            .variant(ButtonVariant::Secondary)
+                            .on_click(|_, _, cx| {
+                                show_toast(
+                                    ToastOptions::new("Upload failed for two files")
+                                        .kind(ToastType::Error),
+                                    cx,
+                                );
+                            }),
+                    )
+                    .when(!self.archived_toast || !self.error_toast, |this| {
+                        this.child(
+                            Button::new("toast-reset", "Show the cards again")
+                                .variant(ButtonVariant::Ghost)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.archived_toast = true;
+                                    this.error_toast = true;
+                                    cx.notify();
+                                })),
+                        )
+                    }),
             );
 
         let selected_list = self.list_selected.clone();
@@ -3469,6 +3561,11 @@ impl Render for Gallery {
                 "Banner",
                 "Statuses, actions, dismissal and collapsible details.",
                 banners,
+            ),
+            Demo::new(
+                "Toast",
+                "Notifications in the window's corner: info hides itself, errors stay; hover or focus holds the timer, F6 reaches the newest.",
+                toasts,
             ),
             Demo::new(
                 "Popover",
