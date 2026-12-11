@@ -27,7 +27,7 @@
 //!     gpui_astryx::application().run(|cx| {
 //!         gpui_astryx::init(cx);
 //!         gpui_astryx::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
-//!             .expect("failed to open window");
+//!             .detach_and_log_err(cx);
 //!     });
 //! }
 //! ```
@@ -114,13 +114,14 @@ pub fn init(cx: &mut App) {
 ///
 /// Like [`gpui_kit::open_window`], the window gets GPUI Kit's `Root` (overlay
 /// hosting, Tab navigation). The theme also tracks the window's light or dark
-/// appearance while [`Theme::follows_system`] is on. Returns the window and the
-/// content entity. In an async context, call this inside `cx.update`.
+/// appearance while [`Theme::follows_system`] is on. The window opens
+/// asynchronously, as GPUI's own windows do: the task resolves to the window
+/// and the content entity. In an async context, call this inside `cx.update`.
 pub fn open_window<V: Render>(
     options: WindowOptions,
     cx: &mut App,
-    build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
-) -> Result<(AnyWindowHandle, Entity<V>)> {
+    build: impl FnOnce(&mut Window, &mut App) -> Entity<V> + 'static,
+) -> Task<Result<(AnyWindowHandle, Entity<V>)>> {
     gpui_kit::open_window(options, cx, |window, cx| {
         Theme::sync_system_appearance(window.appearance(), cx);
         window

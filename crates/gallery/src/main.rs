@@ -66,7 +66,7 @@ fn main() {
         gpui_astryx::open_window(options, cx, |_, cx| {
             cx.new(|_| Gallery::new().with_page(page))
         })
-        .expect("failed to open the gallery window");
+        .detach_and_log_err(cx);
         cx.activate(true);
     });
 }

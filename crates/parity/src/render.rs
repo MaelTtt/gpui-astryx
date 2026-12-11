@@ -138,22 +138,24 @@ impl Win {
             slots: slots.clone(),
             show: show.clone(),
         };
+        let opening = cx.update(|cx| {
+            gpui_astryx::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds {
+                        origin: Point::default(),
+                        size: size(px(VIEWPORT[0]), px(height)),
+                    })),
+                    focus: true,
+                    show: false,
+                    ..Default::default()
+                },
+                cx,
+                |_, cx| cx.new(|_| page),
+            )
+        });
         let (handle, _) = cx
-            .update(|cx| {
-                gpui_astryx::open_window(
-                    WindowOptions {
-                        window_bounds: Some(WindowBounds::Windowed(Bounds {
-                            origin: Point::default(),
-                            size: size(px(VIEWPORT[0]), px(height)),
-                        })),
-                        focus: true,
-                        show: false,
-                        ..Default::default()
-                    },
-                    cx,
-                    |_, cx| cx.new(|_| page),
-                )
-            })
+            .foreground_executor()
+            .block_test(opening)
             .map_err(|e| format!("could not open a headless window: {e}"))?;
         Ok(Self {
             handle,

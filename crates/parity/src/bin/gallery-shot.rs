@@ -67,28 +67,28 @@ fn run() -> Result<(), String> {
     if let Some(locale) = locale {
         cx.update(|cx| gpui_astryx::i18n::set_locale(cx, locale));
     }
+    let start_page = page
+        .as_ref()
+        .map(|(_, page)| page.clone())
+        .unwrap_or_default();
+    let opening = cx.update(|cx| {
+        gpui_astryx::open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: Point::default(),
+                    size: size(px(width), px(height)),
+                })),
+                focus: true,
+                show: false,
+                ..Default::default()
+            },
+            cx,
+            |_, cx| cx.new(|_| gallery::Gallery::new().with_page(start_page)),
+        )
+    });
     let (handle, _) = cx
-        .update(|cx| {
-            gpui_astryx::open_window(
-                WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(Bounds {
-                        origin: Point::default(),
-                        size: size(px(width), px(height)),
-                    })),
-                    focus: true,
-                    show: false,
-                    ..Default::default()
-                },
-                cx,
-                |_, cx| {
-                    let page = page
-                        .as_ref()
-                        .map(|(_, page)| page.clone())
-                        .unwrap_or_default();
-                    cx.new(|_| gallery::Gallery::new().with_page(page))
-                },
-            )
-        })
+        .foreground_executor()
+        .block_test(opening)
         .map_err(|e| format!("could not open a headless window: {e}"))?;
 
     for (theme, mode) in combos::parse(combos)? {
