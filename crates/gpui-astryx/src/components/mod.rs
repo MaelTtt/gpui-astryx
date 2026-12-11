@@ -18,6 +18,7 @@ mod citation;
 mod clickable_card;
 mod code;
 mod collapsible;
+mod comment_pin;
 mod dialog;
 mod divider;
 mod dropdown_menu;
@@ -99,6 +100,7 @@ pub use collapsible::{
     Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
     CollapsibleGroupType,
 };
+pub use comment_pin::{CommentPin, CommentUser, CommentUserKind};
 pub use dialog::{
     Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, EdgeCompensation,
 };
@@ -420,6 +422,29 @@ pub(crate) fn paint_outside(
     shadows: &[BoxShadow],
     window: &mut Window,
 ) {
+    paint_outside_box(bounds, corners, shadows, false, window);
+}
+
+/// [`paint_outside`] for shadows painted before the box rather than by a
+/// child over it: along each curve they reach into the device pixel the
+/// curve crosses, so the box's antialiased edge blends over them there as
+/// over a CSS shadow, where stopping short would leave a light seam.
+pub(crate) fn paint_outside_under(
+    bounds: Bounds<Pixels>,
+    corners: [f32; 4],
+    shadows: &[BoxShadow],
+    window: &mut Window,
+) {
+    paint_outside_box(bounds, corners, shadows, true, window);
+}
+
+fn paint_outside_box(
+    bounds: Bounds<Pixels>,
+    corners: [f32; 4],
+    shadows: &[BoxShadow],
+    under: bool,
+    window: &mut Window,
+) {
     let shadows: Vec<BoxShadow> = shadows.iter().filter(|s| !s.inset).cloned().collect();
     if shadows.is_empty() {
         return;
@@ -443,12 +468,6 @@ pub(crate) fn paint_outside(
     .filter(|f| f.is_finite())
     .fold(1.0, f32::min);
     let radii = corners.map(|r| r * fit);
-    let corner_radii = Corners {
-        top_left: px(radii[0]),
-        top_right: px(radii[1]),
-        bottom_right: px(radii[2]),
-        bottom_left: px(radii[3]),
-    };
     let reach = shadows
         .iter()
         .map(|s| {
@@ -459,6 +478,26 @@ pub(crate) fn paint_outside(
         .fold(0.0, f32::max);
     let reach = (reach * scale).ceil() + 1.0;
 
+    // GPUI casts a spread shadow with the box's radii; CSS grows each by the
+    // spread. Each shadow casts its spread shape itself, with CSS's radii.
+    let casts: Vec<(Bounds<Pixels>, Corners<Pixels>, BoxShadow)> = shadows
+        .iter()
+        .map(|shadow| {
+            let spread = f32::from(shadow.spread_radius);
+            let [tl, tr, br, bl] = radii.map(|r| px(spread_radius(r, spread)));
+            let shape = Corners {
+                top_left: tl,
+                top_right: tr,
+                bottom_right: br,
+                bottom_left: bl,
+            };
+            let cast = BoxShadow {
+                spread_radius: px(0.0),
+                ..shadow.clone()
+            };
+            (bounds.dilate(px(spread)), shape, cast)
+        })
+        .collect();
     let mut paint = |l: f32, t: f32, r: f32, b: f32| {
         if r <= l || b <= t {
             return;
@@ -468,7 +507,10 @@ pub(crate) fn paint_outside(
             point(px(r / scale), px(b / scale)),
         );
         window.with_content_mask(Some(ContentMask { bounds: mask }), |window| {
-            window.paint_drop_shadows(bounds, corner_radii, &shadows);
+            // CSS paints the first shadow on top; GPUI the last it is given.
+            for (shape, shape_radii, cast) in casts.iter().rev() {
+                window.paint_drop_shadows(*shape, *shape_radii, std::slice::from_ref(cast));
+            }
         });
     };
     paint(left - reach, top - reach, right + reach, top);
@@ -487,7 +529,12 @@ pub(crate) fn paint_outside(
         let width_at = |row: u32| {
             let y = (row as f32 + 0.5).min(r);
             let dy = r - y;
-            (r - (r * r - dy * dy).max(0.0).sqrt()).round()
+            let outside = r - (r * r - dy * dy).max(0.0).sqrt();
+            if under {
+                outside.ceil()
+            } else {
+                outside.round()
+            }
         };
         let mut row = 0;
         while row < rows {
@@ -513,6 +560,25 @@ pub(crate) fn paint_outside(
             row = end;
         }
     }
+}
+
+/// The radius of a drop shadow's spread shape at a corner the box rounds by
+/// `radius`, as CSS Backgrounds 3 grows it: by the spread, scaled down by
+/// `1 + (ratio - 1)^3` where the radius is under the spread, so a sharp
+/// corner stays sharp; a negative spread shrinks it, floored at zero.
+fn spread_radius(radius: f32, spread: f32) -> f32 {
+    if radius <= 0.0 {
+        return 0.0;
+    }
+    if spread <= 0.0 {
+        return (radius + spread).max(0.0);
+    }
+    let scale = if radius < spread {
+        1.0 + (radius / spread - 1.0).powi(3)
+    } else {
+        1.0
+    };
+    radius + spread * scale
 }
 
 /// A theme's inline padding (start, end), from `padding-inline` or the
@@ -541,4 +607,23 @@ pub enum ControlSize {
     Sm,
     #[default]
     Md,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::spread_radius;
+
+    #[test]
+    fn spread_shapes_round_as_css_does() {
+        // A radius past the spread grows by it.
+        assert_eq!(spread_radius(14.0, 2.0), 16.0);
+        // At the spread, the cubic term is zero.
+        assert_eq!(spread_radius(2.0, 2.0), 4.0);
+        // Under it, the growth shrinks toward nothing for a sharp corner.
+        assert!((spread_radius(1.0, 4.0) - (1.0 + 4.0 * (1.0 - 0.421_875))).abs() < 1e-4);
+        assert_eq!(spread_radius(0.0, 4.0), 0.0);
+        // A negative spread shrinks the radius, floored at zero.
+        assert_eq!(spread_radius(8.0, -2.0), 6.0);
+        assert_eq!(spread_radius(1.0, -2.0), 0.0);
+    }
 }

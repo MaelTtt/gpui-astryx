@@ -1,0 +1,22 @@
+{
+  "component": "CommentPin",
+  "cases": [
+    {"name": "default", "props": {"label": "Open comment from Ada", "participants": [{"id": "ada", "name": "Ada Lovelace"}], "onClick": true}},
+    {"name": "md", "props": {"label": "Open comment from Ada", "size": "md", "participants": [{"id": "ada", "name": "Ada Lovelace"}]}},
+    {"name": "lg", "props": {"label": "Open comment from Ada", "size": "lg", "participants": [{"id": "ada", "name": "Ada Lovelace"}]}},
+    {"name": "agent", "props": {"label": "Open comment from Lint Bot", "participants": [{"id": "bot", "name": "Lint Bot", "kind": "agent", "href": "https://example.com/bot"}]}},
+    {"name": "single-ignores-others", "props": {"label": "Open comment from Grace", "participants": [{"id": "grace", "name": "Grace Hopper"}, {"id": "ada", "name": "Ada Lovelace"}]}},
+    {"name": "unread", "props": {"label": "Open comment from Ada, unread", "unreadCount": 1, "participants": [{"id": "ada", "name": "Ada Lovelace"}]}},
+    {"name": "grouped", "props": {"label": "Open 2 comments from Ada and Grace", "threadCount": 2, "participants": [{"id": "ada", "name": "Ada Lovelace"}, {"id": "grace", "name": "Grace Hopper"}]}},
+    {"name": "grouped-three", "props": {"label": "Open 4 comments", "threadCount": 4, "participants": [{"id": "ada", "name": "Ada Lovelace"}, {"id": "grace", "name": "Grace Hopper"}, {"id": "ada", "name": "Ada Lovelace"}, {"id": "alan", "name": "Alan Turing"}]}},
+    {"name": "grouped-overflow", "props": {"label": "Open 12 comments", "threadCount": 12, "participants": [{"id": "ada", "name": "Ada Lovelace"}, {"id": "grace", "name": "Grace Hopper"}, {"id": "alan", "name": "Alan Turing"}, {"id": "lin", "name": "Lin Chen"}]}},
+    {"name": "grouped-overflow-lg", "props": {"label": "Open 12 comments", "size": "lg", "threadCount": 12, "participants": [{"id": "ada", "name": "Ada Lovelace"}, {"id": "grace", "name": "Grace Hopper"}, {"id": "alan", "name": "Alan Turing"}, {"id": "lin", "name": "Lin Chen"}]}},
+    {"name": "grouped-unread-md", "props": {"label": "Open 3 comments, 5 unread", "size": "md", "threadCount": 3, "unreadCount": 5, "participants": [{"id": "ada", "name": "Ada Lovelace"}, {"id": "grace", "name": "Grace Hopper"}]}},
+    {"name": "highlighted", "props": {"label": "Open comment from Ada", "isHighlighted": true, "participants": [{"id": "ada", "name": "Ada Lovelace"}]}},
+    {"name": "disabled", "props": {"label": "Open comment from Ada", "isDisabled": true, "participants": [{"id": "ada", "name": "Ada Lovelace"}]}},
+    {"name": "disabled-highlighted", "props": {"label": "Open 2 comments", "isDisabled": true, "isHighlighted": true, "threadCount": 2, "participants": [{"id": "ada", "name": "Ada Lovelace"}, {"id": "grace", "name": "Grace Hopper"}]}},
+    {"name": "hover", "state": "hover", "props": {"label": "", "threadCount": 2, "participants": [{"id": "ada", "name": "Ada Lovelace"}, {"id": "grace", "name": "Grace Hopper"}]}},
+    {"name": "pressed", "state": "pressed", "props": {"label": "", "participants": [{"id": "ada", "name": "Ada Lovelace"}]}},
+    {"name": "focus", "state": "focus", "props": {"label": "", "unreadCount": 1, "participants": [{"id": "ada", "name": "Ada Lovelace"}]}}
+  ]
+}

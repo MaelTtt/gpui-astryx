@@ -18,15 +18,15 @@ use gpui_astryx::{
     Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup, ButtonVariant, Card, CardVariant, Center,
     CenterAxis, Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, ClickableCard,
     Code, CodeColor, CodeSize, Collapsible, CollapsibleChevronPosition, CollapsibleDensity,
-    CollapsibleGroup, CollapsibleGroupType, ColumnWidth, ControlSize, Dialog, DialogHeader,
-    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu,
-    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
-    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize,
-    Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
-    FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, HStack, Heading,
-    HeadingType, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus,
-    InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    CollapsibleGroup, CollapsibleGroupType, ColumnWidth, CommentPin, CommentUser, CommentUserKind,
+    ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider,
+    DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
+    ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
+    FieldStatusPlacement, FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality,
+    HStack, Heading, HeadingType, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText,
+    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
     LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
     ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
     MetadataListColumns, MetadataListItem, MoreMenu, NavIcon, NumberInput, Overlay, OverlayAlign,
@@ -88,6 +88,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<AvatarProps>("Avatar", false, avatar),
     mapping::<AvatarGroupProps>("AvatarGroup", true, avatar_group),
     mapping::<AvatarGroupOverflowProps>("AvatarGroupOverflow", true, avatar_group_overflow),
+    mapping::<CommentPinProps>("CommentPin", false, comment_pin),
     mapping::<BannerProps>("Banner", true, banner),
     mapping::<ToastProps>("Toast", false, toast),
     mapping::<CardProps>("Card", true, card),
@@ -788,6 +789,59 @@ fn typed_avatar_group_overflow(
         .when(p.on_click, |overflow| overflow.on_click(|_, _, _| {})))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CommentPinProps {
+    label: String,
+    participants: Vec<CommentUserProp>,
+    size: Option<Astryx<ElementSize>>,
+    thread_count: Option<usize>,
+    unread_count: Option<usize>,
+    #[serde(default)]
+    is_highlighted: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    on_click: bool,
+}
+
+/// Astryx's `CommentUser` record.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommentUserProp {
+    id: String,
+    name: String,
+    #[serde(default)]
+    kind: Astryx<CommentUserKind>,
+    href: Option<String>,
+    src: Option<String>,
+}
+
+fn comment_pin(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CommentPinProps = parse(props)?;
+    let participants = p.participants.into_iter().map(|user| {
+        let mut record = CommentUser::new(user.id, user.name).kind(user.kind.0);
+        if let Some(href) = user.href {
+            record = record.href(href);
+        }
+        if let Some(src) = user.src {
+            record = record.src(src);
+        }
+        record
+    });
+    Ok(CommentPin::new(id, p.label, participants)
+        .when_some(p.size, |pin, size| pin.size(size.0))
+        .when_some(p.thread_count, CommentPin::thread_count)
+        .when_some(p.unread_count, CommentPin::unread_count)
+        .highlighted(p.is_highlighted)
+        .disabled(p.is_disabled)
+        .when(p.on_click, |pin| pin.on_click(|_, _, _| {}))
+        .into_any_element())
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct CodeProps {

@@ -15,28 +15,29 @@ use gpui_astryx::{
     Banner, BannerStatus, BreadcrumbItem, Breadcrumbs, Button, ButtonGroup, ButtonVariant, Card,
     CardVariant, Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant,
     ClickableCard, ClipboardItem, Collapsible, CollapsibleGroup, CollapsibleGroupType,
-    ColorExt as _, ColumnWidth, Context, ControlSize, Dialog, DialogHeader, DialogPosition,
-    DialogPurpose, Divider, DividerVariant, DropdownMenu, DropdownMenuCheckboxItem,
-    DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
-    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize,
-    Elevation, EnterKeyHint, FieldStatus, FieldStatusPlacement, FormLayout, FormLayoutDirection,
-    Heading, IconButton, InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType,
-    InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
-    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem,
-    ListStyle, MetadataList, MetadataListItem, Modifiers, MoreMenu, MouseButton, NavIcon,
-    NumberInput, Overlay, OverlayShowOn, Pagination, PaginationVariant, ParentElement as _,
-    Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable,
-    Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, ScrollableArea,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard, Selector,
-    SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading,
-    SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay,
-    SpacingStep, Spinner, SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _,
-    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
-    TabList, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
-    TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
-    TextInput, TextRole, Theme, Timer, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType,
-    Token, Toolbar, Tooltip, VStack, VisualTestContext, Window,
+    ColorExt as _, ColumnWidth, CommentPin, CommentUser, Context, ControlSize, Dialog,
+    DialogHeader, DialogPosition, DialogPurpose, Divider, DividerVariant, DropdownMenu,
+    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant,
+    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, FieldStatus,
+    FieldStatusPlacement, FormLayout, FormLayoutDirection, Heading, IconButton, InfoTip,
+    InputGroup, InputGroupText, InputStatus, InputStatusType, InteractiveElement as _, IntoElement,
+    ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutPanel, Link, List, ListItem, ListStyle, MetadataList, MetadataListItem,
+    Modifiers, MoreMenu, MouseButton, NavIcon, NumberInput, Overlay, OverlayShowOn, Pagination,
+    PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList,
+    RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta,
+    ScrollEvent, ScrollableArea, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    SelectableCard, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
+    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
+    SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
+    StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Styled as _, Switch,
+    SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption,
+    Table, TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant,
+    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
+    TableSortEntry, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Timer,
+    ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, Toolbar, Tooltip, VStack,
+    VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -1590,6 +1591,55 @@ fn toasts_with_one_id_share_a_place_and_f6_reaches_the_newest(cx: &mut TestAppCo
     settle_toasts(cx);
     assert_eq!(shown_toasts(cx), 1, "Space on the focused close button");
 }
+
+#[gpui::test]
+fn a_comment_pin_opens_on_press_and_a_disabled_one_keeps_its_tab_stop(cx: &mut TestAppContext) {
+    let opened = Rc::new(Cell::new(0));
+    let resolved = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let (opened, resolved) = (opened.clone(), resolved.clone());
+        move || {
+            let (opened, resolved) = (opened.clone(), resolved.clone());
+            let ada = CommentUser::new("ada", "Ada Lovelace");
+            div()
+                .flex()
+                .gap_2()
+                .child(
+                    CommentPin::new("open", "Open comment from Ada", [ada.clone()])
+                        .unread_count(1)
+                        .on_click(move |_, _, _| opened.set(opened.get() + 1)),
+                )
+                .child(
+                    CommentPin::new("resolved", "Resolved comment from Ada", [ada])
+                        .thread_count(2)
+                        .disabled(true)
+                        .on_click(move |_, _, _| resolved.set(resolved.get() + 1)),
+                )
+                .into_any_element()
+        }
+    });
+
+    let pin = center_of_label(cx, "Open comment from Ada");
+    click(cx, pin.0, pin.1);
+    assert_eq!(opened.get(), 1);
+    let disabled = center_of_label(cx, "Resolved comment from Ada");
+    click(cx, disabled.0, disabled.1);
+    assert_eq!(resolved.get(), 0, "a disabled pin ignores the pointer");
+
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(opened.get(), 2, "Enter presses the focused pin");
+    press(cx, "tab");
+    assert!(
+        cx.update(|window, cx| window.focused(cx).is_some()),
+        "Tab reaches the disabled pin"
+    );
+    press(cx, "space");
+    press(cx, "enter");
+    assert_eq!(resolved.get(), 0, "nor does the keyboard activate it");
+    assert_eq!(opened.get(), 2);
+}
+
 /// The scrims an overlay paints: quads in the theme's overlay color.
 fn scrims(cx: &mut VisualTestContext) -> usize {
     cx.update(|window, cx| {

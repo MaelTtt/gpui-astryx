@@ -13,8 +13,9 @@ use crate::{Gallery, templates::Template};
 const REPOSITORY: &str = "https://github.com/maelttt/gpui-astryx";
 
 /// The library's categories, in the order Astryx's website lists them.
-const CATEGORIES: [&str; 9] = [
+const CATEGORIES: [&str; 10] = [
     "Action",
+    "Chat",
     "Container",
     "Content",
     "Feedback & Status",
@@ -30,6 +31,7 @@ fn category(title: &str) -> &'static str {
     match title {
         "Button" | "ButtonGroup" | "ToggleButton" | "DropdownMenu" | "Link"
         | "SegmentedControl" => "Action",
+        "CommentPin" => "Chat",
         "Card" | "ClickableCard" | "SelectableCard" | "Collapsible" => "Container",
         "Avatar" | "Blockquote" | "Citation" | "Code" | "EmptyState" | "Typography" | "Kbd"
         | "Timer" | "Token" => "Content",
@@ -57,6 +59,7 @@ fn usage(title: &str) -> String {
         "Typography" => "Heading, Text".to_owned(),
         "Resizable" => "Resizable, ResizableState".to_owned(),
         "Toast" => "Toast, ToastOptions, ToastViewport, show_toast".to_owned(),
+        "CommentPin" => "CommentPin, CommentUser".to_owned(),
         other => other.replace(" and ", ", "),
     };
     if names.contains(',') {

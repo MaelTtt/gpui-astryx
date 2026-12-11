@@ -32,6 +32,8 @@ pub struct Gallery {
     login_signed_in: bool,
     clicks: usize,
     notifications: bool,
+    /// Whether the CommentPin example's thread is open.
+    pin_open: bool,
     compact: bool,
     backups: bool,
     terms: bool,
@@ -141,6 +143,7 @@ impl Gallery {
             login_signed_in: false,
             clicks: 0,
             notifications: true,
+            pin_open: false,
             compact: false,
             backups: false,
             terms: true,
@@ -1529,6 +1532,53 @@ impl Render for Gallery {
                     .container(BannerContainer::Section)
                     .elevation(Elevation::Med),
             );
+
+        let comment_pins = {
+            let ada = CommentUser::new("ada", "Ada Lovelace");
+            let grace = CommentUser::new("grace", "Grace Hopper");
+            let alan = CommentUser::new("alan", "Alan Turing");
+            let lin = CommentUser::new("lin", "Lin Chen");
+            row()
+                .child(
+                    CommentPin::new("pin-ada", "Open comment from Ada", [ada.clone()])
+                        .highlighted(self.pin_open)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.pin_open = !this.pin_open;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    CommentPin::new(
+                        "pin-grace",
+                        "Open comment from Grace, unread",
+                        [grace.clone()],
+                    )
+                    .size(ElementSize::Md)
+                    .unread_count(1),
+                )
+                .child(
+                    CommentPin::new(
+                        "pin-group",
+                        "Open 3 comments from Ada and Grace",
+                        [ada.clone(), grace.clone()],
+                    )
+                    .thread_count(3),
+                )
+                .child(
+                    CommentPin::new(
+                        "pin-crowd",
+                        "Open 12 comments, 2 unread",
+                        [ada.clone(), grace, alan, lin],
+                    )
+                    .size(ElementSize::Lg)
+                    .thread_count(12)
+                    .unread_count(2),
+                )
+                .child(
+                    CommentPin::new("pin-resolved", "Resolved comment from Ada", [ada])
+                        .disabled(true),
+                )
+        };
 
         let toasts = div()
             .flex()
@@ -3551,6 +3601,11 @@ impl Render for Gallery {
                 "Avatar",
                 "Initials, icon, sizes, shapes, status and groups; hover for the name.",
                 avatars,
+            ),
+            Demo::new(
+                "CommentPin",
+                "The avatar-first anchor of a comment thread or a group; click the first to highlight it.",
+                comment_pins,
             ),
             Demo::new(
                 "Switch and Checkbox",
