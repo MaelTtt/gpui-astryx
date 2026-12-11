@@ -3599,8 +3599,14 @@ mod tests {
         moved: &[([f32; 4], [i64; 2])],
         fuzzy: Option<[f32; 4]>,
     ) -> PixelDiff {
-        let out =
-            std::env::temp_dir().join(format!("astryx-parity-diff-{}.png", std::process::id()));
+        // One file per call: tests run in parallel threads of one process,
+        // and Windows refuses to write a file another thread has open.
+        static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let out = std::env::temp_dir().join(format!(
+            "astryx-parity-diff-{}-{call}.png",
+            std::process::id()
+        ));
         let diff = pixel_diff(&square(5), gpui, &out, glyphs, moved, fuzzy).unwrap();
         let _ = fs::remove_file(out);
         diff
